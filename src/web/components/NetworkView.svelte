@@ -10,7 +10,8 @@
   import { tick as settled, untrack } from "svelte";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
-  import { deleteNetwork, interfaceName, netName, networkData, networkDiagram, protocolWords } from "../../core/network";
+  import { deleteNetwork, interfaceName, netName, protocolWords } from "../../core/network";
+  import { draftDiagram } from "../../core/netdraft";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { equipmentLabel, equipmentOf, portsText } from "../../core/equipment";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
@@ -136,8 +137,13 @@
     }
   }
   const topoOn = $derived(view === "concept");
-  /** The draft: every part of the diagram as its sheets have it (v0.8 E325), one under the other. */
-  const diagram = $derived(networkDiagram(networkData(editor.project), 146, { height: NET_SHEET_H, part: 0 }));
+  /**
+   * The Draft (v0.9 E666): drawn from the concept, every sheet of it one under the other, each in a dashed outline and
+   * marked *k of N* where there's more than one, as the network sheet prints it, a sheet at a time.
+   */
+  const diagram = $derived(draftDiagram(editor.project, 146, { height: NET_SHEET_H, part: 0 }));
+  /** Read only (v0.9 E666, turning E420's picks round): a click lights a network and picks nothing. */
+  let lit = $state<string | null>(null);
   /** The draft zoomed by the wheel round the pointer (v0.9 E339), 1 to 8 times its fit. */
   let zoom = $state(1);
   /** The concept's zoom (v0.9 E648): out to a tenth, shown and set at its foot as the app's footer does; *Fit* all of it. */
@@ -379,7 +385,7 @@
           <NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""} zoom={tzoom} onpick={pickOn} onadded={added} {find} flagged={cardFlag} oninterfaces={(id) => (ifWin = id)} ondeletenet={deleteNet} />
         {:else}
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
-            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={(q) => pickOn({ net: q.net, of: q.of })} canPick={(q) => !!q.net || (!!q.of && eqById.has(q.of))} />
+            <Prims prims={diagram.prims} pick={lit ?? undefined} onpick={(q) => (lit = q.net && q.net !== lit ? q.net : null)} canPick={(q) => !!q.net} />
           </svg>
         {/if}
       </div>

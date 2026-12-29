@@ -29,10 +29,9 @@ describe("E326: the picked network stands out", () => {
   });
   test("the view passes the picked network; the sheet and the PDF never do", () => {
     const view = src("components/NetworkView.svelte");
-    // A piece of equipment picked (v0.8 E348): no network stands out; its own box does (v0.9 E69), and a click picks (E70).
-    // By the item since v0.9 E290: its id, never its tag.
-    // The draft's, as the network sheet draws it (v0.9 E639's *Draft*).
-    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined}");
+    // The Draft read only since v0.9 E666 (E69 and E70's picks turned round): a network clicked on it is lit, clicked again
+    // unlit; nothing's picked and no properties open. The sheet and the PDF draw it unlit.
+    expect(view).toContain("<Prims prims={diagram.prims} pick={lit ?? undefined} onpick={(q) => (lit = q.net && q.net !== lit ? q.net : null)} canPick={(q) => !!q.net} />");
     // The picked card on the concept (the list's row before v0.9 E648): an accent edge, ringed.
     expect(src("components/NetTopo.svelte")).toMatch(/\.card\.on \{\s*border-color: var\(--accent\);\s*box-shadow: 0 0 0 2px var\(--picked\);/);
     const prims = src("components/Prims.svelte");

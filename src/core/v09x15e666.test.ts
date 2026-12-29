@@ -14,6 +14,8 @@ import { localGeometry, type Prim } from "./symbols";
 import { buildKs01 } from "../bench/ks01";
 import { buildCp01 } from "../bench/cp01";
 import { lineUnits, textUnits } from "./geometry";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const ports = (...specs: [NetPortKind, string[], Partial<NetPort>?][]): NetPort[] => {
   let k = 0;
@@ -186,5 +188,14 @@ describe("v0.9 E666: paged, and what the network sheet prints", () => {
     const said = texts(elementTexts(el, project).draft!.prims).map((x) => x.text);
     expect(said).toContain("COM A · AHU fans bus · Modbus RTU · 4 of 32 UL");
     expect(said).toContain("4 × Heat meter");
+  });
+});
+
+describe("v0.9 E666: the view's Draft, read only", () => {
+  test("drawn from the concept; a click lights a network and picks nothing (E420's picks turned round)", () => {
+    const v = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
+    expect(v).toContain("const diagram = $derived(draftDiagram(editor.project, 146, { height: NET_SHEET_H, part: 0 }));");
+    expect(v).toContain("<Prims prims={diagram.prims} pick={lit ?? undefined} onpick={(q) => (lit = q.net && q.net !== lit ? q.net : null)} canPick={(q) => !!q.net} />");
+    expect(v).not.toContain("networkDiagram(");
   });
 });
