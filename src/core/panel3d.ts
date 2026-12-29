@@ -11,6 +11,7 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
+import { voltageKind } from "./model";
 import { louvreModel, pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, type StripBit, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { labelPlaces } from "./devicelabels";
@@ -269,11 +270,20 @@ export function fittedKind(project: Project, page: Page, it: GaItem, els: Readon
   // cased as a supply before.
   return takesAcGivesDc(plant, dev) ? "psu" : "ups";
 }
-/** Whether a part that gives a supply takes AC and gives DC (v0.9 E272): by its device, or by its points' roles where it has none. */
+/**
+ * Whether a part that gives a supply takes AC and gives DC (v0.9 E272): by its device; where it has none, by its power
+ * points' voltages (v0.9 E611), and by their roles where those say nothing either.
+ */
 function takesAcGivesDc(plant: PlantItem, dev: ReturnType<typeof gaItemDevice>): boolean {
-  const roles = (form: string) => (plant.points ?? []).filter((q) => q.form === form).flatMap((q) => Object.values(q.roles ?? {}));
-  const takesAc = dev?.takes ? dev.takes.kind === "ac" || dev.takes.kind === "both" : roles("supply-in").includes("line");
-  const givesAc = dev?.gives ? dev.gives.ac === true : roles("supply-out").includes("line");
+  const pts = (form: string) => (plant.points ?? []).filter((q) => q.form === form);
+  const roles = (form: string) => pts(form).flatMap((q) => Object.values(q.roles ?? {}));
+  const kind = (form: string) => pts(form).map((q) => voltageKind(q.signal)).find((k) => !!k);
+  const said = (form: string, ac: boolean) => {
+    const k = kind(form);
+    return k ? k === "ac" || (ac && k === "both") : roles(form).includes("line");
+  };
+  const takesAc = dev?.takes ? dev.takes.kind === "ac" || dev.takes.kind === "both" : said("supply-in", true);
+  const givesAc = dev?.gives ? dev.gives.ac === true : said("supply-out", false);
   return takesAc && !givesAc;
 }
 

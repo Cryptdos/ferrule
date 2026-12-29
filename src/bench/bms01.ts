@@ -58,6 +58,7 @@ import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
+import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
 
@@ -249,7 +250,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
       if (Object.keys(roles).length) q.roles = roles;
     }
   };
-  rolesByIds(modules.psu, { L: "line", N: "neutral" });
+  // Its device takes 24 V DC, so its input is +V and 0V (v0.9 E611: a power point's roles follow its device), on L and N.
+  rolesByIds(modules.psu, { L: "+v", N: "0v" });
   rolesByIds(modules.di, { I: "input", C: "common" });
   rolesByIds(modules.uio, { IO: "input", C: "common" }, { IO: "signal", C: "return" });
   rolesByIds(modules.ao, { VO: "signal", RET: "return" });
@@ -716,6 +718,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
   // The panel (v0.9 E85): its other surfaces with its door and its backplate.
   ensurePanel(p, { d: 300 });
+  // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is.
+  giveVoltages(p, { "BAT-01": "24 V DC" });
   arrangeAsNet(p);
   return {
     project: p,

@@ -15,6 +15,7 @@ import { addProjectDevice, earthBarById, OpError, setDevices, type TookTerminals
 import { panById, panOf } from "./pan";
 import { terminalId, terminalNumber } from "./terminals";
 import { slavesOf } from "./xref";
+import { voltageGives, voltageTakes } from "./voltage";
 
 /** A rating as it's typed on a part, read as a device holds it: *C20A* is 20 A and *type C*; *500 VA* is a transformer's. */
 export function ratingOf(text: string): Pick<ProjectDevice, "ratedA" | "prints" | "ratingVa"> {
@@ -86,7 +87,13 @@ export function deviceFrom(project: Project, key: string | undefined): Omit<Proj
     if (!it) return base;
     const own: Partial<ProjectDevice> = it.module ? (it.terminals.length ? { module: moduleTemplate(it) } : {}) : it.terminals.length ? { terminals: terminalsOf(it) } : {};
     const dev = deviceById(project, it.device);
-    return dev ? copyOf(dev, own) : { ...base, ...own };
+    if (dev) return copyOf(dev, own);
+    // Its *Takes* from its *Power input*'s voltage, its *Gives* from a *Power output*'s (v0.9 E611, ruled 15:23): what the
+    // plant says it needs and gives, nothing taken from what's drawn.
+    const pts = it.module ? [] : (it.points ?? []);
+    const takes = voltageTakes(pts.find((q) => q.form === "supply-in" || q.form === "supply-io")?.signal);
+    const gives = voltageGives(pts.find((q) => q.form === "supply-out")?.signal);
+    return { ...base, ...own, ...(takes ? { takes } : {}), ...(gives ? { gives } : {}) };
   }
   if (kind === "ebar") {
     const bar = earthBarById(project, id);

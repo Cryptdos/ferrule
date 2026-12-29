@@ -80,6 +80,7 @@ import {
   REVISION_STATUSES,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
+import { tidyPowerRoles } from "./voltage";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, pinWiredAt, pinWiredText, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
@@ -4838,6 +4839,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ...(typeof patch.gives.ac === "boolean" ? { ac: patch.gives.ac } : {}) };
     else delete dev.gives;
   }
+  // The power points of the plant it's given narrow by what it now takes or gives (v0.9 E611, R10: cleared, not guessed).
+  if ("takes" in patch || "gives" in patch) tidyPowerRoles(project);
   // A plant device's terminals (v0.8 E267), a row each: never one typed box. A plant never changes them (R48).
   if ("terminals" in patch) {
     const t = parseDeviceTerminals(patch.terminals);
@@ -5075,6 +5078,8 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
     for (const it of page.gaItems ?? []) if (it.kind === "device" && !it.part && ((it.module && touched.has(it.module)) || it.refs?.some((r) => touched.has(r)))) fitGaItem(project, it);
   // A module given a device that says how its commons are takes it (v0.9 E330, R46).
   syncModuleCommons(project);
+  // A power point's roles its new device no longer offers are cleared (v0.9 E611, R10): a *+V* once it takes AC.
+  tidyPowerRoles(project);
   return took;
 }
 

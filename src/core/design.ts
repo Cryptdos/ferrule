@@ -6,7 +6,7 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
-import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
+import { RESISTANCE_CURVES, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, powerVoltage, isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
 import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
@@ -14,6 +14,7 @@ import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
 import { tagForm } from "./tagform";
 import { sortPlant } from "./plantsort";
 import { followTag, patternOf } from "./descfromtag";
+import { tidyPowerRoles } from "./voltage";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -107,6 +108,11 @@ export function signalsFor(item: PlantItem, p: IoPoint): string[] {
       return READ_SIGNALS;
     case "analogue-in":
       return DRIVEN_SIGNALS;
+    // A power point's voltage (v0.9 E611, ruled 14:32 and 14:40): a fixed list, never the project's own supplies.
+    case "supply-in":
+    case "supply-out":
+    case "supply-io":
+      return POWER_VOLTAGES;
     default:
       return [];
   }
@@ -203,10 +209,14 @@ export function signalsOffered(project: Project, item: PlantItem, p: IoPoint): s
   return reads?.length ? reads : all;
 }
 
+/** A named resistance curve (v0.9 E313): an RTD's or a thermistor's, a temperature sensor's (v0.9 E627). */
+export const isNamedCurve = (s: string | undefined): boolean => !!s && RESISTANCE_CURVES.some((g) => g.list.includes(s));
+
 /** Whether a point can be given a signal: one of its form's, or on a digital one any voltage with AC or DC (v0.9 E133). */
 export const signalFits = (item: PlantItem, p: IoPoint, s: string): boolean => {
   const all = signalsFor(item, p);
-  return all.includes(s) || (isDigitalVoltage(s) && all.includes(DIGITAL_SIGNALS[0]!));
+  // A power point's *Other*, typed as a device's *Takes* is (v0.9 E611).
+  return all.includes(s) || (isDigitalVoltage(s) && all.includes(DIGITAL_SIGNALS[0]!)) || (isPowerVoltage(s) && all.includes(POWER_VOLTAGES[0]!));
 };
 
 /**
@@ -743,19 +753,30 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
   }
   if (patch.signal !== undefined) {
-    // Picked from its form's list (v0.6 E41), never typed.
-    const sig = patch.signal.trim();
+    // Picked from its form's list (v0.6 E41), never typed; but a power point's *Other*, typed as a device's *Takes* is
+    // (v0.9 E611), held as the list has it (*110 V AC*).
+    const typed = patch.signal.trim();
+    const sig = VOLTAGE_FORMS.has(p.form) && !it.module ? (powerVoltage(typed) ?? typed) : typed;
+    const was = p.signal;
     if (sig && !signalFits(it, p, sig)) {
       const offered = signalsFor(it, p);
       throw new OpError(offered.length ? `${sig} isn't a signal for ${p.name}: ${offered.join(", ")}` : `${p.name} has no signal: its form takes none`);
     }
     if (sig) p.signal = sig;
     else delete p.signal;
+    // A power point's roles follow its voltage (v0.9 E611): one it no longer offers is cleared (R10).
+    tidyPowerRoles(project, it);
     // Its sensor follows (v0.9 E61): one its signal can't be is cleared, and where one kind is left it's set.
     if (p.form === "analogue-out" && !it.module) {
       const kinds = sensorKindsFor(p.signal);
       if (p.sensor && !kinds.some((k) => k.value === p.sensor)) delete p.sensor;
       if (!p.sensor && p.signal && kinds.length === 1 && patch.sensor === undefined) p.sensor = kinds[0]!.value;
+      // A named curve says what it measures and its type (v0.9 E627, ruled 01:19): a temperature sensor of that curve.
+      // What it filled follows the curve; what was typed over it stays.
+      if (isNamedCurve(p.signal)) {
+        if (!p.measures) p.measures = "Temperature";
+        if (!p.sensorType || p.sensorType === was) p.sensorType = p.signal!;
+      } else if (p.sensorType && p.sensorType === was && isNamedCurve(was)) delete p.sensorType;
     }
   }
   if (patch.goesTo !== undefined) {

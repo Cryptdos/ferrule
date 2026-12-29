@@ -10,7 +10,7 @@ import { BUILD_ORDER } from "./panel";
 import { colourText } from "./wirecolours";
 import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TermBlock, TerminalRef } from "./model";
 import { columnOf, rotate, type Vec } from "./geometry";
-import { channelLabel, goesTo, pointType, systemGroups } from "./design";
+import { channelLabel, goesTo, isNamedCurve, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
@@ -1155,13 +1155,15 @@ export function pointsSchedule(project: Project): PointsRow[] {
         const m = point.channel ? project.plant.find((x) => x.id === point.channel!.module) : undefined;
         const ctrl = m ? controllerOfModule(project, m) : undefined;
         const w = point.channel ? wiringOf(project, plant, point, nets) : undefined;
+        const reads = point.form === "analogue-out" && !plant.module;
         rows.push({
           ...base,
           point: point.name,
           form: formLabel(point.form).toLowerCase(),
           signal: point.signal ?? "",
-          measures: point.measures ?? "",
-          sensorType: point.sensorType ?? "",
+          // A named curve is a temperature sensor of that curve (v0.9 E627): printed as its type, what's typed first.
+          measures: point.measures ?? (reads && isNamedCurve(point.signal) ? "Temperature" : ""),
+          sensorType: point.sensorType ?? (reads && isNamedCurve(point.signal) ? point.signal! : ""),
           type: t ?? "",
           terminals: termsText(plant, point),
           goesTo: t ? { channel: "channel", relay: "via relay", panel: "panel only" }[go] : "",

@@ -231,7 +231,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const el = els.get(id);
     const p = pointOf(id);
     // Simulate's figures need only the voltage: a device's Gives with AC or DC still to pick counts (v0.6 E30).
-    return (el ? elementGives(project, el) : plantGives(project, p?.item)) ?? (el ? (el.symbol === "transformer" ? deviceOf(project, el.device)?.gives : undefined) : deviceOf(project, p?.item.device)?.gives);
+    return (el ? elementGives(project, el) : plantGives(project, p?.item, p?.pt.name)) ?? (el ? (el.symbol === "transformer" ? deviceOf(project, el.device)?.gives : undefined) : deviceOf(project, p?.item.device)?.gives);
   };
   const voltsCache = new Map<string, number | undefined>();
   const voltsOf = (id: string): number | undefined => {

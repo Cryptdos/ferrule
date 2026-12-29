@@ -103,7 +103,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: T#: its Controls aren't drawn yet (To draw)",
   "info: Sheet 3: wire #'s colour code sits on a wire: slide it clear along its wire",
   "info: Backplate C2: 15 earth connections on the drawing; the layout's bars have 31 ways",
-  "info: 95 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
+  "info: 79 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
   "info: 137 schematic parts aren't on the panel, so aren't on the bill of materials (Place parts… in Panel)",
   "info: Door: inside: rail 1: 0 of 150 mm used (0%), 0 devices",
   "info: Door: inside: rail 2: 0 of 150 mm used (0%), 0 devices",

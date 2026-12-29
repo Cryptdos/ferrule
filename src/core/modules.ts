@@ -8,7 +8,8 @@
  * simulated like any plant; its controller lists it in rail order.
  */
 import { columnOf } from "./geometry";
-import { POINT_FORMS, POINT_ROLES, plantLabel, sortDigital } from "./model";
+import { POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, plantLabel, sortDigital } from "./model";
+import { narrowKind, notOffered } from "./voltage";
 import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project, Segment } from "./model";
 import { isGone, terminalNumber } from "./terminals";
 
@@ -107,8 +108,14 @@ export function outputLimit(project: Project, item: PlantItem, pt: IoPoint): { t
  * (a contact) as its kind has them: *IN* (its Common: the panel's supply goes in), *NO* (out to the plant) and *NC* on a
  * changeover relay only; with its kind not said, all three. `type` overrides its kind (a pattern's, at Generate).
  */
-export function rolesFor(project: Project | undefined, item: PlantItem | undefined, pt: Pick<IoPoint, "form" | "outType">, type?: OutputType): { role: PinRole; label: string; does: string }[] {
+export function rolesFor(project: Project | undefined, item: PlantItem | undefined, pt: Pick<IoPoint, "form" | "outType"> & Partial<Pick<IoPoint, "signal" | "roles">>, type?: OutputType): { role: PinRole; label: string; does: string }[] {
   const all = POINT_ROLES[pt.form];
+  // A power point narrowed to its pair (v0.9 E611, ruled 14:03 and 14:06): by its device (a module's too), else a plant's
+  // voltage, else the first power role picked; AC, *Line* and *Neutral*; DC, *+V* and *0V*; either or nothing said, all four.
+  if (project && item && VOLTAGE_FORMS.has(pt.form)) {
+    const gone = notOffered(narrowKind(project, item, { form: pt.form, signal: pt.signal, roles: pt.roles }));
+    return all.filter((r) => !gone.has(r.role));
+  }
   if (!item?.module || pt.form !== "contact") return all;
   const kind = type ?? (project ? outputLimit(project, item, pt as IoPoint)?.type : pt.outType);
   const words: Partial<Record<PinRole, [string, string]>> = {
