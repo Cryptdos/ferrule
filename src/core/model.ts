@@ -179,7 +179,8 @@ export const FORMAT = "ferrule";
  *     `desc`, v0.9 E601); a description inferred from its pattern set as it reads, *kept* no longer made (`descByTag`
  *     *worked* alone, v0.9 E619).
  * 138: v0.9.x15 PR 9, network equipment of three kinds, an older kind kept and read as a converter, and an interface of
- *     the kind *KNX TP* (`knx`, v0.9 E662).
+ *     the kind *KNX TP* (`knx`, v0.9 E662); a network equipment device's interfaces and its kind (`ports`, `equipKind`,
+ *     v0.9 E669).
  */
 export const FORMAT_VERSION = 138;
 
@@ -1066,6 +1067,35 @@ export interface NetPort {
   connector?: FibreConnector;
   /** An Ethernet port ticked *Powers it* (v0.8 E330, PoE): the item has no + and − of its own. One port of an item at most. */
   powers?: true;
+}
+
+/** The kinds of data port (v0.8 E324), with their words and their names' starts; a device's too (v0.9 E669). */
+export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string }[] = [
+  { value: "ethernet", label: "Ethernet", short: "ETH" },
+  { value: "fibre", label: "Fibre", short: "SFP" },
+  { value: "rs485", label: "RS-485", short: "COM" },
+  { value: "rs232", label: "RS-232", short: "RS232-" },
+  { value: "mbus", label: "M-Bus", short: "MBUS" },
+  // v0.8 E330: a pulse or digital input, wired as any terminal (not a network's port); a DALI port, a bus's.
+  { value: "pulse", label: "Pulse / digital input", short: "DI" },
+  { value: "dali", label: "DALI", short: "DALI" },
+  // A KNX twisted-pair line's port (v0.9 E662's interfaces, the board's 23:13): its devices counted a segment (E668).
+  { value: "knx", label: "KNX TP", short: "KNX" },
+];
+
+/** Read from a file (v0.8 E324): a port with a key, a kind and a name; one with none of them dropped. A device's too (v0.9 E669). */
+export function netPortsOf(v: unknown[]): NetPort[] {
+  const out: NetPort[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    if (typeof o.key !== "string" || !o.key || typeof o.name !== "string" || !o.name.trim() || !NET_PORT_KINDS.some((k) => k.value === o.kind)) continue;
+    if (out.some((p) => p.key === o.key || p.name === o.name)) continue;
+    const kind = o.kind as NetPortKind;
+    const connector = kind === "fibre" ? FIBRE_CONNECTORS.find((c) => c.value === o.connector && c.value !== "sfp")?.value : undefined;
+    out.push({ key: o.key, kind, name: o.name.trim(), ...(connector ? { connector } : {}), ...(kind === "ethernet" && o.powers === true ? { powers: true as const } : {}) });
+  }
+  return out;
 }
 
 /** A port a terminal can be shown as (v0.6 E48). */

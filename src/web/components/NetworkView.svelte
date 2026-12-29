@@ -12,7 +12,7 @@
    * equipment's page is its head and its ports; its settings its fly-out.
    */
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
-  import { EQUIPMENT_KINDS, NET_PORT_KINDS, SWITCH_PORT_KINDS, kindShown, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
+  import { EQUIPMENT_KINDS, NET_PORT_KINDS, SWITCH_PORT_KINDS, kindShown, addEquipment, addEquipmentPorts, deviceFits, deviceOfItem, takesDevicePorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
   import { asksProtocol, deleteNetwork, devicesOn, givenTag, interfaceName, kindsFor, netName, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
@@ -475,8 +475,15 @@
              kind, name, a fibre's connector or an Ethernet port's *Powers it*, ✕; *Add* at its foot. -->
         <div class="pt-card ports">
           <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>Ports</strong><span class="dim">{(q.ports ?? []).length}</span>
-            <span class="q" title="Its ports, as a module's terminals are named: drag a row by its handle to reorder; PoE on one Ethernet port at most">?</span></div>
+            <span class="q" title="Its ports, as a module's terminals are named: drag a row by its handle to reorder; PoE on one Ethernet port at most. Given a device that holds its interfaces, they're its device's, edited in Devices">?</span></div>
           <div class="pbody">
+            {#if takesDevicePorts(editor.project, q)}
+              <!-- Its device's (v0.9 E669): read here, a line each, edited in Devices. -->
+              <p class="hint">Its device's, {deviceOfItem(editor.project, q)?.name}: edited in Devices. <button class="link" onclick={() => editor.goToDevice(q.device!)} title="The Devices window with its device picked, where its interfaces are set">Open in Devices</button></p>
+              {#each q.ports ?? [] as port (port.key)}
+                <div class="portrow ro"><span>{NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</span><span>{port.name}</span>{#if port.kind === "fibre" && port.connector}<span class="dim">{FIBRE_CONNECTORS.find((c) => c.value === port.connector)?.label}</span>{:else if port.powers}<span class="dim">Powers it</span>{/if}</div>
+              {/each}
+            {:else}
             {#if !q.ports?.length}<p class="hint">No ports yet: add them below.</p>{/if}
             <!-- A row a port (E324): its kind and its name, as a module's terminal is named; dragged by its handle (E303). -->
             {#each q.ports ?? [] as port, i (port.key)}
@@ -508,6 +515,7 @@
               </select>
               <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
             </div>
+            {/if}
 
           </div>
         </div>
@@ -703,7 +711,8 @@
     {:else if k === "device"}
       <select value={q.device ?? ""} aria-label="Device" title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setDevices(p, [`plant:${q.id}`], v || null)); if (v) stepPicked(e); }}>
         <option value="">None yet</option>
-        {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+        <!-- Its own kind's devices (v0.9 E669), one whose kind isn't known among them; the one it has stays offered. -->
+        {#each eqDevices.filter((d) => d.id === q.device || deviceFits(d, q.equipment)) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
       </select>
       <p>{#if q.device}<button class="link" onclick={() => editor.goToDevice(q.device!)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}</p>
     {:else if k === "description"}
@@ -1037,6 +1046,12 @@
   }
   .portrow.over {
     border-top: 2px solid var(--accent);
+  }
+  /* Its device's (v0.9 E669): a line each, read only; its kind in the width a kind's box has. */
+  .portrow.ro > span:first-child {
+    flex: none;
+    width: 8em;
+    color: var(--text-3);
   }
   .ports .portrow input:not([type="checkbox"]) {
     max-width: 260px;

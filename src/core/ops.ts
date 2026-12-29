@@ -13,6 +13,7 @@ import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { earthBarDiffers, partDiffers } from "./drives";
 import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
+import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } from "./equipment";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
@@ -4864,6 +4865,18 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (c) dev.comms = c;
     else delete dev.comms;
   }
+  // Network equipment's kind and interfaces (v0.9 E669): equipment given it takes them (a sync's too); held only while
+  // it's network equipment. Cleared, what equipment took stays as its own.
+  if (dev.kind !== "netEquipment") {
+    delete dev.equipKind;
+    delete dev.ports;
+  } else {
+    if ("equipKind" in patch) {
+      if (patch.equipKind === "switch" || patch.equipKind === "converter" || patch.equipKind === "patch") dev.equipKind = patch.equipKind;
+      else delete dev.equipKind;
+    }
+    if ("ports" in patch) setDevicePorts(project, id, patch.ports ?? []);
+  }
   if (old.w !== dev.w || old.h !== dev.h) resizeDeviceItems(project, id, old, dev);
   // A pan's ways or its incomer's size changed (v0.9 E277): what's on it follows Draft again.
   if ("pan" in patch || "style" in patch || old.w !== dev.w || old.h !== dev.h) followPan(project);
@@ -5049,6 +5062,10 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
     if (!suits) throw new OpError(`Nothing needs a device as "${key}"`);
     // One rule with the lists (v0.9 E49): a device suiting *Anything* isn't given to a part with a kind of its own.
     if (dev && !suits.some((k) => suitsKind(dev, k))) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
+    // A switch takes its device's interfaces (v0.9 E669), a switch's Ethernet and fibre alone (v0.9 E662).
+    const sw = key.startsWith("plant:") ? project.plant.find((x) => x.id === key.slice(6) && x.equipment === "switch") : undefined;
+    const odd = sw && dev?.ports?.find((p) => !SWITCH_PORT_KINDS.includes(p.kind));
+    if (sw && odd) throw new OpError(`${dev!.name} has ${odd.name}, ${NET_PORT_KINDS.find((k) => k.value === odd.kind)!.label}: a switch's interfaces are Ethernet and fibre`);
   }
   for (const key of keys) {
     const [kind, ...rest] = key.split(":");
@@ -5077,6 +5094,8 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       touched.add(id);
       // Given a device with terminals, a plant (not a module) takes them in order (v0.8 E267).
       if (deviceId && deviceId !== before && !it.module && dev?.terminals?.length) took.push(takeDeviceTerminals(project, id));
+      // Network equipment given a device that holds interfaces takes them, its terminals with them (v0.9 E669).
+      if (deviceId && it.equipment) takeDevicePorts(project, id);
     }
   }
   for (const page of project.pages)

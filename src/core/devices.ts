@@ -5,9 +5,9 @@
  */
 
 import { parsePan, type PanSpec } from "./pan";
-import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
+import type { IoPoint, ModuleType, NetPort, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
+import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, netPortsOf, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
 import { mmFigure, type FieldValues, type ValueFields } from "./valuefields";
@@ -331,6 +331,16 @@ export interface DeviceEntry {
   thread?: string;
   /** What a host can do on a network (v0.7 E22). */
   comms?: DeviceComms;
+  /**
+   * Network equipment's interfaces (v0.9 E669): the product's, held on its device; equipment given it takes them, edited
+   * here alone.
+   */
+  ports?: NetPort[];
+  /**
+   * The kind of network equipment it is (v0.9 E669): a switch is offered switches' devices, a converter converters', a
+   * patch point patch points'. Unset, as its interfaces say (`deviceKind`).
+   */
+  equipKind?: "switch" | "converter" | "patch";
 }
 
 /**
@@ -551,6 +561,16 @@ export interface ProjectDevice {
   thread?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
+  /**
+   * Network equipment's interfaces (v0.9 E669): the product's, held on its device; equipment given it takes them, edited
+   * here alone.
+   */
+  ports?: NetPort[];
+  /**
+   * The kind of network equipment it is (v0.9 E669): a switch is offered switches' devices, a converter converters', a
+   * patch point patch points'. Unset, as its interfaces say (`deviceKind`).
+   */
+  equipKind?: "switch" | "converter" | "patch";
 }
 
 /** What a device says about its supply and load, as read from a file or the library (v0.5 A38). */
@@ -689,7 +709,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | "ports" | "equipKind" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -734,6 +754,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
     ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
+    // Network equipment's interfaces and its kind (v0.9 E669), read as an item's are (a key or name given twice dropped).
+    ...(o.kind === "netEquipment" && Array.isArray(o.ports) && netPortsOf(o.ports).length ? { ports: netPortsOf(o.ports) } : {}),
+    ...(o.kind === "netEquipment" && (o.equipKind === "switch" || o.equipKind === "converter" || o.equipKind === "patch") ? { equipKind: o.equipKind } : {}),
     ...drivenFields(o),
   };
 }
