@@ -14,6 +14,7 @@ import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
 import { dropOrphanBlocks, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
+import { portGroupOf, upstreamOf, upstreamRefusal, upstreamTakes } from "./equipment";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
 
@@ -433,9 +434,12 @@ export function putOnNetwork(project: Project, ids: string[], net: string): void
       delete it.network;
       continue;
     }
+    const n = project.networks!.find((x) => x.id === net)!;
+    // A converter with an upstream interface sits on a network by it alone (v0.9 E663).
+    const why = it.equipment ? upstreamRefusal(it, n) : "";
+    if (why) throw new OpError(why);
     it.network = net;
     if (!it.connects) it.connects = "comms";
-    const n = project.networks!.find((x) => x.id === net)!;
     if (!it.protocol && n.protocol) it.protocol = n.protocol;
   }
 }
@@ -465,6 +469,9 @@ function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item
     if (item.equipment === "patch") return false;
     const kinds = portKindsFor(net);
     const leaving = new Set((project.networks ?? []).filter((n) => n.port?.plant === item.id).map((n) => n.port!.group));
+    // With an upstream interface (v0.9 E663) it sits on a network by that one alone, its others for networks off it.
+    const up = upstreamOf(item);
+    if (up) return kinds.includes(up.kind) && !(leaving.has(portGroupOf(up)) && upstreamTakes(item, portGroupOf(up)));
     let free = (item.ports ?? []).filter((p) => kinds.includes(p.kind) && !leaving.has(p.name)).length;
     // On another network of the same kind: one of those ports is that one's.
     const on = item.network ? project.networks?.find((n) => n.id === item.network) : undefined;
@@ -553,7 +560,8 @@ const groupsFor = (it: PlantItem, kind: "lan" | "bus"): string[] => (kind === "l
 /** A box's port of a network's kind that no other network leaves from yet (v0.9 E675: one taken by count, the drawing picking which). */
 export function freePortOn(project: Project, it: PlantItem, kind: "lan" | "bus", except = ""): string | undefined {
   const used = new Set((project.networks ?? []).filter((n) => n.id !== except && n.port?.plant === it.id).map((n) => n.port!.group));
-  return groupsFor(it, kind).find((g) => !used.has(g));
+  // Never its upstream interface (v0.9 E663), the one it sits on a network by: a group it takes whole.
+  return groupsFor(it, kind).find((g) => !used.has(g) && (it.module || !upstreamTakes(it, g)));
 }
 
 /**
@@ -566,6 +574,8 @@ export function leavesFromOptions(project: Project, net: Network): { value: stri
   const free = (boxes: PlantItem[]) => {
     const all = boxes.flatMap((b) => groupsFor(b, net.kind).map((g) => `${b.id}|${g}`));
     const used = new Set((project.networks ?? []).filter((n) => n.id !== net.id && n.port).map((n) => `${n.port!.plant}|${n.port!.group}`));
+    // A converter's upstream interface (v0.9 E663) is its link up: a group it takes whole is never free.
+    for (const b of boxes) for (const g of b.module ? [] : groupsFor(b, net.kind)) if (upstreamTakes(b, g)) used.add(`${b.id}|${g}`);
     return { have: all.length, left: all.filter((x) => !used.has(x)).length };
   };
   const out: { value: string; label: string; group: string }[] = [];

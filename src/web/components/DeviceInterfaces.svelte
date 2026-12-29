@@ -3,12 +3,13 @@
    * A network equipment device's interfaces (v0.9 E669): the product's, held on its device and edited here alone;
    * equipment given it takes them. A row an interface, as the network side's list of a box's had them (v0.8 E324,
    * E330): dragged by its handle, its kind, its name, a fibre port's connector or an Ethernet port's *Powers it*, ✕;
-   * *Add* at its foot. Each change is the whole list, checked as an item's is.
+   * *Add* at its foot. Each change is the whole list, checked as an item's is. A converter's mark its *Upstream* one
+   * (v0.9 E663), where the product fixes it: the one it sits on a network by, one at most.
    */
   import { FIBRE_CONNECTORS, type FibreConnector, type NetPort, type NetPortKind } from "../../core/model";
   import { NET_PORT_KINDS, SWITCH_PORT_KINDS, checkedPorts, portsAdded, portsMoved, portsPatched, type PortPatch } from "../../core/equipment";
 
-  let { ports, switchOnly = false, passive = false, onset, onerror }: { ports: NetPort[]; switchOnly?: boolean; passive?: boolean; onset: (list: NetPort[]) => void; onerror: (message: string) => void } = $props();
+  let { ports, switchOnly = false, passive = false, upstream = false, onset, onerror }: { ports: NetPort[]; switchOnly?: boolean; passive?: boolean; upstream?: boolean; onset: (list: NetPort[]) => void; onerror: (message: string) => void } = $props();
 
   /** The kinds offered: a switch's Ethernet and fibre alone (v0.9 E662). */
   const kinds = $derived(switchOnly ? NET_PORT_KINDS.filter((k) => SWITCH_PORT_KINDS.includes(k.value)) : NET_PORT_KINDS);
@@ -30,7 +31,7 @@
 <div class="ifaces">
   {#if ports.length}
     <table>
-      <thead><tr><th></th><th>Kind</th><th>Name</th><th></th><th></th></tr></thead>
+      <thead><tr><th></th><th>Kind</th><th>Name</th><th></th>{#if upstream}<th title="The one it sits on a network by, where the product fixes it (a gateway's Ethernet): networks leave from its others. Left unticked on a two-way product, each use says which it links up by">Upstream</th>{/if}<th></th></tr></thead>
       <tbody>
         {#each ports as port, i (port.key)}
           <tr
@@ -63,6 +64,10 @@
                 <label class="tick" title="Powered over this port (PoE): no + and − of its own. One port at most"><input type="checkbox" checked={port.powers === true} onchange={(e) => patch(port.key, { powers: e.currentTarget.checked })} /> Powers it</label>
               {/if}
             </td>
+            {#if upstream}
+              <!-- Its upstream one (v0.9 E663): one at most, ticking another unticks the first. -->
+              <td><input type="checkbox" aria-label="Upstream" checked={port.upstream === true} onchange={(e) => patch(port.key, { upstream: e.currentTarget.checked })} /></td>
+            {/if}
             <td><button class="x" title="Remove the interface" onclick={() => set(() => ports.filter((p) => p.key !== port.key))}>✕</button></td>
           </tr>
         {/each}

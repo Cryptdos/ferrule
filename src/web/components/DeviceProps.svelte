@@ -871,7 +871,7 @@
     {@render usedBlock?.()}
   {:else if r.id === "ports" && dev}
     <!-- Network equipment's interfaces (v0.9 E669): held here, taken by equipment given it. -->
-    <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} />
+    <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} upstream={deviceKind(dev) === "converter"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} />
   {:else if r.id === "inputs" && dev}
     <!-- Its digital inputs (v0.9 E61): what it takes, which varies by maker; set here, every module that's this device takes them. -->
     <DigitalInputs wets={dev.diWets} reads={dev.diReads ?? []} onwets={(v) => save({ diWets: v ?? undefined })} onreads={(v) => save({ diReads: v.length ? v : undefined })} />

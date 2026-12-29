@@ -12,7 +12,7 @@
    * equipment's page is its head and its ports; its settings its fly-out.
    */
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
-  import { EQUIPMENT_KINDS, NET_PORT_KINDS, SWITCH_PORT_KINDS, kindShown, addEquipment, addEquipmentPorts, deviceFits, deviceOfItem, takesDevicePorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
+  import { EQUIPMENT_KINDS, NET_PORT_KINDS, SWITCH_PORT_KINDS, kindShown, addEquipment, addEquipmentPorts, asksUpFrom, asksUpstream, deviceFits, deviceOfItem, linkInterfaces, setUpFrom, takesDevicePorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
   import { asksProtocol, deleteNetwork, devicesOn, givenTag, interfaceName, kindsFor, netName, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
@@ -481,7 +481,7 @@
               <!-- Its device's (v0.9 E669): read here, a line each, edited in Devices. -->
               <p class="hint">Its device's, {deviceOfItem(editor.project, q)?.name}: edited in Devices. <button class="link" onclick={() => editor.goToDevice(q.device!)} title="The Devices window with its device picked, where its interfaces are set">Open in Devices</button></p>
               {#each q.ports ?? [] as port (port.key)}
-                <div class="portrow ro"><span>{NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</span><span>{port.name}</span>{#if port.kind === "fibre" && port.connector}<span class="dim">{FIBRE_CONNECTORS.find((c) => c.value === port.connector)?.label}</span>{:else if port.powers}<span class="dim">Powers it</span>{/if}</div>
+                <div class="portrow ro"><span>{NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</span><span>{port.name}</span>{#if port.kind === "fibre" && port.connector}<span class="dim">{FIBRE_CONNECTORS.find((c) => c.value === port.connector)?.label}</span>{:else if port.powers}<span class="dim">Powers it</span>{/if}{#if port.upstream && asksUpstream(q)}<span class="dim">Upstream</span>{/if}</div>
               {/each}
             {:else}
             {#if !q.ports?.length}<p class="hint">No ports yet: add them below.</p>{/if}
@@ -504,6 +504,10 @@
                   <!-- PoE (v0.8 E330): one port of an item at most; ticked, its + and − go. -->
                   <label class="tick poe" title="Powered over this port (PoE): no + and − of its own. One port at most"><input type="checkbox" checked={port.powers === true} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { powers: e.currentTarget.checked }))} /> Powers it</label>
                 {/if}
+                {#if asksUpstream(q)}
+                  <!-- A converter's upstream interface (v0.9 E663): the one it sits on a network by, one at most. -->
+                  <label class="tick poe" title="The one it sits on a network by, where the product fixes it (a gateway's Ethernet): networks leave from its others. One at most"><input type="checkbox" checked={port.upstream === true} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { upstream: e.currentTarget.checked }))} /> Upstream</label>
+                {/if}
                 <button class="x" title="Remove the port" onclick={() => editor.apply((p) => removeEquipmentPort(p, q.id, port.key))}>✕</button>
               </div>
             {/each}
@@ -515,6 +519,16 @@
               </select>
               <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
             </div>
+            {/if}
+            {#if asksUpFrom(q)}
+              <!-- What a two-way converter links up by (v0.9 E663, the board's 21:28): picked for this use, else worked out. -->
+              <div class="portadd" title="The interface it links up by: its device's where the product fixes it (Upstream, set in Devices); a two-way product's picked here for this use, else worked out from what's plugged into it">
+                <span>Links up by</span>
+                <select value={q.upFrom ?? ""} aria-label="Links up by" onchange={(e) => editor.apply((p) => setUpFrom(p, q.id, e.currentTarget.value))}>
+                  <option value="">Worked out</option>
+                  {#each linkInterfaces(q) as port (port.key)}<option value={port.name}>{port.name} · {NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</option>{/each}
+                </select>
+              </div>
             {/if}
 
           </div>

@@ -437,6 +437,8 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(isEquipmentKind(pl.equipment) ? { equipment: pl.equipment } : {}),
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),
+      // The interface it links up by (v0.9 E663), one of its own by name, where none is marked upstream.
+      ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) && typeof pl.upFrom === "string" && netPortsOf(pl.ports).some((q) => q.name === pl.upFrom) && !netPortsOf(pl.ports).some((q) => q.upstream) ? { upFrom: pl.upFrom } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),
       ...(pl.mark === "other" && typeof pl.markText === "string" && markLetters(pl.markText) ? { markText: markLetters(pl.markText) } : {}),
       ...(typeof pl.device === "string" && pl.device ? { device: pl.device } : {}),

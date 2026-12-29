@@ -6,11 +6,12 @@
  * placed on the backplate and counted on the bill of materials by its device. Its power terminals (+ and −, but a
  * patch point's) are its own; its port terminals are worked out from its ports, a row each.
  */
-import { NET_PORT_KINDS, newId, type EquipmentKind, type FibreConnector, type NetPort, type NetPortKind, type PinInfo, type PlantItem, type Project } from "./model";
+import { NET_PORT_KINDS, newId, type EquipmentKind, type FibreConnector, type NetPort, type NetPortKind, type Network, type PinInfo, type PlantItem, type Project } from "./model";
 import type { ProjectDevice } from "./devices";
 // The kinds of interface, and an interface read from a file, are the model's (v0.9 E669: a device holds them too).
 export { NET_PORT_KINDS, netPortsOf } from "./model";
 import { OpError, getPlant, updatePlant } from "./ops";
+import { portKindsFor } from "./network";
 
 /**
  * Every kind a file may hold (v0.8 E324, E330): a gateway and the converters read as a converter since v0.9 E662, each
@@ -99,6 +100,18 @@ export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]
   // A patch point passes a cable straight through, port to port of one kind (E324): mixed kinds are allowed, each
   // passing to its own kind; nothing to refuse.
   const list = checkedPorts(ports, it.equipment === "switch");
+  // Its upstream interface (v0.9 E663): the one it sits on a network by, so none leaves from it, and it's on none its
+  // kind can't be on. What it links up by (`upFrom`) goes where it's no longer one of its interfaces, or one is marked.
+  const upFrom = it.upFrom && list.some((p) => p.name === it.upFrom) && !list.some((p) => p.upstream) ? it.upFrom : undefined;
+  // Checked only as it changes, so nothing held from before blocks another change.
+  const up = upstreamIn({ ...it, ports: list, upFrom });
+  const was = upstreamIn(it);
+  if (up && (!was || was.key !== up.key || portGroupOf(was) !== portGroupOf(up) || was.kind !== up.kind)) {
+    const why = upstreamClash(project, { ...it, ports: list, upFrom }, up);
+    if (why) throw new OpError(why);
+  }
+  if (upFrom) it.upFrom = upFrom;
+  else delete it.upFrom;
   const old = portKeys(it);
   // Its + and − (v0.8 E330): none on a patch point or where a port *Powers it* (PoE), else there. Any other terminal of
   // its own stays.
@@ -141,8 +154,8 @@ export function removeEquipmentPort(project: Project, id: string, key: string): 
   setEquipmentPorts(project, id, (getPlant(project, id).ports ?? []).filter((p) => p.key !== key));
 }
 
-/** A change to one interface: renamed, its kind, its connector, *Powers it*. */
-export type PortPatch = { name?: string; kind?: NetPortKind; connector?: FibreConnector; powers?: boolean };
+/** A change to one interface: renamed, its kind, its connector, *Powers it*, *Upstream* (v0.9 E663). */
+export type PortPatch = { name?: string; kind?: NetPortKind; connector?: FibreConnector; powers?: boolean; upstream?: boolean };
 
 /**
  * A list of interfaces checked and cleaned (v0.8 E324, E330; a device's since v0.9 E669): each named, no name twice, a
@@ -156,10 +169,13 @@ export function checkedPorts(ports: NetPort[], switchOnly: boolean): NetPort[] {
   // A switch's interfaces are Ethernet and fibre alone (v0.9 E662).
   const odd = switchOnly ? ports.find((p) => !SWITCH_PORT_KINDS.includes(p.kind)) : undefined;
   if (odd) throw new OpError(`A switch's interfaces are Ethernet and fibre: ${odd.name.trim()} is ${NET_PORT_KINDS.find((k) => k.value === odd.kind)!.label}`);
+  // One upstream at most (v0.9 E663): the first marked.
+  const up = ports.find((p) => p.upstream)?.key;
   return ports.map((p) => {
     const q: NetPort = { key: p.key, kind: p.kind, name: p.name.trim() };
     if (p.kind === "fibre" && p.connector && p.connector !== "sfp") q.connector = p.connector;
     if (p.kind === "ethernet" && p.powers) q.powers = true;
+    if (p.key === up) q.upstream = true;
     return q;
   });
 }
@@ -200,6 +216,12 @@ export function portsPatched(list: NetPort[], key: string, patch: PortPatch): Ne
     if (patch.powers) for (const x of ports) delete x.powers;
     if (patch.powers) p.powers = true;
     else delete p.powers;
+  }
+  // *Upstream* (v0.9 E663) on one takes it off any other, as *Powers it* does.
+  if (patch.upstream !== undefined) {
+    if (patch.upstream) for (const x of ports) delete x.upstream;
+    if (patch.upstream) p.upstream = true;
+    else delete p.upstream;
   }
   return ports;
 }
@@ -258,6 +280,78 @@ export function setEquipmentKind(project: Project, id: string, kind: EquipmentKi
   if (odd.length) throw new OpError(`A switch's interfaces are Ethernet and fibre: ${odd.map((p) => p.name).join(", ")} ${odd.length === 1 ? "isn't" : "aren't"}`);
   it.equipment = kind;
   setEquipmentPorts(project, id, (it.ports ?? []).map((p) => (kind === "patch" ? { key: p.key, kind: p.kind, name: p.name, ...(p.connector ? { connector: p.connector } : {}) } : p)));
+}
+
+// ---------------------------------------------------------------------------
+// A converter's upstream interface (v0.9 E663, ruled 28 Dec 2026, 23:58, as on the board): the one it sits on a network
+// by, its others downstream, networks leaving from them. Marked on an interface where the product fixes it (a gateway's
+// Ethernet), on its device where it has one (v0.9 E669); a two-way product's left unmarked, each piece of equipment with
+// it saying which interface it links up by (`upFrom`), else worked out. A switch's upstream is any of its ports, and a
+// patch point passes them through, so neither is asked.
+
+/** Whether it's asked for an upstream interface: a converter (a gateway among them), not a switch or a patch point. */
+export const asksUpstream = (it: Pick<PlantItem, "equipment">): boolean => !!it.equipment && kindShown(it.equipment) === "converter";
+/** Its upstream interface, from a list as it would be: the one marked, else the one it links up by. */
+function upstreamIn(it: PlantItem): NetPort | undefined {
+  if (!asksUpstream(it)) return undefined;
+  const ports = it.ports ?? [];
+  return ports.find((p) => p.upstream) ?? (it.upFrom ? ports.find((p) => p.name === it.upFrom) : undefined);
+}
+/** Its upstream interface (v0.9 E663): the one it sits on a network by; none, either way about. */
+export const upstreamOf = (it: PlantItem): NetPort | undefined => upstreamIn(it);
+/** The interfaces it can link up by (the board's 21:28): its Ethernet and fibre, where it has two or more. */
+export const linkInterfaces = (it: PlantItem): NetPort[] => (it.ports ?? []).filter((p) => SWITCH_PORT_KINDS.includes(p.kind));
+/** Whether it says which interface it links up by: a converter with two or more to link by, none marked upstream. */
+export const asksUpFrom = (it: PlantItem): boolean => asksUpstream(it) && linkInterfaces(it).length >= 2 && !(it.ports ?? []).some((p) => p.upstream);
+
+/**
+ * The group a port's terminals are drawn in, which a network leaving from it names (v0.8 E324, E330): Ethernet ports
+ * share *Ethernet*, a fibre port's is its connector's (*Fibre*, *Fibre SC*), a serial port's its own name (*COM A*).
+ */
+export const portGroupOf = (p: NetPort): string => (p.kind === "ethernet" ? "Ethernet" : p.kind === "fibre" ? fibreGroup(p.connector) : p.name);
+/**
+ * Whether its upstream interface takes a group whole (v0.9 E663): no other port in it for a network to leave from. A
+ * serial port's group is the port; Ethernet ports share theirs, so with two a network can still leave by the other.
+ */
+export function upstreamTakes(it: PlantItem, group: string): boolean {
+  const up = upstreamOf(it);
+  if (!up || portGroupOf(up) !== group) return false;
+  return !(it.ports ?? []).some((p) => p.key !== up.key && portGroupOf(p) === group);
+}
+
+/** Why an interface can't be its upstream one: a network leaving from it, or the network it's on one it can't be on by it. */
+function upstreamClash(project: Project, it: PlantItem, up: NetPort): string {
+  const name = it.description?.trim() || "It";
+  const off = (project.networks ?? []).find((n) => n.port?.plant === it.id && upstreamTakes(it, n.port.group));
+  if (off) return `${off.name} leaves from ${up.name}: networks leave from ${name}'s other interfaces, the one it sits on a network by never`;
+  const on = it.network ? (project.networks ?? []).find((n) => n.id === it.network) : undefined;
+  if (on && !portKindsFor(on).includes(up.kind)) return upstreamRefusal(it, on);
+  return "";
+}
+/**
+ * Why it can't sit on a network (v0.9 E663): a box with an upstream interface sits on a network by it alone, a
+ * gateway's Ethernet on a LAN, never its bus; "" where it can.
+ */
+export function upstreamRefusal(it: PlantItem, net: Network): string {
+  const up = upstreamOf(it);
+  if (!up || portKindsFor(net).includes(up.kind)) return "";
+  return `${it.description?.trim() || "It"} sits on a network by its upstream interface, ${up.name}: ${net.kind === "lan" ? "not a LAN" : `not ${net.name}`}`;
+}
+/**
+ * What a two-way converter links up by (the board's 21:28), one of its Ethernet or fibre interfaces by name; "" worked
+ * out. Refused where one's marked upstream (its device's), or a network leaves from it.
+ */
+export function setUpFrom(project: Project, id: string, name: string): void {
+  const it = getPlant(project, id);
+  if (!it.equipment) throw new OpError("That isn't network equipment");
+  if (!name) return void delete it.upFrom;
+  const fixed = (it.ports ?? []).find((p) => p.upstream);
+  if (fixed) throw new OpError(`${it.description?.trim() || "It"} links up by ${fixed.name}, marked upstream`);
+  const q = linkInterfaces(it).find((p) => p.name === name);
+  if (!q || !asksUpFrom(it)) throw new OpError(`${it.description?.trim() || "It"} has no interface ${name} to link up by`);
+  const why = upstreamClash(project, { ...it, upFrom: name }, q);
+  if (why) throw new OpError(why);
+  it.upFrom = name;
 }
 
 // ---------------------------------------------------------------------------

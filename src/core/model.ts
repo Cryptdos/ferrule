@@ -180,7 +180,7 @@ export const FORMAT = "ferrule";
  *     *worked* alone, v0.9 E619).
  * 138: v0.9.x15 PR 9, network equipment of three kinds, an older kind kept and read as a converter, and an interface of
  *     the kind *KNX TP* (`knx`, v0.9 E662); a network equipment device's interfaces and its kind (`ports`, `equipKind`,
- *     v0.9 E669).
+ *     v0.9 E669); an interface's upstream mark and the one a converter links up by (`upstream`, `upFrom`, v0.9 E663).
  */
 export const FORMAT_VERSION = 138;
 
@@ -825,6 +825,11 @@ export interface PlantItem {
   equipment?: EquipmentKind;
   /** Network equipment's ports (v0.8 E324), a row each: its kind and name. Its port terminals are worked out from them. */
   ports?: NetPort[];
+  /**
+   * The interface a two-way converter links up by (v0.9 E663, the board's 21:28), by its name, where none of its
+   * interfaces is marked upstream: picked for this use; unset, worked out.
+   */
+  upFrom?: string;
   /** A pin's other labels, by its number: its id (C, Y1, VO) and its group (IO1, AO1). */
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
@@ -1067,6 +1072,11 @@ export interface NetPort {
   connector?: FibreConnector;
   /** An Ethernet port ticked *Powers it* (v0.8 E330, PoE): the item has no + and − of its own. One port of an item at most. */
   powers?: true;
+  /**
+   * Its upstream interface (v0.9 E663): the one a converter sits on a network by, where the product fixes it (a gateway's
+   * Ethernet); networks leave from its others. One of an item's or a device's at most.
+   */
+  upstream?: true;
 }
 
 /** The kinds of data port (v0.8 E324), with their words and their names' starts; a device's too (v0.9 E669). */
@@ -1093,7 +1103,9 @@ export function netPortsOf(v: unknown[]): NetPort[] {
     if (out.some((p) => p.key === o.key || p.name === o.name)) continue;
     const kind = o.kind as NetPortKind;
     const connector = kind === "fibre" ? FIBRE_CONNECTORS.find((c) => c.value === o.connector && c.value !== "sfp")?.value : undefined;
-    out.push({ key: o.key, kind, name: o.name.trim(), ...(connector ? { connector } : {}), ...(kind === "ethernet" && o.powers === true ? { powers: true as const } : {}) });
+    // Its upstream mark (v0.9 E663): the first one marked, the rest dropped.
+    const upstream = o.upstream === true && !out.some((p) => p.upstream);
+    out.push({ key: o.key, kind, name: o.name.trim(), ...(connector ? { connector } : {}), ...(kind === "ethernet" && o.powers === true ? { powers: true as const } : {}), ...(upstream ? { upstream: true as const } : {}) });
   }
   return out;
 }
