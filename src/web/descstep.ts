@@ -4,7 +4,7 @@
  * component that draws it, so its words are tested here.
  */
 import { descState, patternOf, shapeKey, shapeName, workOut } from "../core/descfromtag";
-import type { PlantItem, Project } from "../core/model";
+import type { PlantItem, Project, TagPattern } from "../core/model";
 
 /**
  * Its row's state in Equipment's list (v0.9 E620, as on the board: E614 puts it right of its description): *teaches* in
@@ -52,4 +52,21 @@ export function bandSaid(project: Project, plant: PlantItem): string {
   if (st === "inferred") return "inferred from its pattern, and following it";
   if (st === "teaches") return "typed by you, and it teaches its pattern";
   return patternOf(project, plant.tag) ? "manual: typed by you, its pattern leaves it alone" : "manual: typed by you";
+}
+
+/** The colours a tag's parts are drawn in, in order (R47's palette). */
+export const PART_COLOURS = ["accent", "good", "violet", "warn"] as const;
+/** A part's place in its tag, in order: its family's parts, its unit, its qualifiers, its ending. */
+export const partRank = (place: string): number => (place === "unit" ? 900 : place === "end" ? 1000 : /^end\d+$/.test(place) ? 1001 - Number(place.slice(3)) : Number(place.slice(1)));
+/**
+ * Each part's colour (v0.9 E615, as on the board): by its place in its pattern (its family's parts, its unit, its
+ * ending), so every tag the pattern matches draws a part in the same colour, one short of a part too; by its own parts
+ * where its shape has no pattern.
+ */
+export function partColours(patterns: (TagPattern | undefined)[], parts: { place: string }[]): (place: string | undefined) => string {
+  const places = [...new Set([...patterns.flatMap((q) => (q ? q.segs.flatMap((s) => ("t" in s ? [] : [s.place])) : [])), ...parts.map((x) => x.place)])].sort((a, b) => partRank(a) - partRank(b));
+  return (place) => {
+    const i = place ? places.indexOf(place) : -1;
+    return i < 0 ? "accent" : PART_COLOURS[i % PART_COLOURS.length]!;
+  };
 }

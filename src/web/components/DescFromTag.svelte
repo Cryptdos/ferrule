@@ -13,7 +13,7 @@
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
   import { fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, savePattern, shapeKey, shapeName, tagParts, tagShape, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone } from "../descstep";
+  import { bandSaid, descTone, partColours, partRank } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -39,12 +39,11 @@
   const tone = $derived(descTone(editor.project, plant));
   const said = $derived(bandSaid(editor.project, plant));
 
-  /** Each part's colour, by its place in the tag, the words it drives drawn in the same (R47's palette). */
-  const COLOURS = ["accent", "good", "violet", "warn"];
-  const colourOf = (place: string | undefined) => {
-    const i = parts.findIndex((p) => p.place === place);
-    return i < 0 ? "accent" : COLOURS[i % COLOURS.length]!;
-  };
+  /**
+   * Each part's colour, the words it drives drawn in the same (R47's palette): by its place in its pattern, so every tag
+   * it matches draws a part alike, one short of a part too (v0.9 E615); by its own parts where its shape has none.
+   */
+  const colourOf = $derived(partColours([pattern], parts));
   const codeOf = (place: string | undefined) => parts.find((p) => p.place === place)?.text ?? "";
   /**
    * A slot's name in the pattern (v0.9 E610, as on the board): its unit; a family part read by its meaning a *segment*
@@ -70,11 +69,9 @@
   const fixed = (place: string) => place === "f0";
   /** How a fixed part reads: by its value as its tag has it, by its meaning its words. */
   const fixedText = (p: TagPattern, place: string, by: "value" | "meaning") => (by === "meaning" ? (Object.values(p.words[place] ?? {})[0] ?? "") : codeOf(place));
-  /** A part's place in the tag, for its codes' order: its family's parts, its unit, its qualifiers, its ending. */
-  const rank = (place: string) => (place === "unit" ? 900 : place === "end" ? 1000 : /^end\d+$/.test(place) ? 1001 - Number(place.slice(3)) : Number(place.slice(1)));
   /** Every part read by its meaning, with the codes it has learned (v0.9 E610: its family's first part too). */
   function codesOf(p: TagPattern): { place: string; codes: [string, string][] }[] {
-    const places = [...new Set(p.segs.flatMap((s) => ("t" in s || s.by !== "meaning" ? [] : [s.place])))].sort((a, b) => rank(a) - rank(b));
+    const places = [...new Set(p.segs.flatMap((s) => ("t" in s || s.by !== "meaning" ? [] : [s.place])))].sort((a, b) => partRank(a) - partRank(b));
     return places.map((place) => ({ place, codes: Object.entries(p.words[place] ?? {}) })).filter((x) => x.codes.length);
   }
   /** A part's codes' heading: *Family*, *Segments*, *Qualifiers*, *Endings*. */
@@ -183,7 +180,7 @@
       <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
         <span class="typehint" aria-hidden="true"><Icon name="edit" size={15} /></span>
         {#each work.pieces as pc (pc.seg)}
-          {#if pc.gap === "missing"}<span class="gap missing" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
+          {#if pc.gap === "missing"}<span class="gap missing {colourOf(pc.place)}" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
           {:else if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
           {:else if pc.by}<button class="lk {pc.by} {colourOf(pc.place)}" class:on={popup === pc.seg} onclick={() => (popup = popup === pc.seg ? null : pc.seg)} title="From {codeOf(pc.place)}, by its {pc.by}: click to switch">{pc.text}</button>
           {:else}<span>{pc.text}</span>{/if}
@@ -440,9 +437,6 @@
     border: 1px dashed currentColor;
     border-radius: 3px;
     padding: 0 4px;
-  }
-  .gap.missing {
-    color: var(--warn);
   }
   .lk.on {
     background: var(--picked);
