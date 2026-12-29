@@ -10,6 +10,7 @@ import { ID_SYMBOLS, idsOffered } from "./termids";
 // and from other points only their commons, every one offered but where mains meets ELV or a measurement return meets
 // anything else; ids offered by context, with a symbol picker; an empty group shows its point's name.
 const terms = readFileSync(new URL("../web/components/PointTerminals.svelte", import.meta.url), "utf8");
+const body = readFileSync(new URL("../web/components/TerminalsBody.svelte", import.meta.url), "utf8");
 
 /** A sensor of three terminals: Point 1 an active 0–10 V reading (1 +V on nothing, 2 its Return, 3 its Signal), Point 2 a Power input with none. */
 function saTt(): { p: Project; id: string; pt: (n: string) => IoPoint } {
@@ -97,5 +98,7 @@ describe("v0.9 E611: a point's terminals list", () => {
     expect(terms).toContain('list="ids-{item.id}-{t}"');
     expect(terms).toContain('{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}');
   });
-
+  test("an empty group shows its point's name, greyed, in the plant's terminals", () => {
+    expect(body).toContain('placeholder={pt || ""}');
+  });
 });
