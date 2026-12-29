@@ -4,7 +4,7 @@ import { newProject, type PinInfo } from "./model";
 import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
-import { PROTOCOL_FIELDS, networkSideChecks, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
+import { PROTOCOL_FIELDS, networkSideChecks, networkCsvRows, networkMembers, networkSchedule, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting } from "./addresses";
 import { checkProject } from "./checks";
 import { parseProject } from "./validate";
 import { IMPORT_COLS, applyImport, importPlan, parseCsv, planSummary, pointsTemplate, readPointsFile } from "./importpoints";
@@ -46,20 +46,13 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     setAddress(p, meters[0]!.id, net.id, "unit", "");
     expect(meters[0]!.addresses).toBeUndefined();
     expect(() => setAddress(p, host.id, net.id, "ip", "10.0.0.1")).toThrow();
-    // Settings, printed in the heading.
+    // Settings, held in the file (printed in the heading till v0.9 E678, R58).
     setNetworkSetting(p, net.id, "baud", "19200");
     setNetworkSetting(p, net.id, "framing", "8E1");
-    expect(settingsText(net)).toBe("19200 8E1");
+    expect(net.settings).toEqual({ baud: "19200", framing: "8E1" });
   });
 
-  test("fill down counts on from the first picked row", () => {
-    expect([nextValue("192.168.10.21"), nextValue("1"), nextValue("FCU-09"), nextValue("x")]).toEqual(["192.168.10.22", "2", "FCU-10", "x"]);
-    const { p, net, meters } = bus();
-    setAddress(p, meters[0]!.id, net.id, "unit", "1");
-    fillDown(p, net.id, meters.map((m) => m.id), "unit");
-    expect(meters.map((m) => m.addresses?.[net.id]?.unit)).toEqual(["1", "2", "3"]);
-    expect(() => fillDown(p, net.id, meters.map((m) => m.id), "nope")).toThrow();
-  });
+  // Fill down, counting on from the first picked row, went with the address table (v0.9 E678, R58).
 
   // Duplicates, ranges, the subnet, used elsewhere and how many have none were Check's till v0.9 E678 (ruled 29 Dec 2026,
   // 01:55; R58): what's typed stays in the file, and Check says nothing of it. The host's port is the network side's own.
@@ -95,9 +88,8 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     setAddress(p, b.id, lan2.id, "instance", "10040");
     const msgs = checkProject(p).map((f) => f.message);
     expect(msgs.some((m) => /isn't in LAN 1's subnet|same BACnet device instance/.test(m))).toBe(false);
-    expect(fieldProblem(protocolFields("BACnet/IP").device[0]!, "192.168.1.300")).toBe("192.168.1.300 isn't an IP address");
-    expect(fieldProblem(protocolFields("BACnet/IP").device[1]!, "4194303")).toMatch(/outside 0 to 4194302/);
-    expect(usedElsewhere("192.168.10.1 to .20, 10000 to 10020").ips).toEqual([[3232238081, 3232238100]]);
+    // What the protocol allows and what's used elsewhere were read for Check till v0.9 E678: the fields are data alone.
+    expect(protocolFields("BACnet/IP").device.map((f) => f.key)).toEqual(["ip", "instance", "name"]);
   });
 
   // The diagram, `{address}` and the Network schedule showed them till v0.9 E678 (R58): kept in the file, shown nowhere.

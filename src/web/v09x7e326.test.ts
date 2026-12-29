@@ -23,7 +23,8 @@ describe("E326: one mark, on Parts' and Network's rows too", () => {
   });
   test("Network: a network's row its steps left to set; equipment's 1 with no device", () => {
     const s = src("NetworkView.svelte");
-    expect(s.includes('return [...(portName(n) ? [] : ["Port"]), ...networkFields(n).filter((f) => !n.settings?.[f.key]).map((f) => f.label)];')).toBe(true);
+    // Its port alone: its protocol's settings with it till v0.9 E678 (R58).
+    expect(s.includes('return portName(n) ? [] : ["Port"];')).toBe(true);
     expect(s.includes("return markOf(q.device ? 0 : 1,")).toBe(true);
     expect(s.includes("{@const nf = netMark(n)}")).toBe(true);
     expect(s.includes('title="Check: {nf.n}"')).toBe(false);

@@ -1,6 +1,6 @@
 /** v0.8.x12 step 1: sets on a network, in the Network view and the address table (E295; sets on the network itself since v0.8.x13, E299, E302). */
 import { describe, expect, test } from "bun:test";
-import { networkSideChecks, fillDown, networkSchedule } from "./addresses";
+import { networkSideChecks, networkSchedule } from "./addresses";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
 import { addNetwork, updateNetwork } from "./network";
 import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
@@ -76,13 +76,7 @@ describe("E295: sets on a network", () => {
     updateNetSet(p, net.id, a.id, { count: 2 });
     expect(a.over).toBeUndefined();
   });
-  test("Fill down counts on through a run's picked rows", () => {
-    const { p, net } = bus();
-    const a = addNetSet(p, net.id, { ...dev, count: 3, tagFrom: "A-1" });
-    setNetSetAddress(p, net.id, `${a.id}#0`, "unit", "20");
-    fillDown(p, net.id, [`${a.id}#0`, `${a.id}#1`, `${a.id}#2`], "unit");
-    expect(netSetDevices(p, net).map((d) => d.address.unit)).toEqual(["20", "21", "22"]);
-  });
+  // Fill down through a run's picked rows went with the address table (v0.9 E678, R58).
   test("a set removed: its devices go; the last gone, the network has none", () => {
     const { p, net } = bus();
     const a = addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "A-1" });

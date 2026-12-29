@@ -6,7 +6,7 @@ import { controlBusbars } from "./testing";
 import * as sim from "./sim";
 import { flowOnPage } from "./flow";
 import { addNetwork, putOnNetwork, updateNetwork } from "./network";
-import { fillDown, setAddress } from "./addresses";
+import { setAddress } from "./addresses";
 import { parseProject } from "./validate";
 
 describe("v0.8 E28: current on a return runs towards the supply", () => {
@@ -47,8 +47,9 @@ describe("v0.8 E28: current on a return runs towards the supply", () => {
   });
 });
 
-describe("v0.8 E10: Fill down passes over a master", () => {
-  test("every row picked, the first a Modbus RTU master: it counts on from the first that takes an address", () => {
+// Fill down went with the address table (v0.9 E678, R58): a master still takes no address of its own.
+describe("v0.8 E10: a master takes no address", () => {
+  test("a Modbus RTU bus's master has none; its devices' are held in the file", () => {
     const p = newProject("t");
     const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A" }, "2": { id: "B", group: "COM A" } };
     const host = addPlant(p, "A1", "Controller (host)", ["1", "2"], { pins });
@@ -57,11 +58,8 @@ describe("v0.8 E10: Fill down passes over a master", () => {
     updateNetwork(p, net.id, { port: { plant: host.id, group: "COM A" } });
     const meters = [1, 2, 3].map((i) => addPlant(p, `EM-0${i}`, `Energy meter ${i}`));
     putOnNetwork(p, meters.map((m) => m.id), net.id);
-    const all = [host.id, ...meters.map((m) => m.id)];
-    expect(() => fillDown(p, net.id, all, "unit")).toThrow("Type the first one's, then fill down");
     setAddress(p, meters[0]!.id, net.id, "unit", "5");
-    fillDown(p, net.id, all, "unit");
-    expect(meters.map((m) => m.addresses?.[net.id]?.unit)).toEqual(["5", "6", "7"]);
+    expect(meters.map((m) => m.addresses?.[net.id]?.unit)).toEqual(["5", undefined, undefined]);
     expect(host.addresses).toBeUndefined();
   });
 });

@@ -150,24 +150,6 @@ export function setTags(set: NetSet): string {
   return `${tags[0]} ${set.names ? "…" : "to"} ${tags[tags.length - 1]}`;
 }
 
-/** A set's addresses as one line, in the counted field: *10 to 26*, or nothing where none is typed. */
-export function setAddresses(net: Network, set: NetSet): string {
-  if (set.names?.some((n) => n.address)) {
-    // A named set with addresses typed in its list (v0.8 E329): its first's and last's, as worked out.
-    const f = countedField(net.protocol);
-    const ds = devicesOfSets(net, [set]);
-    const vs = f ? ds.map((d) => d.address[f.key]).filter((v): v is string => !!v) : [];
-    if (!vs.length) return "";
-    const p = (v: string) => (f && f.kind === "int" && f.print ? f.print(v) : v);
-    return vs.length > 1 ? `${p(vs[0]!)} to ${vs[vs.length - 1]}` : p(vs[0]!);
-  }
-  if (!set.firstAddress) return "";
-  const last = addressAt(set.firstAddress, (set.count - 1) * (set.step ?? 1));
-  const f = countedField(net.protocol);
-  const p = (v: string) => (f && f.kind === "int" && f.print ? f.print(v) : v);
-  return set.count > 1 ? `${p(set.firstAddress)} to ${last}` : p(set.firstAddress);
-}
-
 /**
  * A block's lines (v0.8 E295, E301): a line a set, in wiring order, its tags, how many and what it is
  * (*VAV-S-001 to VAV-S-016 · 16 · VAV controller*: its addresses with them till v0.9 E678, R58); past eight sets the

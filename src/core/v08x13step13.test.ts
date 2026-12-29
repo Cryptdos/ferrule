@@ -60,9 +60,10 @@ describe("E305: addresses by others shown", () => {
     const texts = d.prims.filter((x) => x.t === "text").map((x) => (x as { text: string }).text);
     expect(texts.some((t) => /by others/.test(t))).toBe(false);
   });
-  test("the table's empty cells say by others", () => {
+  // Till v0.9 E678 (R58) the table's empty address cells said *by others*: the address table went.
+  test("the table has no address cells, and nothing says by others", () => {
     const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8") as string;
-    expect(src).toContain('net?.byOthers ? "by others"');
-    expect(src).toContain("class:others={net.byOthers && !v}");
+    expect(src).not.toContain("byOthers");
+    expect(src).not.toContain("Fill down");
   });
 });

@@ -1,15 +1,14 @@
 /**
- * Device addresses and network settings (v0.7 E22). A network holds its
- * settings and each port on it its address; which fields those are comes
- * from its protocol. Each protocol is a row of data (`PROTOCOL_FIELDS`), and
- * the code here reads, checks, fills, prints and schedules all of them alike.
- * Not held: network card MAC addresses, firmware, passwords, object lists
- * and point mapping, which are commissioning.
+ * A network's members, its schedule and the network side's own findings; and the addresses and settings a project may
+ * hold (v0.7 E22). Since v0.9 E678 (R58) the network side stops where addressing and configuration begin: what a file
+ * holds of them (a network's settings, each port's address, *by others*, *used elsewhere*, what's beyond the site's LAN)
+ * stays in it, read and written as data, and nothing shows, prints, checks, fills or counts it. Which fields a protocol
+ * has is a row of data (`PROTOCOL_FIELDS`), which the file's reading keeps to.
  */
 import type { Network, PlantItem, Project } from "./model";
 import { isNetSwitch, netOf, networkOrder, wiredOn } from "./network";
-import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
-import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice } from "./runs";
+import { ethernetGroups, getPlant, OpError, plantLabel, portGroups } from "./ops";
+import { netSetDevices, orderedSets, setTags, setTagsTwice } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -141,8 +140,6 @@ export function setAddress(project: Project, plantId: string, netId: string, key
   else delete all[netId];
   if (Object.keys(all).length) it.addresses = all;
   else delete it.addresses;
-  // `{address}` in an Information line follows it.
-  syncPlantViews(project);
 }
 
 /** Set one of a network's settings (empty clears it). */
@@ -172,142 +169,6 @@ export function setNetworkAddressing(project: Project, netId: string, patch: { b
     else delete net.usedElsewhere;
   }
 }
-
-/** The next value after one, for fill down: an IP address's last part on one, a number on one, else a trailing number on one. */
-export function nextValue(v: string): string {
-  const ipm = /^(\d+\.\d+\.\d+\.)(\d+)$/.exec(v);
-  if (ipm) return `${ipm[1]}${Number(ipm[2]) + 1}`;
-  const t = /^(.*?)(\d+)$/.exec(v);
-  if (t) return `${t[1]}${String(Number(t[2]) + 1).padStart(t[2]!.length, "0")}`;
-  return v;
-}
-
-/**
- * Fill down (E22): with the first picked row's value typed, the rest of the
- * picked rows count on from it, in the network's order (192.168.10.21, .22,
- * .23; unit id 1, 2, 3).
- */
-export function fillDown(project: Project, netId: string, plantIds: string[], key: string): void {
-  const net = project.networks?.find((n) => n.id === netId);
-  if (!net) throw new OpError("No such network");
-  // A row that takes no address (a Modbus RTU bus's master) is passed over (v0.8 E10).
-  const pf = protocolFields(net.protocol);
-  // A set's devices after the plant, by their keys (v0.8 E295, E299), in the network's order.
-  const rows: { get: () => string | undefined; put: (v: string) => void }[] = [
-    ...networkMembers(project, net)
-      .filter((m) => plantIds.includes(m.item.id) && !(m.host && pf.masterHasNone))
-      .map((m) => ({ get: () => addressOf(m.item, netId)[key], put: (v: string) => setAddress(project, m.item.id, netId, key, v) })),
-    ...netSetDevices(project, net)
-      .filter((d) => plantIds.includes(d.key))
-      .map((d) => ({ get: () => d.address[key], put: (v: string) => setNetSetAddress(project, netId, d.key, key, v) })),
-  ];
-  const first = rows[0]?.get();
-  if (!first) throw new OpError("Type the first one's, then fill down");
-  let v = first;
-  for (const r of rows.slice(1)) {
-    v = nextValue(v);
-    r.put(v);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Reading what's typed
-
-const ipNumber = (v: string): number | undefined => {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(v.trim());
-  if (!m) return undefined;
-  const parts = m.slice(1).map(Number);
-  if (parts.some((p) => p > 255)) return undefined;
-  return ((parts[0]! * 256 + parts[1]!) * 256 + parts[2]!) * 256 + parts[3]!;
-};
-/** A subnet as typed: 192.168.10.0/24, or with a mask (192.168.10.0 255.255.255.0). */
-function parseSubnet(v: string): { base: number; bits: number } | undefined {
-  const m = /^\s*([\d.]+)\s*(?:\/\s*(\d{1,2})|\s+([\d.]+))\s*$/.exec(v);
-  if (!m) return undefined;
-  const base = ipNumber(m[1]!);
-  if (base === undefined) return undefined;
-  let bits: number;
-  if (m[2] !== undefined) bits = Number(m[2]);
-  else {
-    const mask = ipNumber(m[3]!);
-    if (mask === undefined) return undefined;
-    bits = mask.toString(2).replace(/0+$/, "").length;
-  }
-  if (bits > 32) return undefined;
-  return { base, bits };
-}
-const inSubnet = (addr: number, s: { base: number; bits: number }) => {
-  const shift = 32 - s.bits;
-  return shift >= 32 || Math.floor(addr / 2 ** shift) === Math.floor(s.base / 2 ** shift);
-};
-
-/** What's wrong with a value for its field, if anything: outside what the protocol allows. */
-export function fieldProblem(f: AddressField, v: string): string | undefined {
-  if (!v) return undefined;
-  if (f.kind === "ip" && ipNumber(v) === undefined) return `${v} isn't an IP address`;
-  if (f.kind === "subnet" && !parseSubnet(v)) return `${v} isn't a subnet (192.168.10.0/24)`;
-  if (f.kind === "int") {
-    const n = Number(v);
-    if (!/^\d+$/.test(v.trim()) || n < (f.min ?? 0) || n > (f.max ?? Infinity)) return `${f.label} ${v} is outside ${f.min ?? 0} to ${f.max}`;
-  }
-  if (f.kind === "pick" && f.options && !f.options.includes(v)) return `${f.label} ${v} isn't one of ${f.options.join(", ")}`;
-  return undefined;
-}
-
-/**
- * Addresses used elsewhere on the job, as typed: a list of values and ranges
- * ("192.168.10.1 to .20, 10000 to 10020, 3"). IP addresses and numbers each
- * stand for themselves; a range's end can be written as its last part.
- */
-export function usedElsewhere(text: string | undefined): { ips: [number, number][]; numbers: [number, number][]; texts: string[] } {
-  const out = { ips: [] as [number, number][], numbers: [] as [number, number][], texts: [] as string[] };
-  for (const raw of (text ?? "").split(/[,;]/)) {
-    const part = raw.trim();
-    if (!part) continue;
-    const [a, b] = part.split(/\s+to\s+|\s*-\s*(?=\.?\d)/).map((x) => x.trim());
-    const ia = ipNumber(a ?? "");
-    if (ia !== undefined) {
-      let ib = ia;
-      if (b) ib = b.startsWith(".") ? ipNumber(a!.replace(/\.\d+$/, "") + b) ?? ia : ipNumber(b) ?? ia;
-      out.ips.push([Math.min(ia, ib), Math.max(ia, ib)]);
-    } else if (/^\d+$/.test(a ?? "")) {
-      const na = Number(a);
-      const nb = b && /^\d+$/.test(b) ? Number(b) : na;
-      out.numbers.push([Math.min(na, nb), Math.max(na, nb)]);
-    } else out.texts.push(part);
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// How it prints
-
-/** A network's settings as one line, in its fields' order ("19200 8E1"; "192.168.10.0/24 gateway 192.168.10.1 UDP 47808"). */
-export function settingsText(net: Network): string {
-  return protocolFields(net.protocol)
-    .network.map((f) => net.settings?.[f.key])
-    .map((v, i) => (v ? (protocolFields(net.protocol).network[i]!.print?.(v) ?? v) : ""))
-    .filter(Boolean)
-    .join(" ");
-}
-
-/** A device's address on a network as it prints under its tag: its first field that's typed ("192.168.10.21", "unit 3", "MAC 12"). */
-export function addressText(net: Network, item: PlantItem): string {
-  const a = addressOf(item, net.id);
-  const f = protocolFields(net.protocol).device.find((x) => x.key !== "name" && a[x.key]);
-  return f ? (f.kind === "ip" || f.kind === "text" ? a[f.key]! : (f.print?.(a[f.key]!) ?? a[f.key]!)) : "";
-}
-
-/** A device's addresses on every network it's on, as `{address}` and its Properties give them ("Bus 1: unit 3"). */
-export function deviceAddresses(project: Project, item: PlantItem): { net: Network; text: string; fields: { label: string; value: string }[] }[] {
-  return (project.networks ?? []).flatMap((net) => {
-    if (!networkMembers(project, net).some((m) => m.item.id === item.id)) return [];
-    const a = addressOf(item, net.id);
-    const fields = protocolFields(net.protocol).device.filter((f) => a[f.key]).map((f) => ({ label: f.label, value: a[f.key]! }));
-    return [{ net, text: addressText(net, item), fields }];
-  });
-}
-
 
 // ---------------------------------------------------------------------------
 // The Network schedule
