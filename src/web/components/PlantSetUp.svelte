@@ -2,7 +2,7 @@
   import { wiredOn } from "../../core/network";
   import SystemPick from "./SystemPick.svelte";
   import DescFromTag from "./DescFromTag.svelte";
-  import { patternOf } from "../../core/descfromtag";
+  import { stepHint } from "../descstep";
   import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
@@ -118,8 +118,9 @@
       answer: plant.tag || plant.prefix || undefined,
       flag: flagFor(/\btag/i),
     },
-    // Its description after its tag (v0.9 E296, P20): worked out from it where its shape has a pattern.
-    { key: "desc", label: "Description", hint: patternOf(editor.project, plant.tag) ? "worked out from its tag; typed, it's yours" : "typed: the first teaches its tag's shape", answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (worked out)" : ""}` : undefined },
+    // Its description after its tag (v0.9 E296, P20): inferred from it where its shape has a pattern, its hint saying
+    // what its description is (v0.9 E620: *inferred*, the board's word in place of *worked out*).
+    { key: "desc", label: "Description", hint: stepHint(editor.project, plant), answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (inferred)" : ""}` : undefined },
     { key: "system", label: "System", hint: "set by its tag's family where one matches", answer: plant.system || (has("system", false) ? "No system" : undefined), auto: autoSystem && !!plant.system },
     { key: "connects", label: "Connects by", hint: "Hardwired, Comms, or both", answer: has("connects", !!plant.connects) ? CONNECTS.find((c) => c.value === (plant.connects ?? "hardwired"))?.label : undefined },
     ...(comms

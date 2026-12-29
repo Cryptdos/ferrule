@@ -16,6 +16,7 @@
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { itemMarks } from "../pointstatus";
+  import { rowState } from "../descstep";
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
   import { PLANT_SORTS, sortPlant, type PlantSort } from "../../core/plantsort";
@@ -301,6 +302,7 @@
           what: p.description,
           whatTitle: p.description || "",
           whatWorked: p.descByTag === "worked",
+          whatState: rowState(editor.project, p),
           mark: marks.get(p.id),
           picked: on,
           ticked: on,

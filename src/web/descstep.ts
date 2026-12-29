@@ -1,0 +1,39 @@
+/**
+ * A plant's *Description* step as it's read (v0.9 E296's board 5, the description generator's board of 28 Dec 2026,
+ * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
+ * component that draws it, so its words are tested here.
+ */
+import { descState, patternOf, shapeKey, shapeName } from "../core/descfromtag";
+import type { PlantItem, Project } from "../core/model";
+
+/**
+ * Its row's state in Equipment's list (v0.9 E620, as on the board: E614 puts it right of its description): *teaches* in
+ * the AO badge's colours, *inferred* green, *manual* plain ink, *to review* amber; shown only where its shape has a
+ * pattern or a reading to review, where the generator's at work. A plant with none (a one-off, its words typed) shows
+ * its words alone, as before.
+ */
+export interface RowState {
+  text: string;
+  kind: "teaches" | "toreview" | "inferred" | "manual";
+  title: string;
+}
+export function rowState(project: Project, plant: PlantItem): RowState | undefined {
+  const key = shapeKey(plant.tag);
+  if (!key || plant.module || (!project.tagPatterns?.[key] && !project.tagReview?.[key])) return undefined;
+  const name = shapeName(key);
+  const st = descState(project, plant);
+  if (st === "to review") return { text: "to review", kind: "toreview", title: `A pattern for ${name} is read from its description: to review in its Description step, then save` };
+  if (st === "teaches") return { text: "teaches", kind: "teaches", title: `Its description taught ${name}'s pattern: every one inferred from it follows it` };
+  if (st === "inferred") return { text: "inferred", kind: "inferred", title: "Inferred from its pattern, and following it" };
+  if (st === "manual") return { text: "manual", kind: "manual", title: "Typed: its own, the pattern leaves it alone" };
+  return undefined;
+}
+
+/** The step's hint (`PlantSetUp.svelte`'s *Description*, the board's 09:58): by what its description is. */
+export function stepHint(project: Project, plant: PlantItem): string {
+  const st = descState(project, plant);
+  if (st === "teaches") return "its description taught its pattern";
+  if (st === "inferred") return "inferred from its pattern; typed, it's yours";
+  if (patternOf(project, plant.tag)) return plant.description ? "typed: its pattern leaves it alone" : "inferred from its pattern; typed, it's yours";
+  return "typed: the first teaches its tag's shape";
+}

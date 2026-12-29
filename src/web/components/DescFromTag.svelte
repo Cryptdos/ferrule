@@ -128,7 +128,7 @@
       </div>
     {/if}
     {#if plant.descByTag === "worked"}
-      <p class="quiet row">Worked out from its tag, grey until it's kept. <button class="small" onclick={keep}>Keep it</button></p>
+      <p class="quiet row">Inferred from its pattern, grey until it's kept. <button class="small" onclick={keep}>Keep it</button></p>
     {/if}
   {:else}
     <FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} />

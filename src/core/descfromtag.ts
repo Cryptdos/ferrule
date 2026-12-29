@@ -465,6 +465,20 @@ export function teaches(project: Project, item: PlantItem): boolean {
   return !!pat && pat.from === item.id && !item.descByTag && !!item.description && workOut(pat, item.tag).text === item.description;
 }
 
+/**
+ * What a plant's description is (v0.9 E620, as on the board's list, 09:47 to 11:39): *to review* where a pattern's read
+ * from it and not yet saved (E623); *teaches* where its words taught its pattern and read as it makes them; *inferred*
+ * where it follows its pattern (`worked` in the file, the board's word in place of *worked out*); *manual* where it's
+ * typed apart from it, its own; *none* with no description.
+ */
+export type DescState = "to review" | "teaches" | "inferred" | "manual" | "none";
+export function descState(project: Project, item: PlantItem): DescState {
+  if (reviewOf(project, item)) return "to review";
+  if (teaches(project, item)) return "teaches";
+  if (!item.description) return "none";
+  return item.descByTag ? "inferred" : "manual";
+}
+
 /** A shape's pattern forgotten (v0.9 E620, as on the board): every description that followed it keeps its words, its own. */
 export function forgetPattern(project: Project, key: string): void {
   patternFor(project, key);
