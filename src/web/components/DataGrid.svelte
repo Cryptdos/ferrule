@@ -898,7 +898,8 @@
         const to = clearTo(x.row, x.col);
         return to === null ? [] : [{ ...x, value: to }];
       });
-      out.push({ label: "Clear", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
+      // Its key shown (v0.9 E674): Delete empties them as Clear does.
+      out.push({ label: "Clear", key: "Delete", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
       const series = seriesSets();
       if (series.length) out.push({ label: "Fill series", run: () => (clearCopied(), onsetmany(series), flash?.(`Filled ${series.length} cell${series.length === 1 ? "" : "s"}`)), title: "The first picked cell's figure counted on down the rest picked (FAN 1, FAN 2…): one undo" });
     }
@@ -959,6 +960,20 @@
     }
     if (ctrl || held(e, "menu-alt")) return;
     if (!nav.length) return;
+    // Delete empties the cells picked that can be emptied (v0.9 E674, ruled 23:58), as *Clear* does and a spreadsheet:
+    // one undo, a cell already empty left as it is.
+    if (e.key === "Delete" && !readonly && onsetmany && at) {
+      e.preventDefault();
+      const clears = cellsPicked().flatMap((x) => {
+        const to = clearTo(x.row, x.col);
+        return to === null || cellText(x.row, x.col) === to ? [] : [{ ...x, value: to }];
+      });
+      if (clears.length) {
+        clearCopied();
+        onsetmany(clears);
+      }
+      return;
+    }
     const here = at ?? { i: 0, c: 0 };
     const ext = held(e, "grid-range");
     switch (e.key) {
