@@ -73,8 +73,9 @@
     w.document.write(testSheetsHtml($state.snapshot(editor.project) as typeof editor.project));
     w.document.close();
   }
-  // Each network's devices and ports; no settings or address columns (v0.9 E678, R58).
-  const NET_COLS: [string, string][] = [["network", "Network"], ["protocol", "Protocol"], ["device", "Device"], ["description", "Description"], ["port", "Port"]];
+  // Each network's devices and interfaces; no settings or address columns (v0.9 E678, R58). *Interface*, not *Port*
+  // (v0.9 E643): a port keeps its networking sense.
+  const NET_COLS: [string, string][] = [["network", "Network"], ["protocol", "Protocol"], ["device", "Device"], ["description", "Description"], ["port", "Interface"]];
   const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
   const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
 
@@ -107,7 +108,7 @@
         { key: "points", name: "Points", line: "Design's points, channels and wiring", says: "Design's points, by system, unallocated ones too, with each one's channel and how it's wired", count: points.length },
         { key: "io", name: "IO points", line: "every controller's points: the points list", says: "Every controller's points: the job's points list", count: io.length },
         { key: "plant", name: "Plant points", line: "plant's points and what they're wired to", says: "Plant's points and what they're wired to", count: plantPts.length },
-        { key: "network", name: "Network", line: "every device on each network, its port", says: "Every device on each network, with its port", count: netSched.rows.length },
+        { key: "network", name: "Network", line: "every device on each network, its interface", says: "Every device on each network, with its interface", count: netSched.rows.length },
       ],
     },
     {

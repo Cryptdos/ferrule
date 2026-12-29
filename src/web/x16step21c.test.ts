@@ -81,7 +81,7 @@ describe("E348: set-ups as steps", () => {
     for (const k of ['label: "Type"', 'label: "Channels"', 'label: "Address"', 'label: "Outputs"', 'label: "Point"', 'label: "Signal"', 'label: "Output"', 'label: "Max current"', 'label: "Terminals"'])
       expect(src("ControllerProps.svelte")).toContain(k);
     // *Addresses* is *Where it is* since v0.9 E678 (R58): the controller on it or not, nothing of addresses.
-    for (const k of ['label: "Protocol"', 'label: "Kind"', 'label: "Port"', 'label: "Where it is"', 'label: "Return leg"']) expect(src("NetworkView.svelte")).toContain(k);
+    for (const k of ['label: "Protocol"', 'label: "Kind"', 'label: "Interface"', 'label: "Where it is"', 'label: "Return leg"']) expect(src("NetworkView.svelte")).toContain(k);
     expect(src("NetworkView.svelte")).not.toContain('label: "Addresses"');
   });
   test("New plant: Start from's four cards; Done adds it, Throw away takes it out; the list leaves it out till then", () => {

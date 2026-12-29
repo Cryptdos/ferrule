@@ -502,6 +502,53 @@ export function portName(project: Project, net: Network): string {
   return tag === host ? net.port.group : `${tag} ${net.port.group}`;
 }
 
+/**
+ * A network's interface named as whose it is (v0.9 E643): the controller's as the controller's (*Building controller
+ * A15-21 · ETH 1*), a box's by its description, its tag after it once given (names first, v0.9 E672), else by its
+ * tag; then its port.
+ */
+export function interfaceName(project: Project, net: Network): string {
+  if (!net.port) return "";
+  const it = project.plant.find((p) => p.id === net.port!.plant);
+  if (!it) return "";
+  const tag = plantLabel(it);
+  const given = (t: string) => !!t && !t.endsWith("?");
+  const shown = net.port.group;
+  const c = it.module ? (project.controllers ?? []).find((x) => x.slots.some((sl) => sl.module === it.id)) : undefined;
+  if (c) {
+    const ct = controllerTag(project, c);
+    const name = `${c.description?.trim() || "Controller"}${given(ct) ? ` ${ct}` : ""}`;
+    return tag === ct || !given(tag) ? `${name} · ${shown}` : `${name} · ${tag} ${shown}`;
+  }
+  return it.description?.trim() ? `${it.description.trim()}${given(tag) ? ` ${tag}` : ""} · ${shown}` : `${tag} · ${shown}`;
+}
+
+/**
+ * Where a network can leave from (v0.9 E643), each interface by whose it is: the controller's first (its modules', under
+ * the controller's name), then network equipment's, then any other comms item's that isn't a device on a network (a bus
+ * master). A device on a network isn't offered: a network can't leave from a device that's on one. A LAN takes a group of
+ * Ethernet ports or a serial port's, a bus a serial port's.
+ */
+export function interfaceOptions(project: Project, net: Network): { group: string; options: { value: string; label: string }[] }[] {
+  const groupsOf = (it: PlantItem) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])];
+  const wired = wiredOn(project);
+  const named = (it: PlantItem) => {
+    const tag = plantLabel(it);
+    return it.description?.trim() ? `${it.description.trim()}${tag.endsWith("?") ? "" : ` ${tag}`}` : tag;
+  };
+  const opt = (it: PlantItem, g: string, by: string) => ({ value: `${it.id}|${g}`, label: `${by} · ${g}` });
+  const c = project.controllers?.[0];
+  const ct = c ? controllerTag(project, c) : "";
+  const ctrl = project.plant.filter((p) => p.module).flatMap((m) => groupsOf(m).map((g) => opt(m, g, plantLabel(m) === ct || plantLabel(m).endsWith("?") ? "Controller" : plantLabel(m))));
+  const equip = project.plant.filter((p) => !p.module && p.equipment).flatMap((it) => groupsOf(it).map((g) => opt(it, g, named(it))));
+  const other = project.plant.filter((p) => !p.module && !p.equipment && !netOf(p, wired)).flatMap((it) => groupsOf(it).map((g) => opt(it, g, named(it))));
+  return [
+    ...(ctrl.length ? [{ group: c ? `${c.description?.trim() || "Controller"}${ct && !ct.endsWith("?") ? ` ${ct}` : ""}` : "Controller", options: ctrl }] : []),
+    ...(equip.length ? [{ group: "Network equipment", options: equip }] : []),
+    ...(other.length ? [{ group: "Other comms", options: other }] : []),
+  ];
+}
+
 export function networkData(project: Project): NetworkData {
   const portOf = (n: Network) => {
     const p = portName(project, n);

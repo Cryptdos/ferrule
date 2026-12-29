@@ -14,7 +14,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { asksProtocol, deleteNetwork, devicesOn, kindsFor, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
+  import { asksProtocol, deleteNetwork, devicesOn, interfaceName, interfaceOptions, kindsFor, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -30,7 +30,7 @@
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
   import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
-  import type { NetSet, PlantItem } from "../../core/model";
+  import type { NetSet, Network, PlantItem } from "../../core/model";
   import FoldAllButton from "./FoldAllButton.svelte";
 
   let { editor, listActions, pageActions }: { editor: Editor; listActions?: Snippet; pageActions?: Snippet } = $props();
@@ -207,8 +207,9 @@
           { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
           // *None* is an answer (v0.9 E636), a LAN's *None: plain Ethernet*; the site's LAN has no protocol of its own.
           ...(asksProtocol(net) ? [{ key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: protocolAnswer(net) }] : []),
-          // Optional (v0.9 E637): a network asks only what the panel needs, and marks nothing it doesn't.
-          { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined, optional: true },
+          // Optional (v0.9 E637): a network asks only what the panel needs, and marks nothing it doesn't. Its *Interface*
+          // (v0.9 E643: its *Port* before), none on the site's LAN.
+          ...(net.sitsOn ? [] : [{ key: "port", label: "Interface", hint: "the interface it leaves from", answer: portName(net) || undefined, optional: true }]),
           // Its settings and addresses went with v0.9 E678 (R58): where it is stays, the controller on it or not (v0.8 E323).
           { key: "where", label: "Where it is", hint: "the controller sits on it, or not", answer: net.sitsOn ? "The controller sits on it" : "Not the controller's" },
           ...(net.kind === "bus" ? [{ key: "return", label: "Return leg", hint: "ends in the panel, or not", answer: net.returnInPanel ? "Ends in the panel" : "Not in the panel" }] : []),
@@ -278,10 +279,9 @@
     const f = flags.get(q.id);
     return markOf(q.device ? 0 : 1, q.device ? [] : ["No device yet: pick one in its Set up"], f ? { level: f.level, said: f.said } : undefined);
   }
-  /** Its port, as its head says it: the port's owner and group. */
-  function portName(n: { port?: { plant: string; group: string } }): string {
-    const o = n.port ? editor.project.plant.find((x) => x.id === n.port!.plant) : undefined;
-    return o && n.port ? `${plantLabel(o)} ${n.port.group}` : "";
+  /** Its interface, as its head says it (v0.9 E643): whose it is, the controller's as the controller's, and its port. */
+  function portName(n: Network): string {
+    return interfaceName(editor.project, n);
   }
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   /** The folded line's count: its devices, and its sets with how many they hold. */
@@ -724,15 +724,16 @@
     {:else if k === "port"}
           <label>
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}
-              title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
+              title={net.kind === "lan" ? "The interface it leaves from: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The serial interface it leaves from: a group of terminals marked as a serial port in Terminals…"}>
               <option value="">Not set</option>
-              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). By the item (v0.9 E290), grouped by device,
-                   each reading its description first: *Media Converter 2 · COM A*. -->
-              {#each editor.project.plant.map((it) => ({ it, gs: [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])] })).filter((x) => x.gs.length) as o (o.it.id)}
-                <optgroup label={named(o.it)}>
-                  {#each o.gs as g (g)}<option value="{o.it.id}|{g}">{o.it.description || plantLabel(o.it)} · {g}</option>{/each}
+              <!-- Offered only where a network can leave (v0.9 E643): the controller's first, under its name, then network
+                   equipment's, then other comms that isn't a device on a network. -->
+              {#each interfaceOptions(editor.project, net) as g (g.group)}
+                <optgroup label={g.group}>
+                  {#each g.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
                 </optgroup>
               {/each}
+              {#if net.port && !interfaceOptions(editor.project, net).some((g) => g.options.some((o) => o.value === `${net.port!.plant}|${net.port!.group}`))}<option value="{net.port.plant}|{net.port.group}">{portName(net)}</option>{/if}
             </select>
           </label>
     {:else if k === "where"}
