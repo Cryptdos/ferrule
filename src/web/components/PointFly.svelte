@@ -21,7 +21,7 @@
 
   const steps = $derived(stepsLeft(editor.project, plant, point));
   /** The same mark as its row's (v0.9 E68, E130). */
-  const mark = $derived(setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name)));
+  const mark = $derived(setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name), `${plantLabel(plant)} ${point.name}`));
   const exp = $derived(expectationDot(editor.project, plant, point, editor.findings));
   const il = $derived(interlockDot(editor.project, plant, point, editor.findings));
   const tab = $derived(editor.pointTab === "interlocks" && !interlocksApply(point) ? "setup" : editor.pointTab);

@@ -193,7 +193,8 @@ describe("v0.9 E415: Devices on the one parent list (E383), its columns named (i
     expect(win).not.toMatch(/\.(shiftKey|ctrlKey|metaKey)/);
   });
   test("its row: its name, what it is, how many use it, and Check's mark for what isn't set", () => {
-    expect(win).toContain("mark: markOf(unset.length, unset.length ? [`Not set: ${unset.map((c) => c.label).join(\", \")}`] : []),");
+    // Its hover a line for each thing it counts (v0.9 E599): *Not set:* as a heading, each under it.
+    expect(win).toContain("mark: markOf(unset.length, unset.length ? [leftSaid(unset.map((c) => c.label), l.name)] : []),");
     expect(win).toContain("thirdWidth={64}");
     expect(web("DesignList.svelte")).toContain("var(--third-col, 128px)");
   });

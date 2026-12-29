@@ -95,7 +95,8 @@ describe("v0.9 E132: a set-up step can be cleared", () => {
     for (const k of ["mark", "system", "device", "connects", "power", "info"] as const) clearPlantStep(p, item.id, k);
     expect([item.mark, item.device, item.power, item.info || ""]).toEqual([undefined, undefined, undefined, ""]);
     expect(plantTodo(item)).toEqual(["mark", "system", "device", "connects", "power", "info"]);
-    expect(itemMarks(p, []).get(item.id)!.said).toContain("6 still to set: Mark, System, Device, Connects by, Power, Information");
+    // A line a step since v0.9 E599.
+    expect(itemMarks(p, []).get(item.id)!.said).toContain("6 still to set\nMark\nSystem\nDevice\nConnects by\nPower\nInformation");
     expect(plantTodo(back(p).plant.find((x) => x.id === item.id)!).length).toBe(6);
     setPlantDesign(p, item.id, { system: "Cooling" });
     updatePlant(p, item.id, { info: "1.1 kW" });

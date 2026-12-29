@@ -17,7 +17,7 @@
   import { viewsOf } from "../../core/modules";
   import { KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceChips } from "../../core/drives";
-  import { markOf } from "../checkdots";
+  import { leftSaid, markOf } from "../checkdots";
   import { held } from "../keys";
   import { revealPicked } from "../listkeys";
   import { duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
@@ -202,7 +202,7 @@
           ...(useLib && (l.status === "same" || l.status === "differs") ? { note: { text: ` · ${statusText(l.status).toLowerCase()}`, title: l.status === "same" ? (tab === "project" ? "The same as the library's" : "The same as this project's") : tab === "project" ? "Differs from the library's: Sync to the library… shows each field" : "Differs from this project's: Sync to this project… shows each field" } } : {}),
           what,
           whatTitle: what,
-          mark: markOf(unset.length, unset.length ? [`Not set: ${unset.map((c) => c.label).join(", ")}`] : []),
+          mark: markOf(unset.length, unset.length ? [leftSaid(unset.map((c) => c.label), l.name)] : []),
           picked: picked === l.id,
           ticked: ticks.includes(l.id),
           tickable: true,

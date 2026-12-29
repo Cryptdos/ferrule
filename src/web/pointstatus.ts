@@ -82,12 +82,12 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
     // (v0.9 E614).
     const todo: string[] = plantTodo(p).map((k) => STEP_LABELS[k]);
     if (!p.module && !todo.includes("Description") && descGaps(project, p).length) todo.push("Description");
-    if (todo.length) add(p.id, todo.length, `${plantLabel(p)}: ${leftSaid(todo)}`);
+    if (todo.length) add(p.id, todo.length, leftSaid(todo, plantLabel(p)));
     if (p.module) continue;
     for (const q of p.points ?? []) {
       const s = stepsLeft(project, p, q);
       if (!s.left) continue;
-      const said = `${plantLabel(p)} ${q.name}: ${leftSaid(s.names)}`;
+      const said = leftSaid(s.names, `${plantLabel(p)} ${q.name}`);
       add(p.id, s.left, said);
       if (q.channel) add(q.channel.module, s.left, said);
     }
@@ -104,7 +104,7 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
 /** A channel's mark (v0.9 E131): the steps left on the point it has, and Check's findings on either. */
 export function channelMark(project: Project, on: { plant: PlantItem; point: IoPoint } | undefined, flag?: { level: Flag; said: string }): Mark | undefined {
   const s = on && !on.plant.module ? stepsLeft(project, on.plant, on.point) : undefined;
-  return markOf(s?.left ?? 0, s?.left ? [`${plantLabel(on!.plant)} ${on!.point.name}: ${leftSaid(s.names)}`] : [], flag);
+  return markOf(s?.left ?? 0, s?.left ? [leftSaid(s.names, `${plantLabel(on!.plant)} ${on!.point.name}`)] : [], flag);
 }
 
 function dot(n: number, fs: Finding[], what: string): Dot {
