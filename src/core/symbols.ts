@@ -3704,8 +3704,11 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
       if (q.t === "text" && q.ownTag) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
     }
   }
-  // The rating moved by hand, by itself (v0.8 E40); or under the label, where it has no room of its own (v0.9 E244).
-  const rateShift = t.aside ? shiftUnder(prims) : undefined;
+  // The rating moved by hand, by itself (v0.8 E40); or under the label, where it has no room of its own (v0.9 E244); an
+  // isolator's, MCB's, overload's or fuse's starts under its tag, ending against the part as its tag and label do (v0.9
+  // E607), clear of its poles and the wire the next pole pitch along. One dragged before stays where it was dragged.
+  const dragged = !!el.ratingAt && !!(el.ratingAt[0] || el.ratingAt[1]);
+  const rateShift = t.aside || (RATING_UNDER.has(el.symbol) && !dragged) ? shiftUnder(prims) : undefined;
   if (rateShift || (el.ratingAt && (el.ratingAt[0] || el.ratingAt[1]))) {
     const [dx, dy] = (rateShift ?? el.ratingAt)!;
     for (let i = 0; i < prims.length; i++) {
@@ -3729,7 +3732,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   return { prims, terminals, body, bbox, ...(nameShift ? { nameShift } : {}), ...(rateShift ? { rateShift } : {}) };
 }
 
-/** How far a rating moves to sit under its part's tag and label, ending where they end (v0.9 E244). */
+/** The parts whose rating starts under their tag (v0.9 E607): an isolator, an MCB, an overload (its function), a fuse. */
+const RATING_UNDER = new Set(["isolator", "fuse"]);
+
+/** How far a rating moves to sit under its part's tag and label, ending where they end (v0.9 E244, E607). */
 function shiftUnder(prims: Prim[]): Vec | undefined {
   const words = prims.flatMap((p) => (p.t === "text" && p.text && inLabelBlock(p) ? [p] : []));
   const rating = prims.find((p) => p.t === "text" && p.rating);

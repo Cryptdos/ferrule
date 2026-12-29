@@ -40,8 +40,11 @@ export function numberUp(page: Page, el: Element, texts: Texts): boolean {
   return false;
 }
 
-/** Parts whose rating goes under their label where it has no room: those with both at their left and right. */
-const RATED = new Set(["isolator", "fuse", "transformer"]);
+/**
+ * Parts whose rating goes under their label where it has no room: those with both at their left and right. An
+ * isolator's and a fuse's start under their tag since v0.9 E607, so a transformer's alone is moved here.
+ */
+const RATED = new Set(["transformer"]);
 
 const over = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const at = (r: Rect, el: Element): Rect => ({ x: el.pos[0] + r.x, y: el.pos[1] + r.y, w: r.w, h: r.h });

@@ -43,12 +43,17 @@ describe("v0.8 E40: a part's rating is dragged apart from its label", () => {
       // The rating isn't in the label's block.
       const ratingText = geo(p, el).prims.find((q) => q.t === "text" && q.rating);
       expect(ratingText && ratingText.t === "text" && ratingText.text).toBe(String(params.rating));
-      updateElement(p, pg, el.id, { ratingAt: [3.17, 6] });
-      near(ratingBlockRect(el, geo(p, el)), rating0, [3.17, 6]);
+      // Dragged from where it prints (under its tag since v0.9 E607, for an isolator and a fuse): the drag starts from
+      // that place's offset, as the sheet's drag does.
+      const from = geo(p, el).rateShift ?? [0, 0];
+      updateElement(p, pg, el.id, { ratingAt: [from[0] + 3.17, from[1] + 6] });
+      // Kept to the hundredth, as the drag is (v0.8 E37): it moved by what's stored less where it started.
+      const by: [number, number] = [el.ratingAt![0] - from[0], el.ratingAt![1] - from[1]];
+      near(ratingBlockRect(el, geo(p, el)), rating0, by);
       near(labelBlockRect(el, geo(p, el)), label0);
       updateElement(p, pg, el.id, { labelAt: [-2, 1.5] });
       near(labelBlockRect(el, geo(p, el)), label0, [-2, 1.5]);
-      near(ratingBlockRect(el, geo(p, el)), rating0, [3.17, 6]);
+      near(ratingBlockRect(el, geo(p, el)), rating0, by);
       updateElement(p, pg, el.id, { labelAt: null, ratingAt: null });
       expect(el.labelAt).toBeUndefined();
       expect(el.ratingAt).toBeUndefined();
@@ -77,7 +82,8 @@ describe("v0.8 E40: a part's rating is dragged apart from its label", () => {
     const other = addElement(p, pg, "coil", [60, 40]);
     const r = ratingBlockRect(el, geo(p, el))!;
     const body = geo(p, other).body;
-    updateElement(p, pg, el.id, { ratingAt: [other.pos[0] + body.x - r.x + 0.5, other.pos[1] + body.y - r.y + 0.5] });
+    const from = geo(p, el).rateShift ?? [0, 0];
+    updateElement(p, pg, el.id, { ratingAt: [from[0] + other.pos[0] + body.x - r.x + 0.5, from[1] + other.pos[1] + body.y - r.y + 0.5] });
     expect(checkProject(p).some((f) => /'s label overlaps/.test(f.message) && f.ids.includes(el.id) && f.ids.includes(other.id))).toBe(true);
   });
 });

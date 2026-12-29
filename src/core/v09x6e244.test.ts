@@ -70,11 +70,12 @@ describe("v0.9 E244: a loose terminal's number isn't run into by the next", () =
 describe("v0.9 E244: a breaker's rating with something in its way", () => {
   const rate = (r: ReturnType<typeof rig>, e: ReturnType<typeof r.add>) => ratingBlockRect(e, localGeometry(e, elementTexts(e, r.p)))!;
 
-  test("a wire through it: under the label on the left, ending where it ends; without the wire, back on the right", () => {
+  test("a wire through it: under the label on the left, ending where it ends; without the wire, there too (v0.9 E607)", () => {
     const r = rig();
     const q = r.add("isolator", 40, 30, { function: "breaker", poles: 1, rating: "C20A" }, "F2-27");
     q.label = "Sockets";
-    expect(rate(r, q).x).toBeGreaterThan(40);
+    // Its home is under its tag and label since v0.9 E607, with or without anything in its way.
+    expect(rate(r, q).x).toBeLessThan(40);
     const top = r.add("terminal", 43, 20, {}, "1");
     const foot = r.add("terminal", 43, 44, {}, "2");
     const s = connect(r.p, r.pg.id, [top.id, "2"], [foot.id, "1"]);
@@ -85,20 +86,21 @@ describe("v0.9 E244: a breaker's rating with something in its way", () => {
     expect(b.x + b.w).toBeCloseTo(40 + words[0]!.x + words[0]!.w, 5);
     expect(b.y).toBeGreaterThan(30 + words[0]!.y + words[0]!.h);
     s.points = [[43, 21], [43, 22], [60, 22], [60, 43], [43, 43]];
-    expect(rate(r, q).x).toBeGreaterThan(40);
+    expect(rate(r, q).x).toBeLessThan(40);
   });
 
-  test("a part in its way the same; one dragged stays where it was put; nowhere clear, it stays", () => {
+  test("a part in its way the same; one dragged stays where it was put (v0.9 E607: a fuse's under its tag either way)", () => {
     const r = rig();
     const q = r.add("fuse", 40, 30, { rating: "2A" }, "F1");
     const c = r.add("fuse", 42, 30, {}, "");
     expect(rate(r, q).x).toBeLessThan(40);
+    // Dragged, from where it would print right of the fuse: it stays where it was put.
     updateElement(r.p, r.pg.id, q.id, { ratingAt: [0, 3] });
     expect(rate(r, q).x).toBeGreaterThan(40);
     updateElement(r.p, r.pg.id, q.id, { ratingAt: null });
     expect(rate(r, q).x).toBeLessThan(40);
     r.add("fuse", 38, 32, {}, "");
-    expect(rate(r, q).x).toBeGreaterThan(40);
+    expect(rate(r, q).x).toBeLessThan(40);
     expect(c.symbol).toBe("fuse");
   });
 
