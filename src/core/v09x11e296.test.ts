@@ -66,9 +66,12 @@ describe("v0.9 E296: a pattern learnt from the first description typed", () => {
 });
 
 describe("v0.9 E296: descriptions that follow their tag", () => {
+  // Its pattern taught from its description when it's asked for since v0.9 E628 (the first one typed taught it by itself
+  // before): set here as teaching it does.
   const start = () => {
     const p = newProject("t");
     const a = addPlant(p, "FCU-04-N-02-TT", "FCU Supply Air Temperature, Level 04, North, Unit 02");
+    p.tagPatterns = { [FCU]: learnPattern(a.tag, a.description)! };
     return { p, a };
   };
   test("FCU-04-N-02-TT described once, thirteen copies described by themselves, grey till they're kept", () => {

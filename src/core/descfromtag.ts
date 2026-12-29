@@ -1,7 +1,7 @@
 /**
  * A description worked out from its tag (v0.9 E296, ruled 21 Dec 2026; its look on N1's board 5, ruled 23 Dec 18:56):
- * a description follows its tag, from a pattern Ferrule learns from the first description typed for a tag's shape, with
- * nothing to set up first.
+ * a description follows its tag, from a pattern Ferrule learns from a description typed for a tag's shape when it's asked
+ * to (v0.9 E628: the first one typed taught it by itself before).
  *
  * - **A tag's shape** is its family's first part (v0.9 E612) and its layout, how many parts come before its unit (v0.9
  *   E631): every *FCU-04-N-…*, with its ending or without, shares one (`FCU-·-·…`); *FCU-04-N-02-001* has its own. Its parts are kept by their place: the family's
@@ -296,16 +296,14 @@ export const describedByTag = (project: Project, tag: string): string | undefine
 };
 
 /**
- * A description typed (v0.9 E296): it's yours, and the pattern leaves it alone. It teaches its tag's shape a pattern
- * where it has none; an empty one is worked out again where there's a pattern.
+ * A description typed (v0.9 E296): it's yours, and the pattern leaves it alone; an empty one is worked out again where
+ * there's a pattern. **It's its plant's own, the first for its shape too** (v0.9 E628, as on the board, turning round
+ * E296's first description teaching its shape by itself): a pattern is taught from it only when that's asked for, never
+ * by itself, so a one-off plant (a power supply) sets none up.
  */
 export function descriptionTyped(project: Project, item: PlantItem): void {
   delete item.descByTag;
   if (!item.description) return followTag(project, item);
-  const k = shapeKey(item.tag);
-  if (!k || project.tagPatterns?.[k]) return;
-  const p = learnPattern(item.tag, item.description);
-  if (p) project.tagPatterns = { ...(project.tagPatterns ?? {}), [k]: p };
 }
 
 /**
