@@ -167,8 +167,10 @@ export const FORMAT = "ferrule";
  *     ticks (`panel`, `build`), and no `buildNotes`; a surface's scale its first view's on a sheet (v0.9 E534).
  * 132: v0.9.x14 PR 6, a block's *Note* gone (`note`) and a spare's note for the builder on it (`builderNote`, v0.9 E553);
  *     a strip's markers on both sides, or the field side said apart from the project's (`markers`, v0.9 E556).
+ * 133: v0.9.x15 PR 1, the main poles last set or placed for each isolator function, kept with the project (`poles`,
+ *     v0.9 E602).
  */
-export const FORMAT_VERSION = 132;
+export const FORMAT_VERSION = 133;
 
 export type ParamValue = string | number | boolean;
 
@@ -1728,6 +1730,12 @@ export interface Project {
   systems?: string[];
   /** Each tag shape's description pattern (v0.9 E296), by its key (`FCU…TT`): learnt from the first description typed. */
   tagPatterns?: Record<string, TagPattern>;
+  /**
+   * The main poles last set or placed for each isolator function (v0.9 E602, ruled 29 Dec 2026, 01:03), by function
+   * (`isolator`, `breaker`, `contactor` …): kept with the project as they're set, whatever the order of its sheets, and
+   * taken by the next of that function held to place (2 the first time).
+   */
+  poles?: Record<string, number>;
   /** Networks comms plant is on (design-v0.4 §7). */
   networks?: Network[];
   /** *Suggest*'s answers (v0.9 E298), kept from its last *Apply*: the next goes in the same order. */
