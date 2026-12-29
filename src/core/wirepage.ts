@@ -9,7 +9,7 @@ import type { GridOption, GridRow } from "./grid";
 import { WIRE_SIZES, type Conductor, type Page, type Project, type Segment } from "./model";
 import { autoColourOf } from "./ops";
 import { WIRE_COLOURS, colourName, coreParts, swatchCss } from "./wirecolours";
-import { earthConductors, fromIncomer, isFieldWire, showsColourByDefault, showsNumberByDefault } from "./wires";
+import { fromIncomer, isEarthWire, isFieldWire, showsColourByDefault, showsNumberByDefault } from "./wires";
 
 /** *Auto*'s value in a wire's colour list: the colour what it's connected to gives (v0.8 E92). */
 export const AUTO = "~auto";
@@ -40,20 +40,25 @@ const sizeChoices = (): GridOption[] => WIRE_SIZES.map((s) => opt(s, s));
  * (*Wire number*, *Lock number*, *Show number*, how its *Number* reads), *Cable* (*Cable*, *Size*, *Core colour*, *Stripe*,
  * *Show colour*), *Kind* and *Route* (*Reset route* beside it, where it's been adjusted by hand).
  */
+/** What an earth wire's number rows say, greyed (v0.9 E609, E606). */
+export const EARTH_NO_NUMBER = "An earth wire carries no number";
+
 export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] {
   const cond = project.conductors.find((c) => c.id === seg.conductor);
   const out: GridRow[] = [];
   const add = (r: GridRow) => out.push(r);
   const field = isFieldWire(page, seg);
   let c = "Number";
+  // An earth wire carries no number (v0.9 E609, DR-14): its number rows greyed, as a row that doesn't apply is (E606).
+  const earth = isEarthWire(page, seg) ? EARTH_NO_NUMBER : undefined;
+  const offRead = (shown: string) => (earth ? { editor: { kind: "read" as const }, shown, off: earth } : {});
   if (cond) {
-    add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }) });
-    add({ id: "locked", category: c, label: "Lock number", value: cond.locked ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps its number as it is", ...(cond.locked ? { from: "here" } : {}) });
-    if (project.numberingLock && cond.number && !cond.locked) add({ id: "released", category: c, label: "Released from Lock numbering", value: cond.released ? "1" : "0", editor: { kind: "tick" }, why: "Renumber can change it. Kept on it until Lock numbering is turned off" });
+    add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }), ...offRead(cond.number || "None") });
+    add({ id: "locked", category: c, label: "Lock number", value: cond.locked ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps its number as it is", ...(cond.locked ? { from: "here" } : {}), ...offRead(cond.locked ? "Yes" : "No") });
+    if (project.numberingLock && cond.number && !cond.locked) add({ id: "released", category: c, label: "Released from Lock numbering", value: cond.released ? "1" : "0", editor: { kind: "tick" }, why: "Renumber can change it. Kept on it until Lock numbering is turned off", ...offRead(cond.released ? "Yes" : "No") });
   }
   const usual = showsNumberByDefault(project, page, seg.id);
-  const earth = earthConductors(project).has(seg.conductor);
-  add({ id: "showNumber", category: c, label: "Show number", value: (seg.showNumber ?? usual) ? "1" : "0", editor: { kind: "tick" }, why: `${field ? "Field wires don't, usually. " : earth ? "Earth wires don't, usually. " : !usual && seg.showNumber === undefined ? "Printed once per sheet, on its longest run. " : ""}The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an upright one`, ...(seg.showNumber !== undefined ? { from: "here" } : {}) });
+  add({ id: "showNumber", category: c, label: "Show number", value: (seg.showNumber ?? usual) ? "1" : "0", editor: { kind: "tick" }, why: `${field ? "Field wires don't, usually. " : !usual && seg.showNumber === undefined && !earth ? "Printed once per sheet, on its longest run. " : ""}The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an upright one`, ...(seg.showNumber !== undefined ? { from: "here" } : {}), ...offRead("No") });
   add({ id: "numberWay", category: c, label: "Number", value: seg.numberWay ?? "auto", editor: { kind: "select", options: [opt("auto", "Auto"), opt("across", "Across"), opt("along", "Along")] }, why: "How its number and colour read beside an upright run: Auto is on its left where there's room, else along the wire; Across and Along stay as set. The colour always reads across, on the right", ...(seg.numberWay ? { from: "here" } : {}) });
   c = "Cable";
   if (cond) {
@@ -66,7 +71,7 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   // none; one set by hand prints (v0.8 E90).
   const parts = coreParts(field && !seg.colourSet ? undefined : seg.colour);
   const auto = autoColourOf(project, page.id, seg.id);
-  add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : {}) });
+  add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : earth ? "This leg's, between its two ends. Auto: green-yellow, as an earth wire is, whatever it's connected to" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : {}) });
   // A stripe over a colour set by hand (v0.6 E47); shown as none where there's no colour to stripe (mock-up 04).
   const noStripe = !seg.colourSet ? "Auto takes no stripe: pick a core colour by hand first" : !parts.main ? "No core colour to stripe: pick one first" : parts.main === "GnYe" ? "Green-yellow is one pick, and takes no stripe" : "";
   // Greyed where it doesn't apply as the wire's set (v0.9 E606): its why on its hover and in the pane.

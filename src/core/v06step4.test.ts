@@ -4,7 +4,7 @@ import { conductor } from "./testing";
 import { FORMAT_VERSION, newProject, type Segment } from "./model";
 import { addElement, addPage, connect, pairLinkEnds, recolourFromBars, setWireColour, splitSegment, updateDistribution, updateElement, wire, wiresAlsoRecoloured } from "./ops";
 import { connectedOfColour } from "./legcolours";
-import { legLabels, routeOf } from "./wires";
+import { earthWires, impliedByTerminal, legLabels, numberByDefault, routeOf } from "./wires";
 import { parseProject } from "./validate";
 import { renumber } from "./renumber";
 import * as wirecolours from "./wirecolours";
@@ -52,25 +52,31 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     return { p, pg, page, rail, t, j, e, zero };
   };
 
-  test("a tee can differ: the halves keep the white, an earth tee set GnYe stays GnYe and prints its own label", () => {
+  test("a tee can differ: the halves keep the white, an earth tee is green-yellow by itself and prints its own label", () => {
     const { p, pg, page, j, e, rail } = earthTee();
     expect(page.segments.filter((s) => s.from[0] === j.id || s.to[0] === j.id).map((s) => s.colour)).toEqual(["Wh", "Wh"]);
     const tee = connect(p, pg, [j.id, "j"], [e.id, "E"]);
-    // Drawn from the white, it takes white; set GnYe by hand, it's its own.
-    expect(tee.colour).toBe("Wh");
+    // An earth wire, an earth at one of its own ends: green-yellow by itself (v0.9 E609), not the white it's drawn from.
+    expect(tee.colour).toBe("GnYe");
+    expect(tee.colourSet).toBeUndefined();
     setWireColour(p, pg, [tee.id], "GnYe");
     expect(tee.colour).toBe("GnYe");
     expect(page.segments.filter((s) => s.id !== tee.id).every((s) => s.colour === "Wh")).toBe(true);
     renumber(p);
-    // Joined to an earth, the wire is an earth wire: no number by default (DR-25), each leg its colour.
+    // The tee is an earth wire: no number (v0.9 E609, judged by the wire), its own colour printed.
     const labels = legLabels(p, page);
     expect(labels.get(tee.id)).toEqual({ colour: "Gn/Ye" });
     // The half that drops onto the 0 V rail prints nothing of its own: its colour is the rail's (v0.8 E152).
     const onRail = (s: (typeof page.segments)[number]) => s.from[0] === rail.id || s.to[0] === rail.id;
     const halves = page.segments.filter((s) => s.id !== tee.id);
     expect(halves.filter(onRail).map((s) => labels.get(s.id))).toEqual([{}]);
-    // The other half is the rail's white too, joined to it at the tee: the rail says it (v0.8 E360), so it prints none.
-    expect(halves.filter((s) => !onRail(s)).map((s) => labels.get(s.id))).toEqual([{}]);
+    // The other half is a 0 V wire, no end on an earth (v0.9 E609; before it the whole conductor counted as earth): it
+    // would print the wire's number, but the terminal it lands on says it (v0.8 E270), and its white is the rail's,
+    // said by the rail (v0.8 E360), so it prints none.
+    const other = halves.find((s) => !onRail(s))!;
+    expect(numberByDefault(page, other, earthWires(p))).toBe(true);
+    expect(impliedByTerminal(p, page).has(other.conductor)).toBe(true);
+    expect(labels.get(other.id)).toEqual({});
   });
 
   test("the label prints once per sheet with its leg's colour; a leg of another colour prints its own", () => {

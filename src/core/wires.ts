@@ -261,6 +261,35 @@ export function isOnEarth(el: Element | undefined): boolean {
   return (el.symbol === "terminal" && el.params.function === "earth") || el.symbol === "connector-block";
 }
 
+/**
+ * Is a wire's end an earth (v0.9 E609, ruled 28 Dec 2026, 08:25): an earth symbol (any of its types, a functional one
+ * too), a terminal of the Earth type, an earth block, or a block or rail on the panel's Earth.
+ */
+export function isEarthEnd(el: Element | undefined): boolean {
+  return isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block";
+}
+
+/**
+ * An earth wire (v0.9 E609, ruled 28 Dec 2026, 08:25; E605 folded into it, 29 Dec 2026, 01:06): one drawn leg with an
+ * earth at either of its own ends, one with an earth at both included (E to E is an extension of X to E, 13:05).
+ * Judged by the wire, not its conductor: it prints no number and has no marker, and its *Auto* colour is green-yellow
+ * by itself; the rest of its conductor keeps its number and its colour, so a 0 V bonded to the Earth prints *4* on its
+ * own legs and nothing on the bond. What's whole-conductor (Simulate, continuity, the Earth's joins) is `earthConductors`.
+ */
+export function isEarthWire(page: Page, seg: Segment): boolean {
+  const end = ([id]: TerminalRef) => isEarthEnd(page.elements.find((e) => e.id === id));
+  return end(seg.from) || end(seg.to);
+}
+
+/** The earth wires (v0.9 E609), by leg id: kept for a settled project, or while an index is in force. */
+export function earthWires(project: Project): Set<string> {
+  return projectMemo(project, project, "earthWires", () => {
+    const out = new Set<string>();
+    for (const pg of project.pages) for (const seg of pg.segments) if (isEarthWire(pg, seg)) out.add(seg.id);
+    return out;
+  });
+}
+
 /** Earth conductors: those that reach an earth symbol, an earth terminal or an earth rail anywhere in the project (24, v0.8 E149). */
 export function earthConductors(project: Project): Set<string> {
   return projectMemo(project, project, "earth", () => earthConductorsOf(project));
@@ -280,11 +309,11 @@ export function isScreenWire(page: Page, seg: Segment): boolean {
 }
 
 /**
- * Whether a wire prints its number unless told otherwise: not on field wires
- * (out to plant) or earth wires (24).
+ * Whether a wire prints its number unless told otherwise: not on field wires (out to plant) or earth wires (24).
+ * `earth` is the earth wires by leg (v0.9 E609): judged by the wire's own ends, not its conductor.
  */
 export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): boolean {
-  return !isFieldWire(page, seg) && !earth.has(seg.conductor);
+  return !isFieldWire(page, seg) && !earth.has(seg.id);
 }
 
 /**
@@ -316,6 +345,9 @@ export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Se
   // number, the longest of them: a wire marked UL from its rail through a terminal reads UL past it (v0.8 E232).
   const bars = new Set(page.elements.filter((e) => isBar(e)).map((e) => e.id));
   for (const seg of page.segments) {
+    // An earth wire carries no number at all (v0.9 E609, DR-14): *Show number* is greyed on it, and a tick left from
+    // before prints nothing.
+    if (earth.has(seg.id)) continue;
     if (seg.showNumber === true) out.add(seg.id);
     if (seg.showNumber !== undefined || !numberByDefault(page, seg, earth)) continue;
     const len = longestLeg(route(seg));
@@ -324,7 +356,7 @@ export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Se
     if (!b || (b.drop && !drop) || (b.drop === drop && len > b.len)) best.set(seg.conductor, { id: seg.id, len, drop });
   }
   // A conductor already numbered by hand on this sheet doesn't get a second one.
-  const byHand = new Set(page.segments.filter((s) => s.showNumber === true).map((s) => s.conductor));
+  const byHand = new Set(page.segments.filter((s) => s.showNumber === true && !earth.has(s.id)).map((s) => s.conductor));
   for (const [cond, b] of best) if (!byHand.has(cond)) out.add(b.id);
   return out;
 }
@@ -627,7 +659,7 @@ function labelFits(points: Vec[], label: WireLabel): boolean {
  * another colour, but a field or earth leg only when *Show number* is ticked.
  */
 function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Set<string> {
-  const earth = earthConductors(project);
+  const earth = earthWires(project);
   const numbered = numberedSegments(page, earth, route);
   const labelColour = new Map<string, string>();
   for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
@@ -727,7 +759,7 @@ export function legLabels(project: Project, page: Page, route?: (seg: Segment) =
   return projectMemo(project, page, "legLabels", () => legLabelsOf(project, page, (s) => routeOf(page, s)));
 }
 function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[]): Map<string, WireLabel> {
-  const earth = earthConductors(project);
+  const earth = earthWires(project);
   const numbered = numberedSegments(page, earth, route);
   const shows = legsShowingNumber(project, page, route);
   const number = new Map(project.conductors.map((c) => [c.id, c.number]));
