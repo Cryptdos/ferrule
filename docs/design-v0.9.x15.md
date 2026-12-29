@@ -565,6 +565,7 @@ Calls: none.
 - **E654, PR 12, where pasted rows go:** whole rows go on the network the cursor's in, after its row, wherever they were copied from. Equipment comes in as equipment, a copy of the copied one's interfaces and device, named by its description, a taken one a problem with the next offered (*Use Switch 3*), as a taken tag is (*Use DSP-03*).
 - **E654, PR 12, fail first:** a whole row pasted on its *Device* cell was laid out from there, its last column, so only its first cell landed, in *Device*, and the rest fell off (§4's *Design only, in Device*); its test failed on that reading and passes now, the row read from its first column wherever it's pasted.
 - **PR 12, the README:** its Network paragraphs rewritten for the Draft and the grid's four tables; its picture, the concept, not retaken, as PR 12 doesn't change it.
+- **E627, ticked in PR 12:** built in PR 3 (PR 604) but left unticked there, found checking the build's entries for the QA; ticked now, *Built: PR 604*.
 - **PR 12, the format:** no change (139 since PR 10).
 
 ## 7. What follows
