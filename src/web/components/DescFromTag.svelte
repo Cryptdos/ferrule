@@ -295,8 +295,9 @@
       <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
         <span class="typehint" aria-hidden="true"><Icon name="edit" size={15} /></span>
         {#each work.pieces as pc (pc.seg)}
-          {#if pc.gap === "missing"}<span class="gap missing {colourOf(pc.place)}" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
-          {:else if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
+          <!-- A part its tag hasn't leaves no gap (v0.9 E614, 10:45): it reads as whole as it is. -->
+          {#if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
+          {:else if pc.gap === "missing"}{""}
           {:else if pc.by}<button class="lk {pc.by} {colourOf(pc.place)}" class:on={popup === pc.seg} onclick={() => (popup = popup === pc.seg ? null : pc.seg)} title="From {codeOf(pc.place)}, by its {pc.by}: click to switch">{pc.text}</button>
           {:else}<span>{pc.text}</span>{/if}
         {/each}
@@ -361,9 +362,7 @@
           </div>
         </div>
       {/each}
-      {#each work.gaps.filter((g) => g.gap === "missing") as g (g.seg)}
-        <p class="warnline">Its tag hasn't {placeWords(g.place ?? "")}: the gap is left blank for you to type.</p>
-      {/each}
+      <!-- A part its tag hasn't isn't needed (v0.9 E614, 10:50), so nothing's said of it. -->
     {/if}
     {#if review && !mine && key}
       <!-- Another plant of its shape, while its pattern's being read (v0.9 E623): what saving it will do to this one. -->

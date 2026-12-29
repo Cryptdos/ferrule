@@ -3,7 +3,7 @@
  * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
  * component that draws it, so its words are tested here.
  */
-import { descState, fits, patternOf, reviewOf, shapeKey, shapeName, tagParts, workOut } from "../core/descfromtag";
+import { descGaps, descState, fits, patternOf, reviewOf, shapeKey, shapeName, tagParts, workOut } from "../core/descfromtag";
 import type { PlantItem, Project, TagPattern } from "../core/model";
 
 /**
@@ -14,7 +14,7 @@ import type { PlantItem, Project, TagPattern } from "../core/model";
  */
 export interface RowState {
   text: string;
-  kind: "teaches" | "toreview" | "inferred" | "manual";
+  kind: "teaches" | "toreview" | "toset" | "inferred" | "manual";
   title: string;
 }
 export function rowState(project: Project, plant: PlantItem): RowState | undefined {
@@ -24,6 +24,9 @@ export function rowState(project: Project, plant: PlantItem): RowState | undefin
   const st = descState(project, plant);
   if (st === "to review") return { text: "to review", kind: "toreview", title: `A pattern for ${name} is read from its description: to review in its Description step, then save` };
   if (st === "teaches") return { text: "teaches", kind: "teaches", title: `Its description taught ${name}'s pattern: every one inferred from it follows it` };
+  // A code still to answer (v0.9 E614): *2 to set*, amber, its hover naming each.
+  const gaps = descGaps(project, plant);
+  if (gaps.length) return { text: `${gaps.length} to set`, kind: "toset", title: `Inferred, but not set: ${gaps.join("; ")}` };
   if (st === "inferred") return { text: "inferred", kind: "inferred", title: "Inferred from its pattern, and following it" };
   if (st === "manual") return { text: "manual", kind: "manual", title: "Typed: its own, the pattern leaves it alone" };
   return undefined;
@@ -50,8 +53,7 @@ export function stepHint(project: Project, plant: PlantItem): string {
 export function descTone(project: Project, plant: PlantItem): "empty" | "set" | "manual" | "toset" {
   if (!plant.description) return "empty";
   if (reviewOf(project, plant)) return "set";
-  const pat = plant.descByTag ? patternOf(project, plant.tag) : undefined;
-  if (pat && workOut(pat, plant.tag).gaps.some((g) => g.gap === "new")) return "toset";
+  if (descGaps(project, plant).length) return "toset";
   return descState(project, plant) === "manual" ? "manual" : "set";
 }
 /** What its description band's head says it is (v0.9 E616), so nothing under it says it again. */

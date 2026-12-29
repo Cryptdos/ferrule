@@ -41,7 +41,8 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     expect(setUpMark(s.names)?.text).toBe(String(s.left));
   });
   test("every unset step carries the amber mark, open or folded", () => {
-    expect(src("Steps.svelte").match(/<span class="pt-dot warning" title="Still to set"><\/span>/g)?.length).toBe(2);
+    // Its hover what's still to set where the step says (a description's codes to answer, v0.9 E614).
+    expect(src("Steps.svelte").match(/<span class="pt-dot warning" title=\{s\.todoSaid \?\? "Still to set"\}><\/span>/g)?.length).toBe(2);
   });
 });
 

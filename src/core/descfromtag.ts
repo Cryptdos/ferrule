@@ -505,6 +505,17 @@ export function descState(project: Project, item: PlantItem): DescState {
   return item.descByTag ? "inferred" : "manual";
 }
 
+/**
+ * What an inferred description still lacks (v0.9 E614, as on the board, 10:46 to 10:50): only a code to answer, a line
+ * each (*S is new here: to answer*); it isn't set till they're answered. A part its tag hasn't is its tag's shape, not
+ * something to set: it reads whole without it.
+ */
+export function descGaps(project: Project, item: PlantItem): string[] {
+  const pat = item.descByTag ? patternOf(project, item.tag) : undefined;
+  if (!pat) return [];
+  return workOut(pat, item.tag).gaps.filter((g) => g.gap === "new").map((g) => `${g.code} is new here: to answer`);
+}
+
 /** A shape's pattern forgotten (v0.9 E620, as on the board): every description that followed it keeps its words, its own. */
 export function forgetPattern(project: Project, key: string): void {
   patternFor(project, key);

@@ -29,8 +29,7 @@ describe("v0.9 E615: a part's colour by its place in its pattern", () => {
     const c = partColours([], tagParts("EF-04-N-001")!);
     expect(["f0", "f1", "f2", "unit"].map(c)).toEqual(["accent", "good", "violet", "warn"]);
   });
-  test("the step colours by them, a part its tag hasn't drawn in its own colour", () => {
-    expect(step).toContain("const colourOf = $derived(partColours([pattern], parts));");
-    expect(step).toContain('<span class="gap missing {colourOf(pc.place)}"');
+  test("the step colours by them (a part its tag hasn't leaves no gap since v0.9 E614, 10:45)", () => {
+    expect(step).toContain("const colourOf = $derived(partColours([review, pattern], parts));");
   });
 });

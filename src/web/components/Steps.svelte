@@ -9,6 +9,8 @@
     answer?: string;
     /** Whether it's still to set, where the caller counts its steps itself (a point's, v0.9 E130); else an empty answer is. */
     todo?: boolean;
+    /** What's still to set, on its dot's hover, a line each (a description's codes to answer, v0.9 E614). */
+    todoSaid?: string;
     /** Empties it, back to still to set (v0.9 E132): what was put in for now, to come back to. Only where it holds something. */
     clear?: () => void;
     /** For reference: never counted, never marked (a point's *Measures*, v0.9 E130). */
@@ -115,7 +117,7 @@
           <span class="num on">{i + 1}</span>
           <strong>{s.label}</strong>
           {#if s.hint}<span class="hint">{s.hint}</span>{/if}
-          {#if !ok}<span class="pt-dot warning" title="Still to set"></span>{/if}
+          {#if !ok}<span class="pt-dot warning" title={s.todoSaid ?? "Still to set"}></span>{/if}
           <span class="fold" aria-hidden="true">▾</span>
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
@@ -129,7 +131,7 @@
           <span class="lbl">{s.label}</span>
           <span class="val" class:todo={!s.answer}>{#if s.badge && s.answer}<TypeBadge type={s.badge} />{" "}{/if}{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
           <!-- A step still to set carries the mark its row's count comes from (v0.9 E130), Check's colour first. -->
-          {#if s.flag}<span class="pt-dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="pt-dot warning" title="Still to set"></span>{/if}
+          {#if s.flag}<span class="pt-dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="pt-dot warning" title={s.todoSaid ?? "Still to set"}></span>{/if}
           <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
           {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>

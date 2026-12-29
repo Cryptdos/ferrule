@@ -3,6 +3,7 @@
   import SystemPick from "./SystemPick.svelte";
   import DescFromTag from "./DescFromTag.svelte";
   import { stepHint } from "../descstep";
+  import { descGaps } from "../../core/descfromtag";
   import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
@@ -120,7 +121,8 @@
     },
     // Its description after its tag (v0.9 E296, P20): inferred from it where its shape has a pattern, its hint saying
     // what its description is (v0.9 E620: *inferred*, the board's word in place of *worked out*).
-    { key: "desc", label: "Description", hint: stepHint(editor.project, plant), answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (inferred)" : ""}` : undefined },
+    // Set with a description, but not while a code's still to answer (v0.9 E614), its dot's hover a line a code.
+    { key: "desc", label: "Description", hint: stepHint(editor.project, plant), answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (inferred)" : ""}` : undefined, todo: !plant.description || descGaps(editor.project, plant).length > 0, todoSaid: descGaps(editor.project, plant).length ? ["Still to set:", ...descGaps(editor.project, plant)].join("\n") : undefined },
     { key: "system", label: "System", hint: "set by its tag's family where one matches", answer: plant.system || (has("system", false) ? "No system" : undefined), auto: autoSystem && !!plant.system },
     { key: "connects", label: "Connects by", hint: "Hardwired, Comms, or both", answer: has("connects", !!plant.connects) ? CONNECTS.find((c) => c.value === (plant.connects ?? "hardwired"))?.label : undefined },
     ...(comms
