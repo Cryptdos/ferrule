@@ -309,12 +309,22 @@ export function descriptionTyped(project: Project, item: PlantItem): void {
 }
 
 /**
+ * Whether a tag fits its pattern (v0.9 E630, as on the board): every part it has is read by it. A part it hasn't is fine
+ * (an FCU's own tag, with no ending); one its pattern doesn't read (an ending of three, an extra segment) puts it outside.
+ */
+export function fits(pattern: TagPattern, tag: string): boolean {
+  const read = new Set(pattern.segs.flatMap((x) => ("t" in x ? [] : [x.place])));
+  return (tagParts(tag) ?? []).every((p) => read.has(p.place));
+}
+
+/**
  * A plant's description worked out from its tag where its shape has a pattern: grey till it's kept (`worked`), or still
- * `kept`. One that follows its tag with no pattern for its shape now keeps its text, plain.
+ * `kept`. One that follows its tag with no pattern for its shape now keeps its text, plain; one whose tag falls outside its
+ * pattern drops it, its words kept as its own (v0.9 E630).
  */
 export function followTag(project: Project, item: PlantItem): void {
   const p = patternOf(project, item.tag);
-  if (!p) {
+  if (!p || !fits(p, item.tag)) {
     delete item.descByTag;
     return;
   }

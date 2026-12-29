@@ -134,8 +134,11 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     expect(p.tagPatterns![FCU]!.words.f0).toEqual({ FCU: "FCU" });
     const unit = p.tagPatterns![FCU]!.segs.findIndex((s) => !("t" in s) && s.place === "unit");
     relink(p, c.id, unit, "unlink");
+    // Its unit read no more, its tags fall outside it since v0.9 E630: c keeps its words as its own, and a new one isn't
+    // worked out from it.
     expect(c.description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 05");
-    expect(addPlant(p, "FCU-04-N-08-TT").description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 05");
+    expect(c.descByTag).toBeUndefined();
+    expect(addPlant(p, "FCU-04-N-08-TT").description).toBe("");
     refollow(p, FCU);
   });
   test("import: a row with no description takes the pattern's; one with a description keeps the file's", () => {
