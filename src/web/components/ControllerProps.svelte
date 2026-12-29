@@ -363,9 +363,11 @@
 
 <style>
   /* One line under the rail (v0.8 E292): labels over their boxes, the buttons at the right; it wraps rather than grow a card. */
-  /* Its settings on its head's line (v0.9 E394): read as the line, each edited where it's shown. */
+  /* Its settings on its head's line (v0.9 E394): read as the line, each edited where it's shown, and looking it at rest: a
+     faint dashed line under what it says, the accent's border on hover and while it's typed in (v0.9 E596). */
   input.said {
     border: 1px solid transparent;
+    border-bottom: 1px dashed var(--text-3);
     border-radius: 4px;
     background: none;
     padding: 1px 4px;
@@ -382,6 +384,7 @@
   input.said:hover,
   input.said:focus {
     border-color: var(--accent);
+    border-style: solid;
     background: var(--panel);
   }
   .sep {

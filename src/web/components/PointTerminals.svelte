@@ -333,9 +333,10 @@
     min-width: 3.5em;
     font-size: 12px;
   }
-  /* Its name, a click typing over it (v0.9 E530): plain text till hovered. */
+  /* Its name, a click typing over it (v0.9 E530), looking it at rest: a faint dashed line under it (v0.9 E596). */
   .trow button.tick {
     border: 1px solid transparent;
+    border-bottom: 1px dashed var(--text-3);
     border-radius: 3px;
     background: none;
     padding: 0 3px;
@@ -345,6 +346,7 @@
   }
   .trow button.tick:hover {
     border-color: var(--line-strong);
+    border-style: solid;
   }
   .trow .tname {
     width: 6em;
