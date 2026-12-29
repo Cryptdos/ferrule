@@ -635,7 +635,8 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
         const w = Object.fromEntries(Object.entries(codes).filter(([, x]) => typeof x === "string")) as Record<string, string>;
         if (Object.keys(w).length) words[place] = w;
       }
-    out[key] = { segs, words };
+    // Its teacher, the plant whose description taught it (v0.9 E620).
+    out[key] = { segs, words, ...(typeof p.from === "string" && p.from ? { from: p.from } : {}) };
   }
   return Object.keys(out).length ? out : undefined;
 }

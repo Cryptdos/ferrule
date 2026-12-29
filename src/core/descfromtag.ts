@@ -352,6 +352,43 @@ const plantById = (project: Project, id: string): PlantItem => {
   return it;
 };
 
+/** The codes already answered for a part (*S* reads *South*), kept where a new reading reads it by its meaning (v0.9 E620). */
+export function carryCodes(p: TagPattern, was: TagPattern | undefined): void {
+  if (!was) return;
+  for (const x of p.segs) if (!("t" in x) && x.by === "meaning" && was.words[x.place]) p.words = { ...p.words, [x.place]: { ...was.words[x.place], ...(p.words[x.place] ?? {}) } };
+}
+
+/**
+ * Its shape taught from the description it has (v0.9 E620, as on the board's *Teach … from this description*): one
+ * description teaches a pattern, which holds it as its teacher (`from`), the rest inferred from it; the codes already
+ * answered for its parts carried over; every description that follows its shape worked out again. One undo (the caller's).
+ */
+export function teachFrom(project: Project, id: string): void {
+  const it = plantById(project, id);
+  const key = shapeKey(it.tag);
+  if (!key) throw new OpError("Its tag has no shape");
+  const p = learnPattern(it.tag, it.description);
+  if (!p) throw new OpError(`Nothing in its description is linked to ${it.tag}: there's no pattern to teach`);
+  carryCodes(p, project.tagPatterns?.[key]);
+  project.tagPatterns = { ...(project.tagPatterns ?? {}), [key]: { ...p, from: it.id } };
+  delete it.descByTag;
+  refollow(project, key);
+}
+
+/** The plant whose description taught its pattern, and still reads as it makes it: its one teacher (v0.9 E620). */
+export function teaches(project: Project, item: PlantItem): boolean {
+  const pat = patternOf(project, item.tag);
+  return !!pat && pat.from === item.id && !item.descByTag && !!item.description && workOut(pat, item.tag).text === item.description;
+}
+
+/** A shape's pattern forgotten (v0.9 E620, as on the board): every description that followed it keeps its words, its own. */
+export function forgetPattern(project: Project, key: string): void {
+  patternFor(project, key);
+  const { [key]: _gone, ...rest } = project.tagPatterns!;
+  project.tagPatterns = rest;
+  for (const x of project.plant) if (x.descByTag && shapeKey(x.tag) === key) delete x.descByTag;
+}
+
 /** A worked-out description kept: black from now on, still following its tag. */
 export function keepDescription(project: Project, id: string): void {
   const it = plantById(project, id);

@@ -173,7 +173,7 @@ export const FORMAT = "ferrule";
  * 135: v0.9.x15 PR 3, a power point's voltage, held in its `signal` (v0.9 E611).
  * 136: v0.9.x15 PR 7, a tag's pattern as the description generator reads it (v0.9 E597 to E634): an ending's parts each a
  *     place, counted from its end (`end2`, v0.9 E618); a pattern keyed by its family's first part and layout (`FCU-·-·…`,
- *     v0.9 E612, E631).
+ *     v0.9 E612, E631); the plant whose description taught it (`from`, v0.9 E620).
  */
 export const FORMAT_VERSION = 136;
 
@@ -1370,6 +1370,8 @@ export type DescSeg = { t: string } | { place: string; by: "value" | "meaning"; 
 export interface TagPattern {
   segs: DescSeg[];
   words: Record<string, Record<string, string>>;
+  /** The plant whose description taught it (v0.9 E620): one description teaches a pattern, the rest are inferred from it. */
+  from?: string;
 }
 
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */
