@@ -167,6 +167,9 @@ export function parseProject(input: unknown): Project {
   if (systems.length) project.systems = [...new Set(systems)];
   const patterns = tagPatternsOf(input.tagPatterns);
   if (patterns) project.tagPatterns = patterns;
+  // A pattern read to review before it's set (v0.9 E623): a pattern's, with the plant it was read from.
+  const review = Object.fromEntries(Object.entries(tagPatternsOf(input.tagReview) ?? {}).filter((e): e is [string, TagPattern & { from: string }] => !!e[1].from));
+  if (Object.keys(review).length) project.tagReview = review;
   // The main poles last set for each isolator function (v0.9 E602): a whole number of 1 to 4 a function.
   if (isObj(input.poles)) {
     const poles = Object.fromEntries(Object.entries(input.poles).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isInteger(e[1]) && e[1] >= 1 && e[1] <= 4));
@@ -623,7 +626,8 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
     const segs: DescSeg[] = arr(p.segs).flatMap((s): DescSeg[] => {
       if (!isObj(s)) return [];
       if (typeof s.t === "string") return [{ t: s.t }];
-      if (typeof s.place === "string" && /^(f\d+|unit|end)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
+      // An ending's parts each a place since v0.9 E618 (`end2`, `end3`…, counted from its end).
+      if (typeof s.place === "string" && /^(f\d+|unit|end\d*)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
       return [];
     });
     if (!segs.some((s) => !("t" in s))) continue;
@@ -634,7 +638,8 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
         const w = Object.fromEntries(Object.entries(codes).filter(([, x]) => typeof x === "string")) as Record<string, string>;
         if (Object.keys(w).length) words[place] = w;
       }
-    out[key] = { segs, words };
+    // Its teacher, the plant whose description taught it (v0.9 E620).
+    out[key] = { segs, words, ...(typeof p.from === "string" && p.from ? { from: p.from } : {}) };
   }
   return Object.keys(out).length ? out : undefined;
 }

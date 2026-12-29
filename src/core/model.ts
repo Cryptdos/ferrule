@@ -171,8 +171,12 @@ export const FORMAT = "ferrule";
  *     v0.9 E602).
  * 134: v0.9.x15 PR 2, a point's terminal's role *FE*, drawn only (`fe`, v0.9 E611).
  * 135: v0.9.x15 PR 3, a power point's voltage, held in its `signal` (v0.9 E611).
+ * 136: v0.9.x15 PR 7, a tag's pattern as the description generator reads it (v0.9 E597 to E634): an ending's parts each a
+ *     place, counted from its end (`end2`, v0.9 E618); a pattern keyed by its family's first part and layout (`FCU-·-·…`,
+ *     v0.9 E612, E631); the plant whose description taught it (`from`, v0.9 E620); a pattern read to review before it's
+ *     set (`tagReview`, v0.9 E623).
  */
-export const FORMAT_VERSION = 135;
+export const FORMAT_VERSION = 136;
 
 export type ParamValue = string | number | boolean;
 
@@ -1360,13 +1364,15 @@ export interface IoPoint {
 
 /**
  * A piece of a tag shape's description pattern (v0.9 E296): words, or a tag part by its place (`f0`, `f1`…, `unit`,
- * `end`), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
+ * `end`, an ending's parts before its last `end2`, `end3`…, v0.9 E618), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
  */
 export type DescSeg = { t: string } | { place: string; by: "value" | "meaning"; trim0?: true };
 /** A tag shape's description pattern (v0.9 E296): its pieces, and each place's codes' words (`words[place][code]`). */
 export interface TagPattern {
   segs: DescSeg[];
   words: Record<string, Record<string, string>>;
+  /** The plant whose description taught it (v0.9 E620): one description teaches a pattern, the rest are inferred from it. */
+  from?: string;
 }
 
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */
@@ -1771,8 +1777,16 @@ export interface Project {
   controllers?: Controller[];
   /** Systems in Design (design-v0.4 §2): names, in order. Plant names one in `system`. */
   systems?: string[];
-  /** Each tag shape's description pattern (v0.9 E296), by its key (`FCU…TT`): learnt from the first description typed. */
+  /**
+   * Each tag shape's description pattern (v0.9 E296), by its key (its family's first part and layout, `FCU-·-·…`, v0.9
+   * E612, E631): taught from a description when it's asked for (v0.9 E628).
+   */
   tagPatterns?: Record<string, TagPattern>;
+  /**
+   * A pattern read from a description, to review before it's set (v0.9 E623), by its shape's key: nothing of its shape
+   * follows it or is inferred from it till it's saved; `from`, the plant it was read from.
+   */
+  tagReview?: Record<string, TagPattern & { from: string }>;
   /**
    * The main poles last set or placed for each isolator function (v0.9 E602, ruled 29 Dec 2026, 01:03), by function
    * (`isolator`, `breaker`, `contactor` …): kept with the project as they're set, whatever the order of its sheets, and

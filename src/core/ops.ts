@@ -100,7 +100,7 @@ import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, syncSurfaceScales, fitViewScale, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
-import { descriptionTyped, followTag } from "./descfromtag";
+import { descriptionTyped, dropReviewOf, followTag } from "./descfromtag";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -1806,6 +1806,8 @@ export function updatePlant(
     // Capitals and hyphens (v0.9 E301).
     const t = tagForm(patch.tag);
     if (t && project.plant.some((p) => p.id !== id && p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
+    // A pattern to review read from its tag and description goes with a new tag (v0.9 E623): Teach reads it again.
+    if (t !== item.tag) dropReviewOf(project, item.id);
     // Typing a tag locks it; clearing it hands it back to Renumber.
     item.tag = t;
     if (t) item.locked = true;
@@ -2234,6 +2236,8 @@ function renamePin(project: Project, item: PlantItem, from: string, to: string):
 export function deletePlant(project: Project, id: string): void {
   getPlant(project, id);
   project.plant = project.plant.filter((p) => p.id !== id);
+  // What was read from it to review goes with it (v0.9 E623).
+  dropReviewOf(project, id);
   // A module leaves its controller's rail.
   for (const c of project.controllers ?? []) c.slots = c.slots.filter((s) => s.module !== id);
   for (const page of project.pages) {

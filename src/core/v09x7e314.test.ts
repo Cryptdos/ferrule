@@ -1,5 +1,6 @@
 /** v0.9 E314: Duplicate by ranges, every copy shown. */
 import { describe, expect, test } from "bun:test";
+import { fits, shapeKey } from "./descfromtag";
 import { duplicateAsTagged, duplicatePlant } from "./design";
 import { newProject } from "./model";
 import { addPlant } from "./ops";
@@ -72,10 +73,11 @@ describe("E314: Create makes them all, as one apply", () => {
     expect(r.plant.map((x) => x.tag)).toEqual(tags);
     expect(p.plant.map((x) => x.tag)).toContain("FCU-04-E-03B-TT");
     expect(p.plant.map((x) => x.tag)).not.toContain("FCU-04-E-07-TT");
-    // Their tags kept as typed; their descriptions as v0.9 E296 has them: worked out where a pattern knows the shape,
-    // else the original's, kept as typed.
+    // Their tags kept as typed; their descriptions as v0.9 E296 has them: worked out where a pattern knows the shape and
+    // the tag fits it (v0.9 E630), else the original's, kept as typed.
     expect(r.plant.every((x) => x.locked === true)).toBe(true);
-    expect(r.plant.every((x) => (x.descByTag === "worked") === !!p.tagPatterns?.["FCU…TT"])).toBe(true);
+    const pat = p.tagPatterns?.[shapeKey("FCU-04-N-02-TT")!];
+    expect(r.plant.every((x) => (x.descByTag === "worked") === (!!pat && fits(pat, x.tag)))).toBe(true);
   });
   test("a tag already in the project is left empty on that copy (the window skips it before)", () => {
     const p = newProject("t");
