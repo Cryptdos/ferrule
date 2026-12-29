@@ -10,6 +10,8 @@
   import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
   import { ROLE_WORDS, commonsOffered, formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
+  import { pointVoltage } from "../../core/voltage";
+  import { idsOffered, ID_SYMBOLS } from "../../core/termids";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
@@ -91,9 +93,24 @@
    * it. The same value as its Id box in the terminals table (`updatePin`'s id), so the two agree.
    */
   let naming: string | null = $state(null);
+  /**
+   * The ids offered by context (v0.9 E611, ruled 15:03): those that fit its role and the point's voltage, a dropdown on
+   * its box, taken by a pick and never filled in by itself; a symbol picker beside it adds to what's typed.
+   */
+  const ids = (t: string) => idsOffered(point.roles?.[t], point.form, pointVoltage(editor.project, item, point)?.text ?? point.signal);
+  let symbols = $state(false);
+  let nameBox: HTMLInputElement | undefined = $state();
+  function addSymbol(e: MouseEvent, y: string) {
+    // Pressed, not clicked: the box keeps the keyboard, so what's typed isn't kept before the symbol's in.
+    e.preventDefault();
+    if (!nameBox) return;
+    const at = nameBox.selectionStart ?? nameBox.value.length;
+    nameBox.setRangeText(y, at, nameBox.selectionEnd ?? at, "end");
+  }
   function keepName(t: string, v: string) {
     if (naming !== t) return;
     naming = null;
+    symbols = false;
     if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));
   }
   function nameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: string) {
@@ -104,6 +121,7 @@
       // Left as it was; the fly-out stays open (it closes on an Esc nothing else took).
       e.preventDefault();
       naming = null;
+      symbols = false;
     }
   }
   /** Its box takes the keyboard as it opens, its name picked to type over. */
@@ -217,7 +235,11 @@
         <input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} aria-label="{terminalName(t, point.name)} on {point.name}" />
         <!-- Its name, typed over in place (v0.9 E530): its Id, as the terminals table's box sets it. -->
         {#if naming === t}
-          <input class="tname" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+          <input class="tname" bind:this={nameBox} list="ids-{item.id}-{t}" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+          <datalist id="ids-{item.id}-{t}">{#each ids(t) as x (x)}<option value={x}></option>{/each}</datalist>
+          <!-- The symbol picker (v0.9 E611, 15:03): pressed, a symbol goes in where the cursor is. -->
+          <span class="symwrap"><button type="button" class="sym" class:on={symbols} title="A symbol, added to what's typed" aria-label="Symbols" onmousedown={(e) => (e.preventDefault(), (symbols = !symbols))}>⊥</button>
+          {#if symbols}<span class="syms" role="group" aria-label="Symbols">{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}</span>{/if}</span>
         {:else}
           <button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>
         {/if}
@@ -405,6 +427,46 @@
   }
   .trow .was.also {
     font-style: italic;
+  }
+  /* The id box's symbol picker (v0.9 E611): a button by the box, its symbols in a row once it's open. */
+  .sym {
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--panel);
+    padding: 0 5px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .sym.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* Its symbols drop under the button, over the rows below, so the row keeps its width. */
+  .symwrap {
+    position: relative;
+    flex: none;
+  }
+  .syms {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 5;
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--panel);
+    box-shadow: 0 2px 6px var(--shadow);
+  }
+  .syms button {
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--panel);
+    padding: 0 4px;
+    font-size: 12px;
+    min-width: 18px;
   }
   /* Drawn only (v0.9 E611): Earth and FE dashed, after a thin rule, as not required. */
   .chip.dashed {

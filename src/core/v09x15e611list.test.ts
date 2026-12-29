@@ -4,6 +4,7 @@ import { updateDesignPoint } from "./design";
 import { newProject, type IoPoint, type Project } from "./model";
 import { addPlant, tickPointPin } from "./ops";
 import { commonsOffered, shareClass } from "./points";
+import { ID_SYMBOLS, idsOffered } from "./termids";
 
 // v0.9 E611, PR 4 (ruled 28 Dec 2026, 14:40 to 15:16): a point's terminals list holds its own terminals, the free ones,
 // and from other points only their commons, every one offered but where mains meets ELV or a measurement return meets
@@ -73,6 +74,28 @@ describe("v0.9 E611: a point's terminals list", () => {
       ],
     });
     expect([...commonsOffered(p, it2, it2.points![1]!).keys()]).toEqual(["3"]);
+  });
+  test("ids offered by context: by its role and its point's voltage, never filled in; a symbol picker", () => {
+    expect(idsOffered("line", "supply-in", "24 V AC")).toEqual(["G"]);
+    expect(idsOffered("neutral", "supply-in", "24 V AC")).toEqual(["G0"]);
+    expect(idsOffered("line", "supply-in", "230 V AC")).toEqual(["L"]);
+    expect(idsOffered("neutral", "supply-in", "230 V AC")).toEqual(["N"]);
+    expect(idsOffered("line", "supply-in", "400 V AC")).toEqual(["L1", "L2", "L3"]);
+    expect(idsOffered("line", "supply-out", "400 V AC")).toEqual(["U", "V", "W"]);
+    expect(idsOffered("neutral", "supply-in", "400 V AC")).toEqual(["N"]);
+    expect([idsOffered("+v", "supply-in", "24 V DC"), idsOffered("0v", "supply-in", "24 V DC")]).toEqual([["+"], ["−"]]);
+    expect(idsOffered("earth", "supply-in", undefined)).toEqual(["E", "PE"]);
+    expect(idsOffered("fe", "analogue-out", undefined)).toEqual(["FE"]);
+    expect(idsOffered("signal", "analogue-out", undefined)).toEqual(["S", "Y"]);
+    expect(idsOffered("return", "analogue-out", undefined)).toEqual(["C", "0V"]);
+    expect(idsOffered("common", "contact", undefined)).toEqual(["C", "COM"]);
+    expect(idsOffered("input", "dry-in", undefined)).toEqual(["DI"]);
+    expect([idsOffered("no", "contact", undefined), idsOffered("nc", "contact", undefined)]).toEqual([["NO"], ["NC"]]);
+    expect(idsOffered(undefined, "contact", undefined)).toEqual([]);
+    expect(ID_SYMBOLS).toEqual(["⊥", "⏚", "~", "⎓", "+", "−", "±"]);
+    // A dropdown on its box (a list it offers, nothing typed for it), and the picker beside it.
+    expect(terms).toContain('list="ids-{item.id}-{t}"');
+    expect(terms).toContain('{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}');
   });
 
 });

@@ -25,7 +25,8 @@ describe("v0.9 E530: a terminal named in place in the point's card", () => {
   });
   test("a click on its name opens its box; Enter or a click away keeps it, Esc leaves it and the fly-out open", () => {
     expect(card).toContain('<button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>');
-    expect(card).toContain('<input class="tname" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}\'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />');
+    // Its ids offered by context since v0.9 E611 (a list for the box).
+    expect(card).toContain('<input class="tname" bind:this={nameBox} list="ids-{item.id}-{t}" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}\'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />');
     expect(card).toContain('if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));');
     // Esc taken (the fly-out closes on an Esc nothing else took: its handler passes over one prevented).
     expect(card).toMatch(/e\.key === "Escape"\) \{[^}]*e\.preventDefault\(\);\s*naming = null;/);
