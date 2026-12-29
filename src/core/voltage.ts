@@ -106,3 +106,12 @@ export function voltageGives(text: string | undefined): Gives | undefined {
   const k = voltageKind(v);
   return v && k !== "both" ? { v: parseFloat(v), ac: k === "ac" } : undefined;
 }
+
+/**
+ * Whether a voltage is mains, as a common's sharing reads it (v0.9 E611, ruled 15:16): over 50 V AC or 120 V DC, the
+ * ELV limits. *24 V AC/DC* is ELV; a voltage that can't be read (a device's range) says nothing.
+ */
+export function isMains(text: string | undefined): boolean | undefined {
+  const s = voltageSupplies(text);
+  return s.length ? s.some((x) => (x.ac ? x.v > 50 : x.v > 120)) : undefined;
+}

@@ -2070,14 +2070,15 @@ export function updatePin(
  * unticked, it's taken off this point only (a common another point shares keeps it there). The name link underneath
  * (`pointOfPin()`) is the same one the terminals editor sets, so the two agree. Its roles go with it (`cleanPoints()`).
  */
-export function tickPointPin(project: Project, plantId: string, pointName: string, pin: string, on: boolean): void {
+export function tickPointPin(project: Project, plantId: string, pointName: string, pin: string, on: boolean, share = false): void {
   const item = getPlant(project, plantId);
   const key = keyOfTerminal(item, pin);
   if (!item.terminals.includes(key)) throw new OpError(`No terminal ${pin}`);
   if (!(item.points ?? []).some((p) => p.name === pointName)) throw new OpError(`No point "${pointName}"`);
   item.points = (item.points ?? []).map((p) => {
     if (p.name === pointName) return { ...p, pins: on ? item.terminals.filter((t) => t === key || p.pins.includes(t)) : p.pins.filter((t) => t !== key) };
-    return on ? { ...p, pins: p.pins.filter((t) => t !== key) } : p;
+    // A common from another point is shared, kept on the point it's on (v0.9 E611, ruled 15:11); any other moves.
+    return on && !share ? { ...p, pins: p.pins.filter((t) => t !== key) } : p;
   });
   updatePlant(project, plantId, {});
 }

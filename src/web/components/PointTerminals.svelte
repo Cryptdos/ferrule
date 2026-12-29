@@ -9,7 +9,9 @@
   import { DRAWN_ONLY, POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
   import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
-  import { formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
+  import { ROLE_WORDS, commonsOffered, formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
+  import { pointVoltage } from "../../core/voltage";
+  import { idsOffered, ID_SYMBOLS } from "../../core/termids";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
@@ -63,9 +65,18 @@
   let moved: Record<string, string> = $state({});
   /** The other point a terminal is on, if any. */
   const onOther = (t: string) => (item.points ?? []).find((q) => q.name !== point.name && q.pins.includes(t))?.name;
+  /**
+   * The commons from the plant's other points (v0.9 E611, ruled 15:11 and 15:16), each with its point and its role there:
+   * listed with the point's own terminals and the free ones; a terminal another point has for anything else isn't.
+   */
+  const shared = $derived(commonsOffered(editor.project, item, point));
+  /** The rows: its own terminals, the free ones, and the commons it's offered, in the plant's order. */
+  const rows = $derived(item.terminals.filter((t) => point.pins.includes(t) || !onOther(t) || shared.has(t)));
   function tickPin(t: string, on: boolean) {
-    const from = on ? onOther(t) : undefined;
-    if (!editor.apply((p) => tickPointPin(p, item.id, point.name, t, on))) return;
+    // A common from another point is shared, kept where it is; anything else ticked here is this point's alone.
+    const share = shared.has(t);
+    const from = on && !share ? onOther(t) : undefined;
+    if (!editor.apply((p) => tickPointPin(p, item.id, point.name, t, on, share))) return;
     if (on && from) moved = { ...moved, [t]: from };
     else if (!on) {
       const { [t]: _gone, ...rest } = moved;
@@ -82,9 +93,24 @@
    * it. The same value as its Id box in the terminals table (`updatePin`'s id), so the two agree.
    */
   let naming: string | null = $state(null);
+  /**
+   * The ids offered by context (v0.9 E611, ruled 15:03): those that fit its role and the point's voltage, a dropdown on
+   * its box, taken by a pick and never filled in by itself; a symbol picker beside it adds to what's typed.
+   */
+  const ids = (t: string) => idsOffered(point.roles?.[t], point.form, pointVoltage(editor.project, item, point)?.text ?? point.signal);
+  let symbols = $state(false);
+  let nameBox: HTMLInputElement | undefined = $state();
+  function addSymbol(e: MouseEvent, y: string) {
+    // Pressed, not clicked: the box keeps the keyboard, so what's typed isn't kept before the symbol's in.
+    e.preventDefault();
+    if (!nameBox) return;
+    const at = nameBox.selectionStart ?? nameBox.value.length;
+    nameBox.setRangeText(y, at, nameBox.selectionEnd ?? at, "end");
+  }
   function keepName(t: string, v: string) {
     if (naming !== t) return;
     naming = null;
+    symbols = false;
     if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));
   }
   function nameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: string) {
@@ -95,6 +121,7 @@
       // Left as it was; the fly-out stays open (it closes on an Esc nothing else took).
       e.preventDefault();
       naming = null;
+      symbols = false;
     }
   }
   /** Its box takes the keyboard as it opens, its name picked to type over. */
@@ -196,9 +223,10 @@
 {/if}
 {#if !item.module}
   <div class="ticks" role="group" aria-label="{point.name}'s terminals">
-    {#each item.terminals as t, i (t)}
+    {#each rows as t (t)}
+      {@const i = item.terminals.indexOf(t)}
       {@const mine = point.pins.includes(t)}
-      {@const other = onOther(t)}
+      {@const common = shared.get(t)}
       {@const at = wiredAt(t)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="trow" class:mine class:over={overAt === i} class:lifted={dragging === t} ondragover={(e) => overIt(e, i)} ondrop={(e) => (e.preventDefault(), drop(i))}>
@@ -207,15 +235,20 @@
         <input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} aria-label="{terminalName(t, point.name)} on {point.name}" />
         <!-- Its name, typed over in place (v0.9 E530): its Id, as the terminals table's box sets it. -->
         {#if naming === t}
-          <input class="tname" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+          <input class="tname" bind:this={nameBox} list="ids-{item.id}-{t}" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+          <datalist id="ids-{item.id}-{t}">{#each ids(t) as x (x)}<option value={x}></option>{/each}</datalist>
+          <!-- The symbol picker (v0.9 E611, 15:03): pressed, a symbol goes in where the cursor is. -->
+          <span class="symwrap"><button type="button" class="sym" class:on={symbols} title="A symbol, added to what's typed" aria-label="Symbols" onmousedown={(e) => (e.preventDefault(), (symbols = !symbols))}>⊥</button>
+          {#if symbols}<span class="syms" role="group" aria-label="Symbols">{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}</span>{/if}</span>
         {:else}
           <button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>
         {/if}
-        {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
+        {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && common}<span class="was" title="{common.point}'s {ROLE_WORDS[common.role]}: ticked, it's shared, kept there too">{common.point}</span><span class="chip on held" title="Its role on {common.point}">{ROLE_WORDS[common.role]}</span>{/if}
         {#if mine && offered.length}
           <!-- Its role as chips (v0.8 E346), from its form's roles; picked again, it's let go. -->
           <span class="chips" role="group" aria-label="{terminalName(t, point.name)}'s role">{@render chips(t)}</span>
         {/if}
+        {#if mine && common}<span class="was also" title="Shared with {common.point}, its {ROLE_WORDS[common.role]} there">also {common.point} · {ROLE_WORDS[common.role]}</span>{/if}
         <button type="button" class="x off-plant" class:held={!!at} aria-disabled={at ? "true" : undefined} aria-label="Take {terminalName(t, point.name)} off the plant" title={at ? pinWiredText(at) : "Take it off the plant: the others keep their numbers"} onclick={() => takeOff(t)}>×</button>
       </div>
     {:else}
@@ -386,6 +419,54 @@
   .chip.full {
     color: var(--text-3);
     border-color: var(--line);
+  }
+  /* A common from another point (v0.9 E611): its role there, picked and greyed, not this point's to change. */
+  .chip.held {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .trow .was.also {
+    font-style: italic;
+  }
+  /* The id box's symbol picker (v0.9 E611): a button by the box, its symbols in a row once it's open. */
+  .sym {
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--panel);
+    padding: 0 5px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .sym.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* Its symbols drop under the button, over the rows below, so the row keeps its width. */
+  .symwrap {
+    position: relative;
+    flex: none;
+  }
+  .syms {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 5;
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--panel);
+    box-shadow: 0 2px 6px var(--shadow);
+  }
+  .syms button {
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--panel);
+    padding: 0 4px;
+    font-size: 12px;
+    min-width: 18px;
   }
   /* Drawn only (v0.9 E611): Earth and FE dashed, after a thin rule, as not required. */
   .chip.dashed {

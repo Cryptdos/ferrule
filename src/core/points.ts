@@ -11,6 +11,9 @@ import {
   POINT_FORMS,
   POINT_ROLES,
   DRAWN_ONLY,
+  VOLTAGE_FORMS,
+  digitalVoltage,
+  signalFamily,
   type Condition,
   type Element,
   type Expectation,
@@ -27,6 +30,7 @@ import { resolveFields } from "./fields";
 import { masterOf } from "./xref";
 import { contactKind } from "./symbols";
 import { pointLabel, viewsOf } from "./modules";
+import { isMains, pointVoltage } from "./voltage";
 
 /** The simulator's (and expectations') id for a point: shared by every view of its device. */
 export function pointRef(plantId: string, point: string): string {
@@ -201,6 +205,58 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
     else if (!ret && (p.form === "dry-in" || (isPowerForm(p.form) && (p.form === "supply-io" || linePins(p).length < 2)))) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
     // A module's channels return on its linked commons, as they always have: no plant common is asked of it.
     else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out" || p.form === "analogue-in" || p.form === "analogue-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
+  }
+  return out;
+}
+
+/** The roles that are a common return (v0.9 E611, ruled 15:11): *Common*, *Return*, *0V* and *Neutral*, shareable. */
+export const COMMON_ROLES: ReadonlySet<PinRole> = new Set<PinRole>(["common", "return", "0v", "neutral"]);
+
+/**
+ * What a point is, as a common's sharing reads it (v0.9 E611, ruled 15:16, from what it already says, nothing new to set):
+ * *mains*, a power point's voltage or a powered signal over 50 V AC or 120 V DC; *elv*, under them, an active or driven
+ * analogue signal among them; *measurement*, a reading that goes back to the controller as its own pair (a passive
+ * sensor's, a potentiometer's, a loop-powered transmitter's); none where it hasn't said yet, or a volt-free point.
+ */
+export function shareClass(project: Project, item: PlantItem, q: IoPoint): "mains" | "elv" | "measurement" | undefined {
+  if (VOLTAGE_FORMS.has(q.form)) {
+    const m = isMains(pointVoltage(project, item, q)?.text);
+    return m === undefined ? undefined : m ? "mains" : "elv";
+  }
+  if (q.form === "powered-in" || q.form === "powered-out") {
+    const m = isMains(q.signal && digitalVoltage(q.signal) ? q.signal : undefined);
+    return m === undefined ? undefined : m ? "mains" : "elv";
+  }
+  if (q.form === "analogue-out" && !item.module) {
+    if (q.sensor === "passive" || q.sensor === "loop" || signalFamily(q.signal ?? "") === "passive") return "measurement";
+    return q.signal ? "elv" : undefined;
+  }
+  if (q.form === "analogue-in") return q.signal ? "elv" : undefined;
+  return undefined;
+}
+
+/**
+ * The commons a point is offered from its plant's other points (v0.9 E611, ruled 15:11 and 15:16): every terminal another
+ * point uses as a common return, with that point and its role there, the designer deciding; but where both points have
+ * said what they are, never mains with ELV (a safety line, not a design choice), and never a measurement return with
+ * anything but another (it goes back to the controller as its own pair). Signals, inputs, contacts, *Line* and *+V* from
+ * another point aren't offered. A module's commons follow its device (`syncModuleCommons`), so it has none here.
+ */
+export function commonsOffered(project: Project, item: PlantItem, p: IoPoint): Map<string, { point: string; role: PinRole }> {
+  const out = new Map<string, { point: string; role: PinRole }>();
+  if (item.module) return out;
+  const mine = shareClass(project, item, p);
+  for (const q of item.points ?? []) {
+    if (q.name === p.name) continue;
+    const theirs = shareClass(project, item, q);
+    if (mine && theirs) {
+      if ((mine === "mains") !== (theirs === "mains") && mine !== "measurement" && theirs !== "measurement") continue;
+      if ((mine === "measurement") !== (theirs === "measurement")) continue;
+    }
+    for (const t of q.pins) {
+      const r = q.roles?.[t];
+      if (r && COMMON_ROLES.has(r) && !out.has(t)) out.set(t, { point: q.name, role: r });
+    }
   }
   return out;
 }

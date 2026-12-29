@@ -243,7 +243,8 @@
                 el.value = numberOf(t);
               }} /></td>
           <td><input value={item.pins?.[t]?.id ?? ""} onchange={(e) => pin(t, { id: e.currentTarget.value })} /></td>
-          <td><input value={item.pins?.[t]?.group ?? ""} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
+          <!-- Empty, its point's name shows greyed (v0.9 E611, ruled 15:03), as the drawing reads it: typed only where it differs. -->
+          <td><input value={item.pins?.[t]?.group ?? ""} placeholder={pt || ""} title={pt && !item.pins?.[t]?.group ? `Empty, it's grouped by its point, ${pt}, as the drawing reads it: type a group only where it differs` : undefined} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
           <td><input value={pt} list={`pts-${item.id}`} placeholder="–" onchange={(e) => pin(t, { point: e.currentTarget.value })} /></td>
           <td>
             <select value={item.pins?.[t]?.shownAs ?? ""} aria-label={`${terminalLabel(item, t)} shown as`} onchange={(e) => pin(t, { shownAs: (e.currentTarget.value || null) as PortKind | null })}>
