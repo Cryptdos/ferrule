@@ -13,7 +13,7 @@
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
   import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, unreadOf } from "../descstep";
+  import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, unreadOf, unreadWarning } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -47,6 +47,8 @@
   const outside = $derived(!!pattern && !fits(pattern, plant.tag));
   /** Its words its own (v0.9 E629): typed apart from its pattern, which isn't shown on its step. */
   const ownWords = $derived(!!plant.description && !plant.descByTag && !mine && !(!!pattern && teaches(editor.project, plant)));
+  /** Its tag's parts its pattern (or its reading) doesn't read, dashed (v0.9 E625): nothing in its description says them. */
+  const unread = $derived(new Set(unreadOf(ownWords ? (outside ? pattern : undefined) : (review ?? pattern), plant.tag).map((x) => x.place)));
   let typing = $state(false);
   let popup = $state<number | null>(null);
   let editing = $state(false);
@@ -358,7 +360,7 @@
     {:else}
       <!-- Its tag's parts as chips (board 5's 1), each in the colour of the words it drives. -->
       <div class="parts" aria-label="Its tag's parts">
-        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}{#if byMeaning(p.place)}<button class="chip chipbtn {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}. Click to set its other codes" onclick={() => openPart(p.place)}>{p.text}</button>{:else}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/if}{/each}
+        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}{#if byMeaning(p.place)}<button class="chip chipbtn {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}. Click to set its other codes" onclick={() => openPart(p.place)}>{p.text}</button>{:else if unread.has(p.place)}<span class="chip unread {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}, not read by its pattern: nothing in its description says it, so a tag that differs only here reads the same">{p.text}</span>{:else}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/if}{/each}
       </div>
       <p class="quiet">family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each part a chip, drawn to the words it drives</p>
     {/if}
@@ -551,6 +553,12 @@
         {/if}
       </div>
       <div class="cbody">
+        <!-- What it doesn't read (v0.9 E625, 10:22): its tag's parts its description doesn't say, in amber, with what would
+             then fall outside it or read the same; it never stops the save. -->
+        {#if unreadWarning(editor.project, key, plant)}
+          {@const warn = unreadWarning(editor.project, key, plant)!}
+          <p class="warnline unreadline">{#each warn.codes as x (x.place)}<span class="chip unread {colourOf(x.place)}">{x.text}</span>{" "}{/each}{warn.lines.join(" ")}</p>
+        {/if}
         {@render editorBody(review)}
         <div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>
         <!-- What saving it does (10:44), counted: the plants with typed words are never counted. -->
@@ -1027,6 +1035,7 @@
     border-style: dashed;
     opacity: 0.75;
   }
+  .unreadline .chip,
   .teachline .chip {
     font-size: 11px;
     padding: 0 5px;

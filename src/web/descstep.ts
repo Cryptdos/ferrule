@@ -115,3 +115,50 @@ export function reviewInfers(project: Project, key: string): number {
   const had = !!project.tagPatterns?.[key];
   return project.plant.filter((x) => !x.module && x.id !== rv.from && shapeKey(x.tag) === key && fits(rv, x.tag) && (!x.description || (had && !!x.descByTag))).length;
 }
+
+/**
+ * What every plant of a shape would read once a reading's saved, where two or more would read the same (v0.9 E625, as
+ * on the board): the plant it was read from, and each with no description or following it that fits it; one outside it
+ * keeps what it has (E630).
+ */
+export function sameOnceSaved(project: Project, key: string): [string, PlantItem[]][] {
+  const rv = project.tagReview?.[key];
+  if (!rv) return [];
+  const by = new Map<string, PlantItem[]>();
+  for (const x of project.plant) {
+    if (x.module || shapeKey(x.tag) !== key) continue;
+    const t = x.id === rv.from || ((!x.description || !!x.descByTag) && fits(rv, x.tag)) ? workOut(rv, x.tag).text : x.description;
+    if (t) by.set(t, [...(by.get(t) ?? []), x]);
+  }
+  return [...by.entries()].filter(([, xs]) => xs.length > 1);
+}
+/** A list in words: *A*, *A and B*, *A, B and C*. */
+export const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/**
+ * What a reading leaves unread, said in its review (v0.9 E625, as on the board, 10:22): its tag's parts its description
+ * doesn't say (or, read from a tag with fewer parts, the others' its shape has), what would then fall outside it, what
+ * would read the same, and what to do; nothing where it reads every part. It never stops the save.
+ */
+export function unreadWarning(project: Project, key: string, here: PlantItem): { codes: { place: string; text: string }[]; lines: string[] } | undefined {
+  const rv = project.tagReview?.[key];
+  if (!rv) return undefined;
+  const from = project.plant.find((x) => x.id === rv.from);
+  const mine = rv.from === here.id;
+  const name = shapeName(key);
+  const left = from ? unreadOf(rv, from.tag) : [];
+  const shapeLeft = [...new Map(project.plant.filter((x) => !x.module && shapeKey(x.tag) === key).flatMap((x) => unreadOf(rv, x.tag)).map((x) => [x.text.toUpperCase(), x] as const)).values()];
+  if (!left.length && !shapeLeft.length) return undefined;
+  const codes = left.length ? left : shapeLeft;
+  const them = (n: number) => (n === 1 ? "it" : "them");
+  const lines: string[] = [];
+  lines.push(left.length ? `${mine ? "Its tag's" : `${from!.tag}'s`} ${listOf(left.map((x) => x.text))} ${left.length === 1 ? "isn't" : "aren't"} in its description, so its pattern doesn't read ${them(left.length)}.` : `Other tags of ${name} have parts it doesn't read: ${listOf(shapeLeft.map((x) => x.text))}.`);
+  const out = reviewOutside(project, key);
+  if (out) lines.push(`Saved as it is, the ${out} ${name} with ${them(codes.length)} fall${out === 1 ? "s" : ""} outside it, and ${out === 1 ? "isn't" : "aren't"} inferred from it.`);
+  const same = sameOnceSaved(project, key);
+  if (same.length) {
+    const [t, xs] = same[0]!;
+    lines.push(`${out ? "And" : "Saved as it is,"} ${listOf(xs.slice(0, 3).map((x) => x.tag))}${xs.length > 3 ? ` and ${xs.length - 3} more` : ""} would ${xs.length === 2 ? "both" : "all"} read “${t}”${same.length > 1 ? `, and ${same.length - 1} more set${same.length === 2 ? "" : "s"} of ${name} would each read alike` : ""}.`);
+  }
+  lines.push(left.length ? `Type ${them(left.length)} into ${mine ? "its description" : `${from!.tag}'s description`} to read ${them(left.length)}, or save it as it is.` : "Teach it from a description that says them, or save it as it is.");
+  return { codes, lines };
+}
