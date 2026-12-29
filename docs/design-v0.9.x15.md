@@ -1,0 +1,452 @@
+# v0.9's sixteenth build: earth wires, a point's terminals and the QA of 0.9.160 (87 entries, twelve PRs, one build)
+
+*Written 28 Dec 2026, 15:4x, for E609, E611 and E584, on the user's word in the readiness chat (15:28: write them in, please check first as the other session has updated points which may conflict). **E609** and **E611** were ruled there one at a time, 08:25 to 15:27, on the board* Ferrule: point terminals board*. **Rewritten 29 Dec 2026, 02:0x,** on the user's word (02:01: design, kickoff, validate, verify and sweep the entries, then I'll prep the builder), to take in the QA of 0.9.160's ruled entries, swept for the build that night (`sweep-2026-12-29-sixteenth-build.md`). **E584** is held back for a design review on a board (ruled 01:53); **E632, E638, E645, E659, E670 and E673** are struck. The build follows the fifteenth (`design-v0.9.x14.md`, published as v0.9.160).*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R57, R55 withdrawn, and R54's pattern P1 to P24).
+2. **The list,** in full, with every ruling by its time:
+   - **E609,** in the section *From v0.10's readiness check*, with **E605** folded into it (ruled 01:06).
+   - **The section *From the QA of 0.9.160*,** E587 to E679, with its head's sweep note and each entry's *Since its ruling* line. Read the struck entries too, for why each is struck.
+
+   **Ruled** is the user's word. **As drafted** he's seen and left, so build it as written. **As on the board** means as the board does it, its code the reference (5 and 6 below). Where the list and this plan disagree, the list wins and the plan is corrected.
+3. **Search the archive with them** for what they meet, among them:
+   - v0.2's item 24 and DR-25 (an earth wire prints no number); v0.6 E4 and E27; v0.8 E92, E107 (a rating's place), E116, E149, E267, E300 (a set on a LAN, addresses with a prefix), E323 and E324 (the network drawing and its equipment), E328, E329, E330, E335, E343, E348 and E369; v0.7 E22 (addresses and settings).
+   - v0.9 E61, E225, E340 and E449 (the terminals); E290, E291, E293 to E295, E296 (a description from its tag, built with E320's review), E314 and E421 (Duplicate ×n by ranges), E319, E326, E339 and E376; E404 (the property grid), E419 to E423 (the network grid and its import), E430, E437, E441, E469, E470, E473, E474, E477, E483, E497, E504, E506, E508 to E510, E512, E528, E531, E557, E569 and E583.
+4. **Met here, not built here:**
+   - **E584,** held back at 01:53 for a design review and a concept on a board;
+   - **E586,** paused after its call 2;
+   - **the six struck.**
+5. **The design notes,** brought into `docs/` at step 0, each looked at for R45 first and with no link to a chat or a canvas:
+   - `design-network.md`: the network side as ruled, in nine sections (the remit, the view, the concept, making and moving, bridges and rings, the grid, the Draft, Design and Panel, the file).
+   - `design-descgen.md`: the description generator as ruled. Its §8 FCU test set is generic and seeded, for the tests.
+   - `design-port-roles.md`: E677's review, A and B ruled.
+6. **The boards' code,** read and never brought in:
+   - **`network-board\`:** `network-board.patch`, the network board's code against c3d7d58 (it applies cleanly), and `README.md` (how to run it, which entries each file carries, what's the board's own, and the tests it leaves failing).
+   - **`descgen-sandbox\`:** `README.md`, `diff-vs-0.9.160.md` and its JavaScript.
+
+   Port each entry's logic into Ferrule's own files, entry by entry, with tests. Never apply the patch to the repo or copy the sandbox in.
+7. **The boards themselves,** the user's artifacts:
+   - *Ferrule: Network tab board* (E624, E635 to E679);
+   - *Description generator sandbox* (E597 to E634);
+   - *Ferrule: point terminals board* (E611).
+
+   Where an entry is ruled *as on the board*, its board is the reference; elsewhere a board is a rough concept. Never brought in, their links included.
+8. **Read, never brought in:**
+   - `qa-network-board.md`: what to see, item by item, on the network board's kitchen sink;
+   - `sweep-2026-12-28-network-board.md`;
+   - `sweep-2026-12-28-protocol-settings.md`: history, as E678 took out all it added;
+   - `sweep-2026-12-29-sixteenth-build.md`;
+   - `..\v0.10.0 Notes\readiness-v0.10.md`, W13 and W7: why E609 is wanted before v0.10's wiring pack.
+9. `docs/functional-specification.md`: the statements each entry names.
+
+**Mock-ups,** rough concepts (what goes where, not the look; the entry wins where they differ), in `mockups\qa160\`, brought in at step 0 as `docs/mockups/qa160-<name>`, each looked at for R45 first:
+
+- **`e590-filter-button.png`:** a column's funnel as tall as its ▲▼ (E590, redrawn 06:54).
+- **`e592-devices-head-b.png`:** the Devices window's head, ruled B (E592).
+
+## 2. Ground rules
+
+### How the PRs go (as the fifteenth build's)
+
+- **Twelve PRs, by theme** (§3), built in order.
+  - Each entry is a commit of its own, named for it; a big one is split into commits named for it (*v0.9 E668: the plug tree (1 of 3)*). E611 is built across PRs 2 to 4, a commit a part (*v0.9 E611: the voltage step (3 of 6)*).
+  - PRs are merged with a **merge commit**, and the whole test run is done once before each PR goes up.
+- **An entry taken over by another** has no commit of its own: it's ticked in the PR of the entry that takes it over, its *Built* saying so (*Built: PR n, with E651*). The taken-over entries: E605 (by E609), E642 (E648 and E652), E644 (E666), E646 (E651), E660 (E666), E664 (E667).
+- **The version** goes on from `0.9.160`: PR 1 is `0.9.161`, the build `v0.9.172`.
+- **A fix is made to fail first;** one that can't be is parked, with what was tried.
+- **Built from the boards:** an entry ruled *as on the board* is built as the board does it. Read its code, port it into Ferrule's own files with tests, and never copy it in. Where the entry says more than its board did, the entry's words govern: E678 beyond the Network tab, E676 (never on the board), and Check's address findings (ruled 01:55).
+  - The board's own is never ported. `network-board\README.md` and `descgen-sandbox\README.md` list it: the harness, `NET_SIDE`, the layouts set aside, the dead list, the sandbox's list and its local storage.
+- **The board's 22 failing tests** (`network-board\README.md`, *Tests*) are rewritten to their entries, each in the commit that builds it.
+
+### Rules
+
+- **The ethos the user ruled at 15:16, for every call in this build:** Ferrule never blocks a designer by assuming what it doesn't know. Where something is ambiguous it's offered and the designer decides; a line is held only where it's never right (E611's two lines on commons).
+- **Rules added,** each the next number, in the commit that builds its entry:
+  - **R58, E678's (PR 9):** the network side holds what the panel's drawings and its install need: its network equipment, what's on which network and plugged into what, the buses and their capacity, every device accounted for. Addressing and configuration are commissioning's, in other documents.
+  - **R59, E655's (PR 12):** whatever a setup holds can be shown and managed as rows and columns, a table for each kind of thing, enough to replicate it one for one. The network's patch points are the exception: a connector alone, with no table.
+- **Turned round,** each in the commit that builds it, with `rules.md`, the specification and the design notes saying so:
+  - **R49 for the Network view.** E648 takes the list away, so the concept is the whole view. E650, E651 and E653 take the cards from under the diagram: equipment is edited on its card, and its interfaces open in a window. E652 sets up what's picked in a property grid, the *Properties* window. So R49 reads *every Design view but Parts and Network* for its list, page and fly-out, and Network gets a sentence of its own.
+  - **R54's patterns for the Network view:** P1 (E648); P6 for its diagram (E640: a card with no head); P9 and P20 (E652).
+  - **Entries turned round** (each says so in the list):
+    - v0.9 E430's, by E594 and E603;
+    - v0.9 E296's in part, by E619 and E628;
+    - v0.9 E339's in part, by E624;
+    - v0.8 E323's, by E635 and E664 (E664 is itself turned round by E667);
+    - v0.9 E326's marks in part, by E637;
+    - v0.9 E291's, by E641;
+    - v0.9 E420's, by E649, E666 and E672;
+    - v0.9 E422's, by E654;
+    - v0.8 E324's in part, by E676;
+    - v0.7 E22's addresses and settings, v0.8 E300's and the board's protocol sweep, by E678.
+  - **R40's names,** where the network entries take away or rename what it names (named at step 0): *First address*, *Subnet*, *by others*, *addresses by others* and *Beyond it* go with E678; *Gateway* and *Level converter* fold into *Converter* with E662; struck in R40 with the entry's number in the commit that builds it, as R40's other names have been.
+- **The file format moves** where an entry needs it, once at most in a PR, and the example scripts rerun:
+  - **PR 2:** E611's role `fe`.
+  - **PR 3:** a power point's voltage, held in its `signal`.
+  - **PR 7:** a pattern keyed by its layout, with its *from* and a reading to review; `descByTag`'s *kept* is no longer made.
+  - **PR 9:** a device's interfaces and kind, an interface's *upstream*, *KNX TP*, and equipment of three kinds.
+  - **PR 10:** what a thing's plugged into, the site's uplinks, unit loads, a set's ranges and wiring, which ports can be bridged, and chains and rings (`design-network.md` §9).
+
+  R42 stands: nothing older is converted or opened. A project's addresses and settings stay in its file (E678). The first draft of this plan had the format move once, in PR 3. E611's role `fe` is PR 2's, so it moves there too (R42).
+- **R45, hard:** no maker's name, code, price, mark or distinctive look in code, tests, docs, commits or PRs. The boards' code and the FCU test set are generic. **No library is added:** E655's tables go out and back by the clipboard, not a file.
+
+## 2a. Where the entries meet
+
+- **E609 × E611:** a plant's terminal whose point role is *Earth* or *FE* is an earth end for E609's rule, as an earth symbol, an earth terminal or an earth rail or block is. It counts as an end only: it's never joined to earth by name (`netJoins`, v0.8 E149, unchanged), since that would be a join nobody drew and would tie a clean earth to the protective one.
+- **E609 × E605:** the same drawing (TX-1-23's secondary). E605 is ruled *as E609 has it, folded into it* (01:06): E609's rule, by the wire's own ends, is the one built. E605's extra is kept: the wire check lists a bond's legs as green-yellow earth wires with no ferrule.
+- **E609 × E606:** E606 is ruled (01:08) and is built first in PR 1. A row that doesn't apply shows greyed, its label and value faint, the pane saying why. An earth wire's *Wire number*, *Lock number* and *Show number* are its cases after a wire's *Stripe* on green-yellow.
+- **E611 × E627:** a power point's voltage is its pick in the IO type's group, as a signal point's signal is (the user's 14:40: *PWR -> Power Input -> What voltage*), folding to *PWR · Power input · 24 V DC*. It's held in `signal`, its list from `signalsFor`. E627 is ruled (01:19) and built in the same PR: *Measures* joins the group too, and asks only what the steps before it haven't said (*AI · Resistance · 10K3A1 · Temperature*).
+- **E611 × the plant grid (N1):** the *Signal* column shows and edits a power point's voltage, from the same fixed list; the *Terminals* column takes *FE* as a role word (`3=FE`); its presets (*L N E*, *+V 0V*) stay.
+- **E611 × Check:** the supply check (`supplies.ts` l.318 to 366) reads a power point's voltage where its plant has no device; the roles never stand in (15:19).
+- **E611 × *New from plant…*** (`devicefrom.ts`): a new device's *Takes* from the *Power input*'s voltage, its *Gives* from a *Power output*'s; nothing from the drawing (14:32).
+- **E611 × the 3D view** (`panel3d.ts` l.275 and 276): AC or DC from the voltage where no device says, before the roles.
+- **E609 × the cable schedule** (`schedules.ts` l.277): a core is an earth core by an *Earth* or *FE* role, or by being an earth wire.
+- **Every grid's and every property grid's, before the network:**
+  - PR 5's E656, E674 and E679 are DataGrid's, and PR 6's E596, E657 and E658 PropGrid's or app-wide. So the network grid and the network side's *Properties* (PRs 11 and 12) take them alike.
+  - E655's flag line (a cell that can't be typed in says only what's wrong, 23:42) is DataGrid's, so it reaches every grid.
+- **Properties' headings:** one part's own settings go under *General* (E594), and the setting that decides its letters comes first there (E603). For several picked, what they share goes under *Common*. The network side's *Properties* open their categories, as P24 has Properties' groups (E652).
+- **Going to where it's drawn:** E593 (from Properties) and E598 (from a plant's page) both go through `editor.goTo`. Draft opens on the view, picked and in view.
+- **E599 × E648:** the Network view has no list rows. A mark made by `markOf` elsewhere follows E599.
+- **The description generator (PRs 7 and 8):**
+  - **a shape:** E612 and E631 decide it (its family's first part and its layout);
+  - **a tag's parts:** E618 and E633;
+  - **how a pattern's learned:** E597, E613 and E628 (when asked, from the whole phrase, with no compass table);
+  - **its review:** E623 and E625;
+  - **what follows it:** E620 and E622;
+  - **a plant's states:** E614, E619 and E629;
+  - **the step's buttons:** E600, E601 and E634;
+  - **its look:** E610, E615, E616, E617, E621 and E626.
+
+  E632 is struck, so a tag's unit is always its last number. E645 is struck, so the step stays the step, with no property grid rows.
+- **The network (PRs 9 to 12):**
+  - E678's remit comes first, so nothing after shows an address or a setting.
+  - The model (PR 9) comes before the concept (PR 10), and the concept before the view (PR 11). The Draft (PR 12) is drawn from the concept.
+  - **Taken over:** E642 by E648 and E652; E644 by E666, E677 A and E678; E646 by E651; E660 by E666; E664 by E667.
+  - **In part:** E635, E641, E643, E647, E655 and E671. Each one's *Since its ruling* line says by what.
+- **E678 × the fields:** a plant's `{…:network}` field prints its networks alone (*Bus 1*), and a network's `{network:…}` prints its name and protocol, without its settings (§5).
+- **E676 × E666:** *on the network drawing* means on a network in the concept, since the Draft is drawn from it.
+- **E677 × E668 and E669:** which ports can be bridged is held with a device's interfaces (E669). A ring's and a chain's mosts are the device's figures, as a bus's unit loads are (E668).
+- **KS-01's network (PR 10)** takes the cases of the network board's kitchen sink (`build-ksnet.ts`), every name generic, and its *What to check* notes say what each is. E609 adds KS-01's bonded secondary (PR 1).
+
+## 3. The order of work
+
+| PR | Version | Entries, in order | Moves on a print |
+|---|---|---|---|
+| 1. Draft: earth wires, parts and wires | 0.9.161 | Step 0, E606, E609 (with E605), E602, E607 | Every part's rating not dragged before, now under its tag: isolators, MCBs, overloads and fuses, on CP-01, DB-01, CP-02, BMS-01 and KS-01 (E607). Every earth wire's number where *Show number* printed it (none print by default), the wire marker schedule's earth rows (CP-01: 48) and a bond's *Auto* colour (E609). KS-01's new case: a control transformer's secondary bonded to the earth |
+| 2. A point's roles | 0.9.162 | E611: *FE* and *Earth*, the chips, the caps and the move, the notice, an *Earth* or *FE* terminal as E609's earth end, the role word | None on a sheet. A wire from an *FE* or *Earth* terminal, where one is set: green-yellow, no number |
+| 3. A power point's voltage, a point's *Measures* | 0.9.163 | E611: the voltage, the narrowing, Check, *New from plant…*, the 3D, the grid, every example's power points given their voltage; E627 | Check's findings where a voltage now says what's needed. CP-02's A15-6 and BMS-01's A6-16 (their roles put right). The points schedule's *Measures* and *Sensor type* where a point's curve is named (E627) |
+| 4. The terminals list | 0.9.164 | E611: commons from other points, ids offered by context, a group falling back to its point | None |
+| 5. Grids and lists | 0.9.165 | E591, E590, E588, E587, E589, E592, E595, E656, E674, E679 | None |
+| 6. Properties | 0.9.166 | E594, E603, E593, E604, E608, E657, E658, E596 | None |
+| 7. A tag's pattern: how it's read and taught | 0.9.167 | E618, E612, E631, E633, E597, E613, E630, E628, E620, E623, E622 | None. The examples' files lose the patterns they learned by themselves (CP-01 17, CP-02 17, BMS-01 7, DB-01 4); no plant follows one |
+| 8. A plant's *Description* step and its page | 0.9.168 | E616, E617, E610, E615, E626, E600, E601, E629, E614, E619, E621, E625, E634, E598, E599 | None |
+| 9. The network side's remit and what it holds | 0.9.169 | E678 (with R58), E636, E637, E643, E675, E672, E662, E669, E663, E676 | CP-01's, BMS-01's and KS-01's network sheets: no settings or addresses, names before tags, equipment's kinds. The Network schedule's settings and address columns. KS-01's field case (*A BUS: {network:…}*), its settings gone. KS-01's Check snapshot |
+| 10. The network concept | 0.9.170 | E661, E665, E667 (with E664), E668, E635, E641, E647, E671, E677 | KS-01's network sheet, with its new cases (the board's kitchen sink), and its Check snapshot |
+| 11. The Network view | 0.9.171 | E639, E648, E652 (with E642), E651 (with E646), E650, E653, E649, E640, E624 | None |
+| 12. The network grid and the Draft | 0.9.172 | E655 (with R59), E654, E666 (with E660 and E644) | Every network sheet drawn as the Draft, paged: CP-01, BMS-01 and KS-01 |
+
+Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
+
+## 4. Each PR
+
+### PR 1: Draft's earth wires (E609 with E605, E606), parts and wires (E602, E607)
+
+- **Step 0:**
+  - Name this plan in `CLAUDE.md` as the plan being built.
+  - Bring in the list and its archive, this plan, `design-network.md`, `design-descgen.md` and `design-port-roles.md` (as `docs/`, each looked at for R45 first), and the two mock-ups (`qa160-<name>`).
+  - `CLAUDE.md`'s folder table gains the three notes. Its never-list gains `network-board\` and `descgen-sandbox\` (as files), `qa-network-board.md`, the sweeps of 28 and 29 Dec, and the FCU test set's text (`FCU-01-N-001 …txt`).
+  - Run `bun run bun:check` and put what it says in §6.
+  - Read the rules, and name in §2 any other an entry turns round.
+- **E606, first:** a row that doesn't apply as the thing's set shows greyed, its label and value faint, its hover and the pane saying why.
+  - `grid.ts`'s `GridRow` (l.97) gains the state, and `PropGrid.svelte` draws it.
+  - Its first case is a wire's *Stripe* on green-yellow, or with no core colour picked by hand (`wirepage.ts` l.70 to 73).
+  - Read-only rows that do apply (a part's *Tag* from Renumber, an isolator's *Worked by*) stay as they are.
+- **The rule** (`wires.ts`): an earth wire is a drawn leg with an earth at either of its own ends: an earth symbol, an earth terminal (`isEarthPart`), an earth rail or block (`isEarthBar`), and from PR 2 a plant's *Earth* or *FE* terminal. One with an earth at both ends is one too (E to E, 13:05).
+  - It replaces the conductor-wide test where a wire's number, marker or colour is decided: `numberByDefault` (l.286), `numberedSegments`, `legsShowingNumber`, `wirepage.ts` l.55.
+  - `earthConductors` stays for what's whole-conductor (Simulate, continuity). Read its other users, and move each that decides a single wire.
+- **No number at all:** none is printed. *Show number*, *Wire number* and *Lock number* are greyed on an earth wire as E606 greys a row, reading *An earth wire carries no number* (DR-14).
+  - Renumbering is unchanged: the conductor keeps its number, printed and marked on its other legs, so a bonded 0 V's own wires go on printing *4*.
+- **No marker:** `wireMarkers` (`schedules.ts` l.447) makes none for an earth wire. The wire check lists a bond's legs as green-yellow earth wires, with no ferrule (E605's, kept).
+- **Green and yellow by itself** (`legcolours.ts`): an earth wire's *Auto* is GnYe, a functional earth's too (no pink, 08:42), changed by hand as any leg's is.
+  - It doesn't pass GnYe on: the rest of its conductor keeps its own colour.
+- **Check:** `uncolouredWires` (`checks.ts` l.1384) judges by the wire.
+- **Fail first:** CP-01 with PSU-01's 0 V wired to an earth terminal (tried in the readiness chat).
+  - **Today:** PSU-01's 0 V wire to UPS-01, and the wire on to the rail, stop printing *4*. The bond and the wire on from the earth terminal are marked *4*, and *Auto* colours the bond white.
+  - **After:** the bond is unnumbered, unmarked and green-yellow; the 0 V's own legs are *4*, printed and marked. CP-01's ordinary earth wires lose their 48 marker rows.
+- **KS-01** gains the case of E605's drawing, on the sheet of its theme (earthing) or one of its own: a control transformer's secondary bonded to the earth. Its *What to check*: 2 and 3 GnYe, no number, no marker; 1 Wh and *4*, printed and marked.
+- **E602:** the preview is made the way the part is placed (`Canvas.svelte` l.3237 to 3250, `ghost`).
+  - Its settings are tidied as placing tidies them (`normaliseParams`), and an isolator's poles are those it'll take (`newPoles`: the last of its function's, 2 the first time).
+  - **Fail first:** with an isolator set to one pole, the next one held previews three today.
+- **E607:** a part's rating starts under its tag, at its left, ending against the part as its tag and label do (DR-16), under its label where it has one.
+  - It applies to an isolator or MCB, an overload and a fuse (`symbols.ts` l.1313 to 1320, l.1365, `ratingText` l.3895).
+  - A rating already dragged stays where it was dragged.
+
+### PR 2: a point's roles (E611)
+
+- **The roles** (`model.ts` l.1146 to 1200): `PinRole` takes `fe`, *FE*, *Drawn only: a screen or a clean earth*. Every form with roles of its own offers it after them; a comms port, which has none, offers *FE* alone (for its screen: a port's terminals up to four, +, −, 0V and screen); a supply point offers *Earth* and never *FE* (a PSU's FE is linked out from its 0 V). `ROLE_WORDS` and `ROLE_WORD_LIST` take *FE*.
+- **Never warned of:** `roleProblems` never calls *FE* a role a form doesn't have; `deadPins` lists neither an *FE* nor an *Earth* terminal as doing nothing; a comms port still warns of nothing.
+- **The chips** (`PointTerminals.svelte` l.174 to 176): the form's roles, a thin rule, then *FE* or *Earth* as a dashed pill (not required for Check or Simulate, which is what points are for: *Earth* dashed on every point, LV included, 15:27).
+- **A role's cap and the move:** *Line* on up to three terminals (3-wire and 4-wire three-phase), *FE* and *Earth* on any number, every other role on one. A role at its cap greys on the point's other terminals and stays clickable: a click gives it here and takes it off the latest it was given to (last in, first out; the pick order kept while the step is open, else the bottommost). Under the cap a click gives it again, as now (`setRole`, l.20). *FE* and *Earth* never grey.
+- **The notice,** in the *Terminals* step: *3 has no role: give it one, or untick it if the point doesn't use it.* Properties' list of terminals that do nothing keeps its words.
+- **E609's earth end:** a plant view's terminal whose point role is *Earth* or *FE* counts as an earth at that end of its wire (`wires.ts`), so PE looped device to device is E to E.
+- **The cable schedule** (`schedules.ts` l.277): an *FE* role reads as an earth core, as *Earth* does.
+- **Quick entry and the grid** take *FE* as a role word.
+- **Fail first:** an AI with terminal 3 and no role warns *3 has no role*; set to *FE*, no warning, and its wire to an earth terminal green-yellow with no number. KS-01's three-phase points keep three *Lines* each.
+
+### PR 3: a power point's voltage (E611) and a point's *Measures* (E627)
+
+- **The step:** a power point's voltage is its pick in the IO type's group, after *Power input* (or *Power output*, *Power in/out*), from a fixed list the same in every project, never the project's supplies (14:32): *24 V DC*, *24 V AC*, *24 V AC/DC*, *230 V AC*, *400 V AC*, and *Other*, typed as a device's *Takes* is. `signalsFor` (`design.ts` l.94) gives a power point the list; it's held in `signal`, read as a supply type (`parseSupply`). Required (15:20): counted in *x of y set*, marked till it's set. The group folds to *PWR · Power input · 24 V DC*.
+- **A device governs** once given: the pick greys and reads its device's (*From its device: 24 V AC/DC*). The line under the steps reads *What it draws comes from its device*.
+- **The narrowing** (`modules.ts` `rolesFor`): a power point's roles narrow by its device's *Takes* or *Gives* where it says (14:03), else by its voltage, else by the first power role picked (14:06): AC, *Line* and *Neutral*; DC, *+V* and *0V*; *AC/DC* or nothing said, all four. A role a change no longer offers is cleared, not guessed (R10, as `tidyOutputRoles`).
+- **Check** (`supplies.ts` `plantTakes`, `plantGives`): a power point's voltage where its plant has no device: *SEF-01 takes 24 V AC; it's fed from Controls, 24 V DC*. *24 V AC/DC* passes either feed. The roles are never read.
+- ***New from plant…*** (`devicefrom.ts` l.84 to 90): the device starts with *Takes* from the *Power input*'s voltage and *Gives* from a *Power output*'s, its terminals as now.
+- **The 3D** (`panel3d.ts` l.275 and 276): AC or DC from the voltage where no device says, before the roles.
+- **The grid** (`plantgrid.ts`): the *Signal* column holds a power point's voltage, the same list.
+- **The examples:** every power point given its voltage: its device's where it has one, else what it is (KS-01's three-phase points with no device, *400 V AC*). Two whose roles disagree with their device are put right: CP-02's A15-6 (*+V*/*0V* on a 24 V AC device) and BMS-01's A6-16 (*Line*/*Neutral* on a 24 V DC one).
+- **Fail first:** a power point set *24 V DC*, fed from a 24 V AC supply: Check says nothing today; after, it says so. With no voltage and no device: nothing, today and after.
+- **E627, after the voltage:** *Measures* joins the IO type's group and asks only what the steps before it haven't said (`PointSetUp.svelte` l.142 to 161, l.262 to 266).
+  - **A named curve** (an RTD or a thermistor, `RESISTANCE_CURVES`, `model.ts` l.1413 to 1416) is a temperature sensor of that curve. It's set *Temperature* with the curve as its type, and nothing is asked; the group folds to *AI · Resistance · 10K3A1 · Temperature*.
+  - ***Other resistance*** asks its curve's code, typed as its maker has it (Ferrule holds none, R45), and what it measures.
+  - **A voltage, current or potentiometer signal** asks what it measures, with a part number for reference if it's wanted.
+  - **What's typed over what was filled stays.** A curve changed in *Sensor* changes what it filled, never what was typed.
+  - **The points schedule** prints the curve as its type (`schedules.ts` l.1112).
+
+### PR 4: the terminals list (E611)
+
+- **Commons from other points** (`PointTerminals.svelte`): the list holds the point's own terminals, the free ones, and from other points their commons: *Common*, *Return*, *0V*, *Neutral*, anything used as a common return (15:11). Unticked, one shows its role there as a chip, selected and greyed, beside that point's name; ticked, this point's chips and *also Point 1 · Return*. Signals, inputs, contacts, *Line* and *+V* from another point aren't shown. Every common is offered, the designer deciding (15:16), except where both points have said what they are and: **mains meets ELV** (a power point's voltage, or a powered signal, over 50 V AC or 120 V DC), or **a measurement return meets a power common** (a *Passive* sensor's, a potentiometer's, a *Loop-powered* transmitter's: it goes back to the controller as its own pair; it may meet another measurement return). Anything not said yet is offered. A module's commons follow its device, as now.
+- **Ids offered by context:** each row's id is a text box with a dropdown of the ids that fit its role and the point's voltage, taken by a pick, never filled in by itself: 24 V AC, *G* and *G0*; 230 V AC, *L* and *N*; 400 V AC, *L1* *L2* *L3* (*U* *V* *W* on a *Power output*), *N*; 24 V DC, *+* and *−*; *Earth*, *E* and *PE*; *FE*, *FE*; *Signal*, *S* and *Y*; *Return*, *C* and *0V*; *Common*, *C* and *COM*; *Input*, *DI*; *NO*, *NC*. Beside it a symbol picker (⊥ ⏚ ~ ⎓ + − ±) adds to what's typed. A plant given a device takes its device's ids, as now.
+- **A group falls back to its point:** in the plant's *Terminals* (window and grid) an empty group shows its point's name, greyed, as the drawing already reads it (`terminals.ts` l.102), typed only where it differs (a module's bank across points, a port in no point).
+- **Fail first:** SA-TT's Point 2 (*Power input*): today its list shows 1, 2 and 3, each marked *Point 1*; after, 2 shows *Return*, greyed, by *Point 1*, and 3 (Point 1's *Signal*) isn't listed.
+
+### PR 5: grids and lists (E591, E590, E588, E587, E589, E592, E595, E656, E674, E679)
+
+Every change here that's `DataGrid.svelte`'s reaches every grid alike: the Table, Devices, Parts, Equipment's plant grid, the network's, Schedules', and the interfaces' (from PR 11).
+
+- **E591:** a grid's column heads stay in view as it scrolls (`.scroll` l.1213, `thead th` l.1229).
+  - **Fail first:** a grid as tall as its rows, in a window that scrolls it whole: today its heads go up with it, stuck only to the grid's own box.
+- **E590:** a column's filter is a funnel as tall as the ▲▼ beside it and in line with them, not the text's height. It shows on the head hovered and wherever it's in use, in the accent while it filters (`.hb.flt` l.1013, its style l.1611 to 1632; mock-up `qa160-e590-filter-button`).
+  - **Fail first:** the filter button is 9 px today.
+- **E588:** the grid's corner, clicked again, picks nothing (`th.n.corner` l.1005).
+- **E587:** find and replace is a window of its own, off the grid (l.976).
+- **E589:** find and replace can work in the cells picked alone (l.980).
+- **E592:** the Devices window's head, as B (`DevicesWindow.svelte` l.466 to 520 and `DesignList.svelte`'s head; mock-up `qa160-e592-devices-head-b`):
+  - the fold button on the search row, after *Every kind*;
+  - the six chips on one line, each with its count: *All*, *Used*, *Not used*, *Warning*, *Not set*, *Differs* (their names now, R40).
+- **E595:** what you set is edited in every grid; what Ferrule works out or draws isn't.
+  - Parts' *Label* is edited in its cell (`DevicesView.svelte` l.116 to 157).
+  - The Table's *Tag* of a plant view is typed whole and renames the plant (`tablegrid.ts` `tagCell` l.180).
+- **E656:** a grid's drop-down list stays inside its grid, opening leftward at its right edge and upward at its foot.
+  - **Fail first:** a drop-down opened in a cell at a grid's right edge is cut off by the grid's box today (`.drop`).
+- **E674:** Delete empties the cells picked, as *Clear* does, with its key shown along the grid's foot (l.851; `keys.ts`).
+  - **Fail first:** Delete does nothing in a grid today.
+- **E679:** a grid's tick box is ticked or unticked by a click. The board wraps it in a span that takes the click, with its input taking no pointer, as the browser's cancelled activation undid the stored tick.
+  - **Fail first:** a click on a tick cell, with the stored value asserted after it.
+
+### PR 6: Properties (E594, E603, E593, E604, E608, E657, E658, E596)
+
+- **E594:** one part's own settings are headed *General*, and several's shared settings *Common*, each folding as every group does (`Props.svelte` l.292 to 298, l.940; `partpage.ts` l.215). This turns round v0.9 E430 in part.
+- **E603:** the setting that decides a part's letters comes first under *General* (`LETTER_KEYS`, `partpage.ts` l.32 to 38), above what hangs on it. *Tag and text* keeps the tag, *Tag fixed* and its label.
+- **E593:** a link at the top of a part's Properties:
+  - in Draft, *On the panel: backplate C1*;
+  - in Panel, *On the sheet: sheet 3, column 12*;
+  - not placed, *Not on the panel*, with *Place parts…*.
+
+  The references' collection stays as it is.
+- **E604:** a box's list in Properties is the box's own (`data-keep-edit`, `App.svelte` l.92 to 101; `PropGrid.svelte` l.463 to 472). An item clicked is taken; what's typed and not picked is kept as now.
+  - **Fail first:** *B6A* clicked in a breaker's *Rating* list closes the list today without taking it.
+- **E608:** a lamp's colours are listed least severe first, each with what it's for, faint: *Wh* white, *Gn* green, *Bu* blue, *Ye* yellow, *Rd* red (`LAMP_COLOURS`, `symbols.ts` l.852 to 858). A lamp device's *Colour* in the Devices window is the same (`DeviceProps.svelte` l.266, l.564).
+- **E657:** a drop-down's options are drawn in the theme's colours (`PropGrid.svelte`, `style.css`).
+  - **Fail first:** in Dark, an option's colours read as the browser's today.
+- **E658:** *Copy* gives the property's name and value, *Copy value* its value alone (`PropGrid.svelte` l.166 to 173), on E557's menu.
+- **E596:** a box edited where it's shown has a faint dashed line under it at rest, and the accent on hover and focus (`ControllerProps.svelte` l.235, its style l.367 to 386; `PickedCard.svelte` l.83 to 84 and l.118 to 131). Every such box is swept. The property grid's values keep their own look (ruled 06:46), and *To add*'s names take it in PR 11.
+
+### PR 7: a tag's pattern: how it's read and taught (E618, E612, E631, E633, E597, E613, E630, E628, E620, E623, E622)
+
+- **Ported from `descgen-sandbox\`** into `src/core/descfromtag.ts` and the ops:
+  - `descfromtag.js` and `drafts.js`;
+  - `app.js`'s `addPlant`, `updatePlant`, `teachFrom` and `forgetPattern`.
+
+  `diff-vs-0.9.160.md` §1, §2 and §5 set each change against 0.9.160. The tests run on `design-descgen.md` §8's FCU test set (generic and seeded), in a test, not a fixture.
+- **E618:** an ending of several parts is a part each, counted from its end (`end`, `end2` …), so *TT* alone lines up with *SA-TT*'s.
+- **E612:** a shape is its family's first part, one pattern for the family, its ending read code by code.
+- **E631:** a shape is also its layout, how many parts come before its unit, so each layout has a pattern of its own, keyed by it (*FCU-·-·…*).
+- **E633:** a number written straight after letters (*U001*) is still its tag's part.
+- **E597:** a part that's the same for every tag takes the whole phrase its word sits in. `learnPattern` is wrapped, not rewritten.
+  - **Fail first:** *Supply Air Temperature - FCU Level 04 North 001* teaches *TT* as *Temperature* alone today, *Supply Air* left as plain words.
+- **E613:** no compass table: every code is learned from what's typed, or asked once (the learner's tiers 0, 1 and 3).
+- **E630:** a tag that falls outside its pattern drops it (`fits`, `followTag`'s guard), its words kept as its own.
+- **E628:** a pattern is taught only when it's asked for (`descriptionTyped`). A description typed is its plant's own, the first of its shape's too, so this turns round v0.9 E296 in part.
+- **E620:** one description teaches a pattern, and the rest are inferred from it: a pattern holds *from*, its teacher.
+- **E623:** a pattern read from a description opens for review, and nothing follows it till it's saved. The project holds `tagReview`, and the sandbox's `reviewOf`, `dropReview`, `reviewSet` and `relinkReview` are ported.
+- **E622:** a plant with no description is inferred as soon as its shape has a pattern (`inferEmpty`), never the plant that teaches.
+- **The format moves** (patterns keyed by layout, *from*, `tagReview`). The examples' patterns, learned by themselves till now, go; no plant follows one, so nothing on a sheet moves.
+
+### PR 8: a plant's *Description* step and its page (E616, E617, E610, E615, E626, E600, E601, E629, E614, E619, E621, E625, E634, E598, E599)
+
+- **The step is ported** from the sandbox's `view()`, `renderStep()` and `editorBody` (`diff-vs-0.9.160.md` §4) into `DescFromTag.svelte` and `PlantSetUp.svelte`.
+  - It keeps its place in the plant's fly-out (P20), and each of its buttons is an op, one undo each.
+  - The sandbox's own isn't ported: its list, its counts by state, its FCU test set button, its undo and its local storage.
+- **E616:** the step is in bands, its tag, its description and its pattern, each with a rule at its left in its state's colour.
+- **E617:** one click on a linked description gives the box, focused; Esc goes back.
+  - **Fail first:** a click on the linked words shows the box today without focusing it.
+- **E610:** a pattern shows what's the same for its whole shape as it reads.
+- **E615:** each part keeps its colour across every tag of its pattern, by its place.
+- **E626:** a pattern's spaces are implied, so a box holds its words alone.
+- **E600:** *Teach … from this description →*, and *… instead* where a pattern stands. *Forget* works only on the plant that teaches; its eraser is greyed elsewhere, naming that plant.
+  - **Fail first:** today a renamed tag's same words, with Enter, teach nothing.
+- **E601:** *Clear* empties the step, and it's set again once it has a description.
+  - **Fail first:** today the eraser leaves the description as it was and marks the step still to set, and nothing ever sets it again.
+- **E629:** an inferred description is made manual by one button, its words kept as they read; *Follow its pattern again* undoes it. For many: *All n manual … follow it again →*, and the plant grid's right-click on a selection.
+- **E614:** a worked-out description with a code still to answer isn't set; only a code counts toward *n to set*.
+- **E619:** a complete inferred description is set, with no *Keep it*, so this turns round v0.9 E296's *grey until it's kept*. `descByTag`'s *kept* is no longer made.
+- **E621:** a part's other codes are set up front, in the card's grid of codes, folded to start (P24), with the codes found on its tags offered.
+- **E625:** a pattern's review names the parts of its tag that the pattern doesn't read, and what would then read the same.
+- **E634:** new words typed on the plant that teaches its pattern are held, and it asks: *Teach the pattern from these words →*, *Keep them as its own*, or *Cancel*.
+- **E598:** a plant's page goes to where it's drawn, with Parts' icon.
+  - Drawn on more than one sheet, its line says *drawn on sheets 3, 5*, each number a link.
+  - Not drawn, the icon is greyed, with *Place it in Draft →*.
+- **E599:** a mark's hover has a line for each thing it counts (`checkdots.ts` `leftSaid`, `markOf`).
+  - **Fail first:** today the four steps left share one line.
+
+### PR 9: the network side's remit and what it holds (E678, E636, E637, E643, E675, E672, E662, E669, E663, E676)
+
+The network PRs build `design-network.md`, each entry from its own words and the network board's code (`network-board\`).
+
+- **E678, first, with R58:**
+  - **Nothing of addressing or configuration on the network side:** no address, no setting and no *Beyond it*, in Properties, the grid, the heads or the network sheet.
+  - **The Network schedule** loses its settings and address columns.
+  - **The fields:** a plant's `{…:network}` prints its networks alone, and a network's `{network:…}` its name and protocol (§5).
+  - **A paste or an import** takes no addresses, and Duplicate counts tags alone.
+  - **Check's address and settings findings go** (ruled 01:55). Check keeps a protocol a port doesn't speak, a bus with more devices than its port takes, a set's tag used twice, and the capacity counts.
+  - **What a project holds of them stays in its file.** Ferrule has no switch for it (the board's `NET_SIDE` isn't ported): the code that shows them goes.
+- **E636:** the site's LAN has no *Protocol*. A LAN of its own has one, *None: plain Ethernet* first. A bus keeps its protocol (`ProtocolSelect.svelte` l.34).
+  - **Fail first:** *None* isn't an answer today: the step stays to set.
+- **E637:** a network asks only what the panel needs, and marks nothing it doesn't.
+- **E643:** a network's *Port* is its *Interface*. The site's LAN has none; a LAN of its own and a bus say where they leave from.
+- **E675:** a network off a box leaves from the box, by its interface's kind. Which of the box's ports it uses is the drawing's, a bus's too.
+- **E672:** the network side names things by their names, with a tag after only once it's given; Check's network findings too.
+- **E662:** network equipment comes in three kinds (`EQUIPMENT_KINDS`, `equipment.ts` l.12 to 23), each with its icon:
+  - a switch, with Ethernet and fibre interfaces only;
+  - a converter, a gateway among them;
+  - a patch point.
+- **E669:** network equipment takes its interfaces from its device (a device's `ports` and `equipKind`). Equipment with no device keeps its own.
+- **E663:** a converter's upstream interface is the one it sits on a network by (`NetPort.upstream`, with `upFrom` where its device marks none). Networks leave from its others.
+- **E676:**
+  - **Design's list** has *Network equipment* after *Panel*, found by its search (`design.ts` `systemGroups` l.445, `toDraw` l.1166).
+  - **Panel** offers equipment that's on a network to place (`ga.ts` `gaCandidates` l.985).
+- **The format moves:** a device's interfaces and kind, an interface's upstream, *KNX TP*, and equipment of three kinds.
+
+### PR 10: the network concept (E661, E665, E667 with E664, E668, E635, E641, E647, E671, E677)
+
+- **`nettopo.ts` is ported,** with its tests. It's the board's, new: buckets, the plug tree, ports counted, capacity, bridges, chains and rings.
+- **The concept's buckets and cards** (`NetTopo.svelte`, the board's) show in the diagram's place, as *Concept*, beside today's drawing, until PR 11 reshapes the view round them.
+- **E661:** networks hold what's on them, and the controller, a switch and a converter are boxes with interfaces.
+- **E665:** a LAN is a container, each thing in it by one interface. Its switches are its hubs, and its ports are counted, not mapped.
+- **E667:** a LAN is everything switched together at layer 2, one bucket. There's a second LAN only where something separates it, which turns round E664 (ticked with it).
+- **E668:** a LAN's bucket shows what's plugged into what: the site's cloud at its top and its uplinks, each box's ports counted by kind and red where short. The networks off a box hang under it.
+  - **Bus capacity:** RS-485's 32 unit loads, M-Bus's master's rating, DALI's 64 addresses, and KNX TP's 64 devices a segment.
+  - **Unit loads** are typed as decimals.
+- **E635:** the site comes into the panel by its switch, through the plug tree.
+- **E641:** a + makes new things only, at a network's foot and on a box (*A network off it*), each coming with the interface it needs.
+- **E647:** a card dragged where it goes is a move, its refusal said at the pointer. A network's head is dragged along its row to reorder.
+- **E671:** a set's tags are made by ranges, as Duplicate ×n makes them, and Duplicate counts tags alone.
+- **E677:**
+  - **A:** a port's role is said in words against each interface;
+  - **B:** which Ethernet ports can be bridged, *Most in an RSTP ring* and *Most in a daisy chain*, chains and rings of devices and of sets, a device dropped on another, and Check's two findings (`design-port-roles.md`).
+- **KS-01's network** takes the cases of the network board's kitchen sink (`build-ksnet.ts`), every name generic, with its *What to check* notes and its Check snapshot.
+- **The format moves** (`design-network.md` §9).
+
+### PR 11: the Network view (E639, E648, E652 with E642, E651 with E646, E650, E653, E649, E640, E624)
+
+- **E639:** the tab as reconcepted, the frame for the rest.
+- **E648:** the view has no list (R49 and P1 turned round).
+  - *To add* is pinned over the concept's left. Its groups start folded and a search opens them, a device on a network shows greyed, and *+ Equipment ▾* sits under its search. It folds to a tab with its count.
+  - The concept is padded, with its zoom bar at its foot.
+- **E652:** *Properties* is a property grid in a window (R49, P9 and P20 turned round). Its categories open (P24), it grows to its rows, and the controller's *Description* is read only. E642 is ticked with E648 and E652.
+- **E651:** network equipment is edited on its card: its name in place (with E596's line), its kind by its icon, its device under its name, its ✕. It has no set-up of its own. E646 is ticked with it.
+- **E650:** the cards under the diagram go.
+- **E653:** a box's *Interfaces* open in a window, from its card.
+- **E649:** the network grid is a window, opened by *Grid* at the concept's top left. There's no *Diagram | Grid*, which turns round E420.
+- **E640:** the diagram's card has no head (P6 turned round), and its count is in the page's head.
+- **E624:** the concept is dragged round with the left button, the middle button, or Space and the left. The wheel zooms round the pointer. A click that moves less than a few pixels still picks.
+- **The board's set-aside layouts and its list** aren't ported.
+
+### PR 12: the network grid and the Draft (E655 with R59, E654, E666 with E660 and E644)
+
+- **E655, with R59:** the grid is four tables, *Networks*, *Devices*, *Switches* and *Converters*, with no table for patch points.
+  - Each has a tab with its count.
+  - Each goes out and back one for one by the clipboard; there's no file.
+  - A name typed on a table's foot row adds one, and a row's right-click takes it off its network or deletes it.
+- **E654:** a paste works as in every grid: cells go into cells, and a whole row goes through the review. Its tag shows taken with the next offered, and equipment comes in as equipment.
+  - **Fail first:** a row pasted today lands only *Design only*, in *Device*.
+- **E666:** the Draft is read only and drawn from the concept (`netdraft.ts`, the board's, new).
+  - It's paged, each sheet marked *k of N*, and it's what the network sheet prints (`placeNetworkSheet`).
+  - A click lights a network and picks nothing, which turns round E420's picks.
+  - E660 and E644 are ticked with it.
+
+## 4a. What was checked before the build
+
+At the 0.9.160 code (`main`, c3d7d58), with the readiness chat's probes, on the five examples:
+
+- **The bond** (CP-01): the whole 0 V conductor counts as earth today; the marker schedule makes 48 rows for earth wires and *4* for the bond.
+- **Roles that repeat:** only *Line*, on three terminals of one point, 15 points in KS-01 (3-wire: M1-25, M1-35, U1-8, T40-50's *Mains* and *Motor*; 4-wire: E1-53, M36-54); none with a problem.
+- **Shared terminals:** 1,165 of 1,318 plant terminals are in a point; 139 are in two or more, every one a common (a module's RET the *Common* of two inputs, 80; a damper's 1 its power's *0V* and its *Drive open*'s *Return*, 17; a valve's G0 *Neutral* and *Return*, 10); 153 in none (ports, plant with no points, terminals nothing uses).
+- **Ids:** 1,065 of 1,318 terminals carry one; the commonest by role give PR 4's table.
+- **Groups:** 353; 198 match one point, 115 span several (112 on modules), 40 hold terminals in no point.
+- **Roles against devices:** they agree on every power point but CP-02's A15-6 and BMS-01's A6-16.
+
+At 0.9.160 for the QA of 0.9.160's entries, and in the sweep of 29 Dec 2026, 01:30 to 02:00 (`sweep-2026-12-29-sixteenth-build.md`):
+
+- **Each entry's pointers** were read at 0.9.160 (c3d7d58). The network entries and the description generator's were drafted on their boards, whose code is the reference.
+  - The network board's patch applies cleanly at c3d7d58, and the tree it makes matches the board's (01:5x).
+  - The description sandbox's diff (`diff-vs-0.9.160.md`) is against the same commit.
+- **The examples:**
+  - All five have networks: CP-01 and BMS-01 two Modbus RTU buses each, DB-01 one, CP-02 a BACnet/IP LAN, and KS-01 several.
+  - CP-01, BMS-01 and KS-01 place a network sheet.
+  - CP-01, CP-02, BMS-01 and DB-01 hold 17, 17, 7 and 4 patterns learned by themselves, with no plant following one (BMS-01 built at 0.9.160 to count it, 02:13).
+- **The sweep:**
+  - every entry is ruled and its kind said, with no *To rule* left open;
+  - later entries' changes are said at the earlier ones, in *Since its ruling* lines;
+  - the rules cited exist, and the turn-rounds are named (P6 and P20 among them);
+  - the pointers exist at c3d7d58 or on the board;
+  - R45 and links are clean in the list, the notes and the board's code;
+  - every entry has *To look at once built*;
+  - four titles now say what's built.
+  - **The three calls:** E584 held back (01:53); Check's address findings gone with E678 (01:55); E638, E645, E659, E670 and E673 struck (01:58).
+- **This plan, checked 02:15:** each of the 87 entries is in one PR once, its taken-over entries with what takes them over. None struck or held back is in. The print moves were read against the code, the examples and each entry's words.
+
+## 5. What's built as drafted, and calls for the user
+
+As drafted, to look at in QA (the list has each in full):
+
+- **Ruled as drafted:**
+  - E596 (a faint dashed line at rest), E602, E603, E604, E606, E607 and E608, ruled 01:03 to 01:18;
+  - E627 (01:19);
+  - E598 and E599 (23:58, the app's own);
+  - E675 (22:23), E676 (20:53) and E677 A (00:03).
+- **The sweep's drafts (29 Dec, 01:45):**
+  - each *Since its ruling* line and each *To look at once built* it added;
+  - the four titles (E636, E637, E671, E677).
+- **E678 × the fields:** a plant's `{…:network}` field prints its networks alone (*Bus 1*). A network's own `{network:…}` prints its name and protocol, with its settings gone. This keeps the protocol, which E678's remit keeps.
+- **Taken-over entries** are ticked with what takes them over, with no commit of their own (§2).
+- **The format moves in PR 2 as well as PR 3,** for E611's role `fe` (R42).
+- **KS-01's new cases:** a bonded secondary (E609), and the network board's kitchen sink (PR 10).
+
+Calls: none.
+
+- E605 is closed with E609 (01:06).
+- E606 and E627 are ruled (01:08, 01:19).
+- E584 is held back (01:53).
+- The sweep's three calls are ruled (01:53 to 01:58).
+
+## 6. Changed during build
+
+- **Step 0, PR 1 (`bun run bun:check`):** *Fixed at Bun 1.5.0 (package.json's packageManager). That's the newest, out 18 Dec 2026.* The session's own Bun was 1.4.5; 1.5.0 was installed for the build, so the tests run on the Bun CI runs.
+- **Step 0, PR 1 (the docs swept before the build, 29 Dec 2026, 02:15 to 02:40):** each of the 87 entries is in this plan's §3 once, in the PR its own line names (E611 across PRs 2 to 4); none struck (E632, E638, E645, E659, E670, E673), held back (E584) or paused (E586) is in. Every file and code name the entries cite exists at c3d7d58, on the network board (its patch applies cleanly to a scratch copy, never the repo) or in the description sandbox (`tagReview`). The three notes and the two mock-ups are free of makers' names and links (R45). The list and its archive, the rules, the fifteenth build's plan and the specification were the same in the folder and the repo but for the list's new section, brought in.
+- **Step 0, PR 1 (the rules read):** none is turned round beyond §2's but R40's list of names, where a network entry takes away or renames what it names (§2).
+
+## 7. What follows
+
+- **v0.10's wiring pack leans on E609** (readiness W13): a bond is shown with 0 V's start, its earth end a place on earth's own page.
+- **E584's design review and its board** (held back 01:53): whether X21's terminals take *3* themselves, as E483 numbers them, or keep their sheet-column with their marker set to the supply's number; then KS-01's sheet 41 drafted so.
+- **E586,** paused after its call 2: calls 3 to 6 when it's taken up.
