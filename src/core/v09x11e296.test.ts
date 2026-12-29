@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { addPlant, updatePlant } from "./ops";
 import { duplicatePlant } from "./design";
 import { newProject } from "./model";
-import { describedByTag, fillFromPattern, keepDescription, learnPattern, notFollowing, refollow, relink, shapeKey, tagParts, teachWord, workOut, editPattern } from "./descfromtag";
+import { describedByTag, fillFromPattern, learnPattern, notFollowing, refollow, relink, shapeKey, tagParts, teachWord, workOut, editPattern } from "./descfromtag";
 import { applyReview, decisionOf, reviewRows } from "./review";
 import { parseProject } from "./validate";
 
@@ -74,7 +74,8 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     p.tagPatterns = { [FCU]: learnPattern(a.tag, a.description)! };
     return { p, a };
   };
-  test("FCU-04-N-02-TT described once, thirteen copies described by themselves, grey till they're kept", () => {
+  // Grey till they were kept before v0.9 E619 (ruled 28 Dec 2026, 23:58): inferred, they're set as they read.
+  test("FCU-04-N-02-TT described once, thirteen copies described by themselves, inferred and set as they read", () => {
     const { p, a } = start();
     expect(p.tagPatterns?.[FCU]).toBeDefined();
     expect(a.descByTag).toBeUndefined();
@@ -82,8 +83,6 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     expect(r.plant).toHaveLength(13);
     expect(r.plant.map((x) => x.description)).toEqual(r.plant.map((x) => `FCU Supply Air Temperature, Level 04, North, Unit ${x.tag.split("-")[3]}`));
     expect(r.plant.every((x) => x.descByTag === "worked")).toBe(true);
-    keepDescription(p, r.plant[0]!.id);
-    expect(r.plant[0]!.descByTag).toBe("kept");
   });
   test("a copy with no pattern for its shape keeps the description as typed", () => {
     const p = newProject("t");

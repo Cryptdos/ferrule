@@ -12,10 +12,11 @@
  *   place, so *N* third means *North* without meaning it everywhere.
  * - **A new code asks once:** worked out, it shows as a gap (*S?*: nothing's guessed, no table built in, v0.9 E613);
  *   answered, it's known from then on.
- * - **A tag with fewer parts than its pattern needs** leaves the gap blank, marked for you to type it.
+ * - **A tag with fewer parts than its pattern needs** reads whole without them (v0.9 E614: nothing to set).
  *
- * The file keeps each plant's finished description as text, as before, and whether it follows its tag
- * (`descByTag`: *worked*, shown grey until it's kept, or *kept*); each tag shape its pattern (`project.tagPatterns`).
+ * The file keeps each plant's finished description as text, as before, and whether it follows its tag (`descByTag`:
+ * *worked*, inferred and set as it reads, v0.9 E619: *kept* is no longer made); each tag shape its pattern
+ * (`project.tagPatterns`).
  */
 import type { DescSeg, PlantItem, Project, TagPattern } from "./model";
 import { OpError } from "./ops";
@@ -330,9 +331,9 @@ export function fits(pattern: TagPattern, tag: string): boolean {
 }
 
 /**
- * A plant's description worked out from its tag where its shape has a pattern: grey till it's kept (`worked`), or still
- * `kept`. One that follows its tag with no pattern for its shape now keeps its text, plain; one whose tag falls outside its
- * pattern drops it, its words kept as its own (v0.9 E630).
+ * A plant's description inferred from its tag where its shape has a pattern (`worked`), set as it reads (v0.9 E619: grey
+ * till it was kept). One that follows its tag with no pattern for its shape now keeps its text, plain; one whose tag falls
+ * outside its pattern drops it, its words kept as its own (v0.9 E630).
  */
 export function followTag(project: Project, item: PlantItem): void {
   const p = patternOf(project, item.tag);
@@ -341,7 +342,7 @@ export function followTag(project: Project, item: PlantItem): void {
     return;
   }
   item.description = workOut(p, item.tag).text;
-  item.descByTag = item.descByTag === "kept" ? "kept" : "worked";
+  item.descByTag = "worked";
 }
 
 /** Every description that follows its tag of a shape, worked out again: a pattern changed updates each (one undo). */
@@ -562,12 +563,6 @@ export function followAgainAll(project: Project, ids: string[]): number {
     if (it.descByTag) n++;
   }
   return n;
-}
-
-/** A worked-out description kept: black from now on, still following its tag. */
-export function keepDescription(project: Project, id: string): void {
-  const it = plantById(project, id);
-  if (it.descByTag === "worked") it.descByTag = "kept";
 }
 
 /** A new code answered (*Read S as South from now on*): known at its place from then on, every description following. */

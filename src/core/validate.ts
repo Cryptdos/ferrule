@@ -433,7 +433,7 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(typedOf(pl.typed) ? { typed: typedOf(pl.typed)! } : {}),
-      ...(pl.descByTag === "worked" || pl.descByTag === "kept" ? { descByTag: pl.descByTag } : {}),
+      ...(pl.descByTag === "worked" ? { descByTag: "worked" as const } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(isEquipmentKind(pl.equipment) ? { equipment: pl.equipment } : {}),
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),

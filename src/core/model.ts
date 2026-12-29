@@ -176,7 +176,8 @@ export const FORMAT = "ferrule";
  *     v0.9 E612, E631); the plant whose description taught it (`from`, v0.9 E620); a pattern read to review before it's
  *     set (`tagReview`, v0.9 E623).
  * 137: v0.9.x15 PR 8, a plant's *Description* step cleared, kept as still to set till it has a description (`todo`'s
- *     `desc`, v0.9 E601).
+ *     `desc`, v0.9 E601); a description inferred from its pattern set as it reads, *kept* no longer made (`descByTag`
+ *     *worked* alone, v0.9 E619).
  */
 export const FORMAT_VERSION = 137;
 
@@ -828,10 +829,11 @@ export interface PlantItem {
   /** A value of its own typed in the plant grid that isn't right (its device, network or system), kept as typed (v0.9 E419). */
   typed?: Record<string, string>;
   /**
-   * Its description follows its tag (v0.9 E296): worked out by its tag shape's pattern, *worked* (shown grey until it's
-   * kept) or *kept*; either is worked out again when its tag or the pattern changes. None: typed, and left alone.
+   * Its description follows its tag (v0.9 E296): inferred by its tag shape's pattern, *worked*, and worked out again when
+   * its tag or the pattern changes; set as it reads (v0.9 E619: it was grey until it was *kept*, no longer made). None:
+   * typed, and left alone.
    */
-  descByTag?: "worked" | "kept";
+  descByTag?: "worked";
   /** More information shown under the box (model, rating, supply…). May have several lines. */
   info?: string;
   /**

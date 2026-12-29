@@ -12,7 +12,7 @@
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
-  import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, keepDescription, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
   import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, unreadOf } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
@@ -119,9 +119,6 @@
     const k = w ? Object.keys(w)[0] : undefined;
     return k ? [k, w![k]!] : undefined;
   }
-  function keep() {
-    editor.apply((p) => keepDescription(p, plant.id));
-  }
   /** What's typed set (the box's change: Enter, or the box left with its words changed); not after Esc (v0.9 E617). */
   let skip = false;
   function typed(v: string) {
@@ -139,9 +136,7 @@
         ? "It's inferred from its pattern already"
         : mine
           ? "Clear its description: the pattern read from it, to review, goes with it"
-          : plant.descByTag === "kept"
-            ? "Clear it: inferred from its pattern again"
-            : teacherHere
+          : teacherHere
               ? "It taught its pattern, so it stays as it reads: to change that, teach the pattern from another description, or forget it"
               : outside
                 ? "Clear its description: its tag falls outside its pattern, so it's left empty"
@@ -292,7 +287,7 @@
     {#if linked && work && !typing}
       <!-- One step from typing (v0.9 E617): a pencil at its right, faint, its border and pencil in the accent on hover. -->
       <div class="descrow">
-      <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
+      <div class="desc" role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
         <span class="typehint" aria-hidden="true"><Icon name="edit" size={15} /></span>
         {#each work.pieces as pc (pc.seg)}
           <!-- A part its tag hasn't leaves no gap (v0.9 E614, 10:45): it reads as whole as it is. -->
@@ -316,9 +311,7 @@
           </span>
         </div>
       {/if}
-      {#if plant.descByTag === "worked"}
-        <p class="row"><button class="small" onclick={keep} title="Keep it: black from now on, still following its tag">Keep it</button></p>
-      {/if}
+      <!-- Inferred and complete, it's set as it reads (v0.9 E619): no *Keep it*, nothing an inferred description reads needs keeping. -->
     {:else}
       <!-- Its box and its buttons, alike, square to its row (v0.9 E600, 10:37): its save, blue, doing what Enter does.
            Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
@@ -590,10 +583,6 @@
   .desc:hover .typehint {
     color: var(--accent);
   }
-  .desc.worked {
-    font-style: italic;
-    color: var(--text-3);
-  }
   .lk {
     border: none;
     background: none;
@@ -604,9 +593,6 @@
     text-decoration-line: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 2px;
-  }
-  .desc.worked .lk {
-    color: var(--text-3);
   }
   .lk.value {
     text-decoration-style: solid;

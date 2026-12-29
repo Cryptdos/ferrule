@@ -10,8 +10,6 @@
     what: string;
     /** Its whole description on hover, where it's cut short (v0.9 E318). */
     whatTitle?: string;
-    /** Its words inferred and not yet kept (a description from its tag, v0.9 E296): grey italic. */
-    whatWorked?: boolean;
     /** What its words are, right of them (a plant's description, v0.9 E620 and E614): a small pill. */
     whatState?: { text: string; kind: string; title: string };
     mark?: Mark;
@@ -283,9 +281,9 @@
             {#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{/if}
             {#if r.whatState}
               <!-- Its description's state right of its words (v0.9 E620, E614, as on the board): its words cut short, never the pill. -->
-              <span class="what hasstate" class:worked={r.whatWorked}><span class="wtext" title={r.whatTitle ?? ""}>{r.what || "–"}</span><span class="dstate {r.whatState.kind}" title={r.whatState.title}>{r.whatState.text}</span></span>
+              <span class="what hasstate"><span class="wtext" title={r.whatTitle ?? ""}>{r.what || "–"}</span><span class="dstate {r.whatState.kind}" title={r.whatState.title}>{r.whatState.text}</span></span>
             {:else}
-              <span class="what" class:worked={r.whatWorked} title={r.whatWorked ? `${r.whatTitle ?? ""}: inferred from its tag, not yet kept` : (r.whatTitle ?? "")}>{r.what || "–"}</span>
+              <span class="what" title={r.whatTitle ?? ""}>{r.what || "–"}</span>
             {/if}
             <span class="third">{@render third?.(r)}</span>
           </div>
@@ -298,11 +296,6 @@
 </div>
 
 <style>
-  /* Inferred from its tag, not yet kept (v0.9 E296, 18:56; *inferred* since v0.9 E620). */
-  .what.worked {
-    font-style: italic;
-    color: var(--text-3);
-  }
   /* Its words and their state (v0.9 E620, as on the board): the words cut short, the pill whole at their right. */
   .what.hasstate {
     display: flex;
