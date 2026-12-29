@@ -114,18 +114,18 @@
   const FILTERS = $derived(
     tab === "project"
       ? [
-          { v: "used", label: "Used" },
-          { v: "unused", label: "Not used" },
-          // *With a warning* in one row with them (v0.9 E470, ruled 15:43 and 16:58); the two after it stay for now, to assess.
-          { v: "warn", label: "With a warning" },
-          { v: "unset", label: "Something not set", br: true },
-          ...(libReady ? [{ v: "differs", label: "Differs from the library" }] : []),
+          // Their names short so the six fit one line, each with its count (v0.9 E592, ruled B: R40), what each shows on hover.
+          { v: "used", label: "Used", title: "Used by something in the project" },
+          { v: "unused", label: "Not used", title: "Used by nothing in the project" },
+          { v: "warn", label: "Warning", title: "With Check's mark: something its kind reads is left unset" },
+          { v: "unset", label: "Not set", title: "Something its kind says left unset: a draw, a rating, AC or DC" },
+          ...(libReady ? [{ v: "differs", label: "Differs", title: "Differs from the library's" }] : []),
         ]
       : [
           { v: "in", label: "In this project" },
           { v: "out", label: "Not in this project" },
-          { v: "unset", label: "Something not set", br: true },
-          { v: "differs", label: "Differs" },
+          { v: "unset", label: "Not set", title: "Something its kind says left unset: a draw, a rating, AC or DC" },
+          { v: "differs", label: "Differs", title: "Differs from this project's" },
         ],
   );
   const passesWith = (l: Line, f: string) =>
@@ -215,8 +215,8 @@
    * kind narrows what's under it (the hierarchy trickling down, ruled 06:26).
    */
   const ofKind = $derived(lines.filter((l) => kindPick === "*" || deviceCategory(l.kind) === kindPick));
-  // Its chips a row of their own under the search and its kind (mock-up 08), so *With a warning* is in one row with *All*.
-  const chips = $derived([{ key: "", label: `All ${ofKind.length}`, br: true }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}`, ...("br" in f && f.br ? { br: true } : {}) }))]);
+  // Its chips a row of their own under the search, its kind and its fold button (mock-up 08; v0.9 E592), on one line.
+  const chips = $derived([{ key: "", label: `All ${ofKind.length}`, br: true }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}`, ...("title" in f && f.title ? { title: f.title } : {}) }))]);
   const kindsHere = $derived([...new Set(lines.map((l) => deviceCategory(l.kind)))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))));
   /** Its kinds opened (v0.9 E469, P24): every kind folded when the window opens, as it was asked to stay. */
   const open = new Opened();
@@ -505,6 +505,7 @@
           thirdWidth={64}
           showTitle="Show its devices"
           tickAllTitle="Tick every device shown"
+          foldOnSearch
           bind:scrollBox
         >
           {#snippet find()}
