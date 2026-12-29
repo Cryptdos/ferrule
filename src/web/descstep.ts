@@ -39,7 +39,8 @@ export function stepHint(project: Project, plant: PlantItem): string {
   if (st !== "inferred" && key && project.tagReview?.[key]) return "its shape's pattern is to review";
   if (st === "inferred") return "inferred from its pattern; typed, it's yours";
   if (patternOf(project, plant.tag)) return plant.description ? "typed: its pattern leaves it alone" : "inferred from its pattern; typed, it's yours";
-  return "typed: the first teaches its tag's shape";
+  // A pattern only if it's asked for (v0.9 E628): nothing's taught by itself.
+  return "typed, it's yours: a pattern only if you teach one";
 }
 
 /** Its description band's rule (v0.9 E616, as on the board): grey with none, green the system's, ink manual, amber to set. */

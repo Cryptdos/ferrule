@@ -12,7 +12,7 @@
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
-  import { dropReview, fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { dropReview, fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
   import { bandSaid, descTone, partColours, partRank, reviewInfers } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
@@ -160,6 +160,15 @@
     }) && reviewing)
       editor.flash(`${shapeName(key)}'s pattern saved${n ? `: ${n} inferred from it` : ""}`);
   }
+  /**
+   * *Teach … from this description* (v0.9 E628): its shape's pattern read from its words, held for review (E623); the
+   * codes already answered for its parts carried over. One undo.
+   */
+  function teachIt() {
+    if (!key) return;
+    const n0 = editor.project.plant.filter((x) => x.descByTag && shapeKey(x.tag) === key).length;
+    if (editor.apply((p) => teachFrom(p, plant.id))) editor.flash(`${shapeName(key)} read from ${plant.tag}'s description: check it below, then save${n0 ? `; the ${n0} that follow it are inferred again then` : ""}`);
+  }
   /** A reading to review dropped (v0.9 E623), only on the plant it was read from: its shape keeps what it had. */
   function drop() {
     if (!key) return;
@@ -248,7 +257,12 @@
     {:else}
       <!-- Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
       <div data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
-      {#if !pattern && shape}<p class="quiet">The first description typed teaches its tag's shape, {shapeName(key ?? "")}: a part found in it is linked to the tag.</p>{/if}
+      {#if !pattern && !review && shape && key && plant.description}
+        <!-- A pattern only if it's asked for (v0.9 E628, as on the board): offered, never set up by itself, with how
+             many it could serve (none, for a one-off). -->
+        {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
+        <p class="quiet row teachline">{shapeName(key)} has no pattern: <button class="link teach" onclick={teachIt} title="Its pattern read from this description, for you to review before it's set">Teach {shapeName(key)} from this description →</button><span class="quiet">{kin ? `${kin} other ${shapeName(key)} could be inferred from it` : `no other ${shapeName(key)} yet`}</span></p>
+      {/if}
     {/if}
 
     {#if work && linked && !mine}
@@ -660,6 +674,17 @@
   .pt-chead .icon:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  /* Teaching offered (v0.9 E628, E600): a link in the accent's blue, bold, ending →, as *Place it in Draft →* is. */
+  .teachline {
+    gap: 8px;
+  }
+  button.link.teach {
+    padding: 2px 0;
+    font-weight: 600;
+  }
+  button.link.teach:hover {
+    text-decoration: underline;
   }
   .warnline {
     margin: 0;
