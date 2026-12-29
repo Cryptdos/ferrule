@@ -1040,7 +1040,7 @@
                   <span class="hl">{c.label}</span>
                   <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
                   <button type="button" class="hb srt" class:on={!!sorted} title={sorted === 1 ? "Sorted A to Z: again, Z to A" : sorted === -1 ? "Sorted Z to A: again, its own order" : "Sort A to Z"} aria-label="Sort by {c.label}" onclick={(e) => (e.stopPropagation(), cycleSort(c.key))}>{sorted === 1 ? "▲" : sorted === -1 ? "▼" : "▲▼"}</button>
-                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}>▾</button>
+                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}><Icon name="funnel" size={9} /></button>
                 </div>
               </th>
             {/each}
@@ -1665,6 +1665,25 @@
   }
   thead th.filtered {
     box-shadow: inset 0 -2px 0 var(--accent);
+    /* Filtering, its heading in the accent with its funnel, hovered or not (v0.9 E590). */
+    color: var(--accent);
+  }
+  /* The funnel (v0.9 E590, ruled 06:54): as tall as the ▲▼ beside it and in line with them, not the words' height. */
+  .hb.flt {
+    padding: 0 2px;
+    vertical-align: middle;
+  }
+  .hb.flt :global(svg) {
+    width: 9px;
+    height: 9px;
+    stroke-width: 2.6;
+  }
+  th:hover .hb.flt,
+  th:focus-within .hb.flt,
+  .hb.flt.on {
+    display: inline-flex;
+    align-items: center;
+    height: 14px;
   }
   .fpop {
     position: fixed;
