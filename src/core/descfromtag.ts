@@ -90,12 +90,13 @@ const strip0 = (s: string) => s.replace(/^0+(?=\d)/, "");
 const isWord = (s: string) => /^[A-Za-z]+$/.test(s);
 
 /**
- * The pattern a typed description teaches its tag's shape (v0.9 E296): each part found word for word linked by value
- * (its digits without their leading noughts too: *2* for *02*), then each part of letters linked by meaning to the words
- * it stands for: words whose initials spell it (*Supply fan*), then spell its start (*Fan coil* for *FCU*), then one word
- * starting with its letter (*North* for *N*, a compass's word first). None where nothing in it is linked.
+ * Ferrule's own reading of a description against its tag (v0.9 E296), which `learnPattern` wraps: each part found word
+ * for word linked by value (its digits without their leading noughts too: *2* for *02*), then each part of letters linked
+ * by meaning to the words it stands for: words whose initials spell it (*Supply fan*), then spell its start (*Fan coil*
+ * for *FCU*), then one word starting with its letter (*North* for *N*, a compass's word first). None where nothing in it
+ * is linked.
  */
-export function learnPattern(tag: string, description: string): TagPattern | undefined {
+function linkParts(tag: string, description: string): TagPattern | undefined {
   const parts = tagParts(tag);
   const text = description.trim();
   if (!parts || !text) return undefined;
@@ -161,6 +162,45 @@ export function learnPattern(tag: string, description: string): TagPattern | und
   }
   if (at < text.length) segs.push({ t: text.slice(at) });
   return { segs, words };
+}
+
+const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * The pattern a typed description teaches its tag's shape (v0.9 E296): Ferrule's own reading (`linkParts`), then the
+ * passes the description generator's drafts add, wrapping it rather than rewriting it (v0.9 E597, as on the board):
+ *
+ * - **a number written straight after letters** in one word (*U001* for *Unit 001*, *No3*) is its part still, by its value,
+ *   its letters the pattern's own words (v0.9 E633); looked for only where it isn't found as a word of its own.
+ */
+export function learnPattern(tag: string, description: string): TagPattern | undefined {
+  const parts = tagParts(tag);
+  const text = description.trim();
+  if (!parts || !text) return undefined;
+  const base = linkParts(tag, description);
+  const segs: DescSeg[] = base ? base.segs.map((x) => ({ ...x })) : [{ t: text }];
+  // Copied a level down by hand: never `structuredClone`, which throws on the editor's proxies.
+  const words: Record<string, Record<string, string>> = base ? Object.fromEntries(Object.entries(base.words).map(([k, v]) => [k, { ...v }])) : {};
+  for (const pt of parts) {
+    if (!/^\d+[A-Za-z]*$/.test(pt.text) || segs.some((x) => !("t" in x) && x.place === pt.place)) continue;
+    const wants = [{ re: escRe(pt.text), trim0: false }, ...(/^0\d/.test(pt.text) ? [{ re: escRe(strip0(pt.text)), trim0: true }] : [])];
+    let done = false;
+    for (const w of wants) {
+      for (let i = 0; i < segs.length && !done; i++) {
+        const x = segs[i]!;
+        if (!("t" in x)) continue;
+        const m = new RegExp(`(^|[^A-Za-z0-9])([A-Za-z]+)(${w.re})(?![A-Za-z0-9])`, "i").exec(x.t);
+        if (!m) continue;
+        const cut = m.index + m[1]!.length + m[2]!.length;
+        const before = x.t.slice(0, cut);
+        const after = x.t.slice(cut + m[3]!.length);
+        segs.splice(i, 1, ...(before ? [{ t: before }] : []), { place: pt.place, by: "value" as const, ...(w.trim0 ? { trim0: true as const } : {}) }, ...(after ? [{ t: after }] : []));
+        done = true;
+      }
+      if (done) break;
+    }
+  }
+  if (!segs.some((x) => !("t" in x))) return undefined;
+  return { segs: segs.filter((x) => !("t" in x) || x.t !== ""), words };
 }
 
 /** A piece of a worked-out description, for drawing it: a linked part's (by value or meaning), a gap's, or words. */
