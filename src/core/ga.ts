@@ -1000,7 +1000,7 @@ export function partSays(project: Project, el: Element): string {
 }
 /** A kind's chip in *Place parts* (v0.8 E181): *Lamps*, *Switches*, *Plugs and sockets*. */
 export function kindPlural(kind: string): string {
-  if (kind === "Plant") return kind;
+  if (kind === "Plant" || kind === "Network equipment") return kind;
   if (kind === "Plug and socket") return "Plugs and sockets";
   if (kind === "RCD / RCBO") return "RCDs and RCBOs";
   if (/(ch|sh|s|x)$/.test(kind)) return `${kind}es`;
@@ -1029,14 +1029,18 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
       out.push({ refs: [el.id], part: "handle", label: `${tagOf(el) || "Isolator"} handle`, kind: "Isolator handle", ...(el.label?.trim() ? { text: el.label.trim() } : {}), sheet: pg.number, door: true, w: s.w, h: s.h });
     }
   }
-  // Plant in the panel (v0.4.x T3), once drawn: one item each, like any panel part.
+  // Plant in the panel (v0.4.x T3), once drawn: one item each, like any panel part. Network equipment that's on a
+  // network (v0.9 E676), under a group of its own, with no block drawn: the network drawing is its drawing (Draft drives
+  // it); one on no network waits, as before, for a network or its block.
+  const netSheet = project.pages.find((pg) => pg.elements.some((e) => e.symbol === "netmap"))?.number ?? 0;
   for (const it of project.plant) {
     if (!it.inPanel || it.module || placed.has(it.id)) continue;
     const views = viewsOf(project, it.id);
-    if (!views.length) continue;
+    const onNet = !!it.equipment && (!!it.network || (project.networks ?? []).some((n) => n.port?.plant === it.id));
+    if (!views.length && !onNet) continue;
     const size = moduleGaSize(project, it);
     // Placed as a controller's module is: a GA item naming the plant item (its `module`).
-    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), kind: "Plant", sheet: views[0]!.page.number, ...placesFor(deviceById(project, it.device)?.mounting ?? [], false), ...size });
+    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), kind: it.equipment ? "Network equipment" : "Plant", sheet: views[0]?.page.number ?? netSheet, ...placesFor(deviceById(project, it.device)?.mounting ?? [], false), ...size });
   }
   // A controller is one item: its modules side by side on a rail, in rail order (controller.md §8).
   for (const c of project.controllers ?? []) {

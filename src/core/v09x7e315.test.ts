@@ -44,7 +44,8 @@ describe("E315: Move to, drag, reorder", () => {
     // Through the parent list's rows and headings since v0.9 E383: the plant list's own drag.
     const parent = readFileSync(new URL("../web/components/DesignList.svelte", import.meta.url), "utf8");
     expect(list).toContain("startRow: (e, r) => startPlant(e, r.key)");
-    expect(list).toContain("if (g?.name && !g.panel) startSystem(e, g.name);");
+    // A system's heading, never Network equipment's (v0.9 E676: it's never dragged into a system).
+    expect(list).toContain("if (g?.name && !g.panel && !g.equipment) startSystem(e, g.name);");
     expect(list).toContain("draggable: !!g.name && !g.panel");
     expect(parent).toContain("draggable={!!drag && !!g.draggable}");
     expect(parent).toContain("class:dropin={drag?.over === g.key}");

@@ -39,6 +39,15 @@
   const equipment = $derived(equipmentOf(editor.project));
   let equipPick: string | null = $state(null);
   const eqPick = $derived(equipment.find((q) => q.id === equipPick));
+  // Picked from outside (v0.9 E676: Design's page for it, *Set it up in Network*).
+  $effect(() => {
+    const id = editor.networkEquip;
+    if (!id) return;
+    untrack(() => {
+      equipPick = id;
+      editor.networkEquip = "";
+    });
+  });
   /** Network equipment by the item on the diagram (v0.9 E69, E70; by its id since E290, never its tag, two *U?* not one). */
   const eqById = $derived(new Map(equipment.map((q) => [q.id, q])));
   /** An item as Network names it (v0.9 E290): its description first, its tag after it once it has one (not *U?*). */
