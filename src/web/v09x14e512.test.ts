@@ -14,8 +14,9 @@ describe("v0.9 E512: every grid to one standard", () => {
   });
   test("every grid's foot from one list of keys", () => {
     for (const g of GRIDS) expect(src(`${g}.svelte`)).toMatch(/const footKeys = gridFootKeys\((\{ (readonly|duplicate): true \})?\);/);
-    expect(gridFootKeys().map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-undo", "grid-find", "grid-menu"]);
-    expect(gridFootKeys({ duplicate: true }).map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-undo", "grid-find", "grid-duplicate", "grid-menu"]);
+    // Delete along it since v0.9 E674.
+    expect(gridFootKeys().map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-clear", "grid-undo", "grid-find", "grid-menu"]);
+    expect(gridFootKeys({ duplicate: true }).map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-clear", "grid-undo", "grid-find", "grid-duplicate", "grid-menu"]);
     expect(gridFootKeys({ readonly: true }).map((k) => k.id)).toEqual(["grid-copy-heads", "grid-find-only", "grid-menu"]);
   });
 });

@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 const win = readFileSync(new URL("../web/components/DevicesWindow.svelte", import.meta.url), "utf8");
 
 describe("E266: a list and a page", () => {
-  test("the list: tabs, find, kind, filters Not used, With a warning and Something not set, no Sort by (v0.9 E470), Expand all", () => {
+  test("the list: tabs, find, kind, filters Not used, Warning and Not set, no Sort by (v0.9 E470), Expand all", () => {
     expect(win).toContain('<div class="list">');
-    expect(win).toContain('{ v: "unused", label: "Not used" }');
-    // Starting a row of its own since v0.9 E470, *With a warning* in one row with All, Used and Not used.
-    expect(win.match(/\{ v: "unset", label: "Something not set", br: true \}/g)?.length).toBe(2);
-    expect(win).toContain('{ v: "warn", label: "With a warning" }');
+    expect(win).toContain('{ v: "unused", label: "Not used"');
+    // Their names shortened, on one line since v0.9 E592 (*Something not set* and *With a warning* before, R40).
+    expect(win.match(/\{ v: "unset", label: "Not set", title:/g)?.length).toBe(2);
+    expect(win).toContain('{ v: "warn", label: "Warning"');
     // *Collapse all* is the parent list's since v0.9 E415; its *Sort by* went with v0.9 E470.
     expect(win).not.toContain('label: "Most used"');
     // Every kind folded as it opens since v0.9 E469 (P24).

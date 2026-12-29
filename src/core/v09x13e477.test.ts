@@ -36,7 +36,8 @@ describe("v0.9 E477: the Table's columns by kind (16:43)", () => {
   });
   test("what's generated is shown, never typed (R53): a tag, a wire's number, a cable's cores", () => {
     const p = fresh();
-    for (const t of tableThings(p)) expect(tableCell(p, t, "tag").edit).toBeUndefined();
+    // A plant view's tag is its plant's own, typed, since v0.9 E595: every other tag is Renumber's.
+    for (const t of tableThings(p)) expect(tableCell(p, t, "tag").edit).toEqual(t.kind === "el" && t.el.symbol === "plant-view" && !t.el.params.pmod ? { kind: "text" } : undefined);
     const screen = ofKind(p, "screen")[0]!;
     expect(keys(p, "screen")).toEqual(expect.arrayContaining(["p:cable", "cores"]));
     expect(tableCell(p, screen, "cores").edit).toBeUndefined();

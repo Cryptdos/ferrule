@@ -75,7 +75,9 @@ describe("E260: one palette", () => {
       "--ant-t",
       "--ant-b",
       "--ant-l",
-      "--ant-r"]);
+      "--ant-r",
+      // A grid's column heads held in view as it scrolls, set on its scroll box from how far it's scrolled (v0.9 E591).
+      "--head-y"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

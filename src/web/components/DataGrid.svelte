@@ -109,6 +109,8 @@
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, holdCopy } from "../heldcopy";
   import ValuesWindow from "./ValuesWindow.svelte";
+  import Modal, { floatNextAt } from "./Modal.svelte";
+  import { placeOf } from "../places";
   import { readCells, splitCells } from "../../core/valuefields";
 
   let {
@@ -257,10 +259,12 @@
   }
 
   /**
-   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens a small bar over its top right, as a
-   * spreadsheet's: *Find*, *Replace with*, *Only the rows picked* (unticked, every row shown), *Match case*, *Find next*
-   * (Enter), *Replace*, *Replace all*; Esc closes it. What's typed in *Find* is lit in every cell it's in as it's typed,
-   * *n found* beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
+   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens **a small window of its own** (v0.9
+   * E587, ruled 19:50: a bar over the grid's top right before, hiding what was under it), centred on the window it's
+   * opened from, moved by its title bar and kept where it's put: *Find*, *Replace with*, ***Only the cells picked*** (v0.9
+   * E589: *Only the rows picked* before, every cell of the rows picked), *Match case*, *Find next* (Enter), *Replace*,
+   * *Replace all*; Esc or its ✕ closes it. What's typed in *Find* is lit in every cell it's in as it's typed, *n found*
+   * beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
    */
   let finding = $state(false);
   let findQ = $state("");
@@ -269,19 +273,49 @@
   let matchCase = $state(false);
   let findBox: HTMLInputElement | undefined = $state();
   const canReplace = (r: GRow, k: string) => (replaceable ? replaceable(r, k) : editable(r, k) && !choices?.(r, k));
-  /** Every cell found, in the order they're shown. */
+  /**
+   * The cells picked as it opened, or as *Only the cells picked* was ticked (v0.9 E589): what Find next and Replace all
+   * keep to, by row and column, so a find picked on the way doesn't narrow them.
+   */
+  let scope = $state(new Set<string>());
+  const scopeKey = (r: GRow, k: string) => `${r.id}\u0000${k}`;
+  function pickedCells(): Set<string> {
+    const out = new Set<string>();
+    for (const r of ranges)
+      for (let i = r.i0; i <= r.i1; i++) {
+        const l = nav[i];
+        if (l?.kind !== "row") continue;
+        for (let c = r.c0; c <= r.c1; c++) if (cols[c]) out.add(scopeKey(l.r, cols[c]!.key));
+      }
+    return out;
+  }
+  function keepToPicked(on: boolean) {
+    onlyPicked = on;
+    if (on) scope = pickedCells();
+  }
+  /** Every cell found, in the order they're shown: every one, or those in the cells picked alone (v0.9 E589). */
   const found = $derived.by(() => {
     if (!finding || !findQ) return [] as { i: number; c: number }[];
     const out: { i: number; c: number }[] = [];
     nav.forEach((l, i) => {
       if (l.kind !== "row") return;
-      cols.forEach((c, ci) => findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
+      cols.forEach((c, ci) => (!onlyPicked || scope.has(scopeKey(l.r, c.key))) && findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
     });
     return out;
   });
   const foundSet = $derived(new Set(found.map((f) => `${f.i}:${f.c}`)));
   /** Opened from a key or an owner's *Find…* button, its box ready to type in. */
   export function openFind() {
+    if (!finding) {
+      // Centred on the window it's opened from (ruled 19:50), till it's been moved: then where it was put.
+      if (!placeOf("win.find")) {
+        const host = (box?.closest(".window") as HTMLElement | null) ?? box;
+        const r = host?.getBoundingClientRect();
+        if (r) floatNextAt(Math.max(8, Math.round(r.left + r.width / 2 - 160)), Math.max(8, Math.round(r.top + r.height / 2 - 100)));
+      }
+      // Ticked by itself where more than one cell is picked as it opens (v0.9 E589).
+      keepToPicked(pickedCells().size > 1);
+    }
     finding = true;
     void tick().then(() => (findBox?.focus(), findBox?.select()));
   }
@@ -296,15 +330,13 @@
     const next = found.find((f) => f.i * 10000 + f.c > now) ?? found[0]!;
     pick(next.i, next.c);
   }
-  /** The rows a replace reaches: every row shown, or the rows picked alone. */
+  /** The rows a replace reaches: every row shown. */
   function replaceRows(): GRow[] {
-    const shown = nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
-    if (!onlyPicked) return shown;
-    const ids = new Set(picked().rows.map((x) => x.row.id));
-    return shown.filter((r) => ids.has(r.id));
+    return nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
   }
+  /** Each cell a replace changes: every one it's in, or those in the cells picked alone (v0.9 E589). */
   function replaceSets(rows: GRow[]) {
-    return rows.flatMap((r) => cols.filter((c) => canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
+    return rows.flatMap((r) => cols.filter((c) => (!onlyPicked || scope.has(scopeKey(r, c.key))) && canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
   }
   /** *Replace*: the find picked, where it can be changed; then the next. */
   function replaceOne() {
@@ -316,7 +348,7 @@
     onsetmany([{ row: l.r, col: c.key, value: replacedIn(cellText(l.r, c.key), findQ, replQ, matchCase) }]);
     void tick().then(findNext);
   }
-  /** *Replace all*: over every row shown, or the picked rows alone; one undo, the toast saying how many. */
+  /** *Replace all*: over every row shown, or the cells picked alone; one undo, the toast saying how many. */
   function replaceAll() {
     if (!onsetmany || !findQ) return;
     const sets = replaceSets(replaceRows());
@@ -523,6 +555,46 @@
     anchor = { i: 0, c: 0 };
     at = { i: nav.length - 1, c: cols.length - 1 };
   }
+  /**
+   * Its heads kept at the top of what's seen, whatever scrolls it (v0.9 E591, ruled 06:57): sticky in its own box as
+   * before, and where a window scrolls the grid whole (the grid as tall as its rows, its own box not scrolling), moved
+   * down by as much of the grid as has gone above the top of what's seen, never past its last row.
+   */
+  let headY = $state(0);
+  $effect(() => {
+    const el = box;
+    if (!el) return;
+    const place = () => {
+      const thead = el.querySelector("thead");
+      if (!thead) return;
+      let top = 0;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const st = getComputedStyle(p);
+        if (/(auto|scroll|overlay)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 1) top = Math.max(top, p.getBoundingClientRect().top);
+      }
+      const r = el.getBoundingClientRect();
+      const h = thead.getBoundingClientRect().height;
+      const y = Math.round(Math.max(0, Math.min(top - r.top, r.height - 2 * h)));
+      if (y !== headY) headY = y;
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  });
+  /** Everything shown picked (v0.9 E588): one range from the first cell to the last, as the corner or Ctrl+A picks it. */
+  function allPicked(): boolean {
+    return !!nav.length && !more.length && !!anchor && !!at && ((anchor.i === 0 && anchor.c === 0 && at.i === nav.length - 1 && at.c === cols.length - 1) || (at.i === 0 && at.c === 0 && anchor.i === nav.length - 1 && anchor.c === cols.length - 1));
+  }
+  /** Nothing picked (v0.9 E588): the corner clicked with everything picked. */
+  function pickNone() {
+    more = [];
+    anchor = null;
+    at = null;
+  }
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
   }
@@ -549,7 +621,7 @@
     else oncommit?.(l.r, c, value);
     return true;
   }
-  /** A click on a tick box's box (v0.9 E537): its cell picked, as a press picks it, then ticked or unticked. */
+  /** A click on a tick box (v0.9 E537; on its span since v0.9 E679): its cell picked, as a press picks it, then ticked or unticked. */
   function tickClick(e: MouseEvent, i: number, c: number) {
     e.preventDefault();
     e.stopPropagation();
@@ -718,6 +790,24 @@
     };
   });
 
+  /**
+   * A cell's drop-down kept inside its grid (v0.9 E656, ruled 23:58): one that would run past the grid's right edge opens
+   * leftward, its right edge on the cell's; past its foot, upward, where there's room above.
+   */
+  function fitDrop(node: HTMLElement) {
+    const grid = node.closest(".scroll") as HTMLElement | null;
+    if (!grid) return;
+    const b = grid.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    if (r.right > b.right - 2) {
+      node.style.left = "auto";
+      node.style.right = "0";
+    }
+    if (r.bottom > b.bottom - 2 && r.height < r.top - b.top) {
+      node.style.top = "auto";
+      node.style.bottom = "100%";
+    }
+  }
   /** The value of several picked, one cell alone (v0.9 E568). */
   function severalAt(): HeldFields | undefined {
     if (!at || readonly) return undefined;
@@ -808,7 +898,8 @@
         const to = clearTo(x.row, x.col);
         return to === null ? [] : [{ ...x, value: to }];
       });
-      out.push({ label: "Clear", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
+      // Its key shown (v0.9 E674): Delete empties them as Clear does.
+      out.push({ label: "Clear", key: "Delete", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
       const series = seriesSets();
       if (series.length) out.push({ label: "Fill series", run: () => (clearCopied(), onsetmany(series), flash?.(`Filled ${series.length} cell${series.length === 1 ? "" : "s"}`)), title: "The first picked cell's figure counted on down the rest picked (FAN 1, FAN 2…): one undo" });
     }
@@ -869,6 +960,20 @@
     }
     if (ctrl || held(e, "menu-alt")) return;
     if (!nav.length) return;
+    // Delete empties the cells picked that can be emptied (v0.9 E674, ruled 23:58), as *Clear* does and a spreadsheet:
+    // one undo, a cell already empty left as it is.
+    if (e.key === "Delete" && !readonly && onsetmany && at) {
+      e.preventDefault();
+      const clears = cellsPicked().flatMap((x) => {
+        const to = clearTo(x.row, x.col);
+        return to === null || cellText(x.row, x.col) === to ? [] : [{ ...x, value: to }];
+      });
+      if (clears.length) {
+        clearCopied();
+        onsetmany(clears);
+      }
+      return;
+    }
     const here = at ?? { i: 0, c: 0 };
     const ext = held(e, "grid-range");
     switch (e.key) {
@@ -972,27 +1077,29 @@
 <div class="dgrid">
   <div class="gcol">
     {#if finding}
-      <!-- Find and replace (v0.9 E509, E510): over the grid's top right, as a spreadsheet's; Esc closes it. -->
-      <div class="findbar" role="search" aria-label="Find and replace">
-        <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
-        <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
-        {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
-        <div class="frow">
-          {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
-          <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+      <!-- Find and replace (v0.9 E509, E510), as a spreadsheet's: a window of its own (v0.9 E587, a bar over the grid's top
+           right before), off the grid so nothing under it is hidden, centred on its window to start; Esc closes it. -->
+      <Modal title="Find and replace" store="find" width={320} onclose={closeFind}>
+        <div class="findbar" role="search" aria-label="Find and replace">
+          <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
+          <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
+          {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
+          <div class="frow">
+            <label title="Find and replace in the cells picked as it opened alone (a whole row picked is all its cells); unticked, every row shown"><input type="checkbox" checked={onlyPicked} onchange={(e) => keepToPicked(e.currentTarget.checked)} /> Only the cells picked</label>
+            <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+          </div>
+          <div class="frow btns">
+            <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
+            {#if onsetmany && !readonly}
+              <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
+              <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
+            {/if}
+          </div>
         </div>
-        <div class="frow btns">
-          <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
-          {#if onsetmany && !readonly}
-            <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
-            <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
-          {/if}
-          <button type="button" class="small close" onclick={closeFind} title="Close (Esc)" aria-label="Close">✕</button>
-        </div>
-      </div>
+      </Modal>
     {/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
-    <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
+    <div class="scroll" bind:this={box} bind:clientWidth={boxW} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <table style:width="{48 + shownTotal + markW}px">
         <colgroup>
           <col style:width="48px" />
@@ -1002,7 +1109,8 @@
         <thead>
           <tr>
             <!-- Its corner picks every row and column shown (v0.9 E508), as Ctrl+A does, as a spreadsheet's corner. -->
-            <th class="n corner" onclick={() => (pickAll(), box?.focus({ preventScroll: true }))} title="Pick everything shown (Ctrl+A)" aria-label="Pick everything shown"></th>
+            <!-- Clicked again with everything picked, nothing (v0.9 E588); its title says which it does. -->
+            <th class="n corner" onclick={() => ((allPicked() ? pickNone() : pickAll()), box?.focus({ preventScroll: true }))} title={allPicked() ? "Pick nothing" : "Pick everything shown (Ctrl+A)"} aria-label={allPicked() ? "Pick nothing" : "Pick everything shown"}></th>
             {#each cols as c, ci (c.key)}
               {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
               <th class:lit={colLit(ci)} class:filtered={!!filters[c.key]} onclick={(e) => pickColumn(ci, e)} title="Pick the column">
@@ -1010,7 +1118,7 @@
                   <span class="hl">{c.label}</span>
                   <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
                   <button type="button" class="hb srt" class:on={!!sorted} title={sorted === 1 ? "Sorted A to Z: again, Z to A" : sorted === -1 ? "Sorted Z to A: again, its own order" : "Sort A to Z"} aria-label="Sort by {c.label}" onclick={(e) => (e.stopPropagation(), cycleSort(c.key))}>{sorted === 1 ? "▲" : sorted === -1 ? "▼" : "▲▼"}</button>
-                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}>▾</button>
+                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}><Icon name="funnel" size={9} /></button>
                 </div>
               </th>
             {/each}
@@ -1066,7 +1174,7 @@
                         aria-label={c.label}
                       />
                       {#if drop && (drop.list.length || drop.extra)}
-                        <div class="drop" role="listbox" tabindex="-1" data-keep-edit onmousedown={(e) => e.preventDefault()}>
+                        <div class="drop" role="listbox" tabindex="-1" data-keep-edit use:fitDrop onmousedown={(e) => e.preventDefault()}>
                           {#if drop.head}<div class="dhead">{drop.head}</div>{/if}
                           {#each drop.list as o, k (o.text)}
                             <button class="opt" class:hi={edit.hi === k} role="option" aria-selected={edit.hi === k} onclick={() => commit(o.text)}><span>{o.text || "—"}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
@@ -1078,7 +1186,7 @@
                       {/if}
                     {:else}
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
-                      {#if cell.tick !== undefined}<input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" onclick={(e) => tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()} />
+                      {#if cell.tick !== undefined}<!-- The box drawn from what's stored (v0.9 E679): a click on the box itself had the browser put its own tick back over the one stored, so the click is the span's and the box only shows it. --><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="tkat" class:off={!canEdit(l, c.key)} onclick={(e) => canEdit(l, c.key) && tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()}><input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" /></span>
                       {:else if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
@@ -1229,6 +1337,8 @@
   thead th {
     position: sticky;
     top: 0;
+    /* Moved down by what's gone above the top of what's seen (v0.9 E591), where a window scrolls the grid whole. */
+    transform: translateY(var(--head-y, 0px));
     z-index: 2;
     background: var(--raised);
     text-align: left;
@@ -1305,13 +1415,19 @@
   td.cell.tickc {
     text-align: center;
   }
-  .tk {
-    margin: 0;
+  /* The tick box's span takes the click (v0.9 E679); the box takes no pointer, only showing what's stored. */
+  .tkat {
+    display: inline-flex;
     vertical-align: middle;
+    padding: 2px;
     cursor: pointer;
   }
-  .tk:disabled {
+  .tkat.off {
     cursor: default;
+  }
+  .tk {
+    margin: 0;
+    pointer-events: none;
   }
   td.cell.strong {
     font-weight: 600;
@@ -1633,6 +1749,25 @@
   }
   thead th.filtered {
     box-shadow: inset 0 -2px 0 var(--accent);
+    /* Filtering, its heading in the accent with its funnel, hovered or not (v0.9 E590). */
+    color: var(--accent);
+  }
+  /* The funnel (v0.9 E590, ruled 06:54): as tall as the ▲▼ beside it and in line with them, not the words' height. */
+  .hb.flt {
+    padding: 0 2px;
+    vertical-align: middle;
+  }
+  .hb.flt :global(svg) {
+    width: 9px;
+    height: 9px;
+    stroke-width: 2.6;
+  }
+  th:hover .hb.flt,
+  th:focus-within .hb.flt,
+  .hb.flt.on {
+    display: inline-flex;
+    align-items: center;
+    height: 14px;
   }
   .fpop {
     position: fixed;

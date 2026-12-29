@@ -13,6 +13,8 @@ export const ICONS = {
   dxf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M8.5 17l2.5-5 2 3 2.5-4"/>',
   print: '<path d="M7 9V4h10v5"/><path d="M7 17H4v-7h16v7h-3"/><path d="M7 14h10v6H7z"/>',
   undo: '<path d="M9 6l-5 5 5 5"/><path d="M4 11h10a5 5 0 0 1 0 10h-3"/>',
+  /** A grid column's filter (v0.9 E590): a funnel. */
+  funnel: '<path d="M3.5 4.5h17l-6.5 7.5v6.5l-4 2v-8.5z"/>',
   redo: '<path d="M15 6l5 5-5 5"/><path d="M20 11H10a5 5 0 0 0 0 10h3"/>',
   fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>',
   split: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14"/>',

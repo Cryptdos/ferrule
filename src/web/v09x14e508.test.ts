@@ -9,7 +9,8 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("v0.9 E508: the corner picks everything shown", () => {
   test("its corner, over the row numbers, and Ctrl+A in the grid pick every row and column shown", () => {
     const g = src("DataGrid.svelte");
-    expect(g).toContain('<th class="n corner" onclick={() => (pickAll(), box?.focus({ preventScroll: true }))}');
+    // Clicked again with everything picked, nothing, since v0.9 E588.
+    expect(g).toContain('<th class="n corner" onclick={() => ((allPicked() ? pickNone() : pickAll()), box?.focus({ preventScroll: true }))}');
     expect(g).toContain('if (ctrl && e.key.toLowerCase() === "a") {');
     expect(KEYS.find((k) => k.id === "grid-all")!.key).toBe("Ctrl+A");
   });

@@ -105,6 +105,7 @@
     scrollBox = $bindable(),
     headSort = null,
     onheadsort,
+    foldOnSearch = false,
   }: {
     editor: Editor;
     /** Its name for the keys (`listKeys`). */
@@ -164,6 +165,11 @@
     /** The column head's box over the rows, ticking every one shown. */
     tickAllTitle?: string;
     scrollBox?: HTMLElement;
+    /**
+     * Its fold button on the search row, after what follows the search (the Devices window's, v0.9 E592, ruled B): the
+     * head's row it had alone goes where it holds nothing else.
+     */
+    foldOnSearch?: boolean;
   } = $props();
 
   /** The rows as they're shown, folded groups' left out: the column head's box ticks them. */
@@ -174,20 +180,27 @@
 </script>
 
 <div class="plist compact" class:shrink3={thirdShrinks} style:--mark-col="{markWidth}px" style:--third-col="{thirdWidth}px">
-  <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right. -->
-  <div class="bar">
-    {#if head}{@render head()}{/if}
-    <span class="grow"></span>
-    {#if sorts?.length && prefs && onsort}<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />{/if}
-    {#if tools}{@render tools()}{/if}
+  {#snippet foldAll()}
     <!-- As the Devices window's (v0.9 E137). -->
     <FoldAllButton expands={allFolded} disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} />
-  </div>
+  {/snippet}
+  <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right; none where its
+       fold button is on the search row and it holds nothing else (v0.9 E592). -->
+  {#if !foldOnSearch || head || tools || (sorts?.length && prefs && onsort)}
+    <div class="bar">
+      {#if head}{@render head()}{/if}
+      <span class="grow"></span>
+      {#if sorts?.length && prefs && onsort}<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />{/if}
+      {#if tools}{@render tools()}{/if}
+      {#if !foldOnSearch}{@render foldAll()}{/if}
+    </div>
+  {/if}
   {#if bars}{@render bars()}{/if}
   <!-- The search, and its filters as chips (v0.8 E348), each with how many. -->
   <div class="bar chips" role="group" aria-label="Show">
     <input type="search" {placeholder} bind:value={q} aria-label={placeholder.replace(/…$/, "")} />
     {#if find}{@render find()}{/if}
+    {#if foldOnSearch}{@render foldAll()}{/if}
     {#each chips as c (c.key)}
       {#if c.br}<span class="brk" aria-hidden="true"></span>{/if}
       <button class="chip" class:on={filter === c.key} onclick={() => (filter = c.key)} title={c.title}>{c.label}</button>
