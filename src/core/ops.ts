@@ -4865,6 +4865,26 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (c) dev.comms = c;
     else delete dev.comms;
   }
+  // A bus's unit load (v0.9 E668), a decimal as its data sheet gives it; empty, a whole one.
+  if ("unitLoad" in patch) {
+    const v = patch.unitLoad;
+    if (v === undefined || v === null) delete dev.unitLoad;
+    else if (!(Number.isFinite(v) && v > 0)) throw new OpError("A unit load is a number over 0, as its data sheet gives it: 0.125, 0.5, 1");
+    else dev.unitLoad = v;
+  }
+  // Which of its Ethernet ports can be bridged, and the mosts a ring and a chain take (v0.9 E677 B).
+  if ("bridges" in patch) {
+    const b = patch.bridges;
+    if (b) dev.bridges = [...new Set(b.map((x) => x.trim()).filter(Boolean))];
+    else delete dev.bridges;
+  }
+  for (const k of ["ringMost", "chainMost"] as const) {
+    if (!(k in patch)) continue;
+    const v = patch[k];
+    if (v === undefined || v === null) delete dev[k];
+    else if (!(Number.isInteger(v) && v >= 2)) throw new OpError(k === "ringMost" ? "A ring takes 2 or more" : "A chain takes 2 or more");
+    else dev[k] = v;
+  }
   // Network equipment's kind and interfaces (v0.9 E669): equipment given it takes them (a sync's too); held only while
   // it's network equipment. Cleared, what equipment took stays as its own.
   if (dev.kind !== "netEquipment") {
