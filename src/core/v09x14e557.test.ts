@@ -41,7 +41,9 @@ describe("v0.9 E557: the menu, the same in every property grid", () => {
   const pg = src("PropGrid.svelte");
   test("a right-click on a row opens it: Copy, Paste where it can be set, Reset where it can go back", () => {
     expect(pg).toContain("oncontextmenu={(e) => onRowMenu(e, r)}");
-    expect(pg).toContain('const out: MenuItem[] = [{ label: "Copy", run: () => void copyText(text)');
+    // Its name and value since v0.9 E658, its value alone under Copy value.
+    expect(pg).toContain('{ label: "Copy", run: () => void copyText(pair)');
+    expect(pg).toContain('{ label: "Copy value", run: () => void copyText(text)');
     expect(pg).toContain('if (pastedValue(r, "") !== null) out.push({ label: "Paste"');
     expect(pg).toContain('if (resettable(r)) out.push({ label: "Reset"');
     expect(pg).toContain("<ContextMenu at={menuAt} items={menuItems}");

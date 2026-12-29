@@ -167,7 +167,13 @@
     if (!menuAt) return [];
     const r = menuAt.r;
     const text = copiedValue(r);
-    const out: MenuItem[] = [{ label: "Copy", run: () => void copyText(text), off: !text, title: text ? `Copy “${text}”` : r.mixed ? "They differ: pick one to copy its value" : "Nothing to copy" }];
+    // *Copy* the property as it reads, its name and its value; *Copy value* its value alone, to paste into another
+    // (v0.9 E658, as on the board: *Copy* took its value alone).
+    const pair = text ? `${r.label}: ${text}` : "";
+    const out: MenuItem[] = [
+      { label: "Copy", run: () => void copyText(pair), off: !text, title: text ? `Copy “${pair}”` : r.mixed ? "They differ: pick one to copy its value" : "Nothing to copy" },
+      { label: "Copy value", run: () => void copyText(text), off: !text, title: text ? `Copy “${text}” alone` : "Nothing to copy" },
+    ];
     if (pastedValue(r, "") !== null) out.push({ label: "Paste", run: () => void pasteInto(r), title: "Put what's copied in it, where it fits" });
     if (resettable(r)) out.push({ label: "Reset", run: () => onreset?.(r.id), title: "Put it back to what it would be if it weren't set here", sep: true });
     return out;
