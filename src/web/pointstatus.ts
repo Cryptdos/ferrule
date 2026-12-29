@@ -6,7 +6,8 @@
 import type { Finding } from "../core/checks";
 import { goesTo, pointType, sensorKindsFor, signalsOffered } from "../core/design";
 import { ioTypeOf, kindBySignal, kindOf } from "../core/iotype";
-import type { IoPoint, PlantItem, Project } from "../core/model";
+import { VOLTAGE_FORMS, type IoPoint, type PlantItem, type Project } from "../core/model";
+import { pointVoltage } from "../core/voltage";
 import { plantLabel } from "../core/ops";
 import { plantTodo, pointTodo, type PlantStep } from "../core/steps";
 import { isOutputForm, pointRef } from "../core/points";
@@ -20,7 +21,7 @@ type PointStep = { key: string; label: string; set: boolean };
 /**
  * A point's set-up, step by step (v0.9 E130): the one place they're counted, read by its row's mark, its tip, the
  * fly-out's tab and the fly-out's own steps, so they agree. *Measures* isn't one: it's for reference, and nothing reads
- * it. (Before E130 the fly-out counted it and the row didn't, and a channel reading no signal of its form was counted
+ * it (v0.9 E627 puts it in the IO type's group, asked only where the steps before it haven't said it). (Before E130 the fly-out counted it and the row didn't, and a channel reading no signal of its form was counted
  * by the row and not asked for by the fly-out.) Group and Form are both still to set with no form.
  */
 export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): PointStep[] {
@@ -33,7 +34,9 @@ export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): 
   if (io !== "COMMS") out.push({ key: "kind", label: "What kind", set: !kindBySignal(io) || !!kindOf(point) });
   const t = pointType(point.form);
   const where = goesTo(point);
-  if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: kindOf(point)?.value === "resistance" ? "Sensor" : "Signal", set: !!point.signal });
+  // A power point's *Voltage* (v0.9 E611, ruled 15:20: required), set by its pick or by its device where it says.
+  const volt = !plant.module && VOLTAGE_FORMS.has(point.form);
+  if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: volt ? "Voltage" : kindOf(point)?.value === "resistance" ? "Sensor" : "Signal", set: volt ? !!pointVoltage(project, plant, point) : !!point.signal });
   // Its sensor's kind only where its signal leaves more than one (a current: loop-powered or active); else it's set by itself.
   if (point.form === "analogue-out" && !plant.module && point.signal && sensorKindsFor(point.signal).length > 1) out.push({ key: "sensor", label: "Powered", set: !!point.sensor });
   if (t) out.push({ key: "goes", label: "Goes to", set: !pointTodo(point, "goes") });

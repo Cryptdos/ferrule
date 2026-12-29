@@ -13,7 +13,8 @@
  * them: 230 V between a line and Neutral of a 400 V three-phase supply, 30 V
  * between +V and -V of a ±15 V one.
  */
-import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
+import type { ConductorRole, Distribution, Element, IoPoint, PlantItem, Project, Supply, SupplyType } from "./model";
+import { voltageSupplies } from "./voltage";
 import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
@@ -92,11 +93,31 @@ function elementAccepts(project: Project, el: Element): SupplyType[] {
   return TAKERS.has(el.symbol) ? takesList(deviceOf(project, el.device)?.takes) : [];
 }
 
-/** What a plant item's supply out gives: its device's (v0.5 A38). */
-export const plantGives = (project: Project, item: PlantItem | undefined): SupplyType | undefined => (item ? givesOf(deviceOf(project, item.device)?.gives) : undefined);
+/**
+ * What a plant item's supply out gives: its device's (v0.5 A38); where it has none to say, its *Power output*'s voltage
+ * (v0.9 E611), the point named, or its only one.
+ */
+export const plantGives = (project: Project, item: PlantItem | undefined, point?: string): SupplyType | undefined => {
+  if (!item) return undefined;
+  const dev = givesOf(deviceOf(project, item.device)?.gives);
+  if (dev) return dev;
+  const outs = (item.points ?? []).filter((q) => q.form === "supply-out" || q.form === "supply-io");
+  const q = point ? outs.find((x) => x.name === point) : outs.length === 1 ? outs[0] : undefined;
+  const v = q && !item.module ? voltageSupplies(q.signal) : [];
+  return v.length === 1 ? v[0] : undefined;
+};
 
-/** What a plant item's supply in takes: its device's (v0.5 A38). */
-const plantTakes = (project: Project, item: PlantItem | undefined): SupplyType[] => (item ? takesList(deviceOf(project, item.device)?.takes) : []);
+/**
+ * What a plant item's supply in takes: its device's (v0.5 A38); where it has none to say, the point's voltage (v0.9 E611,
+ * ruled 15:19: a voltage picked is stated, as a device's *Takes* is; *24 V AC/DC* passes either feed). Its roles are
+ * never read.
+ */
+const plantTakes = (project: Project, item: PlantItem | undefined, point?: IoPoint): SupplyType[] => {
+  if (!item) return [];
+  const dev = takesList(deviceOf(project, item.device)?.takes);
+  if (dev.length || item.module || !point) return dev;
+  return voltageSupplies(point.signal);
+};
 
 interface SupplyFinding {
   level: "error" | "warning" | "info";
@@ -137,7 +158,7 @@ function reach(project: Project, c = compile(project)): Reach {
     if (el) gives = elementGives(project, el);
     else {
       const m = /^plant:([^:]+):(.+)$/.exec(s.el);
-      if (m) gives = plantGives(project, project.plant.find((p) => p.id === m[1]));
+      if (m) gives = plantGives(project, project.plant.find((p) => p.id === m[1]), m[2]);
     }
     return {
       el: s.el,
@@ -160,7 +181,7 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
     // A plant's power input (v0.6 E25, E30): a digital input's voltage is its Signal, compared by CK-57.
     // A power in/out (v0.8 E174) is read as a load too, whichever it's wired as.
     if (!pt || (pt.form !== "supply-in" && pt.form !== "supply-io")) return null;
-    return plantTakes(project, item);
+    return plantTakes(project, item, pt);
   }
   const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
   if (!el || (!TAKERS.has(el.symbol) && el.symbol !== "transformer")) return null;
@@ -472,7 +493,7 @@ function sourceChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
     const item = m ? project.plant.find((p) => p.id === m[1]) : undefined;
     const isSource = el?.symbol === "transformer" || !!item?.points?.some((q) => q.name === m![2] && (q.form === "supply-out" || q.form === "supply-io"));
     if (!isSource) continue;
-    const gives = el ? elementGives(project, el) : plantGives(project, item);
+    const gives = el ? elementGives(project, el) : plantGives(project, item, m?.[2]);
     if (!gives) continue;
     const ph = s.phases.flatMap(at);
     const rt = s.ret.flatMap(at);

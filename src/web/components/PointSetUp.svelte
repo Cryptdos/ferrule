@@ -11,7 +11,8 @@
    * is cleared.
    */
   import { allocate, channelRefuses, channelTypes, channelsFor, channelsOfInRailOrder, goesTo, pointOnChannel, pointType, sensorKindsFor, signalGroups, signalsOffered, updateDesignPoint, type PointDesign } from "../../core/design";
-  import { GOES_TO, MEASURES, RESISTANCE_CURVES, SENSOR_KINDS, isOtherSignal, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
+  import { GOES_TO, MEASURES, POWER_VOLTAGES, RESISTANCE_CURVES, SENSOR_KINDS, VOLTAGE_FORMS, isOtherSignal, powerVoltage, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
+  import { pointVoltage } from "../../core/voltage";
   import { IO_KINDS, IO_TYPES, formWorkedOut, ioTypeOf, kindBySignal, kindOf, kindSignals, type IoKind, type IoType } from "../../core/iotype";
   import { pointRef, things, isOutputForm } from "../../core/points";
   import { plantLabel, updatePoint } from "../../core/ops";
@@ -63,6 +64,21 @@
   /** Its sensor's kinds: only those its signal can be (v0.9 E61). */
   const sensorKinds = $derived(sensorKindsFor(point.signal));
   const reading = $derived(point.form === "analogue-out" && !plant.module);
+  /**
+   * A plant's power point (v0.9 E611, ruled 14:40 and 15:20): its *Voltage*, after its kind, from a fixed list, never the
+   * project's supplies; required. Its device governs once it says (R46): the pick greys and reads the device's.
+   */
+  const power = $derived(!plant.module && VOLTAGE_FORMS.has(point.form));
+  const volt = $derived(power ? pointVoltage(editor.project, plant, point) : undefined);
+  /** A voltage off the list (*Other*), typed as a device's *Takes* is; what was typed that isn't one. */
+  const otherOn = $derived(power && !!point.signal && !POWER_VOLTAGES.includes(point.signal));
+  let otherOpen = $state(false);
+  let otherBad = $state("");
+  function typeVoltage(text: string) {
+    const v = powerVoltage(text);
+    otherBad = text.trim() && !v ? text.trim() : "";
+    if (v) pickSignal(v);
+  }
 
   /** Free channels of its type that won't take it, each with why (v0.8 E340, E341). */
   const refused = $derived.by(() => {
@@ -144,7 +160,11 @@
     ...(io !== "COMMS" ? [{ key: "kind", label: "What kind", hint: io ? `of ${ioType!.label.toLowerCase()}` : "after its IO type", answer: kind?.label }] : []),
     // A step left with one choice is set and skipped, folded to show what was set (v0.9 E61).
     ...(sigs.length && (!kindBySignal(io) || kind)
-      ? [{ key: "signal", label: resistance ? "Sensor" : "Signal", hint: resistance ? "its curve, by name" : point.form === "powered-out" && point.channel && sigs.length ? "what its channel reads" : `only ${kind ? `a ${kind.label.toLowerCase()}'s` : "its form's"}`, answer: point.signal, auto: kindSigs.length === 1 && point.signal === kindSigs[0] }]
+      ? [
+          power
+            ? { key: "signal", label: "Voltage", hint: volt?.fromDevice ? "its device's" : "what it needs, never what's drawn", answer: volt?.text, flag: flagFor(/takes |gives /i) }
+            : { key: "signal", label: resistance ? "Sensor" : "Signal", hint: resistance ? "its curve, by name" : point.form === "powered-out" && point.channel && sigs.length ? "what its channel reads" : `only ${kind ? `a ${kind.label.toLowerCase()}'s` : "its form's"}`, answer: point.signal, auto: kindSigs.length === 1 && point.signal === kindSigs[0] },
+        ]
       : []),
     ...(reading && point.signal && sensorKinds.length > 1
       ? [{ key: "sensor", label: "Powered", hint: "by its loop, or on its own supply", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i) }]
@@ -153,7 +173,8 @@
   /** Done and none of them open, the IO type's steps fold to one line (E319): *AI · Resistance · 10K3A1*. */
   const ioKeys = $derived(ioSteps.map((s) => s.key));
   const ioDone = $derived(point.form !== "none" && ioSteps.every((s) => !!s.answer) && !ioKeys.includes(open));
-  const ioLine = $derived([kind?.label, point.signal, point.sensor && sensorKinds.length > 1 ? SENSOR_KINDS.find((k) => k.value === point.sensor)?.label : ""].filter(Boolean).join(" · ") || ioType?.label);
+  // *PWR · Power input · 24 V DC* (v0.9 E611).
+  const ioLine = $derived([kind?.label, power ? volt?.text : point.signal, point.sensor && sensorKinds.length > 1 ? SENSOR_KINDS.find((k) => k.value === point.sensor)?.label : ""].filter(Boolean).join(" · ") || ioType?.label);
   const drawn: StepDef[] = $derived([
     ...(ioDone ? [{ key: "io", label: "IO type", answer: ioLine, badge: io }] : ioSteps),
     ...(reading
@@ -197,8 +218,10 @@
 {#if point.form === "supply-out" || point.form === "powered-out" || point.form === "supply-in" || point.form === "powered-in" || point.form === "supply-io"}
   <!-- No voltages or loads here (v0.5 A38, DE-22): they're the plant's device's. -->
   {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
-  {@const out = point.form === "supply-out" || point.form === "powered-out"}
-  <p class="note">What it {point.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}.{#if pdev}{" "}Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): Parts' devices. --><button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it for the plant">Devices →</button>{/if}</p>
+  <!-- A power point's voltage is its own step (v0.9 E611, ruled 14:40), so only what it draws, or its rating, is said here. -->
+  {@const what = point.form === "supply-in" ? "What it draws" : point.form === "supply-out" ? "Its rating" : point.form === "supply-io" ? "What it draws, and its rating," : point.form === "powered-out" ? "What it gives, and its rating," : "What it takes and draws"}
+  {@const one = point.form === "supply-in" || point.form === "supply-out"}
+  <p class="note">{what} {pdev ? `${one ? "is" : "are"} its device's, ${pdev.name}` : `${one ? "comes" : "come"} from its device: it has none yet`}.{#if pdev}{" "}Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): Parts' devices. --><button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it for the plant">Devices →</button>{/if}</p>
   {#if point.form === "supply-io" && !(plant.points ?? []).some((q) => q.form === "supply-in")}
     <!-- A power in/out (v0.8 E174) gives from its item's power input: with none, it never gives. -->
     <p class="note">It has no power input yet (its battery), so it never gives.</p>
@@ -224,6 +247,23 @@
           <span class="cs">{x.plain}</span>
         </button>
       {/each}
+    {/if}
+  {:else if k === "signal" && power}
+    {#if volt?.fromDevice}
+      <!-- Its device governs (v0.9 E611, R46): the pick greys, reading the device's. -->
+      <div class="pt-chips">{#each POWER_VOLTAGES as v (v)}<button class="pt-chip" disabled class:on={volt.text === v}>{v}</button>{/each}</div>
+      <p class="hint">From its device: {volt.text}.</p>
+    {:else}
+      <!-- A fixed list, the same in every project (v0.9 E611, 14:32): what it needs, never what the drawing feeds. -->
+      <div class="pt-chips">
+        {#each POWER_VOLTAGES as v (v)}<button class="pt-chip" class:on={point.signal === v} onclick={(e) => ((otherOpen = false), (otherBad = ""), pickSignal(v), picked(e))}>{v}</button>{/each}
+        <button class="pt-chip" class:on={otherOn} onclick={() => (otherOpen = true)}>Other</button>
+      </div>
+      {#if otherOpen || otherOn}
+        <label class="field">Other <input value={otherOn ? point.signal : ""} placeholder="e.g. 110 V AC, 48 V DC, 12 V AC/DC" title="Typed as a device's Takes is: a voltage, then AC, DC or AC/DC" onchange={(e) => typeVoltage(e.currentTarget.value)} /></label>
+        {#if otherBad}<p class="amber">“{otherBad}” isn't a voltage: a number, then AC, DC or AC/DC (110 V AC).</p>{/if}
+      {/if}
+      <p class="hint">What it needs: Check holds it against what feeds it, and its terminals' roles follow it.</p>
     {/if}
   {:else if k === "signal" && resistance}
     <!-- A resistance's curve by name (v0.9 E313, E319): searched as it's typed, the RTDs then the thermistors, Other last. -->
@@ -404,6 +444,11 @@
     font-size: 12px;
     color: var(--text-3);
     margin: 0;
+  }
+  .amber {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--warn);
   }
   .refused {
     margin-top: 6px;

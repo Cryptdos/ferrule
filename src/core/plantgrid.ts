@@ -7,7 +7,7 @@
  * may want Return*), Check counting it; Ctrl+C and Ctrl+V with a spreadsheet, a paste going through the import's review
  * first (v0.9 E422). Each change is one undo (the caller's). The list and its pages stay for everything else.
  */
-import { DRAWN_ONLY, DRIVEN_GROUPS, POINT_FORMS, POINT_ROLES, READ_GROUPS, plantLabel, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project } from "./model";
+import { DRAWN_ONLY, DRIVEN_GROUPS, POINT_FORMS, POINT_ROLES, READ_GROUPS, VOLTAGE_FORMS, plantLabel, powerVoltage, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project } from "./model";
 import { addDesignPlant, addDesignPoint, addSystem, allocate, channelTypes, pointOnChannel, pointType, setPlantDesign, signalsFor, systemGroups, updateDesignPoint } from "./design";
 import { OpError, deviceKeySuits, setDevices, updatePlant } from "./ops";
 import { suitsKind } from "./devices";
@@ -274,6 +274,9 @@ export function why(project: Project, p: PlantItem, q: IoPoint | undefined, c: P
     case "network":
     case "system": {
       if (opts.includes(t)) return undefined;
+      // A power point's voltage off the list, typed as a device's *Takes* is (v0.9 E611): *110 V AC*.
+      const typed = c === "signal" && q && !p.module && VOLTAGE_FORMS.has(q.form) ? powerVoltage(t) : undefined;
+      if (typed) return typed === t ? undefined : { says: `${t} reads as ${typed}`, meant: typed };
       const m = near(opts);
       if (m !== undefined && m === t) return undefined;
       const what = c === "type" ? "an IO type" : c === "kind" ? `a kind ${q ? `for ${aOrAn(typeOf(p, q))}` : ""}`.trim() : c === "signal" ? `a signal for ${aOrAn(kindOf(q ?? { form: "none" as PointForm }).toLowerCase() || "this point")}` : c === "device" ? "one of the project's devices" : c === "network" ? "one of the project's networks" : "one of the project's systems";

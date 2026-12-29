@@ -170,8 +170,9 @@ export const FORMAT = "ferrule";
  * 133: v0.9.x15 PR 1, the main poles last set or placed for each isolator function, kept with the project (`poles`,
  *     v0.9 E602).
  * 134: v0.9.x15 PR 2, a point's terminal's role *FE*, drawn only (`fe`, v0.9 E611).
+ * 135: v0.9.x15 PR 3, a power point's voltage, held in its `signal` (v0.9 E611).
  */
-export const FORMAT_VERSION = 134;
+export const FORMAT_VERSION = 135;
 
 export type ParamValue = string | number | boolean;
 
@@ -1474,9 +1475,32 @@ export function sortDigital(list: string[]): string[] {
   const at = (s: string) => (s.endsWith("AC") ? 1e6 : 0) + parseFloat(s);
   return [...new Set(list.filter(isDigitalVoltage))].sort((a, b) => at(a) - at(b));
 }
-/** Every signal on any list: what a file may hold, with any digital voltage (`isSignal`). */
+/**
+ * A power point's voltage (v0.9 E611, ruled 28 Dec 2026, 14:32 to 15:20): what it needs (a *Power output*, what it gives),
+ * picked from a fixed list, the same in every project and never the project's own supplies, so nothing drawn suggests
+ * it (14:32: a designer picks what's needed, not what's there); or another, typed as a device's *Takes* is. Held in the
+ * point's `signal`, and required: a power point isn't set up till it has one, or its device says.
+ */
+export const POWER_VOLTAGES = ["24 V DC", "24 V AC", "24 V AC/DC", "230 V AC", "400 V AC"];
+/** A power point's voltage as typed (*24vdc*, *110 V AC*, *12 V AC/DC*), held as *24 V DC*; none for what isn't one. */
+export function powerVoltage(typed: string): string | undefined {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:v|volts?)?\s*(ac\s*\/\s*dc|dc\s*\/\s*ac|ac|dc)\s*$/i.exec(typed);
+  const v = m ? Number(m[1]!.replace(",", ".")) : 0;
+  if (!m || !(v > 0 && v <= 1000)) return undefined;
+  const k = m[2]!.replace(/\s+/g, "").toUpperCase();
+  return `${v} V ${k === "DC/AC" ? "AC/DC" : k}`;
+}
+export const isPowerVoltage = (s: string): boolean => powerVoltage(s) === s;
+/** A power point's voltage's kind (v0.9 E611): AC, DC, or either (*AC/DC*); none for no voltage. */
+export function voltageKind(s: string | undefined): "ac" | "dc" | "both" | undefined {
+  const v = s ? powerVoltage(s) : undefined;
+  return !v ? undefined : v.endsWith("AC/DC") ? "both" : v.endsWith("AC") ? "ac" : "dc";
+}
+/** The forms given a voltage (v0.9 E611): *Power input*, *Power output*, *Power in/out* (a *Through* point carries one). */
+export const VOLTAGE_FORMS: ReadonlySet<PointForm> = new Set<PointForm>(["supply-in", "supply-out", "supply-io"]);
+/** Every signal on any list: what a file may hold, with any digital voltage (`isSignal`), and a power point's (v0.9 E611). */
 const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
-export const isSignal = (s: string): boolean => ALL_SIGNALS.has(s) || isDigitalVoltage(s);
+export const isSignal = (s: string): boolean => ALL_SIGNALS.has(s) || isDigitalVoltage(s) || isPowerVoltage(s);
 /** A signal's family (v0.9 E61): what its channel is judged by, an *Other* with its group. */
 export function signalFamily(s: string): "voltage" | "current" | "passive" | "pulse" | "digital" | "volt-free" | undefined {
   if (s === VOLT_FREE) return "volt-free";
