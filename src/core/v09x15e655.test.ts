@@ -10,6 +10,8 @@ import { setPlantDesign } from "./design";
 import { plugOn } from "./nettopo";
 import { equipCell, equipCols, equipEditable, equipMenu, equipRows, networkCell, networkCols, networkEditable, networkMenu, pasteTableRows, setEquipCell, setNetworkCell } from "./nettables";
 import { deviceCols, netCell, netEditable, netGroups, plugChoices, setNetCell, ulValue } from "./netgrid";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const ports = (...specs: [NetPortKind, string[], Partial<NetPort>?][]): NetPort[] => {
   let k = 0;
@@ -173,5 +175,18 @@ describe("R59: a table out and back one for one", () => {
     const back = pasteTableRows(p, "switch", `${out}\nDoor switch\t\t\t\t\t\t`, cols.map((c) => c.key), 0, cols.map((c) => c.label));
     expect(back.said).toBe("1 switch added; 2 set from their rows");
     expect(equipRows(p, "switch").map((x) => x.description)).toEqual(["Floor switch", "Plant room switch", "Door switch"]);
+  });
+});
+
+describe("v0.9 E655: the grid's window", () => {
+  const read = (f: string) => readFileSync(join(import.meta.dir, "../web/components", f), "utf8");
+  test("four tabs, each counted: Networks, Devices, Switches, Converters", () => {
+    const v = read("NetworkView.svelte");
+    expect(v).toContain('{ key: "networks" as const, label: "Networks", n: nets.length },');
+    expect(v).toContain('{ key: "switch" as const, label: "Switches", n: equipRows(editor.project, "switch").length },');
+    expect(v).toContain("{#key gridTab}<NetTable {editor} table={gridTab} q={gridQ} />{/key}");
+  });
+  test("a cell that can't be typed in says only what's wrong, in every grid", () => {
+    expect(read("DataGrid.svelte")).toContain("{#if canEdit(l, c.key)}<span class=\"kept\">What you typed is kept until it's put right; Check counts it.</span>{/if}");
   });
 });

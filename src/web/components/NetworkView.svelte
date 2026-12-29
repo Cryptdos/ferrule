@@ -20,6 +20,8 @@
   import { placeOf, keepPlace } from "../places";
   import Prims from "./Prims.svelte";
   import NetworkGrid from "./NetworkGrid.svelte";
+  import NetTable from "./NetTable.svelte";
+  import { equipRows } from "../../core/nettables";
   import NetTopo from "./NetTopo.svelte";
   import NetAddWindow from "./NetAddWindow.svelte";
   import NetProps, { type NetPick } from "./NetProps.svelte";
@@ -301,6 +303,18 @@
   /** The network grid, a window (v0.9 E649): the data that drives the concept, redrawn as it's edited. */
   let gridWin = $state(false);
   let gridQ = $state("");
+  /** The grid's tables (v0.9 E655, R59): its networks, its devices, its switches and its converters; patch points have none. */
+  let gridTab: "networks" | "devices" | "switch" | "converter" = $state("devices");
+  const gridTabs = $derived(
+    gridWin
+      ? [
+          { key: "networks" as const, label: "Networks", n: nets.length },
+          { key: "devices" as const, label: "Devices", n: nets.reduce((a, n) => a + networkMembers(editor.project, n).filter((m) => !m.host && !m.switch && !m.item.equipment).length + (n.sets ?? []).length, 0) },
+          { key: "switch" as const, label: "Switches", n: equipRows(editor.project, "switch").length },
+          { key: "converter" as const, label: "Converters", n: equipRows(editor.project, "converter").length },
+        ]
+      : [],
+  );
   let gridFilter: "" | "drawing" | "design" = $state("");
   /** Its grid's networks opened (v0.9 E469, P24): each folded as the grid opens. */
   const gridOpen = new Opened();
@@ -399,16 +413,26 @@
   <!-- The network grid (v0.9 E649): 90% of the screen's width, never under 1100 px; once dragged, as dragged. -->
   <Modal title="Network grid" store="network-grid" vw={90} width={1100} onclose={() => (gridWin = false)}>
     <div class="gwin">
-      <div class="chiprow" role="group" aria-label="Show">
-        <input type="search" class="gfind" placeholder="Find a device…" bind:value={gridQ} aria-label="Find a device" />
-        <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
-        <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
-        <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
-        <span class="grow"></span>
-        <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
-        <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
+      <!-- A table for each kind of thing (v0.9 E655, R59): all a network is, as rows and columns. -->
+      <div class="gtabs" role="tablist" aria-label="Tables">
+        {#each gridTabs as t (t.key)}<button role="tab" aria-selected={gridTab === t.key} class:on={gridTab === t.key} onclick={() => (gridTab = t.key)}>{t.label} <span class="tn">{t.n}</span></button>{/each}
       </div>
-      <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
+      <div class="chiprow" role="group" aria-label="Show">
+        <input type="search" class="gfind" placeholder={gridTab === "devices" ? "Find a device…" : gridTab === "networks" ? "Find a network…" : "Find equipment…"} bind:value={gridQ} aria-label="Find in the table" />
+        {#if gridTab === "devices"}
+          <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
+          <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
+          <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
+          <span class="grow"></span>
+          <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
+          <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
+        {/if}
+      </div>
+      {#if gridTab === "devices"}
+        <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
+      {:else}
+        {#key gridTab}<NetTable {editor} table={gridTab} q={gridQ} />{/key}
+      {/if}
     </div>
   </Modal>
 {/if}
@@ -572,6 +596,35 @@
     gap: 8px;
     height: min(78vh, 760px);
     min-height: 0;
+  }
+  /* The grid's tables as tabs (v0.9 E655), each with its count. */
+  .gtabs {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+  .gtabs button {
+    border-radius: 0;
+    padding: 3px 12px;
+  }
+  .gtabs button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .gtabs button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .gtabs button + button {
+    margin-left: -1px;
+  }
+  .gtabs button.on {
+    background: var(--picked);
+    color: var(--accent);
+    border-color: var(--accent);
+    position: relative;
+  }
+  .gtabs .tn {
+    color: var(--text-3);
+    font-size: 11px;
+    margin-left: 2px;
   }
   .chiprow {
     display: flex;

@@ -18,17 +18,6 @@ import { deviceKeySuits } from "./ops";
 import { busCounts, lanTree, type PlugNode } from "./nettopo";
 
 export type NCol = "network" | "from" | "tag" | "description" | "kind" | "on" | "ul" | "device";
-/** The grid's columns (board 2), *Network* first where it isn't grouped by. */
-export const NET_COLS: { key: NCol; label: string; w: number }[] = [
-  { key: "network", label: "Network", w: 160 },
-  { key: "from", label: "From", w: 110 },
-  // Its name first, its tag once it's given (v0.9 E672: *Tag* before *Description* in E420's).
-  { key: "description", label: "Name", w: 240 },
-  { key: "tag", label: "Tag", w: 150 },
-  { key: "kind", label: "Kind", w: 90 },
-  { key: "on", label: "On, at its port", w: 190 },
-  { key: "device", label: "Device", w: 160 },
-];
 /**
  * The *Devices* table's columns (v0.9 E655, as on the network board): its name first, its tag once it's drafted,
  * *Plugged into* in place of *On, at its port*, its unit load where a bus counts them, its device. Switches and

@@ -80,7 +80,7 @@ describe("v0.9 E420: what's edited", () => {
   test("the grid's window: no Check chip, no search by an address, a paste with no Address column", () => {
     const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
     expect(view).not.toContain('gridFilter = "check"');
-    expect(view).toContain('placeholder="Find a device…"');
+    expect(view).toContain('gridTab === "devices" ? "Find a device…"');
     const grid = readFileSync(join(import.meta.dir, "../web/components/NetworkGrid.svelte"), "utf8");
     expect(grid).toContain('["Network,Tag,Description", ...lines]');
     expect(grid).not.toContain("netWrongs");

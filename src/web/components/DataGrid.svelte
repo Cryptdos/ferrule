@@ -1197,7 +1197,8 @@
                       <div class="flag" role="alert" onpointerdown={(e) => e.stopPropagation()}>
                         <strong>{cell.wrong.says}.</strong>
                         {#if cell.wrong.meant}<span class="want"><span>You may want <strong>{cell.wrong.meantWord ?? cell.wrong.meant}</strong>:</span><button class="small" onclick={() => (onuse?.(l.r, c.key, cell.wrong!.meant!), focusGrid())}>Use it</button></span>{/if}
-                        <span class="kept">What you typed is kept until it's put right; Check counts it.</span>
+                        <!-- A cell that can't be typed in says only what's wrong (v0.9 E655): nobody typed it. -->
+                        {#if canEdit(l, c.key)}<span class="kept">What you typed is kept until it's put right; Check counts it.</span>{/if}
                       </div>
                     {/if}
                   </td>

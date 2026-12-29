@@ -8,8 +8,11 @@
    * (E422), as a network sheet; the empty row at a network's foot takes a device's tag; Ctrl+D, or *Duplicate ×n…* in
    * the head, opens Duplicate on the picked devices (E421). Each change is one undo.
    */
-  import { NET_COLS, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
-  import { addPlant } from "../../core/ops";
+  import { deviceCols, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
+  import { addPlant, deletePlant } from "../../core/ops";
+  import { plantLabel } from "../../core/model";
+  import { removeNetSet } from "../../core/runs";
+  import { onlyOnCanvas, takeOff } from "../../core/nettopo";
   import { putOnNetwork } from "../../core/network";
   import { setPlantDesign } from "../../core/design";
   import { readNetworkFile } from "../../core/importnetworks";
@@ -38,7 +41,9 @@
 
   /** The sets opened to a row each (v0.8 E299), by their row's id: kept for the session. */
   let opened = $state(new Set<string>());
-  const groups = $derived(netGroups(editor.project, opened));
+  // The *Devices* table (v0.9 E655): devices and sets; switches and converters have tables of their own (`NetTable`).
+  const groups = $derived(netGroups(editor.project, opened, true));
+  const allCols = $derived(deviceCols(editor.project));
   const rowsById = $derived(new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, r])));
   const nrow = (row: GRow) => rowsById.get(row.id)!;
 
@@ -47,13 +52,13 @@
     if (filter === "design" && r.by !== "design") return false;
     const t = q.trim().toLowerCase();
     if (!t) return true;
-    return NET_COLS.some((c) => netCell(editor.project, r, c.key).text.toLowerCase().includes(t));
+    return allCols.some((c) => netCell(editor.project, r, c.key).text.toLowerCase().includes(t));
   };
   function gridRow(r: NRow, n: number): GRow {
     const cells: Record<string, GCell> = {};
-    for (const c of NET_COLS) {
+    for (const c of allCols) {
       const x = netCell(editor.project, r, c.key);
-      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}) };
+      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}), ...(x.grey ? { grey: true } : {}) };
     }
     const mark = r.by === "design" && r.kind !== "setdev" ? { level: "warning" as const, n: 1, title: "In Design only: not wired on the drawing yet" } : undefined;
     return { id: r.id, n, cells, ...(mark ? { mark } : {}), ...(r.kind === "set" ? { fold: { open: opened.has(r.id) } } : {}), ...(r.kind === "setdev" ? { indent: true } : {}) };
@@ -75,7 +80,7 @@
     // Not grouped: one group of them all, *Network* a column again.
     return [{ key: "", rows: out.flatMap((g) => g.rows), empty: undefined }];
   });
-  const cols = $derived(NET_COLS.filter((c) => !(c.key === "network" && grouped)));
+  const cols = $derived(allCols.filter((c) => !(c.key === "network" && grouped)));
 
   const editable = (row: GRow, c: string) => netEditable(editor.project, nrow(row), c as NCol);
   function choices(row: GRow, c: string): GChoices | undefined {
@@ -166,6 +171,28 @@
     editor.duplicateOf = ids;
     editor.open.designDuplicate = true;
   }
+  /**
+   * A row's right-click (v0.9 E655): a device in Design only taken off its network, or deleted where it's on no sheet and
+   * in no panel; a set deleted. What the drawing wires, it governs: none for those, nor for where a network leaves from.
+   */
+  function menuItems(pick: { rows: { row: GRow }[] }): { label: string; run: () => void; title?: string }[] {
+    if (pick.rows.length !== 1) return [];
+    const r = nrow(pick.rows[0]!.row);
+    const net = editor.project.networks?.find((n) => n.id === r.net);
+    if (!net) return [];
+    if (r.kind === "set" && r.set) {
+      const st = net.sets?.find((x) => x.id === r.set);
+      return [{ label: `Delete the set${st?.description ? `, ${st.description}` : ""}`, title: "The set and its devices, off the network", run: () => void editor.apply((p) => removeNetSet(p, net.id, r.set!)) }];
+    }
+    if (r.kind !== "member" || r.host || !r.plant) return [];
+    const it = editor.project.plant.find((x) => x.id === r.plant);
+    if (!it) return [];
+    const name = it.description || plantLabel(it);
+    return [
+      ...(r.by === "design" ? [{ label: `Take it off ${net.name}`, title: "Off this network, kept in the project", run: () => void editor.apply((p) => takeOff(p, it.id)) }] : []),
+      ...(r.by === "design" && onlyOnCanvas(editor.project, it.id) ? [{ label: `Delete ${name}`, title: "It's on no sheet and in no panel", run: () => void editor.apply((p) => deletePlant(p, it.id)) }] : []),
+    ];
+  }
   /** What it holds: every device on a network, a set's each counted. */
   const total = $derived({ nets: groups.length, devices: groups.reduce((a, g) => a + g.rows.filter((r) => r.kind === "member").length + (g.net.sets ?? []).reduce((b, s) => b + s.count, 0), 0) });
   // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
@@ -190,6 +217,7 @@
   undo={() => editor.undo()}
   redo={() => editor.redo()}
   {onsetmany}
+  {menuItems}
 />
 {#if paste}
   <NetPasteReview {editor} read={paste.read} where={paste.where} onclose={() => (paste = null)} />

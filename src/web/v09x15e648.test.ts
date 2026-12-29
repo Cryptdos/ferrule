@@ -60,7 +60,8 @@ describe("v0.9 E649: the network grid a window (v0.9 E420 turned round): no *Dia
   });
   test("its head: find, the chips, Expand all and Collapse all, Duplicate ×n…", () => {
     const head = markup.slice(markup.indexOf('<div class="gwin">'), markup.indexOf("<NetworkGrid "));
-    for (const s of ['placeholder="Find a device…"', "From the drawing {gridCounts.drawing}", "Design only {gridCounts.design}", "<FoldAllButton ", ">Duplicate ×n…</button>"]) expect(head).toContain(s);
+    // Its Devices table's (v0.9 E655: a table for each kind of thing, a tab each); find in each.
+    for (const s of ['gridTab === "devices" ? "Find a device…"', "From the drawing {gridCounts.drawing}", "Design only {gridCounts.design}", "<FoldAllButton ", ">Duplicate ×n…</button>"]) expect(head).toContain(s);
   });
 });
 
