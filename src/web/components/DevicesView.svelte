@@ -11,7 +11,7 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { giveOffer, offersOf, type Offer } from "../newdevice";
-  import { setTagLocks } from "../../core/ops";
+  import { setTagLocks, updateElementAnywhere } from "../../core/ops";
   import { gridFootKeys } from "../keys";
   import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
@@ -123,6 +123,8 @@
   const fixedTags = $derived(new Set(editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.locked === true).map((e) => `el:${e.id}`))));
   /** Its label, as it reads: what its row says after its kind. */
   const labelOf = (r: DeviceRow) => (r.what.startsWith(`${r.type} · `) ? r.what.slice(r.type.length + 3) : "");
+  /** A part's own label as it's kept, by its row's key (v0.9 E595): what its cell's editor starts with. */
+  const ownLabels = $derived(new Map<string, string>(editor.project.pages.flatMap((pg) => pg.elements.map((e): [string, string] => [`el:${e.id}`, e.label]))));
   /** Its mark the little dot (ruled 16:59: a row with an outstanding warning, E468's dot), its why on hover. */
   const gmark = (m: Mark | undefined) => (m ? { mark: { level: m.level === "error" ? ("error" as const) : ("warning" as const), n: Number(m.text) || 1, title: m.said, dot: true } } : {});
   const partRow = (r: DeviceRow): GRow => ({
@@ -131,7 +133,8 @@
       // A fixed tag's flag before it (v0.9 E507), as the Table's.
       tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}) },
       kind: { text: r.type },
-      label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }) },
+      // Edited in its cell (v0.9 E595), as the Table's: its editor starts with the label as it's kept.
+      label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }), ...(ownLabels.has(r.key) && ownLabels.get(r.key) !== labelOf(r) ? { editValue: ownLabels.get(r.key) } : {}) },
       // An earth bar needs none (v0.9 E213): its size is worked out.
       device: r.device ? { text: r.device.name } : rowLeft(r) ? { text: "none yet", faint: true } : { text: "by its size", grey: true, title: "Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own" },
     },
@@ -154,7 +157,18 @@
       : []),
   ]);
   const rowOf = (id: string) => every.find((r) => r.key === id);
-  const editable = (row: GRow, col: string) => col === "device" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!);
+  /**
+   * What you set is edited in its cell (v0.9 E595, ruled 28 Dec 2026, 07:07): a part's device, and its label as the Table
+   * edits it. Its tag is Renumber's (R53) and its kind is its own; a strip's, a pan assembly's, an earth bar's, a plant's
+   * and a module's rows have no label of their own to edit.
+   */
+  const labelled = (id: string) => ownLabels.has(id);
+  const editable = (row: GRow, col: string) => (col === "device" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!)) || (col === "label" && labelled(row.id));
+  /** A label given to the parts picked (v0.9 E595), as the Table's *Label*: one undo. */
+  function labelTo(ids: string[], label: string) {
+    const keys = ids.filter(labelled);
+    if (keys.length) editor.apply((p) => keys.forEach((k) => updateElementAnywhere(p, k.slice(3), { label })));
+  }
   /** A device cell's list (v0.9 E225's offer): the project's and the library's that suit it, *none yet* first. */
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
   $effect(() => {
@@ -179,15 +193,22 @@
   /**
    * A device's name pasted into its *Device* cells (v0.9 E511, as the Table's): one name into every part picked, or a
    * column of names down from the cell pasted at; each given where it fits the part, as its drop-down offers it, the toast
-   * saying how many weren't taken and why.
+   * saying how many weren't taken and why. A label pasted into *Label* cells the same way (v0.9 E595).
    */
   let pickedKeys: string[] = [];
   function onpaste(text: string, at: { row?: GRow; col: string }) {
-    if (at.col !== "device") return editor.flash("Nothing pasted: only a part's Device is set here");
+    if (at.col !== "device" && at.col !== "label") return editor.flash("Nothing pasted: only a part's Label and Device are set here");
     const names = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => (l.split("\t")[0] ?? "").trim());
     const order = gridGroups.flatMap((g) => (g.folded ? [] : g.rows.map((r) => r.id)));
     const targets: { id: string; name: string }[] =
       names.length === 1 ? pickedKeys.map((id) => ({ id, name: names[0]! })) : at.row ? names.map((name, i) => ({ id: order[order.indexOf(at.row!.id) + i] ?? "", name })).filter((t) => t.id) : [];
+    // A label pasted (v0.9 E595): into every part picked, or down from the cell pasted at, as the Table's; one undo.
+    if (at.col === "label") {
+      const sets = targets.filter((t) => labelled(t.id));
+      if (!sets.length) return editor.flash("Nothing pasted: no part picked takes a label");
+      editor.apply((p) => sets.forEach((t) => updateElementAnywhere(p, t.id.slice(3), { label: t.name })));
+      return editor.flash(`Pasted into ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
+    }
     const gives = new Map<string, { o: Offer | null; ids: string[] }>();
     let notFit = 0;
     for (const t of targets) {
@@ -207,8 +228,11 @@
     const why = notFit ? `${notFit} not taken: no device by that name suits ${notFit === 1 ? "it" : "them"}` : "";
     editor.flash(n ? `Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}` : `Nothing pasted${why ? `: ${why}` : ": no part picked takes it"}`);
   }
-  /** Several Device cells set at once (v0.9 E528's *Clear*): each device given to its rows. */
+  /** Several cells set at once (v0.9 E528's *Clear*, a replace, a fill): each label its own, each device given to its rows. */
   function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    // Labels each their own (a replace, a fill, a clear: v0.9 E595), one undo; then the devices.
+    const labels = sets.filter((x) => x.col === "label" && labelled(x.row.id));
+    if (labels.length) editor.apply((p) => labels.forEach((x) => updateElementAnywhere(p, x.row.id.slice(3), { label: x.value })));
     const devs = sets.filter((x) => x.col === "device");
     for (const v of [...new Set(devs.map((x) => x.value))]) giveTo(devs.filter((x) => x.value === v).map((x) => x.row.id), v);
   }
@@ -217,8 +241,8 @@
     const ids = [...new Set(p.rows.map((x) => x.row.id))].filter((k) => k.startsWith("el:")).map((k) => k.slice(3));
     return ids.length ? [{ label: "Fix tag", run: () => editor.apply((pr) => setTagLocks(pr, ids, true)), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => editor.apply((pr) => setTagLocks(pr, ids, false)), title: "Renumber can number them again" }] : [];
   };
-  const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : undefined);
-  const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : undefined);
+  const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : col === "label" ? labelTo([row.id], value) : undefined);
+  const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : col === "label" ? labelTo(rs.map((r) => r.id), value) : undefined);
 
   /**
    * What's picked in the grid is what the view's right shows (v0.9 E473): one part, its device; several, one device for

@@ -10,8 +10,8 @@ import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
 import { deviceById } from "./ga";
 import type { GridOption, GridRow } from "./grid";
-import { EARTH_DIST, WIRE_SIZES, type Conductor, type Element, type Page, type ParamValue, type Project, type Segment } from "./model";
-import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, setConductorNumber, setConductorSize, setFlip, setLampTestFeed, setRotation, setTagLocks, setViewSide, setWireColour, setWireKind, supplyTree, updateElementAnywhere } from "./ops";
+import { EARTH_DIST, WIRE_SIZES, plantLabel, type Conductor, type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment } from "./model";
+import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, setConductorNumber, setConductorSize, setFlip, setLampTestFeed, setRotation, setTagLocks, setViewSide, setWireColour, setWireKind, supplyTree, updateElementAnywhere, updatePlant } from "./ops";
 import { paramKeyOf, paramRows, paramValue } from "./partpage";
 import { canFlip, canRotate, isBar, requireSymbol, textDown, turnsOf, viewLayout, viewSides, type ViewSide } from "./symbols";
 import { displayTag } from "./tags";
@@ -100,6 +100,8 @@ export function deviceKey(project: Project, el: Element): string | null {
 /** The device a part has: its own, or its plant's. */
 export const deviceOf = (project: Project, el: Element) => (el.symbol === "plant-view" ? project.plant.find((x) => x.id === el.params.plant)?.device : el.device);
 const isView = (el: Element) => el.symbol === "plant-view" && !el.params.pmod;
+/** A plant view's plant (v0.9 E595): its tag is the plant's own, typed (R53), not Renumber's. */
+const viewedPlant = (project: Project, el: Element): PlantItem | undefined => (isView(el) ? project.plant.find((p) => p.id === el.params.plant) : undefined);
 
 /** A cell from a part's Properties' row: its words, and its editor as a cell's. */
 function rowCell(row: GridRow | undefined): TCell {
@@ -176,10 +178,17 @@ export function kindCols(project: Project, kind: string, things: TThing[]): TCol
   return [...own, ...PART_COLS.filter((c) => els.some((el) => c.has(project, el))).map(({ key, label, w }) => ({ key, label, w }))];
 }
 
-/** A row's first cell: its tag, Renumber's (R53); a wire's number; one with none says where it is, faint (v0.9 E466). */
+/**
+ * A row's first cell: its tag, Renumber's (R53), but a plant view's, its plant's own and typed (v0.9 E595); a wire's
+ * number; one with none says where it is, faint (v0.9 E466).
+ */
 export function tagCell(project: Project, t: TThing): TCell {
   // A fixed one (v0.9 E507): a flag before it, its hover saying so, in place of the *Tag fixed* column.
   if (t.kind === "wire") return t.cond.number ? { text: t.cond.number, grey: true, ...(t.cond.locked ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it" }) } : { text: "not numbered yet", faint: true, title: "Renumber numbers it" };
+  // A plant view's (v0.9 E595, ruled 28 Dec 2026, 07:07): its plant's own tag, typed whole as in Equipment's grid,
+  // renaming the plant and every view of it; empty, Renumber gives it again.
+  const plant = viewedPlant(project, t.el);
+  if (plant) return { text: plantLabel(plant), value: plant.tag, edit: { kind: "text" }, title: "The plant's own tag: typed here, it renames the plant, every view of it" };
   const tag = displayTag(t.el, project);
   if (tag) return { text: tag, grey: true, ...(masterOf(project, t.el) ? { title: "Takes its coil's tag" } : t.el.params.locked === true ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it as it is" }) };
   return { text: t.page.surface ? t.page.title : `sheet ${t.page.number} · column ${columnOf(t.el.pos[0])}`, faint: true, title: "It has no tag: where it is" };
@@ -344,6 +353,10 @@ export function setColumn(project: Project, things: TThing[], key: string, value
     }
   }
   switch (key) {
+    case "tag":
+      // A plant view's tag renames its plant (v0.9 E595), once a plant: two plants given one tag are refused, saying so.
+      for (const id of new Set(els.flatMap((t) => viewedPlant(project, t.el)?.id ?? []))) updatePlant(project, id, { tag: value });
+      break;
     case "label":
       for (const t of els) updateElementAnywhere(project, t.el.id, { label: value });
       break;

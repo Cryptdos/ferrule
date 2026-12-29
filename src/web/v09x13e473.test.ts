@@ -38,9 +38,10 @@ describe("v0.9 E473: Parts as a data grid, its picked part's device at its right
     expect(page).toContain("{#key row.key}<PartDevice {editor} keys={[row.key]} />{/key}");
   });
   test("the device a drop-down cell, set as any cell is, the rows picked with it too, one undo (E467)", () => {
-    expect(view).toContain("const editable = (row: GRow, col: string) => col === \"device\" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!);");
+    // Its label edited too since v0.9 E595.
+    expect(view).toContain('const editable = (row: GRow, col: string) => (col === "device" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!)) || (col === "label" && labelled(row.id));');
     expect(view).toContain('const choices = (row: GRow, col: string): GChoices | undefined => (col === "device" ? { list: [{ text: "none yet" }, ...offers(row.id)');
-    expect(view).toContain("const commitMany = (rs: GRow[], col: string, value: string) => (col === \"device\" ? giveTo(rs.map((r) => r.id), value) : undefined);");
+    expect(view).toContain('const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : col === "label" ? labelTo(rs.map((r) => r.id), value) : undefined);');
     expect(view).toContain("giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));");
     // Its ▾, as drawn: pressed, the list opens.
     expect(grid).toContain('{#if c.drop && canEdit(l, c.key)}<button type="button" class="dd" tabindex="-1"');
