@@ -1037,7 +1037,7 @@
       </FloatBox>
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
-      <DuplicateDialog {editor} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))} />
+      <DuplicateDialog {editor} setOf={editor.duplicateSet ?? undefined} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []), (editor.duplicateSet = null))} />
     {/if}
     {#if bench === "design" && editor.open.designImport}
       <!-- Import (v0.9 E300): a window of its own, from the plant list's head or New plant's Start from. -->

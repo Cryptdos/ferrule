@@ -31,7 +31,7 @@
   import { markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
-  import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
+  import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setSetPattern, setTagList, setTags, takenTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, Network, PlantItem } from "../../core/model";
   import FoldAllButton from "./FoldAllButton.svelte";
 
@@ -679,27 +679,44 @@
                       <td class="xcol"><button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button></td>
                     </tr>
                     {#if open}
+                      {@const named = !!set.names && !set.pattern}
+                      {@const tags = setTagList(set)}
+                      {@const takenHere = takenTags(editor.project, set.id)}
+                      {@const hit = tags.filter((t) => takenHere.has(t)).length}
                       <tr class="inrun setedit">
                         <td></td>
                         <td colspan="3">
                           <div class="setgrid">
                             <label>Device <input value={set.device} list="set-names" placeholder="e.g. VAV controller" title="What it is, typed: the diagram, its block and this table call it this" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { device: e.currentTarget.value }))} /></label>
-                            <label>How many <input type="number" min="1" value={set.count} disabled={!!set.names} title={set.names ? "Its list's length" : ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
-                            <!-- Its tags (v0.8 E329): counted on from the first, or named one by one in the rows under it. -->
+                            <label>How many <input type="number" min="1" value={set.count} disabled={!!set.names || !!set.pattern} title={set.pattern ? "As many as its tags' ranges give" : set.names ? "Its list's length" : "Its tags count on from the first by one"} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
+                            <!-- Its tags (v0.8 E329): counted on from the first, or by ranges (v0.9 E671), or named one by one in the rows under it. -->
                             <div class="tagsmode" role="group" aria-label="Tags">
                               <span class="lbl">Tags</span>
-                              <div class="seg">
-                                <button class:on={!set.names} aria-pressed={!set.names} title="Counted on from Tags from" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, false))}>Counted</button>
-                                <button class:on={!!set.names} aria-pressed={!!set.names} title="A tag typed for each device, a row each" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, true))}>Named</button>
+                              <div class="tagsline">
+                                <div class="seg">
+                                  <button class:on={!named} aria-pressed={!named} title="Counted on from its first, or by ranges" onclick={() => named && editor.apply((p) => setNetSetTags(p, net.id, set.id, false))}>Counted</button>
+                                  <button class:on={named} aria-pressed={named} title="A tag typed for each device, a row each" onclick={() => !named && editor.apply((p) => setNetSetTags(p, net.id, set.id, true))}>Named</button>
+                                </div>
+                                {#if !named}
+                                  <!-- Its first tag, or its tags by ranges (v0.9 E671), as Duplicate ×n's; Ranges… opens that window for the set. -->
+                                  <input
+                                    class="settags"
+                                    aria-label="Its first tag, or its tags by ranges"
+                                    value={set.pattern ?? set.tagFrom}
+                                    placeholder="VAV-N-[001..050] or VAV-[N|S]-[001..020]"
+                                    title="Its first tag, counting on by one; or its tags by ranges: a part in brackets is a range ([001..050], [01..20/2], [A..D]) or a list ([N|S]); several between semicolons. Ranges… opens the Duplicate window, a part of its tag counted or changed, every tag listed to edit, split or drop"
+                                    onchange={(e) => editor.apply((p) => setSetPattern(p, net.id, set.id, e.currentTarget.value))}
+                                  />
+                                  <button title="Its tags by ranges in the Duplicate window: a part counted or changed, every tag listed to edit, split or drop" onclick={() => ((editor.duplicateOf = []), (editor.duplicateSet = { net: net.id, id: set.id }), (editor.open.designDuplicate = true))}>Ranges…</button>
+                                {/if}
                               </div>
                             </div>
-                            {#if !set.names}
-                              <label>Tags from <input value={set.tagFrom} oninput={asTag} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
-                            {/if}
+                            <!-- Every tag it gives (v0.9 E671), a row each under it; one a plant or another set has is marked. -->
+                            <span class="wide itstags"><span class="lbl">Its tags</span> {setTags(set)} · {tags.length}{#if hit}<span class="taken"> · {hit} taken already</span>{/if}</span>
                             <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
                             </div>
                             <!-- *List each on its block* is the block's now, in its Properties in Draft (v0.8 E337). -->
-                            {#if set.names}
+                            {#if set.names && !set.pattern}
                               <div class="setgrid">
                                 <button onclick={() => editor.apply((p) => addNetSetName(p, net.id, set.id))}>Add row</button>
                                 <button onclick={() => { pasting = pasting === set.id ? null : set.id; pasteText = ""; }}>Paste a column…</button>
@@ -717,7 +734,7 @@
                       {#each devs as d (d.key)}
                         <tr class="inrun">
                           <td></td>
-                          {#if set.names}
+                          {#if set.names && !set.pattern}
                             <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
                             <td class="desc">{d.description}</td>
                             <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" oninput={asTag} onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
@@ -728,7 +745,7 @@
                             </td>
                           {:else}
                             <td class="desc">{d.description}</td>
-                            <td class="tag">{d.tag}</td>
+                            <td class="tag">{d.tag}{#if takenHere.has(d.tag)}<span class="taken"> · taken already</span>{/if}</td>
                             <td>–</td>
                           {/if}
                           <td></td>
@@ -1354,6 +1371,27 @@
   }
   .setgrid .wide input {
     width: 16em;
+  }
+  /* A set's tags by ranges (v0.9 E671): its box wide enough for a range or two, Ranges… beside it. */
+  .tagsline {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .setgrid input.settags {
+    width: 18em;
+  }
+  .setgrid .itstags {
+    font-size: 12px;
+    color: var(--text-2);
+    align-self: center;
+  }
+  .setgrid .itstags .lbl {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .taken {
+    color: var(--warn);
   }
   .netbtns {
     display: flex;
