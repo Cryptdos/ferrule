@@ -15,7 +15,9 @@ describe("v0.9 E496: the help a third of the grid at most, the picked row kept i
   });
   test("its words scroll inside it, its most from the grid's height as it's resized", () => {
     expect(grid).toContain('style:max-height="{whyMost}px"');
-    expect(grid).toContain("const whyMost = $derived(helpMost(gridH));");
+    // The grid counted as at least `helpFloor` tall since v0.9 E652 (the Network view's Properties, 360); 0 elsewhere.
+    expect(grid).toContain("const whyMost = $derived(helpMost(Math.max(gridH, helpFloor)));");
+    expect(grid).toContain("    helpFloor = 0,");
     expect(grid).toContain("new ResizeObserver(() => (gridH = gridEl?.clientHeight ?? 0))");
     const why = grid.slice(grid.indexOf("  .why {"), grid.indexOf("}", grid.indexOf("  .why {")));
     expect(why).toContain("overflow: auto;");
