@@ -3201,8 +3201,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     ]);
   }
   // v0.9 E609 (E605 folded into it): a control transformer's secondary bonded to the earth, on a sheet of its own. An
-  // earth wire is judged by the wire's own ends, not its conductor: 2 (S2 to the earth rail) and 3 (the earth rail to
-  // an earth symbol, E to E) are earth wires; 1 (S2 to the 0 V rail) has no end on an earth, so it's a 0 V wire.
+  // earth wire is judged by the wire's own ends, not its conductor: 2 (S2 into an earth rail) and 3 (off it to an earth
+  // symbol, E to E) are earth wires; 1 (S2 to the lamp's 0 V) has no end on an earth, so it's a 0 V wire.
   const earthSheet = sheet("Earth wires");
   page = earthSheet;
   {
@@ -3214,27 +3214,34 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     w([etx, "P2"], [eN, String(etx.pos[0] - 4)]);
     // Its secondary straight to a lamp, on no supply of its own (a supply would grow sheet 7's Wire sizes table): its
     // two legs given their colours by hand, as a designer would, 1 white.
-    const on = add("lamp", 70, 52, { label: "BONDED 24V ON" });
+    const on = add("lamp", 30, 46, { label: "BONDED 24V ON" });
     const s1 = w([etx, "S1"], [on, "+V"]);
     wires.bond1 = w([etx, "S2"], [on, "-V"]);
     setWireColour(p, page.id, [s1.id], "Rd");
     setWireColour(p, page.id, [wires.bond1.id], "Wh");
-    const eBar = rail(EARTH_DIST, 40, 66, 12);
-    wires.bond2 = w([etx, "S2"], [eBar, "4"]);
-    wires.bond3 = w([eBar, "10"], [add("earth", 58, 70), "E"]);
+    // 2 into a short earth rail's end, and 3 off the rail to an earth symbol: E to E. (Bonded to an earth terminal, the
+    // 0 V would take the terminal's number through the bond and print none, the terminal saying it: v0.8 E270.)
+    const eBar = rail(EARTH_DIST, 40, 44, 12);
+    // The bond tees off 1 on its way down from S2, so the two aren't fanned out of S2.
+    const tee = splitSegment(p, page.id, wires.bond1.id, [33, 40]);
+    wires.bond2 = w([tee, "j"], [eBar, "0"]);
+    wires.bond1 = page.segments.find((g) => g.to[0] === on.id || g.from[0] === on.id)!;
+    wires.bond3 = w([eBar, "10"], [add("earth", 50, 50), "E"]);
     note(96, 20, [
       "EARTH WIRES, BY THE WIRE (v0.9 E609,",
       "E605 folded in): BONDED's secondary,",
-      "S2, bonded to the earth rail. 2 (S2 to",
-      "the earth rail) and 3 (the rail to the",
-      "earth symbol, E to E) are earth wires:",
+      "S2, bonded to a short earth rail. 2 (a",
+      "tee off S2's 0 V into the rail) and 3",
+      "(off it to the earth symbol, E to E)",
+      "are earth wires:",
       "Gn/Ye by themselves, no number printed",
       "and no marker, Wire number greyed in",
-      "Properties. 1 (S2 to the lamp's 0 V)",
-      "has no end on an earth: white, its",
-      "number printed and marked at both",
-      "ends. The wire check lists 2 and 3 as",
-      "Earth, no marker.",
+      "Properties. 1 (S2 to the lamp's 0 V,",
+      "either side of the tee) has no end on",
+      "an earth: white, its number printed",
+      "and marked at S2 and the lamp. The",
+      "wire check lists 2 and 3 as Earth, no",
+      "marker.",
     ]);
     renumber(p);
     refreshConductors(p);
