@@ -3,8 +3,8 @@
  * a description follows its tag, from a pattern Ferrule learns from the first description typed for a tag's shape, with
  * nothing to set up first.
  *
- * - **A tag's shape** is its family's first part and its ending (`FCU…TT`): every *FCU-04-N-…-TT* shares one, as does
- *   *FCU-04-S-09A-TT*; *EF-04-N-001* and *EF-04-N-001-TT* have one each. Its parts are kept by their place: the family's
+ * - **A tag's shape** is its family's first part (`FCU…`, v0.9 E612): every *FCU-04-N-…*, with its ending or without,
+ *   shares one; *EF-04-N-001* and *EF-04-N-001-TT* one between them. Its parts are kept by their place: the family's
  *   parts from the start (`f0`, `f1`…), its unit number (`unit`, the tag's last number, letters after it included, as a
  *   family's next free counts on it, v0.9 E295) and its ending (`end`).
  * - **A part found word for word in the description is linked to it by value** (*FCU*, *04*, *02*; *2* for *02*). **A part
@@ -48,10 +48,14 @@ export function tagParts(tag: string): TagPart[] | undefined {
   const ends = s.letters ? s.letters.split("-") : [];
   return [...s.family.split("-").map((t, k) => ({ place: `f${k}`, text: t })), { place: "unit", text: s.number }, ...ends.map((t, k) => ({ place: k === ends.length - 1 ? "end" : `end${ends.length - k}`, text: t }))];
 }
-/** A tag's shape's key: its family's first part and its ending (`FCU…TT`); none where it has no unit number. */
+/**
+ * A tag's shape's key: **its family's first part** (`FCU…`, v0.9 E612, as on the board: its first part and its ending
+ * before, `FCU…TT`), so every FCU tag shares one pattern, its ending read code by code by its meaning (*TT*, *SA-TT*) as
+ * its segment is (*N*, *S*); none where it has no unit number.
+ */
 export function shapeKey(tag: string): string | undefined {
   const s = tagShape(tag);
-  return s ? `${s.family.split("-")[0]}…${s.letters}` : undefined;
+  return s ? `${s.family.split("-")[0]}…` : undefined;
 }
 /** A shape as it's shown: *FCU-…-TT*, *EF-…*. */
 export const shapeName = (key: string): string => {
@@ -187,6 +191,15 @@ export function workOut(pattern: TagPattern, tag: string): { text: string; piece
     if (w !== undefined) return { text: w, seg, place: s.place, by: "meaning", code };
     const guess = guessWord(pattern, s.place, code);
     return { text: `${guess ?? part.text}?`, seg, place: s.place, by: "meaning", gap: "new", code, ...(guess ? { guess } : {}) };
+  });
+  // A part missing at the start or the end takes the punctuation that joined it with it (v0.9 E612, as on the board): an
+  // FCU's own tag, with no ending, reads *FCU Level 04 North 001*, not *FCU Level 04 North 001 -*; any punctuation alone
+  // joins it (a slash typed in a dash's place too), never words.
+  const sepOnly = (q: Piece | undefined) => !!q && q.place === undefined && !/[\p{L}\p{N}]/u.test(q.text);
+  pieces.forEach((q, i) => {
+    if (q.gap !== "missing") return;
+    if (pieces.slice(0, i).every((x) => !x.text.trim()) && sepOnly(pieces[i + 1])) pieces[i + 1] = { ...pieces[i + 1]!, text: "" };
+    if (pieces.slice(i + 1).every((x) => !x.text.trim()) && sepOnly(pieces[i - 1])) pieces[i - 1] = { ...pieces[i - 1]!, text: "" };
   });
   const text = pieces
     .map((p) => p.text)

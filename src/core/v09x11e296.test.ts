@@ -9,12 +9,15 @@ import { describedByTag, fillFromPattern, keepDescription, learnPattern, notFoll
 import { applyReview, decisionOf, reviewRows } from "./review";
 import { parseProject } from "./validate";
 
+/** The FCU tags' shape, as it's keyed (its family's first part since v0.9 E612). */
+const FCU = shapeKey("FCU-04-N-02-TT")!;
+
 describe("v0.9 E296: a tag's shape and its parts", () => {
-  test("its family's first part and its ending: FCU-04-N-…-TT one shape, EF-04-N-001 and EF-04-N-001-TT one each", () => {
-    expect(shapeKey("FCU-04-N-02-TT")).toBe("FCU…TT");
-    expect(shapeKey("FCU-04-S-09A-TT")).toBe("FCU…TT");
-    expect(shapeKey("EF-04-N-001")).toBe("EF…");
-    expect(shapeKey("EF-04-N-001-TT")).toBe("EF…TT");
+  test("its family's first part (v0.9 E612: and its ending, before): every FCU-04-N-… one shape, EF-04-N-001 and EF-04-N-001-TT one between them", () => {
+    expect(shapeKey("FCU-04-N-02-TT")).toBe(shapeKey("FCU-04-S-09A-TT"));
+    expect(shapeKey("FCU-04-N-02")).toBe(shapeKey("FCU-04-N-02-TT"));
+    expect(shapeKey("EF-04-N-001")).toBe(shapeKey("EF-04-N-001-TT"));
+    expect(shapeKey("EF-04-N-001")).not.toBe(shapeKey("FCU-04-N-001"));
     expect(shapeKey("AHU")).toBeUndefined();
     expect(tagParts("FCU-04-N-08B-TT")).toEqual([
       { place: "f0", text: "FCU" },
@@ -68,7 +71,7 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
   };
   test("FCU-04-N-02-TT described once, thirteen copies described by themselves, grey till they're kept", () => {
     const { p, a } = start();
-    expect(p.tagPatterns?.["FCU…TT"]).toBeDefined();
+    expect(p.tagPatterns?.[FCU]).toBeDefined();
     expect(a.descByTag).toBeUndefined();
     const r = duplicatePlant(p, [a.id], 13);
     expect(r.plant).toHaveLength(13);
@@ -88,7 +91,7 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     const { p } = start();
     const s = addPlant(p, "FCU-04-S-09A-TT");
     expect(s.description).toBe("FCU Supply Air Temperature, Level 04, South?, Unit 09A");
-    teachWord(p, "FCU…TT", "f2", "S", "South");
+    teachWord(p, FCU, "f2", "S", "South");
     expect(s.description).toBe("FCU Supply Air Temperature, Level 04, South, Unit 09A");
     expect(describedByTag(p, "FCU-04-S-10-TT")).toBe("FCU Supply Air Temperature, Level 04, South, Unit 10");
   });
@@ -104,33 +107,33 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     expect(c.description).toBe("My own words");
     // The first description typed is the teacher's: typed again, the pattern isn't learnt again.
     updatePlant(p, a.id, { description: "Something else, 02" });
-    expect(workOut(p.tagPatterns!["FCU…TT"]!, "FCU-04-N-09-TT").text).toBe("FCU Supply Air Temperature, Level 04, North, Unit 09");
+    expect(workOut(p.tagPatterns![FCU]!, "FCU-04-N-09-TT").text).toBe("FCU Supply Air Temperature, Level 04, North, Unit 09");
   });
   test("changing the pattern updates every description it made, never one typed; Fill them from it", () => {
     const { p, a } = start();
     const c = addPlant(p, "FCU-04-N-05-TT");
     const typed = addPlant(p, "FCU-04-N-06-TT", "Hand typed");
-    const seg = p.tagPatterns!["FCU…TT"]!.segs.findIndex((s) => "t" in s && s.t.includes("Supply"));
-    expect(p.tagPatterns!["FCU…TT"]!.segs[seg]).toEqual({ t: " Supply Air " });
-    editPattern(p, "FCU…TT", { [seg]: " Return Air " });
+    const seg = p.tagPatterns![FCU]!.segs.findIndex((s) => "t" in s && s.t.includes("Supply"));
+    expect(p.tagPatterns![FCU]!.segs[seg]).toEqual({ t: " Supply Air " });
+    editPattern(p, FCU, { [seg]: " Return Air " });
     expect(c.description).toBe("FCU Return Air Temperature, Level 04, North, Unit 05");
     expect(typed.description).toBe("Hand typed");
     expect(a.description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 02");
-    expect(notFollowing(p, "FCU…TT").map((x) => x.tag)).toEqual(["FCU-04-N-02-TT", "FCU-04-N-06-TT"]);
-    expect(fillFromPattern(p, "FCU…TT")).toBe(2);
+    expect(notFollowing(p, FCU).map((x) => x.tag)).toEqual(["FCU-04-N-02-TT", "FCU-04-N-06-TT"]);
+    expect(fillFromPattern(p, FCU)).toBe(2);
     expect(typed.description).toBe("FCU Return Air Temperature, Level 04, North, Unit 06");
   });
   test("a link switched: by its meaning, by its value, unlinked", () => {
     const { p } = start();
     const c = addPlant(p, "FCU-04-N-05-TT");
-    const fcu = p.tagPatterns!["FCU…TT"]!.segs.findIndex((s) => !("t" in s) && s.place === "f0");
+    const fcu = p.tagPatterns![FCU]!.segs.findIndex((s) => !("t" in s) && s.place === "f0");
     relink(p, c.id, fcu, "meaning");
-    expect(p.tagPatterns!["FCU…TT"]!.words.f0).toEqual({ FCU: "FCU" });
-    const unit = p.tagPatterns!["FCU…TT"]!.segs.findIndex((s) => !("t" in s) && s.place === "unit");
+    expect(p.tagPatterns![FCU]!.words.f0).toEqual({ FCU: "FCU" });
+    const unit = p.tagPatterns![FCU]!.segs.findIndex((s) => !("t" in s) && s.place === "unit");
     relink(p, c.id, unit, "unlink");
     expect(c.description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 05");
     expect(addPlant(p, "FCU-04-N-08-TT").description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 05");
-    refollow(p, "FCU…TT");
+    refollow(p, FCU);
   });
   test("import: a row with no description takes the pattern's; one with a description keeps the file's", () => {
     const { p } = start();

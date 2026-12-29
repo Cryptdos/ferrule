@@ -1,5 +1,6 @@
 /** v0.9 E314: Duplicate by ranges, every copy shown. */
 import { describe, expect, test } from "bun:test";
+import { shapeKey } from "./descfromtag";
 import { duplicateAsTagged, duplicatePlant } from "./design";
 import { newProject } from "./model";
 import { addPlant } from "./ops";
@@ -75,7 +76,7 @@ describe("E314: Create makes them all, as one apply", () => {
     // Their tags kept as typed; their descriptions as v0.9 E296 has them: worked out where a pattern knows the shape,
     // else the original's, kept as typed.
     expect(r.plant.every((x) => x.locked === true)).toBe(true);
-    expect(r.plant.every((x) => (x.descByTag === "worked") === !!p.tagPatterns?.["FCU…TT"])).toBe(true);
+    expect(r.plant.every((x) => (x.descByTag === "worked") === !!p.tagPatterns?.[shapeKey("FCU-04-N-02-TT")!])).toBe(true);
   });
   test("a tag already in the project is left empty on that copy (the window skips it before)", () => {
     const p = newProject("t");
