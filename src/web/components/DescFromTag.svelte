@@ -64,7 +64,7 @@
     editor.apply((p) => updatePlant(p, plant.id, { description: v }));
   }
   function teach(g: Piece) {
-    const v = (answers[g.code!] ?? g.guess ?? "").trim();
+    const v = (answers[g.code!] ?? "").trim();
     if (!v || !key) return;
     if (editor.apply((p) => teachWord(p, key!, g.place!, g.code!, v))) editor.flash(`${g.code} reads as ${v} from now on, in ${shapeName(key)}`);
   }
@@ -145,8 +145,8 @@
         <div class="cbody">
         <p class="quiet">{#if known}{placeWords(g.place ?? "")[0]!.toUpperCase() + placeWords(g.place ?? "").slice(1)} reads <em>{known[0]}</em> as <em>{known[1]}</em> in this pattern.{" "}{/if}What's <em>{g.code}</em>?</p>
         <div class="row">
-          <input value={answers[g.code!] ?? g.guess ?? ""} oninput={(e) => (answers = { ...answers, [g.code!]: e.currentTarget.value })} onkeydown={(e) => e.key === "Enter" && teach(g)} aria-label="What {g.code} reads as" />
-          <button class="primary" disabled={!(answers[g.code!] ?? g.guess ?? "").trim()} onclick={() => teach(g)}>Read {g.code} as {(answers[g.code!] ?? g.guess ?? "").trim() || "…"} from now on</button>
+          <input value={answers[g.code!] ?? ""} oninput={(e) => (answers = { ...answers, [g.code!]: e.currentTarget.value })} onkeydown={(e) => e.key === "Enter" && teach(g)} aria-label="What {g.code} reads as" />
+          <button class="primary" disabled={!(answers[g.code!] ?? "").trim()} onclick={() => teach(g)}>Read {g.code} as {(answers[g.code!] ?? "").trim() || "…"} from now on</button>
         </div>
         </div>
       </div>

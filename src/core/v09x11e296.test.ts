@@ -47,8 +47,9 @@ describe("v0.9 E296: a pattern learnt from the first description typed", () => {
     const p = learnPattern("FCU-02-E-01-TT", "Fan coil 01 supply air temperature, level 2 East")!;
     expect(p.words).toEqual({ f0: { FCU: "Fan coil" }, f2: { E: "East" }, end: { TT: "supply air temperature" } });
     const w = workOut(p, "FCU-02-S-09A-TT");
-    expect(w.text).toBe("Fan coil 09A supply air temperature, level 2 South?");
-    expect(w.gaps).toEqual([expect.objectContaining({ gap: "new", code: "S", guess: "South", place: "f2" })]);
+    // Asked with nothing guessed since v0.9 E613 (no compass table).
+    expect(w.text).toBe("Fan coil 09A supply air temperature, level 2 S?");
+    expect(w.gaps).toEqual([expect.objectContaining({ gap: "new", code: "S", place: "f2" })]);
   });
   test("words whose initials spell it: SF is Supply fan", () => {
     expect(learnPattern("AHU-01-SF", "Supply fan")!.words).toEqual({ end: { SF: "Supply fan" } });
@@ -88,10 +89,10 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     expect(r.plant.map((x) => x.description)).toEqual(["Temperature sensor", "Temperature sensor"]);
     expect(r.plant.every((x) => !x.descByTag)).toBe(true);
   });
-  test("FCU-04-S-09A-TT asks South? once; answered, it's known from then on", () => {
+  test("FCU-04-S-09A-TT asks S? once (South? guessed before v0.9 E613); answered, it's known from then on", () => {
     const { p } = start();
     const s = addPlant(p, "FCU-04-S-09A-TT");
-    expect(s.description).toBe("FCU Supply Air Temperature, Level 04, South?, Unit 09A");
+    expect(s.description).toBe("FCU Supply Air Temperature, Level 04, S?, Unit 09A");
     teachWord(p, FCU, "f2", "S", "South");
     expect(s.description).toBe("FCU Supply Air Temperature, Level 04, South, Unit 09A");
     expect(describedByTag(p, "FCU-04-S-10-TT")).toBe("FCU Supply Air Temperature, Level 04, South, Unit 10");

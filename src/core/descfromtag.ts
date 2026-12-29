@@ -10,7 +10,7 @@
  * - **A part found word for word in the description is linked to it by value** (*FCU*, *04*, *02*; *2* for *02*). **A part
  *   that stands for a word is linked by meaning** (*N* for *North*, *SF* for *Supply fan*), its words kept by the part's
  *   place, so *N* third means *North* without meaning it everywhere.
- * - **A new code asks once:** worked out, it shows as a gap (*South?*, guessed where the place's codes are a compass's);
+ * - **A new code asks once:** worked out, it shows as a gap (*S?*: nothing's guessed, no table built in, v0.9 E613);
  *   answered, it's known from then on.
  * - **A tag with fewer parts than its pattern needs** leaves the gap blank, marked for you to type it.
  *
@@ -76,9 +76,6 @@ export function placeWords(place: string): string {
   return `the ${["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`} part`;
 }
 
-/** The compass's codes: a place whose codes are among them guesses a new one (*S* where *N* is *North*). */
-const COMPASS: Record<string, string> = { N: "North", S: "South", E: "East", W: "West", NE: "North East", NW: "North West", SE: "South East", SW: "South West" };
-const isCompassWord = (w: string) => Object.values(COMPASS).some((x) => x.toLowerCase() === w.toLowerCase());
 
 interface Tok {
   text: string;
@@ -93,8 +90,8 @@ const isWord = (s: string) => /^[A-Za-z]+$/.test(s);
  * Ferrule's own reading of a description against its tag (v0.9 E296), which `learnPattern` wraps: each part found word
  * for word linked by value (its digits without their leading noughts too: *2* for *02*), then each part of letters linked
  * by meaning to the words it stands for: words whose initials spell it (*Supply fan*), then spell its start (*Fan coil*
- * for *FCU*), then one word starting with its letter (*North* for *N*, a compass's word first). None where nothing in it
- * is linked.
+ * for *FCU*), then one word starting with its letter (*North* for *N*; no compass table, v0.9 E613: nothing's built in,
+ * every code learned from what's typed or asked once). None where nothing in it is linked.
  */
 function linkParts(tag: string, description: string): TagPattern | undefined {
   const parts = tagParts(tag);
@@ -120,13 +117,13 @@ function linkParts(tag: string, description: string): TagPattern | undefined {
     if (linked(p.place) || !isWord(p.text)) continue;
     const code = p.text.toLowerCase();
     let run: [number, number] | undefined;
-    for (const tier of [0, 1, 2, 3]) {
+    // Its initials, then its initials' start, then one word starting with its letter (v0.9 E613: a compass's word first
+    // for a compass's code went with its table).
+    for (const tier of [0, 1, 3]) {
       for (let i = 0; i < toks.length && !run; i++) {
         if (!free(i)) continue;
-        if (tier >= 2) {
-          // One word starting with its letter: a compass's word first for a compass's code.
-          const w = toks[i]!.text;
-          if (w[0]!.toLowerCase() === code[0] && (tier === 3 || (COMPASS[p.text.toUpperCase()] && isCompassWord(w)))) run = [i, i];
+        if (tier === 3) {
+          if (toks[i]!.text[0]!.toLowerCase() === code[0]) run = [i, i];
           continue;
         }
         if (code.length < 2) continue;
@@ -250,19 +247,12 @@ export interface Piece {
   seg: number;
   place?: string;
   by?: "value" | "meaning";
-  /** A code new to its place (*S*), shown as its guess (*South?*), or a part the tag hasn't got, left blank. */
+  /** A code new to its place (*S*), shown as itself and *?* (*S?*, v0.9 E613: no guess), or a part the tag hasn't got, left blank. */
   gap?: "new" | "missing";
   code?: string;
-  guess?: string;
 }
 
-/** A code's guess where it's new: a compass's where the place's known codes are a compass's. */
-export function guessWord(pattern: TagPattern, place: string, code: string): string | undefined {
-  const known = Object.keys(pattern.words[place] ?? {});
-  return known.length && known.every((k) => COMPASS[k]) ? COMPASS[code.toUpperCase()] : undefined;
-}
-
-/** A description worked out from a tag by its pattern, as pieces (a new code as its guess and `?`, a missing part blank). */
+/** A description worked out from a tag by its pattern, as pieces (a new code as itself and `?`, a missing part blank). */
 export function workOut(pattern: TagPattern, tag: string): { text: string; pieces: Piece[]; gaps: Piece[] } {
   const parts = tagParts(tag) ?? [];
   const pieces: Piece[] = pattern.segs.map((s, seg): Piece => {
@@ -273,8 +263,7 @@ export function workOut(pattern: TagPattern, tag: string): { text: string; piece
     const code = part.text.toUpperCase();
     const w = pattern.words[s.place]?.[code];
     if (w !== undefined) return { text: w, seg, place: s.place, by: "meaning", code };
-    const guess = guessWord(pattern, s.place, code);
-    return { text: `${guess ?? part.text}?`, seg, place: s.place, by: "meaning", gap: "new", code, ...(guess ? { guess } : {}) };
+    return { text: `${part.text}?`, seg, place: s.place, by: "meaning", gap: "new", code };
   });
   // A part missing at the start or the end takes the punctuation that joined it with it (v0.9 E612, as on the board): an
   // FCU's own tag, with no ending, reads *FCU Level 04 North 001*, not *FCU Level 04 North 001 -*; any punctuation alone
