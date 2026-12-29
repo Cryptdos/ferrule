@@ -275,8 +275,9 @@ export function cableSchedule(project: Project): FieldCable[] {
       const other = ends.length && ends.every((x) => x.plant && fieldIds.has(x.plant)) ? project.plant.find((p) => p.id === ends[0]!.plant) : undefined;
       if (other) toDevice.set(pin, other);
     }
-    const earthRole = new Set((item.points ?? []).flatMap((q) => q.pins.filter((t) => q.roles?.[t] === "earth")));
-    // An earth core (v0.9 E609): by its point's *Earth* role, by an earth wire on it (an earth at either of a leg's own
+    // A core's point's *Earth* or *FE* (v0.9 E611): an earth core either way.
+    const earthRole = new Set((item.points ?? []).flatMap((q) => q.pins.filter((t) => q.roles?.[t] === "earth" || q.roles?.[t] === "fe")));
+    // An earth core (v0.9 E609): by its point's *Earth* or *FE* role, by an earth wire on it (an earth at either of a leg's own
     // ends), or by its wire being on the Earth alone (PE carried through a plain terminal). A 0 V bonded to the Earth
     // somewhere in the panel is on its own supply, so its core stays a 0 V core.
     const legOn = (pin: string) => project.pages.some((pg) => pg.segments.some((sg) => earthLegs.has(sg.id) && [sg.from, sg.to].some(([id, t]) => own.has(id) && t === pin)));
@@ -470,7 +471,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
       const cond = project.conductors.find((c) => c.id === seg.conductor);
       // Locked blank (v0.8 E354): it has no marker. Nor has an earth wire (v0.9 E609): it carries no number.
       if (cond && lockedBlank(cond)) continue;
-      if (isEarthWire(page, seg)) continue;
+      if (isEarthWire(project, page, seg)) continue;
       const onCond = (cond?.terminals ?? []).map(([id]) => everywhere.get(id)).filter((x): x is { el: Element; page: Page } => x?.el.symbol === "terminal");
       const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
       // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.

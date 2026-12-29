@@ -118,7 +118,8 @@ function readTerms(text: string, form: PointForm | undefined): { terms: { id: st
     if (why && form) {
       // What's meant (19:41's *you may want Return*): the form's role this terminal hasn't been given yet.
       const taken = new Set(terms.map((t) => t.role));
-      const meant = POINT_ROLES[form].map((r) => r.role).find((r) => !taken.has(r) && !toks.some((t) => roleOfWord(t.slice(t.indexOf("=") + 1)) === r));
+      // Never *FE* (v0.9 E611): drawn only, it's offered, never what's meant.
+      const meant = POINT_ROLES[form].map((r) => r.role).find((r) => r !== "fe" && !taken.has(r) && !toks.some((t) => roleOfWord(t.slice(t.indexOf("=") + 1)) === r));
       const fixText = meant ? toks.map((t) => (t === tok ? `${id}=${ROLE_WORDS[meant]}` : t)).join(" ") : undefined;
       return { terms, problem: `${ROLE_WORDS[role]} doesn't suit ${aOrAn(formWord(form))}${meant ? `: you may want ${ROLE_WORDS[meant]}` : ""}`, ...(fixText ? { fix: { label: `Make it ${ROLE_WORDS[meant!]}`, col: "terminals" as const, value: fixText } } : {}) };
     }

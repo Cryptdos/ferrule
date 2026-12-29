@@ -191,7 +191,8 @@ describe("v0.7 step 4: E26, a plant point that passes power through", () => {
   test("a new power form, Through, with the roles In and Out", () => {
     expect(POINT_FORMS.find((f) => f.value === "through")).toMatchObject({ label: "Through", group: "power" });
     expect(POINT_FORMS.find((f) => f.value === "through")!.side).toBeUndefined();
-    expect(POINT_ROLES.through.map((r) => r.label)).toEqual(["In", "Out"]);
+    // FE after them since v0.9 E611.
+    expect(POINT_ROLES.through.map((r) => r.label)).toEqual(["In", "Out", "FE"]);
     const { meter } = meterCircuit({ roles: false });
     expect(roleProblems(meter, meter.points![0]!)).toContain("It needs an In and an Out to carry power through");
     expect(roleProblems(meterCircuit().meter, meterCircuit().meter.points![0]!)).toEqual([]);

@@ -62,7 +62,8 @@ describe("E340: the Terminals column, roles as terminal=role pairs", () => {
     const read = readPointsFile(`${HEAD}\nV,FCU-01-TT,T,Value,analogue output,NTC 10k,AI,Sig=Signal Ret=NO\nV,FCU-02-TT,T,Value,analogue output,NTC 10k,AI,Sig=Sgnal\n`);
     expect(read.problems.map((x) => x.text)).toEqual([
       "FCU-01-TT Value: NO doesn't suit an analogue output: use Signal or Return",
-      'FCU-02-TT Value: "Sgnal" isn\'t a role: use Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, +V, 0V, In or Out',
+      // FE among the words since v0.9 E611.
+      'FCU-02-TT Value: "Sgnal" isn\'t a role: use Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, FE, +V, 0V, In or Out',
     ]);
   });
   test("a misfit can't be taken, and isn't; update writes a point's terminals again, its others kept", () => {

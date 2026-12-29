@@ -50,7 +50,7 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   const field = isFieldWire(page, seg);
   let c = "Number";
   // An earth wire carries no number (v0.9 E609, DR-14): its number rows greyed, as a row that doesn't apply is (E606).
-  const earth = isEarthWire(page, seg) ? EARTH_NO_NUMBER : undefined;
+  const earth = isEarthWire(project, page, seg) ? EARTH_NO_NUMBER : undefined;
   const offRead = (shown: string) => (earth ? { editor: { kind: "read" as const }, shown, off: earth } : {});
   if (cond) {
     add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }), ...offRead(cond.number || "None") });

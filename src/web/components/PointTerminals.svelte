@@ -6,10 +6,10 @@
    * and a quick reference the ? opens in place. Shared by a plant's point
    * (Design) and a module's (Controller), so a point is set up one way.
    */
-  import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
+  import { DRAWN_ONLY, POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
   import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
-  import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
+  import { formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
@@ -17,7 +17,42 @@
 
   /** Its form's roles; a module's digital output's by its kind (v0.9 E61): IN, NO, and NC on a changeover relay only. */
   const offered = $derived(rolesFor(editor.project, item, point));
+  /** Its form's own roles, then those drawn only (v0.9 E611: *Earth*, *FE*), after a thin rule, dashed: not required. */
+  const own = $derived(offered.filter((r) => !DRAWN_ONLY.has(r.role)));
+  const drawn = $derived(offered.filter((r) => DRAWN_ONLY.has(r.role)));
   const setRole = (pin: string, role: PinRole | "") => editor.apply((p) => updatePoint(p, item.id, point.name, { roles: { [pin]: role } }));
+
+  /**
+   * A role's cap (v0.9 E611, ruled 13:21 and 14:13): *Line* on up to three terminals (a three-phase supply, 3-wire or
+   * 4-wire), *Earth* and *FE* on any number, every other role on one.
+   */
+  const capOf = (r: PinRole) => (DRAWN_ONLY.has(r) ? Infinity : r === "line" ? 3 : 1);
+  /** The point's other terminals with a role. */
+  const holders = (r: PinRole, pin: string) => point.pins.filter((t) => t !== pin && point.roles?.[t] === r);
+  /** At its cap on the point's other terminals: greyed here, still clickable, and a click moves it (14:09). */
+  const full = (r: PinRole, pin: string) => holders(r, pin).length >= capOf(r);
+  /** The order roles are given in while the step is open, the latest last: what a move takes from first (last in, first out). */
+  let given: { pin: string; role: PinRole }[] = $state([]);
+  /** The list's order, for the bottommost where the step's own order doesn't say: a plant's terminals, a module's point's. */
+  const listed = (t: string) => (item.module ? point.pins.indexOf(t) : item.terminals.indexOf(t));
+  /**
+   * A role's chip clicked (v0.9 E611): picked again, it's let go; under its cap, given here as before; at its cap, given
+   * here and taken off the latest it was given to (the step's order, else the bottommost), one undo, that terminal left
+   * with no role till it's given another.
+   */
+  function pickRole(pin: string, r: PinRole) {
+    if (point.roles?.[pin] === r) {
+      given = given.filter((g) => g.pin !== pin);
+      return setRole(pin, "");
+    }
+    const others = holders(r, pin);
+    if (others.length >= capOf(r)) {
+      const latest = [...given].reverse().find((g) => g.role === r && others.includes(g.pin))?.pin ?? [...others].sort((a, b) => listed(b) - listed(a))[0]!;
+      if (!editor.apply((p) => updatePoint(p, item.id, point.name, { roles: { [pin]: r, [latest]: "" } }))) return;
+      given = given.filter((g) => g.pin !== latest);
+    } else if (!setRole(pin, r)) return;
+    given = [...given.filter((g) => g.pin !== pin), { pin, role: r }];
+  }
 
   /**
    * A plant's terminals, every one, to tick (v0.9 E306; before it only those given the point's name in its terminals
@@ -128,6 +163,13 @@
   ];
 </script>
 
+{#snippet chips(t: string)}
+  <!-- Its form's own roles, a thin rule, then Earth or FE dashed: drawn only, not required (v0.9 E611). A role at its cap
+       on the point's other terminals greys, and a click still gives it here, moving it. -->
+  {#each own as r (r.role)}{@const on = point.roles?.[t] === r.role}<button type="button" class="chip" class:on class:full={!on && full(r.role, t)} title={!on && full(r.role, t) ? `${r.does}. On ${holders(r.role, t).map((h) => terminalName(h, point.name)).join(", ")}: a click moves it here` : r.does} onclick={() => pickRole(t, r.role)}>{r.label}</button>{/each}
+  {#if drawn.length}<span class="drawn">{#if own.length}<span class="rule" aria-hidden="true"></span>{/if}{#each drawn as r (r.role)}<button type="button" class="chip dashed" class:on={point.roles?.[t] === r.role} title="{r.does}: not required for Check or Simulate" onclick={() => pickRole(t, r.role)}>{r.label}</button>{/each}</span>{/if}
+{/snippet}
+
 <div class="section">Terminals
   {#if point.form !== "none"}<button class="q" class:on={!!roleRef} aria-pressed={!!roleRef} title="What each role does, and how to set a point up" onclick={() => (roleRef = roleRef ? "" : "form")}>?</button>{/if}
 </div>
@@ -172,9 +214,7 @@
         {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
         {#if mine && offered.length}
           <!-- Its role as chips (v0.8 E346), from its form's roles; picked again, it's let go. -->
-          <span class="chips" role="group" aria-label="{terminalName(t, point.name)}'s role">
-            {#each offered as r (r.role)}<button type="button" class="chip" class:on={point.roles?.[t] === r.role} title={r.does} onclick={() => setRole(t, point.roles?.[t] === r.role ? "" : r.role)}>{r.label}</button>{/each}
-          </span>
+          <span class="chips" role="group" aria-label="{terminalName(t, point.name)}'s role">{@render chips(t)}</span>
         {/if}
         <button type="button" class="x off-plant" class:held={!!at} aria-disabled={at ? "true" : undefined} aria-label="Take {terminalName(t, point.name)} off the plant" title={at ? pinWiredText(at) : "Take it off the plant: the others keep their numbers"} onclick={() => takeOff(t)}>×</button>
       </div>
@@ -197,7 +237,7 @@
     <!-- Its role as chips (v0.8 E346: no drop-down in a set-up), from its form's roles; picked again, it's let go. -->
     <div class="pinrole chips" role="group" aria-label="{terminalName(x, point.name)}'s role">
       <span class="pin">{terminalName(x, point.name)}</span>
-      {#each offered as r (r.role)}<button type="button" class="chip" class:on={point.roles?.[x] === r.role} title={r.does} onclick={() => setRole(x, point.roles?.[x] === r.role ? "" : r.role)}>{r.label}</button>{/each}
+      {@render chips(x)}
     </div>
   {/each}
   {@const sp = signalPins(point)}
@@ -208,7 +248,8 @@
 {:else}
   <p class="hint">{point.pins.map((x) => terminalName(x, point.name)).join("  ")}</p>
 {/if}
-{#each roleProblems(item, point) as m (m)}<p class="amber">{m}.</p>{/each}
+<!-- A terminal with no role is told what to do, not that it's needed (v0.9 E611, 13:28). -->
+{#each roleNotices(item, point) as m (m)}<p class="amber">{m}.</p>{/each}
 {#if item.module}
   <!-- A module's terminals are its window's (v0.5 A67); a plant's are on its page, under its points (v0.8 E277). -->
   <div class="line terms">
@@ -340,6 +381,26 @@
     border-color: var(--accent);
     background: var(--picked);
     color: var(--accent);
+  }
+  /* At its cap on another terminal (v0.9 E611): greyed, still clickable, a click moving it here. */
+  .chip.full {
+    color: var(--text-3);
+    border-color: var(--line);
+  }
+  /* Drawn only (v0.9 E611): Earth and FE dashed, after a thin rule, as not required. */
+  .chip.dashed {
+    border-style: dashed;
+  }
+  /* The rule and what's drawn only wrap together, so the rule always leads them. */
+  .drawn {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .rule {
+    width: 1px;
+    margin: 2px 2px;
+    background: var(--line-strong);
   }
   .section {
     margin-top: 6px;

@@ -49,8 +49,9 @@ describe("v0.9 E61: a point's choices narrow at each step", () => {
   });
 
   test("an analogue point has no Supply: its plant's power point powers it", () => {
-    expect(POINT_ROLES["analogue-out"].map((r) => r.role)).toEqual(["signal", "return"]);
-    expect(POINT_ROLES["analogue-in"].map((r) => r.role)).toEqual(["signal", "return"]);
+    // FE after them since v0.9 E611: drawn only, a screen or a clean earth.
+    expect(POINT_ROLES["analogue-out"].map((r) => r.role)).toEqual(["signal", "return", "fe"]);
+    expect(POINT_ROLES["analogue-in"].map((r) => r.role)).toEqual(["signal", "return", "fe"]);
     const p = newProject("t");
     const s = addPlant(p, "TT1", "Sensor", ["S", "G"], { points: [{ name: "Value", form: "analogue-out", pins: ["S", "G"] }] });
     expect(() => updatePoint(p, s.id, "Value", { roles: { G: "supply" as never } })).toThrow(/isn't a role/);
@@ -89,11 +90,12 @@ describe("v0.9 E61: a point's choices narrow at each step", () => {
     const dom = addModule(p, ctrl.id, { type: "do", channels: 1 });
     const ch = () => dom.points![0]!;
     const pin = ch().pins[0]!;
-    expect(rolesFor(p, dom, ch()).map((r) => r.label)).toEqual(["IN", "NO", "NC"]);
+    // FE after them since v0.9 E611.
+    expect(rolesFor(p, dom, ch()).map((r) => r.label)).toEqual(["IN", "NO", "NC", "FE"]);
     updatePoint(p, dom.id, ch().name, { roles: { [pin]: "nc" } });
     expect(ch().roles?.[pin]).toBe("nc");
     updateChannel(p, dom.id, ch().name, { outType: "relay-no" } as never);
-    expect(rolesFor(p, dom, ch()).map((r) => r.label)).toEqual(["IN", "NO"]);
+    expect(rolesFor(p, dom, ch()).map((r) => r.label)).toEqual(["IN", "NO", "FE"]);
     // Cleared, not guessed (R10).
     expect(ch().roles?.[pin]).toBeUndefined();
     expect(() => updatePoint(p, dom.id, ch().name, { roles: { [pin]: "nc" } })).toThrow(/isn't a role/);
