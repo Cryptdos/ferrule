@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 const read = (name: string) => readFileSync(join(import.meta.dir, "components", name), "utf8");
 const topo = read("NetTopo.svelte");
+const view = read("NetworkView.svelte");
 
 describe("v0.9 E651: network equipment edited on its card", () => {
   test("its name in place: a click on it once picked, or a double-click; the same element, so the card keeps its size", () => {
@@ -50,5 +51,11 @@ describe("v0.9 E651: network equipment edited on its card", () => {
   });
   test("its interfaces a button on its card with their count (v0.9 E653)", () => {
     expect(topo).toContain('<button class="ifs" onclick={(e) => (e.stopPropagation(), oninterfaces?.(n.item.id))} title="Its interfaces, in a window">Interfaces · {portsText(n.item)}</button>');
+  });
+});
+
+describe("v0.9 E646, taken over by E651: no set-up of its own", () => {
+  test("no Kind, Device and Description steps: the card is its set-up, its Properties the rest (v0.9 E652)", () => {
+    for (const s of ["eqSteps", "<Steps ", "setUp && eqPick", "Delete equipment"]) expect(view).not.toContain(s);
   });
 });

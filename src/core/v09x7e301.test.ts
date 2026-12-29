@@ -30,8 +30,9 @@ describe("E301: as it's typed", () => {
     // A panel item's tags are rows of the grid (v0.9 E414), its text box taking a tag as every tag box does.
     expect((web("components/GaProps.svelte").match(/kind: "text", placeholder: "e\.g\. (HMI1|PAN1)", tag: true/g) ?? []).length).toBe(2);
     expect(web("components/PropGrid.svelte")).toContain("oninput={e.tag ? asTag : undefined}");
-    // One: a network set's *Tags from* went with v0.9 E671 (its tags ranges, as Duplicate ×n makes them); a copy's tag is a box.
-    expect((web("components/NetworkView.svelte").match(/oninput=\{asTag\}/g) ?? []).length).toBe(1);
+    // A network set's tags are its Properties' *Tags* since v0.9 E652 (the board's), ranges or names between semicolons
+    // (v0.9 E671), so not a tag box as typed: each tag the op keeps is made capitals by `tagForm`, as every kept tag is.
+    for (const f of ["NetworkView", "NetProps", "NetTopo"]) expect(web(`components/${f}.svelte`)).not.toContain("oninput={asTag}");
     expect(web("tagbox.ts").includes("box.setSelectionRange(caret, caret)")).toBe(true);
   });
 });

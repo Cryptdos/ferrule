@@ -115,15 +115,16 @@ describe("v0.9 E671: the Duplicate window opens on a set's ranges", () => {
     expect(rangesOfPattern(tagParts("VAV1-01"), "VAV[1|2]-[01..02]")).toBeUndefined();
     expect(tagsOfRanges("VAV1-01", { pattern: "VAV[1|2]-[01..02]", count: 2 })).toEqual(["VAV1-01", "VAV1-02"]);
   });
-  test("the window for a set: its tags alone, *Set its n tags*; the set's card: Tags, Ranges…, Its tags", () => {
+  test("the window for a set: its tags alone, *Set its n tags*; the set's Properties: Tags, Ranges…, Its tags", () => {
     const dlg = readFileSync(join(import.meta.dir, "../web/components/DuplicateDialog.svelte"), "utf8");
     expect(dlg).toContain("Set its {made} tag{made === 1 ? \"\" : \"s\"}");
     expect(dlg).toContain("setSetTags(p, at.net, at.id, tags)");
     expect(dlg).toContain("takenTags(editor.project, theSet.id)");
-    const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
-    expect(view).toContain(">Ranges…</button>");
-    expect(view).toContain('<span class="lbl">Its tags</span>');
-    expect(view).toContain("setSetPattern(p, net.id, set.id, e.currentTarget.value)");
-    expect(view).toContain("editor.duplicateSet = { net: net.id, id: set.id }");
+    // On the set's card till v0.9 E652 put what's picked on the concept in its Properties (the board's).
+    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
+    expect(props).toContain('after: { label: "Ranges…", to: "set:dup"');
+    expect(props).toContain('label: "Its tags",');
+    expect(props).toContain('if (id === "stags") setSetPattern(p, at.net, at.id, value);');
+    expect(props).toContain("editor.duplicateSet = { net: pick.net, id: pick.id };");
   });
 });

@@ -12,7 +12,9 @@ describe("E318: the bar's edge drags; Compact", () => {
     expect(d).toContain('<div class="design" style:--design-list="{listW}px" style:--parts-grid="{gridW}px">');
     expect(d).toContain('role="separator" aria-orientation="vertical"');
     expect(d).toContain('window.addEventListener("pointermove", move);');
-    for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
+    // Network has no list since v0.9 E648: its concept the whole width, *To add* over its left.
+    for (const f of ["DesignView.svelte", "ControllerView.svelte"]) expect(src(f)).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
+    expect(src("NetworkView.svelte")).not.toContain("var(--design-list");
   });
   test("two lines narrow, one line in named columns wide; no switch since v0.9 E428 (it was Compact, at the head)", () => {
     const s = src("PlantList.svelte");

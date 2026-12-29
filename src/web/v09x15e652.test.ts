@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 const read = (name: string) => readFileSync(join(import.meta.dir, "components", name), "utf8");
 const props = read("NetProps.svelte");
+const view = read("NetworkView.svelte");
 const labels = (s: string) => [...s.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]!);
 /** The rows written for one kind of pick, from its `if (pick.kind === …)` to the next. */
 const rowsFor = (kind: string) => {
@@ -14,6 +15,11 @@ const rowsFor = (kind: string) => {
 };
 
 describe("v0.9 E652: Properties, a property grid in a window", () => {
+  test("a click on any card, device, set or the controller opens it, the window brought into view and following the picks", () => {
+    expect(view).toContain("function pickOn(q: { net?: string; of?: string; dev?: string; set?: string; ctrl?: boolean }) {\n    if (!propsOpen) fitProps();\n    propsOpen = true;");
+    expect(view).toContain('<Modal title="Properties" store="network-props" width={400} onclose={() => (propsOpen = false)}>');
+    expect(view).toContain("<NetProps {editor} pick={shownPick} />");
+  });
   test("the app's property grid: its categories open (P24), the why under its rows, growing to them", () => {
     // Room for the help however few its rows, the grid counted as at least 360 px here alone (E496's third elsewhere).
     expect(props).toContain("<PropGrid {rows} onchange={change} onlink={link} label={title} helpFloor={360} />");
@@ -53,6 +59,13 @@ describe("v0.9 E652: Properties, a property grid in a window", () => {
   test("each change one undo, a refusal saying why; a description never left empty (v0.9 E290)", () => {
     expect(props).toContain("const ok = editor.apply((p) => {");
     expect(props).toContain('if (!value.trim()) throw new OpError("Network equipment needs a description: Network names it by it");');
+  });
+});
+
+describe("v0.9 E642, with E652: nothing moves as things are picked", () => {
+  test("no fly-out beside the picture: Properties lies over it in a window that's moved and sized as every window is", () => {
+    expect(view).not.toContain("<Flyout");
+    expect(view).toContain('const k = "win.network-props";');
   });
 });
 

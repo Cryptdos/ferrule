@@ -24,10 +24,9 @@ describe("v0.9 E428: a list is one line where it's wide enough, wrapping where i
     expect(src("ControllerView.svelte")).toContain('<div class="scroll compact" use:listKeys={{ editor, name: "Modules" }}');
     expect(src("ControllerView.svelte")).not.toContain("ferrule.ctrlList.compact");
   });
-  test("Network's as Equipment's: one line where it's 320 px and more, its name and count over what it is where it's narrower", () => {
+  test("Network has no list since v0.9 E648 (the board's): its networks and equipment are cards on the concept", () => {
     const n = src("NetworkView.svelte");
-    expect(n).toContain("container-type: inline-size;");
-    expect(n).toContain("@container (min-width: 320px) {");
+    expect(n).not.toContain("@container (min-width: 320px) {");
     expect(n).not.toContain("ferrule.netList.compact");
   });
   test("P21 turned round in the rules", () => {

@@ -57,10 +57,10 @@ describe("v0.9 E675: the box it leaves from, its port the drawing's", () => {
     updateNetwork(k, site.id, { sitsOn: false });
     expect(netSub(k, site)).toBe("plain Ethernet · LAN · on no port yet");
   });
-  test("the step: Leaves from, the box picked, read only once it's drawn", () => {
-    const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
-    expect(view).toContain('{ key: "port", label: "Leaves from", hint: "the box it leaves from: the drawing picks its port"');
-    expect(view).toContain("{#if portDrawn(editor.project, net)}");
-    expect(view).toContain("editor.apply((p) => setLeavesFrom(p, net.id, v))");
+  test("the row: Leaves from, the box picked, read only once it's drawn (a step till v0.9 E652, its Properties since)", () => {
+    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
+    expect(props).toContain('label: "Leaves from",');
+    expect(props).toContain('editor: drawn ? { kind: "read" as const } : { kind: "select" as const, options: boxOptions(net) },');
+    expect(props).toContain('else if (id === "iface") setLeavesFrom(p, n, value);');
   });
 });

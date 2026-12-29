@@ -30,7 +30,8 @@ describe("E336: the pick brought into sight", () => {
     expect(src("DesignList.svelte").includes("bind:this={scrollBox}")).toBe(true);
     // Parts is a grid since v0.9 E473: its row picked there, the grid bringing it into view.
     expect(src("DevicesView.svelte").includes("void settled().then(() => grid?.pickRow(key));")).toBe(true);
-    for (const f of ["PlantList.svelte", "ControllerView.svelte", "NetworkView.svelte"]) {
+    // Network has no list since v0.9 E648: its concept brings the picked card into sight (below).
+    for (const f of ["PlantList.svelte", "ControllerView.svelte"]) {
       const s = src(f);
       expect(s.includes("bind:this={scrollBox}") || s.includes("bind:scrollBox")).toBe(true);
       expect(s.includes("void settled().then(() => revealPicked(scrollBox))")).toBe(true);
@@ -39,6 +40,6 @@ describe("E336: the pick brought into sight", () => {
     expect(src("PlantList.svelte").includes("if (g && one && folded(gk)) fold(gk);")).toBe(true);
     // Every group folded to start since v0.9 E469 (P24): the pick opens its group.
     expect(src("DevicesView.svelte").includes("if (g) open.open(g);")).toBe(true);
-    expect(src("NetworkView.svelte").includes("if (k) listOpen.open(k);")).toBe(true);
+    expect(src("NetTopo.svelte").includes('void tick().then(() => root?.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" }));')).toBe(true);
   });
 });

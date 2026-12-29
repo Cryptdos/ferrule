@@ -155,11 +155,10 @@ describe("v0.9 E663: where it's set", () => {
     expect(read("DeviceInterfaces.svelte")).toContain('<input type="checkbox" aria-label="Upstream" checked={port.upstream === true}');
     expect(read("DeviceProps.svelte")).toContain('upstream={deviceKind(dev) === "converter"}');
   });
-  test("the equipment's own on its card, and what it links up by", () => {
-    const src = read("NetworkView.svelte");
-    expect(src).toContain("{#if asksUpstream(q)}");
-    expect(src).toContain('<select value={q.upFrom ?? ""} aria-label="Links up by"');
-    // Worked out from what it's plugged into on the concept (v0.9 E668): *Worked out: Fibre*.
-    expect(src).toContain('<option value="">Worked out{worked ? `: ${NET_PORT_KINDS.find((k) => k.value === worked)?.label ?? worked}` : ""}</option>');
+  test("the equipment's own in its Interfaces window, and what it links up by in its Properties", () => {
+    // Its Upstream column only where it asks (v0.9 E653); *Links up by* a row (v0.9 E652).
+    expect(read("IfaceGrid.svelte")).toContain("const upCol = $derived(!!item && asksUpstream(item));");
+    const props = read("NetProps.svelte");
+    expect(props).toContain('label: "Links up by", value: it.upFrom ?? "", editor: { kind: "select", options: [{ value: "", label: `Worked out${worked ? `: ${kindLabel(worked)}` : ""}` }');
   });
 });

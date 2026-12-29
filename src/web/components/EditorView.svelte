@@ -58,7 +58,6 @@
   import ProjectDialog from "./ProjectDialog.svelte";
   import ToDrawView from "./ToDrawView.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
-  import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
   import type { Asset } from "../../core/model";
   import type { Shot } from "../../core/shots";
@@ -1014,7 +1013,7 @@
   </header>
   <main>
     {#if bench === "design"}
-      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} {networkActions} /></div>
+      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} onbench={pickBench} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -1166,9 +1165,6 @@
   <AddModuleMenu {editor} />
   <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
   <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
-{/snippet}
-{#snippet networkActions()}
-  <AddNetworkMenu {editor} />
 {/snippet}
 
 {#snippet charsButton()}

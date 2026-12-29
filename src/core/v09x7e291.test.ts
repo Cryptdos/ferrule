@@ -39,8 +39,11 @@ describe("E291: a switch on a network is listed with its devices", () => {
     putOnNetwork(p, [sw.id], "");
     expect(onNetworkList(p, net.id).map((x) => x.description)).toEqual(["Supervisor PC", "Engineer's PC"]);
   });
-  test("its own page says which network it's on, wherever it's wired on one (v0.9 E376), with a ✕ where it's on it in Design only", () => {
-    const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    expect(v).toContain('{" · on "}{nets.find((n) => n.id === netOf(q, wired))!.name}{#if wired.has(q.id)}{" "}<span class="by">from the drawing</span>{:else}<button class="x onnet"');
+  test("its Properties say which network it's on, wherever it's wired on one (v0.9 E376), its card a ✕ where it's on it in Design only", () => {
+    // Its page went with v0.9 E651 and E652 (the board's): set up on its card and in its Properties.
+    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
+    expect(props).toContain('shown: net ? `${net.name} · ${wired.has(it.id) ? "from the drawing" : "in Design only"}` : "On no network yet: drag it onto one"');
+    const topo = readFileSync(new URL("../web/components/NetTopo.svelte", import.meta.url), "utf8");
+    expect(topo).toContain("{#if n.item.network && !wiredNow.has(n.item.id)}");
   });
 });

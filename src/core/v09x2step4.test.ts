@@ -34,17 +34,17 @@ describe("v0.9 E69, E70: the network diagram's boxes say what they are", () => {
 });
 
 describe("v0.9 E69: picked network equipment lit on the view's diagram", () => {
-  test("the view passes the picked equipment, by the item (v0.9 E290)", () => {
-    expect(web("NetworkView.svelte")).toContain("pickOf={eqPick ? eqPick.id : undefined}");
+  test("the view passes the picked equipment, by the item (v0.9 E290): to the concept and the draft (v0.9 E648)", () => {
+    expect(web("NetworkView.svelte")).toContain('<NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""}');
+    expect(web("NetworkView.svelte")).toContain("pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined}");
   });
 });
 
 describe("v0.9 E70: a box on the diagram picks it", () => {
   const v = web("NetworkView.svelte");
   test("equipment by the item (v0.9 E290: by its tag before), else the network; the controller's box picks nothing", () => {
-    expect(v).toContain("onpick={diagramPick} canPick={diagramCanPick}");
-    expect(v).toContain("const eq = q.of ? eqById.get(q.of) : undefined;");
-    expect(v).toContain("const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqById.has(q.of) : false) || !!q.net;");
+    expect(v).toContain("canPick={(q) => !!q.net || (!!q.of && eqById.has(q.of))}");
+    expect(v).toContain("if (q.of && eqById.has(q.of)) return void (equipPick = q.of);");
   });
   test("a box takes a click anywhere inside it, a line on a wider unseen copy, each with the hand", () => {
     const s = web("Prims.svelte");

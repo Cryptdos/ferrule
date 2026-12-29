@@ -23,7 +23,7 @@ describe("v0.9 E469: every grouped list opens folded (P24)", () => {
       ["DevicesWindow.svelte", "const open = new Opened();"],
       ["DevicesView.svelte", "const open = new Opened();"],
       ["ControllerView.svelte", "const ctrlOpen = new Opened();"],
-      ["NetworkView.svelte", "const listOpen = new Opened();"],
+      // Network has no list since v0.9 E648: *To add*'s groups start folded as each first appears, a search opening them.
       ["NetworkView.svelte", "const gridOpen = new Opened();"],
       ["ChecksDialog.svelte", "const open = new Opened();"],
       ["TableView.svelte", "const open = new Opened();"],

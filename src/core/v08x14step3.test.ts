@@ -132,9 +132,10 @@ describe("E329: the file and the view", () => {
     const set = back.networks!.find((n) => n.name === "M-Bus from the gateway")!.sets![0]!;
     expect([set.count, set.names!.length]).toEqual([5, 5]);
   });
-  test("Counted and Named, List each on its block, Add row and Paste a column in the set's opened row; no Where", () => {
-    const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    for (const s of [">Counted</button>", ">Named</button>", ">Add row</button>", ">Paste a column…</button>"]) expect(view).toContain(s);
-    expect(view).not.toMatch(/>Where</);
+  test("a set's tags in its Properties (v0.9 E652): counted from its first, by ranges, or named between semicolons; no Where", () => {
+    // Counted and Named, Add row and Paste a column were the set's opened row on Devices on it, gone with v0.9 E650.
+    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
+    expect(props).toContain('value: set.pattern ?? (set.names ? set.names.map((x) => x.tag).join("; ") : set.tagFrom),');
+    for (const f of ["NetProps", "NetworkView", "NetTopo"]) expect(readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8")).not.toMatch(/>Where</);
   });
 });

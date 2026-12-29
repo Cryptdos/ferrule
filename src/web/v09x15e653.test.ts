@@ -6,8 +6,15 @@ import { join } from "node:path";
 
 const read = (name: string) => readFileSync(join(import.meta.dir, "components", name), "utf8");
 const grid = read("IfaceGrid.svelte");
+const view = read("NetworkView.svelte");
 
 describe("v0.9 E653: a box's interfaces in a window", () => {
+  test("opened from its card's *Interfaces · n × kind*, its name in the window's head", () => {
+    expect(read("NetTopo.svelte")).toContain("oninterfaces?.(n.item.id))} title=\"Its interfaces, in a window\">Interfaces · {portsText(n.item)}</button>");
+    expect(view).toContain('<Modal title="Interfaces · {named(q)}" store="network-interfaces" width={720} onclose={() => (ifWin = null)}>');
+    expect(view).toContain("<IfaceGrid {editor} id={q.id} />");
+    expect(view).not.toContain('<div class="pt-card ports">');
+  });
   test("a data grid: a row an interface, *Kind*, *Name*, *Connector*, *Powers it*; *Upstream* only where it asks", () => {
     expect(grid).toContain("<DataGrid");
     for (const c of ['{ key: "kind", label: "Kind"', '{ key: "name", label: "Name"', '{ key: "connector", label: "Connector"', '{ key: "powers", label: "Powers it"']) expect(grid).toContain(c);

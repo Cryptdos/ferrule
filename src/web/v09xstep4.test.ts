@@ -37,7 +37,8 @@ describe("v0.9 E64: one ladder of heights for windows and what opens from them",
     // A supply's conductor's list is the property grid's colour list since v0.9 E436 (PropGrid.svelte, above every window too).
     expect(read("components/ColourSelect.svelte")).toContain("<SwatchPick ");
     expect(read("components/PropGrid.svelte")).toContain("z-index: var(--z-popup)");
-    expect(read("components/AddNetworkMenu.svelte")).toContain("<MenuButton ");
+    // `+ Equipment ▾` on the Network view's *To add* (v0.9 E648), `+ Network ▾` having gone with its list.
+    expect(read("components/NetAddWindow.svelte")).toContain("<MenuButton");
     expect(read("components/Canvas.svelte")).toContain("calc(var(--z-popup) + 1)");
     // No list on the page's body at a fixed height under the windows' band's top any more (it was 60).
     for (const f of ["components/ColourSelect.svelte", "components/SwatchPick.svelte", "components/PropGrid.svelte"]) expect(read(f)).not.toMatch(/z-index: *60;/);

@@ -21,7 +21,8 @@ describe("v0.9 E49, E32: a part is offered only devices of its kind", () => {
 
   test("each Device list uses the one rule (no list keeps its own `|| !d.kind`)", () => {
     // Draft's *Device* box and Design's *Device* step read theirs from one place (v0.9 E225).
-    for (const f of ["newdevice", "NetworkView"]) {
+    // Network's in its Properties and on a card's device line since v0.9 E651 and E652.
+    for (const f of ["newdevice", "NetProps", "NetTopo"]) {
       const src = readFileSync(join(import.meta.dir, f === "newdevice" ? "../web/newdevice.ts" : `../web/components/${f}.svelte`), "utf8");
       expect(src).not.toContain("|| !d.kind");
       expect(src).toContain("suitsKind(");

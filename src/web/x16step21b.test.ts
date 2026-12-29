@@ -28,8 +28,10 @@ describe("E348: the fly-out", () => {
     expect(fly).toContain("e.stopImmediatePropagation();");
   });
   test("every view opens its settings in it, and PointPanel has gone", () => {
-    // Parts has none since v0.9 E473: a part's device is set at its right.
-    for (const f of ["PlantPage.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(markup(src(f))).toContain("<Flyout");
+    // Parts has none since v0.9 E473: a part's device is set at its right. Network's in a window since v0.9 E652.
+    for (const f of ["PlantPage.svelte", "ControllerView.svelte"]) expect(markup(src(f))).toContain("<Flyout");
+    expect(markup(src("NetworkView.svelte"))).not.toContain("<Flyout");
+    expect(markup(src("NetworkView.svelte"))).toContain('<Modal title="Properties" store="network-props" width={400}');
     expect(markup(src("PartPage.svelte"))).not.toContain("<Flyout");
     expect(() => src("PointPanel.svelte")).toThrow();
   });
@@ -58,14 +60,14 @@ describe("E348: each view a list, a page and its fly-out", () => {
     // An output set on the channel against its module's: amber.
     expect(m).toContain('<span class="pill" class:amber={odd}>');
   });
-  test("Network: its networks, then its network equipment; the page the picture, then Devices on it; its settings the fly-out (its devices and sets the card's since v0.9 E321)", () => {
+  test("Network: no list, no cards under the picture, no fly-out (v0.9 E648, E650 and E652): the concept, To add over its left", () => {
     const m = markup(src("NetworkView.svelte"));
-    // Each heading folds since v0.9 E307, its arrow a mark of its own.
-    expect(m.indexOf(" Networks · {nets.length}")).toBeGreaterThan(0);
-    expect(m.indexOf(" Networks · {nets.length}")).toBeLessThan(m.indexOf(" Network equipment · {equipment.length}"));
-    expect(m.indexOf('<div class="picture">')).toBeLessThan(m.indexOf("<strong>Devices on it</strong>"));
-    for (const t of [">Set up</button>", ">Devices <span", ">Sets <span"]) expect(m).not.toContain(t);
-    expect(m).toContain('<Flyout title="Network: {net.name}"');
+    expect(m).not.toContain(" Networks · {nets.length}");
+    expect(m).not.toContain(" Network equipment · {equipment.length}");
+    expect(m).not.toContain("<strong>Devices on it</strong>");
+    for (const t of [">Set up</button>", ">Devices <span", ">Sets <span", "<Flyout"]) expect(m).not.toContain(t);
+    expect(m.indexOf("<NetAddWindow ")).toBeGreaterThan(0);
+    expect(m.indexOf("<NetAddWindow ")).toBeLessThan(m.indexOf("<NetTopo "));
   });
   test("R49 is reworded", () => {
     expect(rules).toContain("(E292, ruled 10 Dec 2026; reworded by E320 and E321, 11 Dec 2026, and by E348, 12 Dec 2026). Every Design view is a list, a page and its fly-out.");
