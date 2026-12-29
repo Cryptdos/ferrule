@@ -41,6 +41,11 @@
   let codeEdits: Record<string, string> = $state({});
   let answers: Record<string, string> = $state({});
   const others = $derived(key && pattern ? notFollowing(editor.project, key).filter((x) => x.id !== plant.id || !linked) : []);
+  /**
+   * A description there that could teach its shape (v0.9 E600, as on the board): where its shape has no pattern, or its
+   * words aren't what its pattern makes; none while a reading's to review (E623).
+   */
+  const canTeach = $derived(!review && !!plant.description && !!shape && (!pattern || (!plant.descByTag && work?.text !== plant.description)));
   /** Its description band's rule and its head's words (v0.9 E616): by what its description is. */
   const tone = $derived(descTone(editor.project, plant));
   const said = $derived(bandSaid(editor.project, plant));
@@ -112,6 +117,12 @@
     typing = false;
     if (skip || v.trim() === plant.description) return;
     editor.apply((p) => updatePlant(p, plant.id, { description: v }));
+  }
+  /** The box's save (v0.9 E600): what Enter does, its words set; it keeps the box's focus as it's pressed, so it's once. */
+  let boxWrap: HTMLDivElement | undefined = $state();
+  function setTyped() {
+    const box = boxWrap?.querySelector("input");
+    if (box) typed(box.value);
   }
   /** One click on its linked words (not on a link, whose click switches it), or Enter on them: its box, focused (v0.9 E617). */
   function typeOver(e: MouseEvent | KeyboardEvent) {
@@ -255,13 +266,20 @@
         <p class="row"><button class="small" onclick={keep} title="Keep it: black from now on, still following its tag">Keep it</button></p>
       {/if}
     {:else}
-      <!-- Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
-      <div data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
+      <!-- Its box and its buttons, alike, square to its row (v0.9 E600, 10:37): its save, blue, doing what Enter does.
+           Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
+      <div class="descrow">
+        <div class="descbox" bind:this={boxWrap} data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
+        <button class="sq save" title="Set it, as Enter does" aria-label="Set the description" onmousedown={(e) => e.preventDefault()} onclick={setTyped}><Icon name="saveAs" size={15} /></button>
+      </div>
       {#if !pattern && !review && shape && key && plant.description}
         <!-- A pattern only if it's asked for (v0.9 E628, as on the board): offered, never set up by itself, with how
              many it could serve (none, for a one-off). -->
         {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
         <p class="quiet row teachline">{shapeName(key)} has no pattern: <button class="link teach" onclick={teachIt} title="Its pattern read from this description, for you to review before it's set">Teach {shapeName(key)} from this description →</button><span class="quiet">{kin ? `${kin} other ${shapeName(key)} could be inferred from it` : `no other ${shapeName(key)} yet`}</span></p>
+      {:else if canTeach && pattern && key}
+        <!-- Its words aren't what its pattern makes (v0.9 E600): taught from them, in place of the pattern it has. -->
+        <p class="quiet row teachline"><button class="link teach" onclick={teachIt} title="Its pattern read from this description, in place of the one it has, for you to review before it's set">Teach {shapeName(key)} from this description instead →</button></p>
       {/if}
     {/if}
 
@@ -345,7 +363,13 @@
         <span class="grow"></span>
         {#if !editing}
           <button class="icon" title="Edit the pattern" aria-label="Edit the pattern" onclick={() => (editing = true)}><Icon name="edit" size={15} /></button>
-          <button class="icon danger" title="Forget this pattern: what follows it keeps its words, each plant's own" aria-label="Forget this pattern" onclick={forget}><Icon name="eraser" size={15} /></button>
+          <!-- Edited from any plant of its shape, forgotten only on the one that taught it (v0.9 E600, 11:12); from any where
+               no plant teaches it any more. -->
+          {#if !teacher || teacher.id === plant.id}
+            <button class="icon danger" title="Forget this pattern: what follows it keeps its words, each plant's own" aria-label="Forget this pattern" onclick={forget}><Icon name="eraser" size={15} /></button>
+          {:else}
+            <button class="icon danger" disabled title="Forget it on {teacher.tag}, the plant that taught it: it's edited from any plant, but forgotten only there" aria-label="Forgotten only on {teacher.tag}"><Icon name="eraser" size={15} /></button>
+          {/if}
         {/if}
       </div>
       <div class="cbody">
@@ -672,6 +696,32 @@
     color: var(--accent);
   }
   .pt-chead .icon:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  /* The description and its buttons (v0.9 E600, 10:37): alike, square to its row's height. */
+  .descrow {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .descrow > .descbox,
+  .descrow > .desc {
+    flex: 1;
+    min-width: 0;
+  }
+  .sq {
+    flex: none;
+    width: 34px;
+    min-height: 30px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+  }
+  .sq.save {
+    color: var(--accent);
+  }
+  .sq:disabled {
     opacity: 0.35;
     cursor: default;
   }

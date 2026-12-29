@@ -26,7 +26,7 @@ describe("v0.9 E617: one click to type over a linked description", () => {
   test("Esc goes back, what was typed left unset, the fly-out left open", () => {
     expect(step).toMatch(/function boxKey\(e: KeyboardEvent\) \{\s*if \(e\.key !== "Escape" \|\| !typing\) return;\s*e\.preventDefault\(\);\s*skip = true;/);
     expect(step).toContain("if (skip || v.trim() === plant.description) return;");
-    expect(step).toContain('<div data-own-esc={typing ? "" : undefined}>');
+    expect(step).toContain('data-own-esc={typing ? "" : undefined}><FieldInput');
     expect(src("Flyout.svelte")).toContain('if (t && (t.tagName === "SELECT" || t.isContentEditable || t.closest("[data-own-esc]"))) return;');
   });
   test("a pencil at its right, in the accent on hover, and its hover saying so", () => {
