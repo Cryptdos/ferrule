@@ -607,7 +607,7 @@ const isSupplyType = (v: unknown): v is { v: number; ac: boolean } => isObj(v) &
 const FORMS = new Set<PointForm>([...POINT_FORMS.map((f) => f.value), "none"]);
 
 /** A set-up's steps that can be cleared (v0.9 E132), as `steps.ts` has them: written here, as it reads this file's ops. */
-const PLANT_STEP_KEYS = ["device", "tag", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"];
+const PLANT_STEP_KEYS = ["device", "tag", "desc", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"];
 
 function parseConditions(v: unknown, max = 2): Condition[] {
   return arr(v)

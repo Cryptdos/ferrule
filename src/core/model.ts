@@ -175,8 +175,10 @@ export const FORMAT = "ferrule";
  *     place, counted from its end (`end2`, v0.9 E618); a pattern keyed by its family's first part and layout (`FCU-·-·…`,
  *     v0.9 E612, E631); the plant whose description taught it (`from`, v0.9 E620); a pattern read to review before it's
  *     set (`tagReview`, v0.9 E623).
+ * 137: v0.9.x15 PR 8, a plant's *Description* step cleared, kept as still to set till it has a description (`todo`'s
+ *     `desc`, v0.9 E601).
  */
-export const FORMAT_VERSION = 136;
+export const FORMAT_VERSION = 137;
 
 export type ParamValue = string | number | boolean;
 

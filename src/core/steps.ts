@@ -11,7 +11,7 @@ import { ioTypeOf, kindBySignal } from "./iotype";
 import { OpError, setDevices, updatePlant, updatePoint } from "./ops";
 
 /** A plant's and a module's steps that can be cleared, by key, as their fly-outs have them. */
-export const PLANT_STEPS = ["device", "tag", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"] as const;
+export const PLANT_STEPS = ["device", "tag", "desc", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"] as const;
 export type PlantStep = (typeof PLANT_STEPS)[number];
 /** A point's (v0.9 E319: *IO type* and *What kind* in place of *Group* and *Form*, its form worked out from them). */
 export const POINT_STEPS = ["io", "kind", "signal", "sensor", "measures", "goes", "channel", "terms", "sim"] as const;
@@ -24,6 +24,9 @@ function plantStepHolds(item: PlantItem, key: PlantStep): boolean {
       return !!item.device;
     case "tag":
       return !!(item.tag || item.prefix);
+    // Set as soon as it has a description, typed or inferred (v0.9 E601: it was never set again once cleared).
+    case "desc":
+      return !!item.description;
     case "system":
       return !!item.system;
     case "connects":
@@ -68,6 +71,8 @@ export function clearPlantStep(project: Project, id: string, key: PlantStep): vo
   const it = plantOf(project, id);
   if (key === "device") setDevices(project, [`plant:${id}`], null);
   else if (key === "tag") updatePlant(project, id, { tag: "", prefix: "" });
+  // Its description emptied (v0.9 E601), so inferred again from its pattern where its shape has one.
+  else if (key === "desc") updatePlant(project, id, { description: "" });
   else if (key === "system" || key === "protocol" || key === "network") setPlantDesign(project, id, { [key]: "" });
   else if (key === "connects") setPlantDesign(project, id, { connects: "hardwired" });
   else if (key === "mark") setPlantDesign(project, id, { mark: "", markText: "" });

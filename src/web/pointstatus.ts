@@ -56,6 +56,7 @@ export function stepsLeft(project: Project, plant: PlantItem, point: IoPoint): {
 const STEP_LABELS: Record<PlantStep, string> = {
   device: "Device",
   tag: "Tag",
+  desc: "Description",
   system: "System",
   connects: "Connects by",
   protocol: "Protocol",

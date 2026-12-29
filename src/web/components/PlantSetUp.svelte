@@ -135,7 +135,8 @@
   ]);
   const steps: StepDef[] = $derived.by(() => {
     const todo: string[] = plantTodo(plant);
-    return drawnSteps.map((s) => (s.key === "start" ? s : { ...s, ...(todo.includes(s.key) ? { answer: undefined, auto: false } : {}), clear: () => clear(s.key) }));
+    // The Description step's eraser is beside its description's own buttons, not in its head (v0.9 E601, 10:33).
+    return drawnSteps.map((s) => (s.key === "start" ? s : { ...s, ...(todo.includes(s.key) ? { answer: undefined, auto: false } : {}), ...(s.key === "desc" ? {} : { clear: () => clear(s.key) }) }));
   });
   /** A network set by itself (v0.8 E348): comms, and only one network its protocol could be on. */
   $effect(() => {

@@ -118,6 +118,33 @@
     if (skip || v.trim() === plant.description) return;
     editor.apply((p) => updatePlant(p, plant.id, { description: v }));
   }
+  /** The plant whose words taught its pattern, this one (v0.9 E601, 11:06: its eraser greyed, so nothing infers it by a slip). */
+  const teacherHere = $derived(!!teacher && teacher.id === plant.id);
+  /** Why its Clear does what it does, or can't (v0.9 E601): on its hover. */
+  const clearWhy = $derived(
+    !plant.description
+      ? "Nothing to clear"
+      : plant.descByTag === "worked"
+        ? "It's inferred from its pattern already"
+        : mine
+          ? "Clear its description: the pattern read from it, to review, goes with it"
+          : plant.descByTag === "kept"
+            ? "Clear it: inferred from its pattern again"
+            : teacherHere
+              ? "It taught its pattern, so it stays as it reads: to change that, teach the pattern from another description, or forget it"
+              : pattern
+                ? "Clear its description: inferred from its pattern again"
+                : review
+                  ? "Clear its description: inferred once its pattern's saved"
+                  : "Clear its description: its shape has no pattern, so it's left empty",
+  );
+  /** *Clear* (v0.9 E601): its description emptied, so inferred again from its pattern where it can be. One undo. */
+  function clearIt() {
+    const wasMine = mine;
+    typing = false;
+    if (!editor.apply((p) => updatePlant(p, plant.id, { description: "" }))) return;
+    editor.flash(wasMine ? "Cleared: the pattern read from it is dropped" : plant.descByTag ? "Cleared: inferred from its pattern again" : review ? "Cleared: inferred once its pattern's saved" : `Cleared: ${key ? `${shapeName(key)} has no pattern to infer it from` : "its tag has no shape to infer it from"}`);
+  }
   /** The box's save (v0.9 E600): what Enter does, its words set; it keeps the box's focus as it's pressed, so it's once. */
   let boxWrap: HTMLDivElement | undefined = $state();
   function setTyped() {
@@ -241,6 +268,7 @@
     <div class="bandhead">Its description <small>{said}</small></div>
     {#if linked && work && !typing}
       <!-- One step from typing (v0.9 E617): a pencil at its right, faint, its border and pencil in the accent on hover. -->
+      <div class="descrow">
       <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
         <span class="typehint" aria-hidden="true"><Icon name="edit" size={15} /></span>
         {#each work.pieces as pc (pc.seg)}
@@ -249,6 +277,8 @@
           {:else if pc.by}<button class="lk {pc.by} {colourOf(pc.place)}" class:on={popup === pc.seg} onclick={() => (popup = popup === pc.seg ? null : pc.seg)} title="From {codeOf(pc.place)}, by its {pc.by}: click to switch">{pc.text}</button>
           {:else}<span>{pc.text}</span>{/if}
         {/each}
+      </div>
+      {@render clearBtn()}
       </div>
       {#if popup !== null && work.pieces[popup]?.by}
         {@const pc = work.pieces[popup]!}
@@ -271,6 +301,7 @@
       <div class="descrow">
         <div class="descbox" bind:this={boxWrap} data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
         <button class="sq save" title="Set it, as Enter does" aria-label="Set the description" onmousedown={(e) => e.preventDefault()} onclick={setTyped}><Icon name="saveAs" size={15} /></button>
+        {@render clearBtn()}
       </div>
       {#if !pattern && !review && shape && key && plant.description}
         <!-- A pattern only if it's asked for (v0.9 E628, as on the board): offered, never set up by itself, with how
@@ -307,6 +338,11 @@
       <p class="quiet">{shapeName(key)}'s pattern is {pattern ? "being read again" : "to review"}, from {#if reviewFrom}<button class="golink" onclick={() => goPlant(reviewFrom.id)} title="Go to {reviewFrom.tag}">{reviewFrom.tag}</button>'s description{:else}a description{/if}: {pattern ? "this one follows the pattern it has till it's saved" : plant.description ? "this one's typed, and stays as it is" : "this one's inferred from it once it's saved"}.</p>
     {/if}
   </section>
+
+  {#snippet clearBtn()}
+    <!-- Its Clear (v0.9 E601, 10:33): beside its words, red, greyed with its reason where it can't. -->
+    <button class="sq danger clear" title={clearWhy} aria-label="Clear its description" disabled={!plant.description || teacherHere || plant.descByTag === "worked"} onclick={clearIt}><Icon name="eraser" size={15} /></button>
+  {/snippet}
 
   {#snippet editorBody(p: TagPattern)}
     <!-- The pattern's editor (*Edit the pattern*, and a reading to review, v0.9 E623): its words and parts in order, then
@@ -720,6 +756,9 @@
   }
   .sq.save {
     color: var(--accent);
+  }
+  .sq.danger {
+    color: var(--error);
   }
   .sq:disabled {
     opacity: 0.35;
