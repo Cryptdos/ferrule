@@ -25,6 +25,8 @@
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
+  import NetTopo from "./NetTopo.svelte";
+  import { linkUpKind } from "../../core/nettopo";
   import MenuButton from "./MenuButton.svelte";
   import { markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
@@ -81,6 +83,62 @@
    * before) to 8 times; bigger than its card, the card's own scrollbars move round it. Kept as it is when another network
    * is picked: no refitting, no buttons.
    */
+  /**
+   * *Concept* (v0.9 E661): the network concept in the diagram's place, kept on this machine; its own zoom, and what's
+   * picked on it (a device or a set lit as well as its network).
+   */
+  let concept = $state(loadConcept());
+  function loadConcept(): boolean {
+    try {
+      return localStorage.getItem("ferrule.netConcept") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function setConcept(on: boolean) {
+    concept = on;
+    try {
+      localStorage.setItem("ferrule.netConcept", on ? "1" : "0");
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  let conceptZoom = $state(1);
+  let conceptItem = $state("");
+  const conceptPicked = $derived(equipPick ?? (conceptItem || editor.networkPick));
+  /** A pick on the concept: a network, a box, or a device or a set lit on its network's page. */
+  function conceptPick(q: { net?: string; of?: string; dev?: string; set?: string; ctrl?: boolean }) {
+    conceptItem = q.ctrl ? "ctrl" : (q.dev ?? q.set ?? "");
+    if (q.of) {
+      equipPick = q.of;
+      return;
+    }
+    if (q.net) {
+      editor.networkPick = q.net;
+      equipPick = null;
+    }
+    if (q.dev) editor.networkRow = q.dev;
+  }
+  /** The wheel over the concept zooms round the pointer, as over the diagram. */
+  function conceptWheel(node: HTMLElement) {
+    const on = (e: WheelEvent) => {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      const next = Math.min(2, Math.max(0.4, conceptZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      if (Math.abs(next - conceptZoom) < 1e-6) return;
+      const r = node.getBoundingClientRect();
+      const x = node.scrollLeft + e.clientX - r.left;
+      const y = node.scrollTop + e.clientY - r.top;
+      const k = next / conceptZoom;
+      conceptZoom = next;
+      void settled().then(() => {
+        node.scrollLeft = x * k - (e.clientX - r.left);
+        node.scrollTop = y * k - (e.clientY - r.top);
+      });
+    };
+    node.addEventListener("wheel", on, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", on) };
+  }
   let zoom = $state(1);
   function wheelZoom(node: HTMLElement) {
     const on = (e: WheelEvent) => {
@@ -470,13 +528,26 @@
       <!-- The diagram a titled card (v0.9 E57, P6): its icon, title, how many networks and its ?; placed and exported from
            Design's bar (E42). -->
       <div class="pt-card diagram">
-        <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
-          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span></div>
+        <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>{concept ? "Concept" : "Diagram"}</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
+          {#if !concept}<span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span>{:else}<span class="q" title="The networks as buckets (v0.9 E661): a LAN what's switched together, what's plugged into what from its root, each box's ports counted by kind, red where short; a bus its master and its load. A click picks; a + makes something new; a card dragged where it goes moves it, why not said at the pointer. The wheel zooms round the pointer">?</span>{/if}
+          <span class="grow"></span>
+          <!-- *Diagram | Concept* (v0.9 E661): the concept beside today's drawing, till the view's reshaped round it (PR 11). -->
+          <span class="seg" role="group" aria-label="The networks as the drawing or the concept">
+            <button class:on={!concept} aria-pressed={!concept} onclick={() => setConcept(false)} title="The networks as the network sheet draws them">Diagram</button>
+            <button class:on={concept} aria-pressed={concept} onclick={() => setConcept(true)} title="The networks as buckets: what's on each, what's plugged into what, ports counted">Concept</button>
+          </span>
+        </div>
+        {#if concept}
+          <div class="picture concept" use:conceptWheel>
+            <NetTopo {editor} picked={conceptPicked} zoom={conceptZoom} onpick={conceptPick} onadded={conceptPick} />
+          </div>
+        {:else}
         <div class="picture" use:wheelZoom>
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
             <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
+        {/if}
       </div>
       {#if eqPick}
         {@const q = eqPick}
@@ -530,11 +601,13 @@
             </div>
             {/if}
             {#if asksUpFrom(q)}
+              {@const worked = linkUpKind(editor.project, q)}
               <!-- What a two-way converter links up by (v0.9 E663, the board's 21:28): picked for this use, else worked out. -->
               <div class="portadd" title="The interface it links up by: its device's where the product fixes it (Upstream, set in Devices); a two-way product's picked here for this use, else worked out from what's plugged into it">
                 <span>Links up by</span>
                 <select value={q.upFrom ?? ""} aria-label="Links up by" onchange={(e) => editor.apply((p) => setUpFrom(p, q.id, e.currentTarget.value))}>
-                  <option value="">Worked out</option>
+                  <!-- Worked out from what it's plugged into on the concept (v0.9 E668): *Worked out: Fibre*. -->
+                  <option value="">Worked out{worked ? `: ${NET_PORT_KINDS.find((k) => k.value === worked)?.label ?? worked}` : ""}</option>
                   {#each linkInterfaces(q) as port (port.key)}<option value={port.name}>{port.name} · {NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</option>{/each}
                 </select>
               </div>
@@ -1031,6 +1104,11 @@
   /* The picture (v0.8 E348): the whole diagram, on the theme's raised panel; it scrolls in its own box. */
   .pt-card.diagram {
     flex: none;
+  }
+  /* The concept in the diagram's place (v0.9 E661): taller, as it reads down. */
+  .picture.concept {
+    max-height: 70vh;
+    padding: 0;
   }
   .picture {
     max-height: 52vh;

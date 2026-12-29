@@ -14,7 +14,8 @@ describe("v0.9 E57: Design's views follow Equipment's pattern", () => {
   test("Network's diagram is a titled card", () => {
     const s = src("NetworkView.svelte");
     expect(s).toContain('<div class="pt-card diagram">');
-    expect(s).toContain("<strong>Diagram</strong>");
+    // *Concept* while the concept's shown in its place (v0.9 E661).
+    expect(s).toContain('<strong>{concept ? "Concept" : "Diagram"}</strong>');
   });
   test("one list width across the views: Equipment's", () => {
     // The width a name, set where the bar is dragged (v0.9 E318).

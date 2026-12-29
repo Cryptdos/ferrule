@@ -6,6 +6,7 @@
   import DigitalInputs from "./DigitalInputs.svelte";
   import DeviceInterfaces from "./DeviceInterfaces.svelte";
   import { EQUIPMENT_KINDS, deviceKind, equipmentLabel } from "../../core/equipment";
+  import { deviceLinkNames } from "../../core/devices";
   import PositionsGrid from "./PositionsGrid.svelte";
   import type { DrivenField } from "../../core/devices";
   import { EARTH_BAR_THREADS } from "../../core/model";
@@ -115,6 +116,8 @@
 
   let busy = $state("");
   let error = $state("");
+  /** A value refused, saying why (v0.9 E668): under the library's page, or flashed on a project's. */
+  const refuse = (m: string) => (lib ? (error = m) : editor.flash(m));
   async function run(what: string, fn: () => Promise<void>) {
     busy = what;
     error = "";
@@ -127,7 +130,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | "ports" | "equipKind" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | "ports" | "equipKind" | "unitLoad" | "bridges" | "ringMost" | "chainMost" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -592,6 +595,8 @@
     if (says.comms) {
       c = "Network";
       const cm = d.comms ?? {};
+      // The unit load it puts on a bus (v0.9 E668), a decimal as its data sheet gives it: an RS-485 or M-Bus bus counts it.
+      add({ id: "unitLoad", category: c, label: "Unit load", value: n(d.unitLoad), editor: { kind: "number", unit: "UL", min: 0.001, step: 0.001, placeholder: "1" }, why: "What it puts on an RS-485 or M-Bus bus, in unit loads (UL), as its data sheet gives it: 0.5, 0.25 and 0.125 let 64, 128 and 256 on one RS-485 segment; a meter of 3 mA is 2 on M-Bus. A bus counts it against what its master takes. Empty, a whole one", ...(set(d.unitLoad) ? { from: "here" } : {}) });
       add({ id: "comms.ethernet", category: c, label: "Ethernet speaks", value: (cm.ethernet ?? []).join(", "), editor: { kind: "combo", options: listOf("ethernet"), placeholder: "e.g. BACnet/IP, Modbus TCP" }, why: "The protocols its Ethernet port speaks, one or more, comma between: Check warns of a LAN on it with another", ...(cm.ethernet?.length ? { from: "here" } : {}) });
       add({ id: "comms.serial", category: c, label: "RS-485 speaks", value: (cm.serial ?? []).join(", "), editor: { kind: "combo", options: listOf("serial"), placeholder: "e.g. BACnet MS/TP, Modbus RTU" }, why: "The protocols its RS-485 port speaks: Check warns of a bus on it with another", ...(cm.serial?.length ? { from: "here" } : {}) });
       // Each shown once what it needs is set (ruled 25 Dec 2026, 08:00: *only presented once the required option is set*), the
@@ -605,6 +610,20 @@
       if (speaksBacnet || set(cm.bacnetProfile)) add({ id: "comms.bacnetProfile", category: c, label: "BACnet profile", value: cm.bacnetProfile ?? "", editor: { kind: "combo", options: listOf("bacnetProfile"), placeholder: "e.g. B-BC" }, why: "Its BACnet device profile, typed or picked from BACnet's own", ...(set(cm.bacnetProfile) ? { from: "here" } : {}), ...(speaksBacnet ? {} : before("a port speaks BACnet")) });
       if (speaksIp || cm.bbmd) add({ id: "comms.bbmd", category: c, label: "Can be a BBMD", value: cm.bbmd ? "1" : "0", editor: { kind: "tick" }, why: "It can be its BACnet/IP network's BBMD, handing broadcasts on between subnets", ...(speaksIp ? {} : before("its Ethernet port speaks BACnet/IP")) });
       if (speaksBacnet || cm.router) add({ id: "comms.router", category: c, label: "Can route between networks", value: cm.router ? "1" : "0", editor: { kind: "tick" }, why: "It can route between the BACnet networks on its ports", ...(speaksBacnet ? {} : before("a port speaks BACnet")) });
+    }
+    // Its Ethernet ports (v0.9 E677 B): which can be bridged into one LAN, a built-in switch, and the mosts a ring and a
+    // chain take, as its data sheet gives them; a switch's are all switched.
+    {
+      const names = deviceLinkNames(d);
+      const aSwitch = d.kind === "netEquipment" && deviceKind(d) === "switch";
+      if (names.length >= 2 || (d.kind === "netEquipment" && names.length)) {
+        c = "Its Ethernet ports";
+        if (!aSwitch && names.length >= 2)
+          for (const nm of names)
+            add({ id: `br:${nm}`, category: c, label: `${nm} can be bridged`, value: !d.bridges || d.bridges.includes(nm) ? "1" : "0", editor: { kind: "tick" }, why: "Ticked, what's plugged into it is switched into the LAN with its link up, as a built-in switch; unticked, it stands alone, so a LAN of its own can leave it but nothing plugged into it joins the LAN. With none said, all can be, as most products' can" });
+        add({ id: "ringMost", category: c, label: "Most in an RSTP ring", value: n(d.ringMost), editor: { kind: "number", min: 2, step: 1, placeholder: "not said" }, why: "The most an RSTP ring closed back into it takes, itself among them, as its data sheet gives it: a ring off it, or one it's in, is counted against it", ...(set(d.ringMost) ? { from: "here" } : {}) });
+        if (!aSwitch) add({ id: "chainMost", category: c, label: "Most in a daisy chain", value: n(d.chainMost), editor: { kind: "number", min: 2, step: 1, placeholder: "not said" }, why: "The most of it recommended in one daisy chain, plugged one into the next, as its maker gives it: a chain of them is counted against the least any in it says", ...(set(d.chainMost) ? { from: "here" } : {}) });
+      }
     }
     if (d.kind === "module" || d.module) {
       // A controller module's outputs (v0.8 E338, E339): held here, they govern every module that's this device (R46).
@@ -656,6 +675,14 @@
   /** A row changed in the grid: where it's kept, as each box of the page's did. */
   function change(id: string, value: string) {
     const d = dev;
+    // Which of its Ethernet ports can be bridged (v0.9 E677 B): all ticked is none said, as most products' are.
+    if (id.startsWith("br:") && d) {
+      const names = deviceLinkNames(d);
+      const now = d.bridges ? names.filter((x) => d.bridges!.includes(x)) : names;
+      const nm = id.slice(3);
+      const next = value === "1" ? [...new Set([...now, nm])] : now.filter((x) => x !== nm);
+      return save({ bridges: names.every((x) => next.includes(x)) ? undefined : names.filter((x) => next.includes(x)) });
+    }
     if (!d) return;
     // A figure typed into a combo (*2,5*, *24 V*), as a number box's would be; words that aren't one are left.
     const typed = figureTyped(value);
@@ -755,6 +782,21 @@
         return save({ model3d: (value || undefined) as DeviceEntry["model3d"] });
       case "style":
         return save({ style: (value || undefined) as DeviceEntry["style"] });
+      case "unitLoad": {
+        // A decimal as typed (v0.9 E668); empty, a whole one; anything else refused, saying why.
+        const t = value.trim();
+        if (!t) return save({ unitLoad: undefined });
+        const u = Number(t);
+        if (!(Number.isFinite(u) && u > 0)) return void refuse(`${t} isn't a unit load: a figure above 0, as its data sheet gives it (0.18, say)`);
+        return save({ unitLoad: u === 1 ? undefined : u });
+      }
+      case "ringMost":
+      case "chainMost": {
+        const t = value.trim();
+        const m = Number(t);
+        if (t && !(Number.isInteger(m) && m >= 2)) return void refuse(`${t}: a ring or a chain takes 2 or more`);
+        return save({ [id]: t ? m : undefined });
+      }
       case "equipKind":
         // Its kind (v0.9 E669): not said, as its interfaces say.
         return save({ equipKind: value === "switch" || value === "converter" || value === "patch" ? value : undefined });
