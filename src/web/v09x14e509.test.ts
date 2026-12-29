@@ -17,13 +17,14 @@ describe("v0.9 E509: find and replace over the whole grid", () => {
     expect(replacedIn("a.b a.b", ".", "-")).toBe("a-b a-b");
   });
   test("what's typed lit in every cell it's in as it's typed, n found beside it; one a replace can't change lit faint", () => {
-    expect(g).toContain("cols.forEach((c, ci) => findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));");
+    // Kept to the cells picked where it's ticked since v0.9 E589.
+    expect(g).toContain("cols.forEach((c, ci) => (!onlyPicked || scope.has(scopeKey(l.r, c.key))) && findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));");
     expect(g).toContain("class:found={foundSet.has(`${l.i}:${ci}`) && canReplace(l.r, c.key)}");
     expect(g).toContain("class:foundfaint={foundSet.has(`${l.i}:${ci}`) && !canReplace(l.r, c.key)}");
     expect(g).toContain("{findQ ? `${found.length} found` : \"\"}");
   });
-  test("Replace all over every row shown, or the picked rows alone; one undo, the toast saying how many", () => {
-    expect(g).toContain("if (!onlyPicked) return shown;");
+  test("Replace all over every row shown, or the cells picked alone (v0.9 E589: the rows picked before); one undo, the toast saying how many", () => {
+    expect(g).toContain("cols.filter((c) => (!onlyPicked || scope.has(scopeKey(r, c.key))) && canReplace(r, c.key)");
     expect(g).toContain("onsetmany(sets);");
     expect(g).toContain('flash?.(`Replaced in ${sets.length} cell${sets.length === 1 ? "" : "s"}`);');
   });
@@ -36,9 +37,9 @@ describe("v0.9 E509: find and replace over the whole grid", () => {
 });
 
 describe("v0.9 E510: find and replace on Ctrl+F", () => {
-  test("Ctrl+F in a grid opens its bar over its top right: Find, Replace with, Only the rows picked, Match case, Find next, Replace, Replace all; Esc closes it", () => {
+  test("Ctrl+F in a grid opens its window (v0.9 E587: a bar over its top right before): Find, Replace with, Only the cells picked (v0.9 E589), Match case, Find next, Replace, Replace all; Esc closes it", () => {
     expect(g).toContain('if (ctrl && e.key.toLowerCase() === "f") {');
-    for (const w of ['placeholder="Find"', 'placeholder="Replace with"', "> Only the rows picked</label>", "> Match case</label>", ">Find next</button>", ">Replace</button>", ">Replace all</button>"]) expect(g).toContain(w);
+    for (const w of ['placeholder="Find"', 'placeholder="Replace with"', "> Only the cells picked</label>", "> Match case</label>", ">Find next</button>", ">Replace</button>", ">Replace all</button>"]) expect(g).toContain(w);
     expect(g).toContain('} else if (e.key === "Escape") {');
   });
   test("the Table's boxes went: a Find… button with its key in their place; every grid's foot says Ctrl+F", () => {

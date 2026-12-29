@@ -261,10 +261,10 @@
   /**
    * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens **a small window of its own** (v0.9
    * E587, ruled 19:50: a bar over the grid's top right before, hiding what was under it), centred on the window it's
-   * opened from, moved by its title bar and kept where it's put: *Find*, *Replace with*, *Only the rows picked*
-   * (unticked, every row shown), *Match case*, *Find next* (Enter), *Replace*, *Replace all*; Esc or its ✕ closes it.
-   * What's typed in *Find* is lit in every cell it's in as it's typed, *n found* beside it; a cell a replace can't change
-   * is lit faint, found but not changed. A replace is one undo.
+   * opened from, moved by its title bar and kept where it's put: *Find*, *Replace with*, ***Only the cells picked*** (v0.9
+   * E589: *Only the rows picked* before, every cell of the rows picked), *Match case*, *Find next* (Enter), *Replace*,
+   * *Replace all*; Esc or its ✕ closes it. What's typed in *Find* is lit in every cell it's in as it's typed, *n found*
+   * beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
    */
   let finding = $state(false);
   let findQ = $state("");
@@ -273,13 +273,33 @@
   let matchCase = $state(false);
   let findBox: HTMLInputElement | undefined = $state();
   const canReplace = (r: GRow, k: string) => (replaceable ? replaceable(r, k) : editable(r, k) && !choices?.(r, k));
-  /** Every cell found, in the order they're shown. */
+  /**
+   * The cells picked as it opened, or as *Only the cells picked* was ticked (v0.9 E589): what Find next and Replace all
+   * keep to, by row and column, so a find picked on the way doesn't narrow them.
+   */
+  let scope = $state(new Set<string>());
+  const scopeKey = (r: GRow, k: string) => `${r.id}\u0000${k}`;
+  function pickedCells(): Set<string> {
+    const out = new Set<string>();
+    for (const r of ranges)
+      for (let i = r.i0; i <= r.i1; i++) {
+        const l = nav[i];
+        if (l?.kind !== "row") continue;
+        for (let c = r.c0; c <= r.c1; c++) if (cols[c]) out.add(scopeKey(l.r, cols[c]!.key));
+      }
+    return out;
+  }
+  function keepToPicked(on: boolean) {
+    onlyPicked = on;
+    if (on) scope = pickedCells();
+  }
+  /** Every cell found, in the order they're shown: every one, or those in the cells picked alone (v0.9 E589). */
   const found = $derived.by(() => {
     if (!finding || !findQ) return [] as { i: number; c: number }[];
     const out: { i: number; c: number }[] = [];
     nav.forEach((l, i) => {
       if (l.kind !== "row") return;
-      cols.forEach((c, ci) => findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
+      cols.forEach((c, ci) => (!onlyPicked || scope.has(scopeKey(l.r, c.key))) && findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
     });
     return out;
   });
@@ -293,6 +313,8 @@
         const r = host?.getBoundingClientRect();
         if (r) floatNextAt(Math.max(8, Math.round(r.left + r.width / 2 - 160)), Math.max(8, Math.round(r.top + r.height / 2 - 100)));
       }
+      // Ticked by itself where more than one cell is picked as it opens (v0.9 E589).
+      keepToPicked(pickedCells().size > 1);
     }
     finding = true;
     void tick().then(() => (findBox?.focus(), findBox?.select()));
@@ -308,15 +330,13 @@
     const next = found.find((f) => f.i * 10000 + f.c > now) ?? found[0]!;
     pick(next.i, next.c);
   }
-  /** The rows a replace reaches: every row shown, or the rows picked alone. */
+  /** The rows a replace reaches: every row shown. */
   function replaceRows(): GRow[] {
-    const shown = nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
-    if (!onlyPicked) return shown;
-    const ids = new Set(picked().rows.map((x) => x.row.id));
-    return shown.filter((r) => ids.has(r.id));
+    return nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
   }
+  /** Each cell a replace changes: every one it's in, or those in the cells picked alone (v0.9 E589). */
   function replaceSets(rows: GRow[]) {
-    return rows.flatMap((r) => cols.filter((c) => canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
+    return rows.flatMap((r) => cols.filter((c) => (!onlyPicked || scope.has(scopeKey(r, c.key))) && canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
   }
   /** *Replace*: the find picked, where it can be changed; then the next. */
   function replaceOne() {
@@ -328,7 +348,7 @@
     onsetmany([{ row: l.r, col: c.key, value: replacedIn(cellText(l.r, c.key), findQ, replQ, matchCase) }]);
     void tick().then(findNext);
   }
-  /** *Replace all*: over every row shown, or the picked rows alone; one undo, the toast saying how many. */
+  /** *Replace all*: over every row shown, or the cells picked alone; one undo, the toast saying how many. */
   function replaceAll() {
     if (!onsetmany || !findQ) return;
     const sets = replaceSets(replaceRows());
@@ -1032,14 +1052,14 @@
           <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
           {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
           <div class="frow">
-            {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
+            <label title="Find and replace in the cells picked as it opened alone (a whole row picked is all its cells); unticked, every row shown"><input type="checkbox" checked={onlyPicked} onchange={(e) => keepToPicked(e.currentTarget.checked)} /> Only the cells picked</label>
             <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
           </div>
           <div class="frow btns">
             <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
             {#if onsetmany && !readonly}
               <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
-              <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
+              <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
             {/if}
           </div>
         </div>
