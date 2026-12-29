@@ -553,6 +553,16 @@
       window.removeEventListener("resize", place);
     };
   });
+  /** Everything shown picked (v0.9 E588): one range from the first cell to the last, as the corner or Ctrl+A picks it. */
+  function allPicked(): boolean {
+    return !!nav.length && !more.length && !!anchor && !!at && ((anchor.i === 0 && anchor.c === 0 && at.i === nav.length - 1 && at.c === cols.length - 1) || (at.i === 0 && at.c === 0 && anchor.i === nav.length - 1 && anchor.c === cols.length - 1));
+  }
+  /** Nothing picked (v0.9 E588): the corner clicked with everything picked. */
+  function pickNone() {
+    more = [];
+    anchor = null;
+    at = null;
+  }
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
   }
@@ -1032,7 +1042,8 @@
         <thead>
           <tr>
             <!-- Its corner picks every row and column shown (v0.9 E508), as Ctrl+A does, as a spreadsheet's corner. -->
-            <th class="n corner" onclick={() => (pickAll(), box?.focus({ preventScroll: true }))} title="Pick everything shown (Ctrl+A)" aria-label="Pick everything shown"></th>
+            <!-- Clicked again with everything picked, nothing (v0.9 E588); its title says which it does. -->
+            <th class="n corner" onclick={() => ((allPicked() ? pickNone() : pickAll()), box?.focus({ preventScroll: true }))} title={allPicked() ? "Pick nothing" : "Pick everything shown (Ctrl+A)"} aria-label={allPicked() ? "Pick nothing" : "Pick everything shown"}></th>
             {#each cols as c, ci (c.key)}
               {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
               <th class:lit={colLit(ci)} class:filtered={!!filters[c.key]} onclick={(e) => pickColumn(ci, e)} title="Pick the column">
