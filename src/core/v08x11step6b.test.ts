@@ -34,9 +34,10 @@ describe("E290: a row is a name and chips", () => {
 });
 
 describe("E290: a page is a heading and four blocks", () => {
-  test("the heading: its kind, its name, one quiet line with where it's kept and its serial, the chips with its size", () => {
+  test("the heading: its name with its buttons, one quiet line with where it's kept, its serial, its chips and its size (its kind over it till v0.9 E876)", () => {
     const m = markup(page);
-    for (const s of ['<div class="dkind">', '<div class="dname">{dev.name}</div>', '<div class="quiet">', "serial {dev.serial}", '<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>', "{@render actions()}"]) expect(m).toContain(s);
+    expect(m).not.toContain('dkind');
+    for (const s of ['<div class="dtop">', '<div class="dname">{dev.name}</div>', '<div class="quiet">', "serial {dev.serial}", '<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>', "{@render actions()}"]) expect(m).toContain(s);
   });
   test("Duplicate, To library… and Delete at the heading's right", () => {
     // The list's snippets come first since v0.9 E415: up to the one after it.

@@ -21,13 +21,14 @@ describe("E334: Characters and fields", () => {
     expect(w).toContain('type="search"');
     expect(w).toContain("<details");
   });
-  test("a left click copies, and a toast says what; where the page has no clipboard, read-only boxes to select", () => {
+  test("a left click copies, and a toast says what; where the page has no clipboard, the box it's built in is picked for Ctrl+C (v0.9 E840)", () => {
     const w = comp("CharsWindow.svelte");
     expect(w).toContain("navigator.clipboard.writeText(text)");
     expect(w).toContain("editor.flash(`Copied ${text}`");
     expect(w).toContain("window.isSecureContext");
-    expect(w).toMatch(/readonly value=\{c\.char\}/);
-    expect(w).toMatch(/readonly value=\{f\.field\}/);
+    expect(w).toContain("onclick={() => put(c.char)}");
+    expect(w).toContain("onclick={() => put(f.field)}");
+    expect(w).toContain("if (!canCopy) return pickAll();");
   });
   test("its button on the top bar: after Fit, Split and Colour check; in Design after Undo and Redo", () => {
     const e = comp("EditorView.svelte");

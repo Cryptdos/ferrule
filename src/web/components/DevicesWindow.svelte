@@ -14,7 +14,6 @@
   import { deviceRows, rowDevices, rowsUsing } from "../../core/devicerows";
   import { deviceFrom } from "../../core/devicefrom";
   import { deviceKeyOf, newDevice as newDeviceOf } from "../newdevice";
-  import { viewsOf } from "../../core/modules";
   import { deviceDiff, deviceFields, nextName, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceAs } from "../../core/devicefrom";
   import { deviceChips } from "../../core/drives";
@@ -30,6 +29,7 @@
   import GroupBy from "./GroupBy.svelte";
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
+  import UsedBy from "./UsedBy.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   /** Its window, folded to its bar when what uses a device is gone to on the drawing (v0.9 E527). */
@@ -341,20 +341,12 @@
     });
   }
   /**
-   * *Used by* (v0.8 E266): what has the picked device, each a link to its part or plant on the drawing (a plant's first
-   * view, a strip's first terminal, an earth bar on its layout).
+   * *Used by* (v0.8 E266): what has the picked device, each a link (`UsedBy`).
    */
   const usedRows = $derived.by(() => {
     const id = tab === "project" ? picked : picked ? twinInProject(libDevice(picked) ?? ({} as DeviceEntry))?.id : undefined;
     return id ? rowsUsing(deviceRows(editor.project), id) : [];
   });
-  function targetOf(key: string): string | undefined {
-    const [kind, ...rest] = key.split(":");
-    const id = rest.join(":");
-    if (kind === "el" || kind === "ebar" || kind === "asm") return id;
-    if (kind === "plant") return viewsOf(editor.project, id)[0]?.el.id;
-    return undefined;
-  }
   /** *To library*: a project device the library hasn't, sent with its serial. */
   function toLibrary() {
     const list = alone;
@@ -402,7 +394,8 @@
   const count = (n: number) => (n > 1 ? ` (${n})` : "");
 </script>
 
-<Modal bind:this={win} title="Devices" store="devices" width={1440} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
+<!-- Nearly the screen's height (v0.9 E876), as Check's is most of it: a long list and a long page, side by side. -->
+<Modal bind:this={win} title="Devices" store="devices" width={1440} vh={94} pad="8px 10px 10px" onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
 
 <!-- What a device page's buttons do (the picked one's, or several's: `targets`), on one page or several's (v0.9 E514). -->
 {#snippet pageActions()}
@@ -421,22 +414,24 @@
 
 {#snippet content()}
   <div class="view">
-    <div class="tabrow">
-      {#if useLib}
-        <div class="tabs" role="tablist">
-          <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
-          <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
-        </div>
-      {:else}
-        <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
-      {/if}
-      <span class="grow"></span>
-      {#if error || (tab === "library" && deviceLibrary.error)}<span class="error">{error || deviceLibrary.error}</span>{/if}
-      {#if partFor}<button onclick={() => newDeviceOf(editor, [partFor.key])} title="A device made from the part picked on the sheet, and given to it">+ Device from {partFor.tag || partFor.what}</button>{/if}
-    </div>
     <div class="shell">
       <GridShell store="devices" wide={520} {tests} bind:quick bind:panel onclear={() => ((quick = []), gridOf?.clearFilters())}>
-        {#snippet tools()}<GroupBy grid={gridOf} by={BY} />{/snippet}
+        <!-- One bar (v0.9 E876, 31 Dec 2026, 19:02: "Maybe merge this bar with the tab bar?"): whose they are, then the filters. -->
+        {#snippet lead()}
+          {#if useLib}
+            <div class="tabs" role="tablist">
+              <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
+              <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
+            </div>
+          {:else}
+            <span class="hint" title="Project details, Devices: Use the shared device library">This project's own: it doesn't use the shared library</span>
+          {/if}
+        {/snippet}
+        {#snippet tools()}
+          {#if error || (tab === "library" && deviceLibrary.error)}<span class="error">{error || deviceLibrary.error}</span>{/if}
+          {#if partFor}<button onclick={() => newDeviceOf(editor, [partFor.key])} title="A device made from the part picked on the sheet, and given to it">+ Device from {partFor.tag || partFor.what}</button>{/if}
+          <GroupBy grid={gridOf} by={BY} />
+        {/snippet}
         {#snippet grid()}{@render rows()}{/snippet}
         {#snippet side()}<div class="page">{@render page()}</div>{/snippet}
       </GridShell>
@@ -487,7 +482,7 @@
 {#snippet page()}
   {#if several.length > 1}
     <!-- Several picked (v0.9 E514): their shared page, each a chip, and what uses each. -->
-    <DevicesMany {editor} rows={deviceRows(editor.project)} picked={several} {tab} actions={pageActions} users={usersOf} drop={(id) => gridOf?.pickRows(picks.filter((x) => x !== id))} {goTo} {targetOf} />
+    <DevicesMany {editor} rows={deviceRows(editor.project)} picked={several} {tab} actions={pageActions} users={usersOf} drop={(id) => gridOf?.pickRows(picks.filter((x) => x !== id))} {goTo} fold={() => win?.fold()} />
   {:else if picked}
     <!-- The picked device's page (v0.8 E266, E290): its heading with what's done to it, then its blocks, edited where
          it lives, *Used by* among them. Over Simulate, a figure changed here moves its figures at once (E158). -->
@@ -495,11 +490,7 @@
       {#snippet usedBlock()}
         <!-- Its own row of the page's grid (v0.9 E415), how many in its category's note. -->
         <div class="usedby">
-          {#each usedRows as r (r.key)}
-            {@const at = targetOf(r.key)}
-            <button class="link" disabled={!at} onclick={() => at && goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
-          {/each}
-          {#if !usedRows.length}<span class="hint">{tab === "project" ? "Nothing yet." : "Nothing in this project."}</span>{/if}
+          <UsedBy {editor} rows={usedRows} none={tab === "project" ? "Nothing yet." : "Nothing in this project."} {goTo} fold={() => win?.fold()} />
         </div>
         {#if tab === "project" && usedRows.length}<p class="hint">Delete is refused while it's used.</p>{/if}
       {/snippet}
@@ -513,8 +504,11 @@
   .view {
     display: flex;
     flex-direction: column;
-    height: min(76vh, 800px);
-    min-height: 420px;
+    flex: 1;
+    min-height: 0;
+  }
+  :global(.docked) .view {
+    height: 100%;
   }
   .shell {
     flex: 1;
@@ -523,38 +517,33 @@
     border-radius: 6px;
     overflow: hidden;
   }
-  .tabrow {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
   .tabs {
-    display: flex;
-    gap: 2px;
+    display: inline-flex;
+    margin-right: 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    overflow: hidden;
   }
   .tabs button {
-    border: 1px solid transparent;
-    border-bottom: none;
+    border: 0;
+    border-radius: 0;
     background: none;
-    padding: 4px 14px;
-    border-radius: 4px 4px 0 0;
+    padding: 4px 12px;
     cursor: pointer;
     color: var(--text-2);
   }
+  .tabs button + button {
+    border-left: 1px solid var(--line-strong);
+  }
   .tabs button.on {
-    border-color: var(--line);
-    background: var(--button);
-    color: var(--text);
+    background: var(--picked);
+    color: var(--on-picked);
     font-weight: 600;
   }
   .n {
     font-size: 11px;
     color: var(--text-3);
     font-weight: normal;
-  }
-  .grow {
-    flex: 1;
   }
   .hint {
     font-size: 12px;
@@ -585,8 +574,5 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
-  }
-  .usedby .link {
-    padding: 0;
   }
 </style>

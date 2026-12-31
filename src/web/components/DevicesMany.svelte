@@ -14,6 +14,7 @@
   import type { Editor } from "../editor.svelte";
   import DeviceProps from "./DeviceProps.svelte";
   import PropGrid from "./PropGrid.svelte";
+  import UsedBy from "./UsedBy.svelte";
 
   let {
     editor,
@@ -24,7 +25,7 @@
     users,
     drop,
     goTo,
-    targetOf,
+    fold,
   }: {
     editor: Editor;
     rows: DeviceRow[];
@@ -37,7 +38,7 @@
     /** One left out of what's picked. */
     drop: (id: string) => void;
     goTo: (id: string) => void;
-    targetOf: (key: string) => string | undefined;
+    fold: () => void;
   } = $props();
 
   /** One headless page a device picked, lending its rows and what a row sets. */
@@ -66,18 +67,18 @@
   <DeviceProps headless bind:this={pages[i]} {editor} {rows} pick={tab === "project" ? { device: t.id } : { libDevice: t.id }} />
 {/each}
 
+<!-- As one device's page has it (v0.9 E876): what's picked with what's done to it beside it, then a line, then each by name. -->
 <div class="dhead">
-  <div class="dtitle">
-    <div class="dkind">{picked.length} picked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}</div>
+  <div class="dtop">
     <div class="dname">{picked.length} devices</div>
-    <div class="quiet">A change here sets it on all {picked.length}; <em>(mixed)</em> where they differ. The buttons act on the {picked.length} named.</div>
-    <div class="chips">
-      {#each picked as t (t.id)}
-        <span class="chip">{t.name}<button type="button" class="x" title="Leave {t.name} out" aria-label="Leave {t.name} out" onclick={() => drop(t.id)}>✕</button></span>
-      {/each}
-    </div>
+    {#if actions}<div class="acts">{@render actions()}</div>{/if}
   </div>
-  {#if actions}<div class="acts">{@render actions()}</div>{/if}
+  <div class="quiet">{kinds.length === 1 ? kindLabel(kinds[0]!) : "Of several kinds"} · a change here sets it on all {picked.length}; <em>(mixed)</em> where they differ. The buttons act on the {picked.length} named.</div>
+  <div class="chips">
+    {#each picked as t (t.id)}
+      <span class="chip">{t.name}<button type="button" class="x" title="Leave {t.name} out" aria-label="Leave {t.name} out" onclick={() => drop(t.id)}>✕</button></span>
+    {/each}
+  </div>
 </div>
 <div class="devgrid">
   <PropGrid rows={shared} onchange={change} label="Devices picked" />
@@ -90,11 +91,7 @@
     <div class="erow">
       <span class="ename" title={t.name}>{t.name}</span>
       <span class="eparts">
-        {#each list as r (r.key)}
-          {@const at = targetOf(r.key)}
-          <button type="button" class="link" disabled={!at} onclick={() => at && goTo(at)} title={at ? `Go to ${r.tag || r.what} on the drawing` : "Not drawn yet"}>{r.tag || r.what}</button>
-        {/each}
-        {#if !list.length}<span class="hint">{tab === "project" ? "Nothing yet" : "Nothing in this project"}</span>{/if}
+        <UsedBy {editor} rows={list} none={tab === "project" ? "Nothing yet" : "Nothing in this project"} {goTo} {fold} />
       </span>
     </div>
   {/each}
@@ -104,29 +101,20 @@
 <style>
   /* As one device's page (DeviceProps): a heading, the grid, then what uses each. */
   .dhead {
+    margin-bottom: 8px;
+  }
+  .dtop {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: flex-start;
-    margin-bottom: 10px;
-  }
-  .dtitle {
-    flex: 1 1 240px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .dkind {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--accent);
+    gap: 4px 12px;
+    align-items: center;
+    margin-bottom: 3px;
   }
   .dname {
-    font-size: 18px;
+    flex: 1 1 180px;
+    font-size: 16px;
     font-weight: 600;
+    line-height: 1.25;
     color: var(--text);
   }
   .quiet {
@@ -205,16 +193,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px 10px;
-  }
-  .link {
-    border: none;
-    background: none;
-    padding: 0;
-    color: var(--accent);
-    font-size: 12px;
-  }
-  .link:disabled {
-    color: var(--text-3);
   }
   .hint {
     color: var(--text-3);

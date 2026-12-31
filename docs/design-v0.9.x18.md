@@ -1,6 +1,6 @@
-# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E876, seven PRs)
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E892, seven PRs)
 
-*Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **PRs 1 to 4 were started at 18:03 the same day** ("feel free to start"); 5 to 7 wait till he's been through the board: what he says of it goes on its entries, and this plan is put right to match.*
+*Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **It was started at 18:03 the same day** ("feel free to start"), PRs 5 to 7 to wait till he'd been through the board. He went through it from 18:18 to 21:49, what he said going on its entries as he said it; nothing waits on him.*
 
 ## 1. What to read
 
@@ -21,7 +21,7 @@
 
 ### Rules, and entries turned round
 
-- **No rule in `docs/rules.md` is turned round.** R40 takes the new names: *Logic*, *This sheet*, *To look at*, *All*, *Right*, *Wrong*, *Never on while…*, *Always on while…*, *Straight through*, *Contents*, *Symbols*, *Level* and *On end* (a link arrow's *Text*), *Every sheet…*, *Sheet after this one*. *Expectations…*, *Interlocks* and *Should be* go.
+- **No rule in `docs/rules.md` is turned round;** one is added, **R61** (PR 5): on the drawing, the standard's symbols; in a window that helps to read it, the plainest widespread word; nothing colloquial. R40 takes the new names: *Logic*, *This sheet*, *All*, *Right*, *Never on while…*, *Always on while…*, *Straight through*, *Contents*, *Symbols*, *Level* and *On end* (a link arrow's *Text*), *Every sheet…*, *Sheet after this one*. *Expectations…*, *Interlocks* and *Should be* go.
 - **R31 is what settles E854:** nothing moves by itself; Check says so.
 - **R32 stands:** the logic is read from the circuit Simulate is built on, not from Simulate running. Nothing it reads is written back.
 - **R39:** Check's new findings are the ones E854, E864 and E865 ask for.
@@ -53,15 +53,15 @@
 |---|---|---|---|
 | 1. The checks | 0.9.182 | Step 0, E851 | None |
 | 2. Rows and words | 0.9.183 | E843, E844, E845, E846, E847, E848, E849, E850, E852, E853, E856, E857 | None (KS-01's plant with whole numbers typed is to read as it was, E843) |
-| 3. Property lists, characters and symbols | 0.9.184 | E855, E871, E872, E840, E781, E873, E874, E875, E876 | KS-01's new cases (E781, E875) |
+| 3. Property lists, characters and symbols | 0.9.184 | E855, E871, E872, E840, E781, E873, E874, E876, and E877 to E892 | KS-01's new cases: sheet 8 (E880), sheet 20 (E781) |
 | 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859). **CP-01:** its cover, every sheet with an arrow. **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow. **KS-01:** its arrows, and the new cases |
-| 5. The logic | 0.9.186 | E862, E863, E864, E865 | KS-01's new cases |
+| 5. The logic | 0.9.186 | E862, E863, E864, E865, E875, R61 | KS-01's new cases |
 | 6. What hangs off it | 0.9.187 | E866, E867, E870 | None |
 | 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869 | None |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
-**PRs 1 to 4 have nothing of the board's windows in them** (E858, E860 and E861 were tried on it, and ruled from their pictures), so they can go ahead of what he says of the logic, the supplies and the sheets.
+**PRs 1 to 4 have nothing of the board's windows in them** (E858, E860 and E861 were tried on it, and ruled from their pictures), so they went ahead of what he said of the logic, the supplies and the sheets.
 
 ## 4. Each PR
 
@@ -87,7 +87,8 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 4. **E871** and **E872** with E855, in *Project details*.
 5. **E876,** then **E873:** the Devices window's one bar and its page's head, as on the board, and *Used by*.
-6. **E874** and **E875:** Check, from the board's `sameButNamed` and its second supply.
+6. **E874:** Check, from the board's `sameButNamed`.
+7. **E877 to E892,** found or asked for while it was being built, each a commit of its own.
 
 ### PR 4: the drawing
 
@@ -138,12 +139,20 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 - **E871 to E876 came in while the build ran** (31 Dec 2026, 18:23 to 19:04), from his going through the board: Ferrule's own faults and tweaks, put in PR 3. What he said of the board itself is on E862 to E865.
 - **PR 1, step 0:** `bun run bun:check`: fixed at Bun 1.5.0, the newest (18 Dec 2026). The rules were read; this build turns none round (§2).
-- **PR 1, started before the board's been gone through:** his word (31 Dec 2026, 18:03), "feel free to start", for PRs 1 to 4. PRs 5 to 7 wait for what he says of the board.
+- **PR 1, started before the board had been gone through:** his word (31 Dec 2026, 18:03), "feel free to start", for PRs 1 to 4. By 21:49 he'd been through it, and 5 to 7 could follow.
 - **PR 1, E851, one run rather than two halves:** Bun's own `--parallel`, a worker to each processor, does what two halves by hand would, and shares the files out as each worker's free. Held to GitHub's last run before it by name: 4,971 tests in 831 files, none missing and none new, all passing; 83 minutes there, under three here.
 - **PR 2, E843, calls as built:** a number that's another point's own (its NO, its signal) is flagged at its cell and kept as typed, and taken by itself once it's free; one it has as a common is shared, a volt-free contact's too, as a number can only mean the one terminal. A terminal that had a name is known by the number typed for it, unless another point has it by that name. Two points' numbers changed over, in a paste or a sheet, both land. A whole number in a terminal's *Name* is its number, and changes places with one that has it, as *No.* does; a module's and a port's stay names. *0* and *01* are numbers, as they are in the one line.
 - **PR 2, E853, calls as built:** a new supply pasted beside one that's here is in the same review. A conductor's matched by its *Role*, a switched line by its name. A *System* with fewer conductors says which would go. A value it can't read is left as it was, and said at its cell. **E857:** the lowest numbers no supply has.
 - **PR 2, E845:** counts and lengths go in as numbers, so they add up; all else as it's written. The markers' and *Terminal blocks*' *Export* are a supplier's, and stay as they are. Each test sheet has its own *Excel*. **E850:** the pencil's by *Terminals* too, for its *Strip*.
 - **PR 2, E856:** with no tag above them, lines of points with none go on one plant with no tag yet, not one each.
+- **PR 3, E877 to E892 came in while it was being built,** asked for on the board or in the app (E878 to E881, E883 to E885, E888, E890), or found doing so (E877, E882, E886, E887, E889, E891, E892). **E875 is in PR 5,** with the reader it takes a second supply from.
+- **PR 3, E880, what makes a changeover of two contacts:** a normally open and a normally closed one on a pole whose commons are on one wire. Till both are wired it's an error still, *not on one wire yet*. KS-01's sheet 8 has both, so its print moves.
+- **PR 3, E885 reaches Schedules:** where a schedule's first columns repeat down it (a cable's cores, a strip's terminals), the rows alike in them are one thing's.
+- **PR 3, E855 takes in *Terminal blocks*' figures between blocks,** the one other set of stacked boxes in the Panel window. *Generic sizes* stays a grid.
+- **PR 3, E872:** *Checks to tick* are kept as they were on the project; the window's rows are typed, dragged by their number and pasted as any grid's.
+- **PR 3, E883, measured on this machine's software graphics,** CP-02: opening it, its own work about 1.0 s before, 0.35 s after and 0.06 s the second time. A graphics card's own start is on top, and differs by machine.
+- **PR 3, E840:** the box is emptied by itself once what's in it has been used: a paste anywhere in Ferrule but the box, or another window gone to. It's under the box, one press to have again. Where a page mayn't copy, a click picks the box for `Ctrl+C`, and what's typed next still goes in where the cursor was.
+- **PR 3, E781, calls as built:** *Length*, from the end of one lead to the end of the other (3 to start, two cores side by side), and *Legs*, its ends turned down to stand on two terminals as his mock-up of 30 Dec has it: two numbers in its Properties, where cores or terminals are further apart or it stands clear of them. The window's out of the way while one's in hand, as *To draw* is (v0.8 E280). *Find a part…* says where a resistor is (v0.9 E229's rule for what isn't on a list). With it, two small faults put right: *What's on it* in *Sheets* named every arrow and highlight on a sheet, and several arrows picked together were offered a label.
 
 ## 7. What follows
 

@@ -19,14 +19,14 @@
   import { held, ctrlHeld, gridFootKeys, type KeyRow } from "../keys";
   import { landing, linesOf, readPaste, type Named, type PasteAt } from "../pastecells";
   import { MANY, SPARE, lineTops, linesDrawn } from "../gridsight";
-  import type { GCell, GChoices, GCol, GGroup, GPick, GRow } from "../gridtypes";
+  import { kinOf, type GCell, type GChoices, type GCol, type GGroup, type GPick, type GRow } from "../gridtypes";
   import { asCell } from "../../core/plantgrid";
   import type { HeldFields } from "../../core/valuefields";
   import DatePick from "./DatePick.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, keptIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -702,15 +702,22 @@
     }
     return Object.fromEntries(cols.map((c, k) => [c.key, want[k]!]));
   }
-  const widthOf = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
-  /** The columns kept in sight: how many, and how far in each one stands. */
-  const frozen = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
+  const ownWidth = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
+  /** A column that gives (E871) has what the others leave of the room, theirs shared where there's more than one. */
+  const widthOf = (c: GCol): number => {
+    if (!c.gives || widths[c.key] !== undefined || !boxW) return ownWidth(c);
+    const [mine, rest] = [cols.filter((x) => x.gives && widths[x.key] === undefined), cols.filter((x) => !x.gives || widths[x.key] !== undefined)];
+    return Math.max(c.least ?? 120, Math.floor((boxW - numW - markW - rest.reduce((a, x) => a + ownWidth(x), 0)) / mine.length));
+  };
+  /** The columns to keep in sight, as asked; then how many are, where there's room past them, and how far in each one stands. */
+  const keptTo = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
+  const frozen = $derived(keptIn(keptTo, numW + cols.slice(0, keptTo).reduce((a, c) => a + widthOf(c), 0), boxW));
   /** Frozen up to a column from outside (the *Columns* menu), or none. */
   export function freezeTo(col: string) {
     keepTo = col;
     keepCols();
   }
-  export const frozenTo = () => (frozen ? cols[frozen - 1]!.key : "");
+  export const frozenTo = () => (keptTo ? cols[keptTo - 1]!.key : "");
   /** Scrolled sideways, what's under the frozen columns' edge is cut: a shadow says so. */
   let under = $state(false);
   const leftOf = (ci: number) => (ci < frozen ? numW + cols.slice(0, ci).reduce((a, c) => a + widthOf(c), 0) : undefined);
@@ -1273,6 +1280,11 @@
     x?.run();
   }
 
+  /** What the row you're on is one of several rows of (E885). */
+  const kin = $derived.by(() => {
+    const l = at ? nav[at.i] : undefined;
+    return l?.kind === "row" && l.r.of ? kinOf(nav.flatMap((x) => (x.kind === "row" ? [x.r] : [])), l.r) : undefined;
+  });
   /** What's picked, for a copy: the rows in any range (never a heading or an empty row), the columns in any. */
   function picked(): GPick {
     if (!ranges.length) return { rows: [], cols: [] };
@@ -1528,7 +1540,7 @@
     const col = cols[c];
     if (!col) return [];
     const k = col.key;
-    const isKept = frozen === c + 1;
+    const isKept = keptTo === c + 1;
     const filtered = !!filters[k] || !!part[k]?.trim();
     const own = Object.keys(widths).length > 0;
     return [
@@ -1551,7 +1563,7 @@
       { label: "Move left", run: () => moveCol(c, -1), off: c === 0, sep: true },
       { label: "Move right", run: () => moveCol(c, 1), off: c === cols.length - 1 },
       { label: isKept ? "Unfreeze the columns" : `Freeze up to ${col.label}`, run: () => freezeTo(isKept ? "" : k), title: "Frozen columns stay put as the rest scroll sideways", sep: true },
-      ...(frozen && !isKept ? [{ label: "Unfreeze the columns", run: () => freezeTo("") }] : []),
+      ...(keptTo && !isKept ? [{ label: "Unfreeze the columns", run: () => freezeTo("") }] : []),
       ...(onhide ? [{ label: "Hide", run: () => onhide(k), off: k === freeze, title: k === freeze ? "Always shown" : "Columns, at the top, shows it again" }] : []),
     ];
   }
@@ -2069,7 +2081,7 @@
                 </td>
               </tr>
             {:else if l.kind === "row"}
-              <tr class="row" class:indent={l.r.indent} class:band={l.r.band} class:here={at?.i === l.i} class:into={!!rowMove?.moved && rowMove.to === l.i} class:intoend={!!rowMove?.moved && rowMove.to === "end" && nav[l.i + 1]?.kind !== "row"} data-line={l.i} data-row={l.r.id}>
+              <tr class="row" class:indent={l.r.indent} class:band={l.r.band} class:here={at?.i === l.i} class:kin={!!kin && l.r.of === kin} class:into={!!rowMove?.moved && rowMove.to === l.i} class:intoend={!!rowMove?.moved && rowMove.to === "end" && nav[l.i + 1]?.kind !== "row"} data-line={l.i} data-row={l.r.id}>
                 <td class="n" class:lit={rowLit(l.i)} class:own={l.r.label !== undefined} onpointerdown={(e) => startRows(l.i, e)} onpointerenter={() => lineDrag && lineTo(l.i)} oncontextmenu={(e) => onRowMenu(e, l.i)} title={onmoverows ? "Pick the row; drag for several; drag rows already picked to move them; right-click for more" : "Pick the row; drag for several; right-click for more"}>{l.r.label ?? l.num}</td>
                 {#each cols as c, ci (c.key)}
                   {@const cell = l.r.cells[c.key] ?? { text: "" }}
@@ -2464,6 +2476,13 @@
   }
   tr > td.cell.inrange:not(.fz) {
     background-color: var(--picked);
+  }
+  /* The rows of one thing, fainter than the one picked, a line down their numbers (E885, ruled 31 Dec 2026, 20:45). */
+  tr.kin > td:not(.n) {
+    background-color: color-mix(in srgb, var(--accent) 4.5%, var(--panel));
+  }
+  tr.kin > td.n {
+    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
   }
   /* The rest of the row the cursor's in, faintly (ruled 30 Dec 2026, 12:54): opaque, for the columns kept in sight. */
   tr.here > td:not(.n) {

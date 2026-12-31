@@ -4,6 +4,7 @@
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { markOffers } from "../../core/cables";
   import { resolveFields } from "../../core/fields";
+  import { isDrawnPart } from "../../core/drawnparts";
   import { columnOf } from "../../core/geometry";
   import { blockWays, fromIncomer, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
   import {
@@ -88,13 +89,14 @@
   import type { Editor } from "../editor.svelte";
   import { levelName, numberSeats, placedStrips } from "../../core/strips";
   import FieldInput from "./FieldInput.svelte";
+  import RowField from "./RowField.svelte";
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import PropGrid from "./PropGrid.svelte";
   import CheckDot from "./CheckDot.svelte";
   import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
-  import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
+  import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows, workedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -162,14 +164,17 @@
     return selectorNames(el).map((n) => ({ pos: n.pos, code: positionCode(selectorPositions(el), n.pos), name: n.name }));
   }
 
-  /** Every coil in the project, for the contact link dropdown. */
+  /**
+   * Every coil and switch in the project, for what a contact's driven by: its tag, then its label as it prints; its place
+   * between them only where the tag doesn't say it already (v0.9 E878: *R8-51 (sheet 8, col 51)* said it twice).
+   */
   const coils = $derived(
     editor.project.pages.flatMap((pg) =>
-      pg.elements.filter(isMaster).map((el) => ({
-        el,
-        // Labels with fields ({plant:…}) read as they print.
-        label: `${displayTag(el, editor.project)}  (sheet ${pg.number}, col ${columnOf(el.pos[0])})${el.label ? " " + resolveFields(el.label, editor.project) : ""}`,
-      })),
+      pg.elements.filter(isMaster).map((el) => {
+        const [tag, col] = [displayTag(el, editor.project), columnOf(el.pos[0])];
+        const place = new RegExp(`(^|\\D)${pg.number}-${col}(\\D|$)`).test(tag) ? "" : ` (sheet ${pg.number}, col ${col})`;
+        return { el, label: `${tag}${place}${el.label ? ` ${resolveFields(el.label, editor.project).replace(/\s*\n\s*/g, " ")}` : ""}` };
+      }),
     ),
   );
   const arrows = $derived(
@@ -212,7 +217,7 @@
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
-    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !(el.symbol === "plant-view" && !el.label);
+    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
   /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
   const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
   /**
@@ -341,6 +346,8 @@
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
     const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    // A contact's first is what works it (v0.9 E878), then *Operated by*, the one that decides its letters.
+    if (el.symbol === "contact") out.push(...workedRows(proj, el, coils.map((x) => opt(x.el.id, x.label)), c));
     out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
@@ -352,7 +359,7 @@
         editor: { kind: "read" },
         why:
           fn === "contactor"
-            ? "Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted."
+            ? "Worked by its coil: pick the coil under “Driven by coil”, under Contacts. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted."
             : fn === "breaker" || fn === "rcd"
               ? "A breaker trips and resets by hand on its own toggle, so no operator is drawn."
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
@@ -413,21 +420,10 @@
         value: String(slaves.length),
         shown: slaves.length ? `${slaves.length}` : "none yet",
         editor: { kind: "collection", rows: slaves.map((sv) => ({ id: `contact:${sv.el.id}`, category: "Contacts", label: `${sv.el.symbol === "contact" ? `/${contactPole(sv.el, isTimed(proj, sv.el))} ` : ""}${contactType(sv.el)} ${contactMarksIn(proj, sv.el)}`, value: `at ${address(sv.page, sv.el.pos)}`, editor: { kind: "link" as const, to: `goto:${sv.el.id}` }, why: "Go to it on the drawing" })) },
-        why: slaves.length ? "Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump." : "None yet. Select a contact and pick this coil under “Driven by coil”.",
+        why: slaves.length ? "Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump." : "None yet. Select a contact and pick this coil under “Driven by”.",
       });
     }
-    if (isSlave(el)) {
-      c = "Contacts";
-      const coilsOf = coils.filter((x) => el.symbol === "contact" || x.el.symbol === "coil");
-      add({ id: "drivenBy", category: c, label: el.symbol === "contact" ? "Driven by" : "Driven by coil", value: master?.el.id ?? "", editor: { kind: "select", options: [opt("", "Not linked"), ...coilsOf.map((x) => opt(x.el.id, x.label))] }, why: "The coil, or for a Contact the selector or push button, that works it", ...(master ? { from: "here" } : {}) });
-      if (master) {
-        add({ id: "gotoMaster", category: c, label: master.el.symbol === "coil" ? "Its coil" : "Its switch", value: displayTag(master.el, proj), editor: { kind: "link", to: `goto:${master.el.id}` }, why: "Go to it on the drawing" });
-        // Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there.
-        if (master.el.symbol === "selector" && el.symbol === "contact") add({ id: "madeIn", category: c, label: "Made in", value: "", editor: { kind: "held", wide: true }, why: "Its row of its switch's positions table: a click makes or breaks it in that position" });
-        // Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept.
-        if (el.symbol === "contact") add({ id: "pole", category: c, label: "Pole", value: String(contactPole(el, isTimed(proj, el))), editor: { kind: "number", min: 1, max: 9, step: 1 }, why: "The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it", ...(el.params.poleByHand === true ? { from: "here" } : { from: "Renumber" }) });
-      }
-    }
+    if (isSlave(el) && el.symbol !== "contact") out.push(...workedRows(proj, el, coils.filter((x) => x.el.symbol === "coil").map((x) => opt(x.el.id, x.label)), "Contacts"));
     // A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's.
     if (el.symbol === "lamp") {
       const lits = proj.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || !lampIn(proj, b))).map((b) => ({ b, pg })));
@@ -1121,7 +1117,7 @@
     });
   }
   /** Their label, where each shows one as one does. */
-  const manyLabelled = $derived(sel.length > 1 && sel.every((el) => el.symbol !== "junction" && el.symbol !== "plant-view" && el.symbol !== "text"));
+  const manyLabelled = $derived(sel.length > 1 && sel.every((el) => el.symbol !== "plant-view" && labelled(el)));
   function setLabels(v: string) {
     const ids = sel.map((el) => el.id);
     const pageId = editor.pageId;
@@ -1151,10 +1147,10 @@
   {#if one}
     {#if r.id === "label"}
       <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
-      <span class="hed"><FieldInput {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} /></span>
+      <RowField {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} />
     {:else if r.id === "legend"}
       <!-- Its legend on the door (v0.8 E375): empty, it reads the label. -->
-      <span class="hed"><FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} /></span>
+      <RowField {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} />
     {:else if r.id === "device" && devKey}
       <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
       <DeviceBox {editor} bare noNew keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
@@ -1293,10 +1289,10 @@
   {#if r.id === "label"}
     {@const labels = sel.map((el) => el.label ?? "")}
     {@const alike = labels.every((x) => x === labels[0])}
-    <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
+    <RowField {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} />
   {:else if r.id === "legend"}
     <!-- Their legends on the door, set on them all (v0.9 E438). -->
-    <span class="hed"><FieldInput {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} /></span>
+    <RowField {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} />
   {:else if r.id === "device" && manyKind}
     <!-- Several alike given one device (v0.9 E225), its row in the grid (v0.9 E438), New… in its heading. -->
     <DeviceBox {editor} bare noNew keys={manyKeys.filter((k): k is string => !!k)} devices={manyDevices} kind={manyKind} />
@@ -1403,8 +1399,11 @@
     </div>
     <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
          (mixed) where they differ, one undo; their Look, whatever their kinds. -->
-    {#if sel.length > 1}
+    {#if sel.length > 1 && manyRows.length}
       <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
+    {:else if sel.length > 1}
+      <!-- An empty list, with a search over nothing, took half the panel (E891). -->
+      <p class="hint">These parts have no settings in common.</p>
     {/if}
     <!-- Several wires as several parts (v0.9 E439, E438): what they share, (mixed) where they differ, one undo; Reset
          routes beside their route where any was drawn by hand. -->
@@ -1436,34 +1435,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     overflow: hidden;
-  }
-  /* A held editor as the grid's own (ruled 06:46, WPF's): plain until hovered or edited. */
-  /* The box, and under it what its fields show (FieldInput's *Shows:*), so neither squeezes the other. */
-  .hed {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-  }
-  .hed :global(.field) {
-    min-width: 0;
-  }
-  .hed :global(.field input) {
-    height: 22px;
-    padding: 0 4px;
-    font-size: 12px;
-    border-color: transparent;
-    background: transparent;
-  }
-  :global(.row:hover) .hed :global(.field input) {
-    border-color: var(--line-strong);
-  }
-  .hed :global(.field input:focus) {
-    border-color: var(--accent);
-    background: var(--field);
-  }
-  .hed :global(.chars) {
-    padding: 2px;
   }
   /* Said quietly on a line of its own words (v0.9 E201). */
   .quiet {

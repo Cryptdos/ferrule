@@ -35,7 +35,8 @@ export function sheetHolds(project: Project, page: Page): string {
   const plant = draft.filter((e) => e.symbol === "plant-view").map((e) => displayTag(e, project));
   const views = (page.gaItems ?? []).map((i) => (i.surface ? (project.pages.find((p) => p.id === i.surface)?.title ?? "") : ""));
   const notes = across.filter((e) => ["text", "box"].includes(e.symbol)).length;
-  const tables = across.filter((e) => benchOf(e) === "annotate" && !["text", "box"].includes(e.symbol)).map((e) => requireSymbol(e.symbol).name);
+  // Its tables and pictures (v0.9 E781): an arrow, a highlight or a resistor drawn beside a wire isn't what a sheet's for.
+  const tables = across.filter((e) => e.symbol === "image" || requireSymbol(e.symbol).group === "Tables").map((e) => requireSymbol(e.symbol).name);
   // What joins parts, or feeds them, isn't counted as one: a sheet of plant and its terminals is its plant's.
   const parts = draft.filter((e) => !["plant-view", "junction", "rail", "busbar", "terminal", "link", "screen"].includes(e.symbol)).length;
   const names = [...new Set([...plant, ...views, ...tables].filter(Boolean))];

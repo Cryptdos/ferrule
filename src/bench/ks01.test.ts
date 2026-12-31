@@ -487,12 +487,17 @@ describe("KS-01 sheet 7: text on the sheet", () => {
 describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83, E151, E154)", () => {
   test("each contact tagged with its pole; each table a row a pole, its kind and place; the relay's fourth pole SPARE", () => {
     const coil = parts.relay!.tag;
-    expect(contactTable(p, parts.relay!).map((r) => r[0])).toEqual(["/1", "/2", "/3", "/4"]);
-    expect(contactTable(p, parts.relay!).map((r) => r[1])).toEqual(["NO", "NC", "CO", ""]);
-    expect(contactTable(p, parts.relay!)[3]).toEqual(["/4", "", "SPARE"]);
+    expect(contactTable(p, parts.relay!).map((r) => r[0])).toEqual(["/1", "/1", "/2", "/3", "/4"]);
+    expect(contactTable(p, parts.relay!).map((r) => r[1])).toEqual(["NO", "NC", "NC", "CO", ""]);
+    expect(contactTable(p, parts.relay!)[4]).toEqual(["/4", "", "SPARE"]);
     expect([parts.relayNo!, parts.relayNc!, parts.relayCo!].map((c) => elementTexts(c, p).tag)).toEqual([`${coil}/1`, `${coil}/2`, `${coil}/3`]);
     // Nothing of a terminal drawn on any part on the sheet.
     for (const e of sheets.contacts.elements) expect(localGeometry(e, elementTexts(e, p)).prims.some((q) => q.t === "text" && q.role === "term")).toBe(false);
+  });
+  test("v0.9 E880: a second contact set by hand to a pole that's taken is an error, its common on another wire", () => {
+    const said = checkProject(p).filter((f) => f.level === "error" && /is used by two contacts/.test(f.message));
+    expect(said.map((f) => f.message.replace(/\d+-\d+/g, "#"))).toEqual(["Sheet 8: RELAY (R#): pole /1 is used by two contacts, at # and #, with their commons not on one wire yet: a pole has one common"]);
+    expect(said[0]!.ids.sort()).toEqual([parts.relayNo!.id, parts.relayTwice!.id].sort());
   });
   test("relay 11/14, 21/22, 31/32/34; contactor 13/14, 21/22, 31/32/34; timer 15/18, 25/26, 35/36/38, in the wire list", () => {
     const named = (c: Element) => localGeometry(c, "").terminals.map((t) => contactMarkAt(p, c, t.name)).join("/");

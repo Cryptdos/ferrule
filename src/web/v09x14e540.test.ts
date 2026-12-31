@@ -20,7 +20,8 @@ describe("v0.9 E540: Terminal blocks a page of its own", () => {
   test("its card moved there whole; Rules of thumb keeps its rules and the generic sizes", () => {
     expect(page("terms")).toContain("<strong>Terminal blocks</strong>");
     expect(page("terms")).toContain("TERM_STACKS.filter");
-    expect(page("terms")).toContain('setFigure("tolerance", e.currentTarget.value)');
+    // Its figures between blocks a property list since v0.9 E855.
+    expect(page("terms")).toContain("rows={termFigureRows(editor.project)}");
     expect(page("rules")).not.toContain("<strong>Terminal blocks</strong>");
     expect(page("rules")).toContain("<strong>Generic sizes</strong>");
   });

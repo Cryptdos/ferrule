@@ -19,7 +19,9 @@ describe("E260: four themes", () => {
     for (const t of themes.filter((x) => x.name.startsWith("solarized"))) for (const h of t.body.match(/#[0-9a-f]{6}/gi) ?? []) expect(published, `${t.name} ${h}`).toContain(h.toLowerCase());
   });
   test("Settings: a Theme list in place of the dark tick; the tick kept before is the Dark theme", () => {
-    expect(dialog).toContain("{#each THEMES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}");
+    // A line of its property list since v0.9 E855.
+    expect(dialog).toContain("themes: THEMES");
+    expect(read("settingsrows.ts")).toContain('{ id: "theme", category: "Look", label: "Theme", value: s.theme, editor: { kind: "select", options: o.themes.map((t) => ({ value: t.value, label: t.label })) }');
     expect(dialog).not.toContain("settings.dark");
     expect(settingsTs).toContain('{ value: "solarized-light", label: "Solarized Light" }');
     expect(settingsTs).toContain('const theme = THEMES.some((t) => t.value === kept.theme) ? kept.theme! : kept.dark ? "dark" : "light";');

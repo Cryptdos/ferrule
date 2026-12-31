@@ -127,8 +127,8 @@
   .sheets {
     display: flex;
     flex-direction: column;
-    height: min(640px, calc(100vh - 330px));
-    min-height: 240px;
+    flex: 1 1 0;
+    min-height: 200px;
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;

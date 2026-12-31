@@ -9,6 +9,7 @@ import { putOnStrips } from "./renumber";
 import { supplyOf } from "./conductors";
 import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
+import { isDrawnPart } from "./drawnparts";
 import { deviceById } from "./ga";
 import type { GridOption, GridRow } from "./grid";
 import { EARTH_DIST, WIRE_SIZES, plantLabel, type Conductor, type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment } from "./model";
@@ -90,7 +91,7 @@ const SIDES: { value: ViewSide; label: string }[] = [
 
 /** Whether a part takes a label, as its Properties gives it one. */
 export const takesLabel = (el: Element) =>
-  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol);
+  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol) && !isDrawnPart(el);
 /** Whether it has a legend on the door (v0.8 E375). */
 const takesLegend = (project: Project, el: Element) => (el.symbol === "lamp" && !masterOf(project, el)) || el.symbol === "pushbutton" || el.symbol === "selector";
 /** A part's tag kept by *Tag fixed*: one Renumber gives, not a linked contact's (its coil's). */

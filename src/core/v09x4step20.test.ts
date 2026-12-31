@@ -315,6 +315,7 @@ describe("E153: the interface", () => {
     expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("why: `${barSaid(panOf(proj, on.asm), on.hole)}.`");
     // Its way, set there since v0.9 E277.
     expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("return editor.apply((p) => setPanWay(p, eid, value || null));");
-    expect(readFileSync("src/web/components/ProjectDialog.svelte", "utf8")).toContain("Show pan ways");
+    // A line of Project details' property list since v0.9 E855.
+    expect(readFileSync("src/core/projectrows.ts", "utf8")).toContain('label: "Show pan ways"');
   });
 });

@@ -17,11 +17,12 @@ import { syncStripNumbers } from "../core/strips";
 import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
-import { checkProject, findingKey, type Finding } from "../core/checks";
+import { checkProject, findingKey, renamedFindings, type Finding } from "../core/checks";
 import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 import { Steps } from "./steps";
+import { newView3d, type View3d } from "./view3d";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
@@ -76,7 +77,7 @@ export class Editor {
   /** Windows open, by name: floating, or in a tile when a tile shows them. */
   open: Record<string, boolean> = $state({});
   /** The 3D view's slider and its door (v0.9 E129): for the session, kept as it goes into a tile and out. */
-  view3d: { walls: number; open: boolean } = $state({ walls: 0.15, open: false });
+  view3d: View3d = $state(newView3d());
   /** Selected element ids on the current page. */
   selection: string[] = $state([]);
   /** The selection as a box last picked it: while it's unchanged, it has no first item to align to. */
@@ -233,6 +234,8 @@ export class Editor {
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
   devicesFirst: string[] = $state([]);
+  /** The tab *Characters and fields* is to open on (v0.9 E781: *Find a part…* sends you to its *Symbols*), taken by it. */
+  charsTab: "chars" | "fields" | "symbols" | null = $state(null);
   /** The plant or module the Terminals window shows (A67). */
   terminalsAsk = $state("");
   /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */
@@ -411,15 +414,18 @@ export class Editor {
   private checkAfterEdit = false;
   private gotFindings(list: Finding[]): void {
     const before = new Set(this.findings.map(findingKey));
+    // One with a name in its words changed is the one it was (v0.9 E874): seen where that was, and no news.
+    const was = renamedFindings(this.findings, list);
     this.findings = list;
     if (!this.seenFindings) this.seenFindings = new Set(list.map(findingKey));
     const seen = this.seenFindings;
+    for (const [k, g] of was) if (seen.has(findingKey(g))) seen.add(k);
     this.newFindings = new Set(list.filter((f) => f.level !== "info" && !seen.has(findingKey(f))).map(findingKey));
     if (!this.checkAfterEdit) return;
     this.checkAfterEdit = false;
     // Only a new error toasts (v0.8 E241, turning E211 round for warnings): a new warning moves the Check button's
     // count and sits under *New*, and nothing pops up. Findings already there never toast again.
-    const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)));
+    const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)) && !was.has(findingKey(f)));
     if (!fresh.length) return;
     // One toast an edit; a toast with a button from this same edit (*Close up*) stays as it is.
     if (this.messageAction && this.messageAt === this.edits && !this.messageTimed) return;

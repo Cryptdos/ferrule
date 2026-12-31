@@ -3,6 +3,7 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
+import { projectMemo } from "./elementindex";
 import { socketBuilt, socketGangs } from "./sockets";
 import { camSize, contactorBlock, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { formatTakes } from "./devices";
@@ -694,7 +695,8 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
  * where it's on a plate. A part with no depth is drawn at a stand-in, dashed. Null with no backplate. `at`: of a project
  * held by itself with no panel, the backplate it's of.
  */
-export function panel3d(project: Project, at?: Page): Panel3d | null {
+export const panel3d = (project: Project, at?: Page): Panel3d | null => projectMemo(project, at ?? project, "panel3d", () => modelled(project, at));
+function modelled(project: Project, at?: Page): Panel3d | null {
   const box = boxOf(project, at);
   const pages = project.panel || !at ? panelPlates(project) : [at];
   if (!box || !pages.length) return null;

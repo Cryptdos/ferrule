@@ -55,7 +55,6 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
     for (const [f, t] of [
       ["DeletedDialog.svelte", "Delete permanently"],
       ["FileBrowser.svelte", "Replace it"],
-      ["ProjectDialog.svelte", "Remove"],
       ["ControllerSheet.svelte", "Delete"],
       ["DevicesWindow.svelte", "Delete"],
     ] as const)

@@ -81,6 +81,7 @@
       {found.where.text}
       {#if found.where.go === "plant"}<button class="link-btn" onclick={newPlant}>New plant…</button>
       {:else if found.where.go === "panel"}<button class="link-btn" onclick={() => onbench("ga")}>Panel</button>
+      {:else if found.where.go === "symbols"}<button class="link-btn" onclick={() => ((editor.charsTab = "symbols"), (editor.open.chars = true))}>Symbols</button>
       {:else if found.where.go}<button class="link-btn" onclick={() => onbench(found.where!.go as "draft" | "annotate")}>{found.where.go === "draft" ? "Draft" : "Annotate"}</button>{/if}
     </p>
   {:else if !groups.length}<p class="none">No part matches “{filter}”.</p>{/if}

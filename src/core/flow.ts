@@ -9,10 +9,18 @@ import { isFieldLink } from "./conductors";
 import { currentFlow, RETURN_COUNT, type Circuit, type SimState } from "./sim";
 import { requireSymbol } from "./symbols";
 
-/** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
+/**
+ * Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way: the panel's own,
+ * then the dry inputs' loops on the wires that carry none of it (E801, v0.9 E889), out of the Input and into the Common.
+ */
 export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
+  const out = waysOf(page, c, currentFlow(c, s));
+  for (const [id, way] of waysOf(page, c, currentFlow(c, s, true))) if (!out.has(id)) out.set(id, way);
+  return out;
+}
+
+function waysOf(page: Page, c: Circuit, flow: ReturnType<typeof currentFlow>): Map<string, 1 | -1> {
   const out = new Map<string, 1 | -1>();
-  const flow = currentFlow(c, s, true);
   const dist = flow.dist;
   if (!flow.edges.length) return out;
   // A closed openable terminal carrying current (v0.8 E80) joins its two pieces again: drawn as the one

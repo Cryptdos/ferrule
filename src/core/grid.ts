@@ -88,8 +88,8 @@ export type GridEditor =
   | { kind: "collection"; rows: GridRow[] }
   /** Words over several lines (a device's notes, v0.9 E415, ruled 25 Dec 2026, 05:58): kept as typed when it's left. */
   | { kind: "notes"; placeholder?: string }
-  /** Pictures, each shown small, added from a file and taken off (a device's pictures, v0.9 E415). */
-  | { kind: "pictures"; items: GridPicture[] }
+  /** Pictures, each shown small, added from a file and taken off (a device's pictures, v0.9 E415). `one`, there's only ever the one: another takes its place (a project's logo, v0.9 E855). */
+  | { kind: "pictures"; items: GridPicture[]; one?: boolean }
   /**
    * A window's own editor, held in the row where no simple one can (a selector's positions table, a part's device
    * picker, v0.9 E414, E415): the grid draws the caller's, in the value's place or, `wide`, across the row under its label.
@@ -102,6 +102,11 @@ export type GridEditor =
    * device's cut-out.
    */
   | { kind: "fields"; fields: ValueFields & { save?: HeldFields["save"] }; placeholder?: string };
+
+/** More choices than this and a list opens with a box to narrow it in (v0.9 E879): any longer and it's looked through, not looked at. */
+export const LONG_LIST = 12;
+/** Whether a row's list of choices is a long one. */
+export const isLongList = (e: GridEditor): boolean => (e.kind === "select" || e.kind === "colour") && e.options.length > LONG_LIST;
 
 /** A picture in a pictures editor: what it's called, and what draws it. */
 export interface GridPicture {
@@ -372,3 +377,9 @@ export function pastedValue(r: GridRow, text: string): { value: string } | { why
       return null;
   }
 }
+
+/**
+ * How many of a grid's columns are kept in sight as it's scrolled: those asked for, `width` px of them, or none in a grid so
+ * narrow (a tile, a small screen) that the rest would never be seen past them (v0.9 E877).
+ */
+export const keptIn = (asked: number, width: number, room: number): number => (!room || width + 90 <= room ? asked : 0);

@@ -957,22 +957,20 @@
   <p class="hint">Pick one in its row, or make one with <strong>+ Device</strong>: it suits {row.tag} and is given to it. Until it has one, it's drawn and laid out at its generic size, and draws nothing in Simulate.</p>
 {:else if dev}
   {@const chips = deviceChips(has ? { ...dev, has } : dev, dev.kind)}
-  <!-- Its page (v0.8 E290): a heading (its kind, its name, one quiet line, its chips, and what's done to it), then its
-       settings as the property grid's rows (v0.9 E415, N11), in its categories, the why in the grid's pane. -->
+  <!-- Its page (v0.8 E290): a heading, in two lines since v0.9 E876 (its name with what's done to it beside it; whose it is,
+       its serial and its figures; what it suits is the list's first line), then its settings as the property grid's rows
+       (v0.9 E415, N11), in its categories, the why in the grid's pane. -->
   <div class="dhead">
-    <div class="dtitle">
-      <div class="dkind">{SUITS.find((k) => k.key === dev.kind)?.label ?? "Anything"}</div>
+    <div class="dtop">
       <div class="dname">{dev.name}</div>
-      <div class="quiet">
-        {[dev.maker, dev.part].filter(Boolean).join(" · ") || "No maker or part number"} · {where ?? (lib ? "in the library" : `in this project, ${usedBy(users)}`)} ·
-        <span title="Its serial: how this device and its twin in the library (or in a project) are matched, never by name">serial {dev.serial}</span>
-      </div>
-      <div class="chips">
-        {#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}
-        {#if !has || has.panel}<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>{/if}
-      </div>
+      {#if actions}<div class="acts">{@render actions()}</div>{/if}
     </div>
-    {#if actions}<div class="acts">{@render actions()}</div>{/if}
+    <div class="quiet">
+      {[dev.maker, dev.part].filter(Boolean).join(" · ") || "No maker or part number"} · {where ?? (lib ? "in the library" : `in this project, ${usedBy(users)}`)} ·
+      <span title="Its serial: how this device and its twin in the library (or in a project) are matched, never by name">serial {dev.serial}</span>
+      {#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}
+      {#if !has || has.panel}<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>{/if}
+    </div>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#key (lib ? "lib:" : "") + dev.id}
@@ -1027,29 +1025,21 @@
   }
   /* Its page (v0.8 E290): a heading, then the property grid (v0.9 E415). */
   .dhead {
+    margin-bottom: 8px;
+  }
+  .dtop {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: flex-start;
-    margin-bottom: 10px;
-  }
-  .dtitle {
-    flex: 1 1 240px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .dkind {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--accent);
+    gap: 4px 12px;
+    align-items: center;
+    margin-bottom: 3px;
   }
   .dname {
-    font-size: 18px;
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: 16px;
     font-weight: 600;
+    line-height: 1.25;
     color: var(--text);
     overflow-wrap: anywhere;
   }
@@ -1063,19 +1053,14 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 3px;
-  }
   .chip {
+    margin-left: 5px;
     font-size: 11px;
     color: var(--text-3);
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 0 7px;
-    line-height: 18px;
+    line-height: 17px;
     white-space: nowrap;
   }
   .chip b {

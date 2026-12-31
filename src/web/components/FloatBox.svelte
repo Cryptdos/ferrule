@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import { floatSized, type FloatAt, type FloatEdge } from "../floatsize";
   import { keepPlace, placeOf } from "../places";
 
   /**
    * A floating, see-through box over the drawing (properties, simulation).
-   * Drag it by its title bar, and either side to make it wider or narrower (E769, 30 Dec 2026, 16:30); it stays where it
-   * was put for the session (per `store` key), not after a reload (v0.5 A73).
+   * Drag it by its title bar, either side to make it wider or narrower (E769, 30 Dec 2026, 16:30), and its foot or a corner
+   * of it to set its height (E881, 31 Dec 2026, 19:59): unset, it's as tall as what's in it. It stays as it was put for the
+   * session (per `store` key), not after a reload (v0.5 A73).
    */
   let {
     title,
@@ -37,7 +39,9 @@
   let min = $state(!!saved?.min);
   let own: number | undefined = $state(saved?.w);
   const width = $derived(own ?? given);
-  let wide: { cx: number; w: number; x: number; left: boolean } | null = null;
+  /** Its height set by hand; unset, as tall as what's in it. */
+  let tall: number | undefined = $state(saved?.h);
+  let sizing: { cx: number; cy: number; from: FloatAt; edge: FloatEdge } | null = null;
   let box: HTMLDivElement | undefined = $state();
   let drag: { cx: number; cy: number; x: number; y: number } | null = null;
 
@@ -46,7 +50,7 @@
   });
 
   function save() {
-    keepPlace(KEY, { ...(pos ?? {}), ...(own !== undefined ? { w: own } : {}), min });
+    keepPlace(KEY, { ...(pos ?? {}), ...(own !== undefined ? { w: own } : {}), ...(tall !== undefined ? { h: tall } : {}), min });
   }
 
   function clamp(p: { x: number; y: number }): { x: number; y: number } {
@@ -93,26 +97,40 @@
     if (!drag) return;
     pos = clamp({ x: drag.x + e.clientX - drag.cx, y: drag.y + e.clientY - drag.cy });
   }
-  function wdown(e: PointerEvent, left: boolean) {
+  const EDGES: { edge: FloatEdge; at: string; says: string }[] = [
+    { edge: { left: true }, at: "left", says: "Drag to make it wider or narrower: double-click, its own width" },
+    { edge: { right: true }, at: "right", says: "Drag to make it wider or narrower: double-click, its own width" },
+    { edge: { foot: true }, at: "foot", says: "Drag to set its height: double-click, as tall as what's in it" },
+    { edge: { left: true, foot: true }, at: "left foot", says: "Drag to size it: double-click, its own size" },
+    { edge: { right: true, foot: true }, at: "right foot", says: "Drag to size it: double-click, its own size" },
+  ];
+  function sdown(e: PointerEvent, edge: FloatEdge) {
     if (!box) return;
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    wide = { cx: e.clientX, w: box.offsetWidth, x: box.offsetLeft, left };
+    sizing = { cx: e.clientX, cy: e.clientY, from: { x: box.offsetLeft, y: box.offsetTop, w: box.offsetWidth, h: box.offsetHeight }, edge };
     // Held by its left from here, so the side not dragged stays where it is.
-    pos = { x: box.offsetLeft, y: box.offsetTop };
+    if (edge.left || edge.right) pos = { x: box.offsetLeft, y: box.offsetTop };
   }
-  function wmove(e: PointerEvent) {
+  function smove(e: PointerEvent) {
     const parent = box?.offsetParent as HTMLElement | null;
-    if (!wide || !parent) return;
-    const by = e.clientX - wide.cx;
-    const w = Math.max(260, Math.min(760, wide.left ? wide.w - by : wide.w + by, wide.left ? wide.x + wide.w : parent.clientWidth - wide.x));
-    own = Math.round(w);
-    if (wide.left) pos = { x: wide.x + wide.w - own, y: pos?.y ?? top };
+    if (!sizing || !parent) return;
+    const { edge, from } = sizing;
+    const to = floatSized(from, e.clientX - sizing.cx, e.clientY - sizing.cy, edge, { w: parent.clientWidth, h: parent.clientHeight });
+    if (edge.left || edge.right) own = to.w;
+    if (edge.left) pos = { x: to.x, y: from.y };
+    if (edge.foot) tall = to.h;
   }
-  function wup() {
-    if (!wide) return;
-    wide = null;
+  function sup() {
+    if (!sizing) return;
+    sizing = null;
+    save();
+  }
+  /** Its own size again, as far as the edge pressed twice sets it. */
+  function back(edge: FloatEdge) {
+    if (edge.left || edge.right) own = undefined;
+    if (edge.foot) tall = undefined;
     save();
   }
   function up() {
@@ -124,8 +142,10 @@
 
 <div
   class="float"
+  class:tall={tall !== undefined && !min}
   bind:this={box}
   style:width="{width}px"
+  style:height={tall !== undefined && !min ? `${tall}px` : undefined}
   style:left={pos ? `${pos.x}px` : undefined}
   style:right={pos ? undefined : `${right}px`}
   style:top="{pos ? pos.y : top}px"
@@ -144,8 +164,8 @@
   </div>
   {#if !min}
     <div class="body">{@render children()}</div>
-    {#each [true, false] as left (left)}
-      <div class="side" class:left role="presentation" title="Drag to make it wider or narrower: double-click, its own width" onpointerdown={(e) => wdown(e, left)} onpointermove={wmove} onpointerup={wup} ondblclick={() => ((own = undefined), save())}></div>
+    {#each EDGES as s (s.at)}
+      <div class="edge {s.at}" role="presentation" title={s.says} onpointerdown={(e) => sdown(e, s.edge)} onpointermove={smove} onpointerup={sup} ondblclick={() => back(s.edge)}></div>
     {/each}
   {/if}
 </div>
@@ -197,17 +217,44 @@
   button.icon:hover {
     background: var(--hover);
   }
-  .side {
+  /* Over what's in it, a head kept in sight among it. */
+  .edge {
     position: absolute;
+    z-index: 3;
+  }
+  .edge.left,
+  .edge.right {
     top: 28px;
-    bottom: 0;
-    right: -4px;
+    bottom: 8px;
     width: 8px;
     cursor: ew-resize;
   }
-  .side.left {
-    right: auto;
+  .edge.left {
     left: -4px;
+  }
+  .edge.right {
+    right: -4px;
+  }
+  .edge.foot {
+    bottom: -4px;
+    height: 8px;
+    cursor: ns-resize;
+  }
+  .edge.foot:not(.left, .right) {
+    left: 8px;
+    right: 8px;
+  }
+  .edge.left.foot,
+  .edge.right.foot {
+    top: auto;
+    width: 12px;
+    height: 12px;
+  }
+  .edge.left.foot {
+    cursor: nesw-resize;
+  }
+  .edge.right.foot {
+    cursor: nwse-resize;
   }
   .body {
     display: flex;
@@ -216,5 +263,16 @@
     /* Never sideways (A61): what's in it wraps to the panel's width instead. */
     overflow-x: hidden;
     min-height: 0;
+  }
+  /* A height of its own: what's in it fills it, a property list to its foot. */
+  .tall .body {
+    flex: 1;
+  }
+  .tall .body :global(.props:has(> .pgrid)),
+  .tall .body :global(.props:has(> .gagrid)),
+  .tall .body :global(.pgrid),
+  .tall .body :global(.gagrid) {
+    flex: 1 1 auto;
+    max-height: none;
   }
 </style>

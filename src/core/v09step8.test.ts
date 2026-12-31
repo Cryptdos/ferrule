@@ -70,7 +70,9 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
   });
 
   test("the interface: the panel's figures in the Panel window (v0.9 E14; they were a surface's settings), Clear above and below on a device", () => {
-    expect(src("web/components/PanelWindow.svelte")).toContain("Room from trunking (mm)");
+    // A property list since v0.9 E855.
+    expect(src("web/components/PanelWindow.svelte")).toContain("rows={ruleOfThumbRows(editor.project)}");
+    expect(src("core/rulesrows.ts")).toContain('{ key: "trunkingRoom", label: "Room from trunking", unit: "mm"');
     // Two rows of its page's grid since v0.9 E415.
     for (const l of ['label: "Clear above"', 'label: "Clear below"']) expect(src("web/components/DeviceProps.svelte")).toContain(l);
   });

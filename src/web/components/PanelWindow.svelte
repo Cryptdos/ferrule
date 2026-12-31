@@ -5,9 +5,10 @@
    * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Terminal blocks*, the figures strips are laid out to and the common stacks (v0.9 E399; a page of its own, v0.9 E540); *Panel data and build notes*, held once
    * for the panel, one grid (v0.9 E537; two pages before, v0.9 E14), every Panel data and Build notes table following.
    */
-  import { GA_SIZES, layoutRules } from "../../core/ga";
-  import { setGaSize, setLayoutRules, setTermFigure } from "../../core/ops";
-  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, termFigures, type MarkerSide, type TermStack } from "../../core/termrules";
+  import { GA_SIZES } from "../../core/ga";
+  import { setGaSize, setTermFigure } from "../../core/ops";
+  import { ruleOfThumbRows, setRuleOfThumb, setTermFigureRow, termFigureRows } from "../../core/rulesrows";
+  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, type TermStack } from "../../core/termrules";
   import { blockShapes } from "../../core/termdraw";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -15,6 +16,7 @@
   import Modal from "./Modal.svelte";
   import PanelEnclosure from "./PanelEnclosure.svelte";
   import PanelDataGrid from "./PanelDataGrid.svelte";
+  import PropGrid from "./PropGrid.svelte";
   import ShortGrid from "./ShortGrid.svelte";
   import TermFace from "./TermFace.svelte";
 
@@ -31,8 +33,6 @@
   ];
   let picked: Pick = $state("enclosure");
 
-  const num = (v: string) => Number(v);
-  const lr = $derived(layoutRules(editor.project));
   // --- Its size tables on the grid (v0.9 E820) --------------------------------------------------------------------
   /** A figure: the project's own bold, saying Ferrule's; else Ferrule's; none where it has neither. */
   const figure = (own: number | undefined, start: number | undefined): GCell => ({ text: String(own ?? start ?? ""), strong: own !== undefined, title: own === undefined ? "" : start === undefined ? "Yours: empty it for none" : `Yours: empty it for Ferrule's ${start}`, ...(own === undefined && start === undefined ? { ghost: "–" } : {}) });
@@ -63,11 +63,6 @@
   const heightRows = $derived<GGroup[]>([
     { key: "heights", rows: ([["push", "Push-in"], ["screw", "Screw"]] as const).map(([c, name]): GRow => ({ id: c, cells: { name: { text: name }, ...Object.fromEntries(HEIGHT_KEYS.map((k) => [k, figure(editor.project.layoutRules?.terminals?.height?.[c]?.[k], TERM_FIGURES.height[c][k])])) } })) },
   ]);
-  const tf = $derived(termFigures(editor.project));
-  /** A figure of the terminal table typed over (v0.9 E399), or Ferrule's again where it's emptied. */
-  function setFigure(key: "bracket" | "plate" | "partition" | "tolerance", v: string) {
-    editor.apply((p) => setTermFigure(p, key, v === "" ? null : num(v)));
-  }
   /** The common stacks' heads open (v0.9 E542): a connection's, `push`, and its levels', `push:2`; all folded to start. */
   let openStacks = $state(new Set<string>());
   function flipStacks(key: string) {
@@ -107,19 +102,13 @@
       {:else if picked === "rules"}
         <div class="card">
           <div class="chead"><strong>Rules of thumb</strong><span class="q" title="Rules of thumb a builder works to, for the whole panel: Check gives an info line, or a warning for the door's edge, never an error">?</span></div>
-          <div class="grid">
-            <label title="A part on a rail nearer than this to trunking alongside it: an info line">Room from trunking (mm)<input type="number" min="0" step="5" value={lr.trunkingRoom} onchange={(e) => editor.apply((p) => setLayoutRules(p, { trunkingRoom: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="A rail with less than this of its length free: an info line">Spare rail (%)<input type="number" min="0" max="100" step="5" value={lr.spareRail} onchange={(e) => editor.apply((p) => setLayoutRules(p, { spareRail: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="A part on the door, or its plate, nearer a door's edge than this: a warning. 0, none">Door edge clearance (mm)<input type="number" min="0" step="5" value={lr.doorEdge} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorEdge: num(e.currentTarget.value) }))} /></label>
-            <label title="The door's sheet, in the 3D view: what's on the door's front stands from its face">Door thickness (mm)<input type="number" min="0.5" step="0.5" value={lr.doorThickness} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorThickness: num(e.currentTarget.value) || null }))} /></label>
-            <label title="Marks nearer than this to one another go on another pass of a mark-out or a drill step (v0.9 E109), so each figure is plainly its mark's">Mark-out spacing (mm)<input type="number" min="1" step="1" value={lr.markSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { markSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-          </div>
-          <p class="hint">A device's clearances above and below it are <em>Room from trunking</em> until its own are set on its device (<em>Clear above</em>, <em>below</em>).</p>
+          <!-- A property list (v0.9 E855), five boxes before. -->
+          <div class="rlist"><PropGrid rows={ruleOfThumbRows(editor.project)} plain onchange={(id, v) => editor.apply((p) => setRuleOfThumb(p, id, v))} onreset={(id) => editor.apply((p) => setRuleOfThumb(p, id, ""))} label="Rules of thumb" /></div>
         </div>
         <!-- Generic sizes (v0.9 E534, ruled 23:33 on mock-up 05): under the rules, where a surface's Properties had them. -->
         <div class="card gsizes">
           <div class="chead"><strong>Generic sizes</strong><span class="q" title="The size each kind of part is drawn at on the panel while it has no device: a device's own size takes over once one's picked">?</span></div>
-          <div class="tgrid"><ShortGrid groups={sizeRows} cols={SIZE_COLS} label="Generic sizes" store="panel.sizes" editable={(_row, c) => c !== "part"} onset={(sets) => figures(sets, (p, k, c, v) => setGaSize(p, k, { [c]: v }))} flash={(m) => editor.flash(m)} /></div>
+          <div class="tgrid"><ShortGrid most={900} groups={sizeRows} cols={SIZE_COLS} label="Generic sizes" store="panel.sizes" editable={(_row, c) => c !== "part"} onset={(sets) => figures(sets, (p, k, c, v) => setGaSize(p, k, { [c]: v }))} flash={(m) => editor.flash(m)} /></div>
           <p class="hint">For this project, for parts with no device picked: parts already placed keep their size. A figure you've typed is bold; empty, it's Ferrule's again.</p>
         </div>
       {:else if picked === "terms"}
@@ -130,19 +119,7 @@
           <div class="chead"><strong>Terminal blocks</strong><span class="q" title="The figures every strip is laid out to: a block's width by its size and connection, its height by its levels, the brackets, plates and partitions between. From a sweep of the common bodies, the middle of the trade's; type over any that your blocks differ from">?</span><span class="grow"></span><button class="link-btn" disabled={!editor.project.layoutRules?.terminals} onclick={() => editor.apply((p) => { const r = { ...p.layoutRules }; delete r.terminals; if (Object.keys(r).length) p.layoutRules = r; else delete p.layoutRules; })} title="Every figure here back to Ferrule's">Reset</button></div>
           <div class="tgrid"><ShortGrid groups={widthRows} cols={WIDTH_COLS} label="A block's width" store="panel.widths" editable={(_row, c) => c !== "name"} onset={(sets) => figures(sets, (p, id, col, v) => { const [key, c] = id.split(" ") as ["width" | "fusedWidth", TermConnection]; setTermFigure(p, key, v, { connection: c, col }); })} flash={(m) => editor.flash(m)} /></div>
           <div class="tgrid"><ShortGrid groups={heightRows} cols={HEIGHT_COLS} label="A block's height" store="panel.heights" editable={(_row, c) => c !== "name"} onset={(sets) => figures(sets, (p, c, col, v) => setTermFigure(p, "height", v, { connection: c as TermConnection, col }))} flash={(m) => editor.flash(m)} /></div>
-          <div class="grid">
-            <label title="An end bracket at each end of each run">End bracket (mm)<input type="number" min="0.5" step="0.5" value={tf.bracket} onchange={(e) => setFigure("bracket", e.currentTarget.value)} /></label>
-            <label title="Where the profile changes and at each run's right end, in the profile and colour of the block to its left">End plate (mm)<input type="number" min="0.1" step="0.1" value={tf.plate} onchange={(e) => setFigure("plate", e.currentTarget.value)} /></label>
-            <label title="Between groups that must be kept apart">Partition (mm)<input type="number" min="0.1" step="0.1" value={tf.partition} onchange={(e) => setFigure("partition", e.currentTarget.value)} /></label>
-            <label title="Mounting tolerance a block: a run's length counts each block's width and this">Tolerance a block (mm)<input type="number" min="0" step="0.1" value={tf.tolerance} onchange={(e) => setFigure("tolerance", e.currentTarget.value)} /></label>
-            <label title="Which side a strip's number markers go to start, or both sides: each level marked at both its ends; each strip can say otherwise">Markers
-              <select value={tf.markers} onchange={(e) => editor.apply((p) => setTermFigure(p, "markers", e.currentTarget.value as MarkerSide))}>
-                <option value="field">Field side</option>
-                <option value="panel">Panel side</option>
-                <option value="both">Both sides</option>
-              </select>
-            </label>
-          </div>
+          <div class="rlist"><PropGrid rows={termFigureRows(editor.project)} plain onchange={(id, v) => editor.apply((p) => setTermFigureRow(p, id, v))} onreset={(id) => editor.apply((p) => setTermFigureRow(p, id, ""))} label="The figures between blocks" /></div>
           <!-- Without its sentence on what's above 35 mm² (v0.9 E541, as drafted). -->
           <p class="hint">Sizes are 2.5 to 35 mm²: a block takes its size ferruled, a bare wire usually a size up. A figure you've typed is bold; empty, it's Ferrule's again.</p>
           <!-- The common stacks in groups that fold (v0.9 E542, as drafted): each connection, and each count of levels in it,
@@ -255,11 +232,11 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 14px;
-    padding: 10px;
+  .rlist {
+    margin: 8px 10px 0;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
   }
   /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. Generic sizes (v0.9 E534) under the
      rules of thumb; the terminal blocks a page of their own (v0.9 E540). */
@@ -329,12 +306,5 @@
   }
   .plugs.lv {
     padding-left: 8px;
-  }
-  .grid label {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 12px;
-    color: var(--text-2);
   }
 </style>

@@ -4,6 +4,7 @@
  * it's listed with it, *Isolator / MCB / contactor: RCD / RCBO*, and placed as that. What isn't a part to place here
  * says where it is.
  */
+import { findDrawn } from "../core/drawnparts";
 import { listSymbols } from "../core/symbols";
 import { paletteItems, type PaletteItem } from "./partkeys";
 
@@ -52,7 +53,7 @@ const short = (label: string) => label.replace(/ \([^)]*\)(?=$|[:,]).*$/, "").tr
 
 const said = (q: string, words: readonly string[]) => words.find((w) => w === q || w === `${q}s` || `${w}s` === q) ?? (q.length > 2 ? words.find((w) => w.startsWith(q)) : undefined);
 
-type Where = { text: string; go?: "plant" | "panel" | "draft" | "annotate" };
+type Where = { text: string; go?: "plant" | "panel" | "draft" | "annotate" | "symbols" };
 
 /** What *Find a part…* lists: the parts by group, a part whose own name matches first, and where else to look. */
 export function findParts(bench: "draft" | "annotate", typed: string, again = true): { groups: [string, Found[]][]; first: Found | null; where: Where | null } {
@@ -114,5 +115,8 @@ function whereElse(bench: "draft" | "annotate", q: string, none: boolean, again 
   if (!none || !again) return null;
   const other = bench === "draft" ? "annotate" : "draft";
   const there = findParts(other, q, false);
-  return there.first && there.first.item.group ? { text: `${there.first.use ?? there.first.item.name} is in`, go: other } : null;
+  if (there.first && there.first.item.group) return { text: `${there.first.use ?? there.first.item.name} is in`, go: other };
+  // On neither list (v0.9 E781): a component drawn alone is in *Characters and fields*, as he'd have the lists kept short.
+  const drawn = q.length > 2 ? findDrawn(q)[0] : undefined;
+  return drawn ? { text: `${drawn.name}, drawing only, is in`, go: "symbols" } : null;
 }

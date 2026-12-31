@@ -8,7 +8,8 @@ describe("E363 (12b): the positions table to set, in Properties and Devices", ()
     const props = src("components/Props.svelte");
     // Held in rows of the grid since v0.9 E414: a selector's table, a category of its own; a contact apart's row.
     expect(props).toContain('add({ id: "positions", category: "Positions table", label: "Its poles", value: "", editor: { kind: "held", wide: true }');
-    expect(props).toContain('add({ id: "madeIn", category: c, label: "Made in", value: "", editor: { kind: "held", wide: true }');
+    // With the rest of what works a contact since v0.9 E878.
+    expect(src("../core/partpage.ts")).toContain('out.push({ id: "madeIn", category, label: "Made in", value: "", editor: { kind: "held", wide: true }');
     expect(props).toContain('{:else if r.id === "positions"}');
     expect(props).toContain("or place a Contact driven by its coil wherever it's wanted");
   });

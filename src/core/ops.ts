@@ -91,7 +91,7 @@ import { isPowerForm, cleanPoints, formLabel, formatQuickEntry, mergePoints, isI
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalsWithoutId } from "./terminals";
 import { ownKind, ownLegs, isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { keepTap, railTap, turnLinkEnd } from "./routing";
-import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
+import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf, takePoles } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
@@ -1406,8 +1406,10 @@ export function linkContact(project: Project, contactId: string, coilId: string 
   const c = locate(project, contactId);
   if (!c) throw new OpError(`No element "${contactId}"`);
   if (!isSlave(c.el)) throw new OpError("Only contacts can be linked to a coil");
+  const was = masterOf(project, c.el)?.el.id;
   unlinkAll(project, c.el, (o) => !isMaster(o));
-  if (!coilId) return;
+  // On nothing, it's on no pole.
+  if (!coilId) return void (delete c.el.params.pole, delete c.el.params.poleByHand);
   const m = locate(project, coilId);
   if (!m || !isMaster(m.el)) throw new OpError("That isn't a coil or a switch");
   // A contactor's main contacts are its coil's alone; a contact can be a switch's too (v0.8 E363).
@@ -1420,6 +1422,8 @@ export function linkContact(project: Project, contactId: string, coilId: string 
   // Driven by a selector (v0.8 E363): made in the positions it says, I to start; drawn closed where that's its rest.
   if (m.el.symbol === "selector") setContactMade(project, c.el.id, contactMade(project, c.el));
   else delete c.el.params.made;
+  // Its next free pole, there and then (v0.9 E880); the one it was on, where that's its coil already.
+  if (was !== coilId || typeof c.el.params.pole !== "number") takePoles(project, [c.el]);
 }
 
 /**

@@ -4,6 +4,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
 [
   "error: Sheet 4: Spare 24V S24 is joined to Spare 24V S0V",
   "error: F# is an RCBO, and SKT-#'s neutral doesn't come through it: it would trip as soon as it's loaded",
+  "error: Sheet 8: RELAY (R#): pole /1 is used by two contacts, at # and #, with their commons not on one wire yet: a pole has one common",
   "error: Backplate C1: F# is drawn on L1, and on PAN1 it's on 3L2",
   "warning: Sheet 1: coil R# has no contacts",
   "warning: Sheet 3: coil R# has no contacts",
@@ -17,6 +18,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: screen isn't connected",
+  "warning: Sheet 8: R# isn't connected",
   "warning: Sheet 9: P# isn't connected",
   "warning: Sheet 10: Q# is worked through the door, and its device is modular: it has no shaft",
   "warning: Sheet 20: M-Bus from the gateway's Networked Devices isn't connected",

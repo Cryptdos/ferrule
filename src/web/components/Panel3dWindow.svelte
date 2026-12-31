@@ -16,7 +16,8 @@
    * changed, looking from where it was (v0.9 E87). *Export picture…* saves what it shows, or a set view of it (v0.9 E155);
    * *Place on a sheet…* puts that on a Layout sheet (v0.9 E159), the window folded away while its box is drawn. While
    * Simulate runs, its *Room light* is dimmed so what's lit can be seen (v0.9 E275), and a picture's taken as it's shown.
-   * Its scene is `scene3d.ts`; three.js is loaded only when this opens.
+   * Its scene is `scene3d.ts`, kept as it's shut for the next time (v0.9 E883); three.js is loaded only when this opens, or
+   * as *3D…* is pointed at.
    */
   import { onMount } from "svelte";
   import { balloonOf, panel3d } from "../../core/panel3d";
@@ -29,6 +30,7 @@
   import Modal from "./Modal.svelte";
   import { railView } from "../../core/termtable";
   import { pieceAt, pieceBox3d, railFrame } from "../railframe";
+  import { wallsKey } from "../view3d";
 
   let { editor, sim = null, onplace, onclose }: { editor: Editor; sim?: Simulator | null; onplace: (sheet: string, held: { asset: Asset; shot: Shot }) => void; onclose: () => void } = $props();
 
@@ -49,7 +51,7 @@
       try {
         if (!host) return;
         const s = await PanelScene.load(host);
-        if (!alive) return s.dispose();
+        if (!alive) return s.rest();
         s.onhover = (id, at) => (hover = id && at ? { id, at } : null);
         mine = s;
         scene = s;
@@ -59,7 +61,8 @@
     })();
     return () => {
       alive = false;
-      mine?.dispose();
+      // Kept for its next opening (v0.9 E883).
+      mine?.rest();
       // Shut by a key with the pointer over it, it's never told the pointer left (v0.9 E838).
       editor.over3d = false;
     };
@@ -68,7 +71,9 @@
   $effect(() => {
     if (host && scene) scene.moveTo(host);
   });
-  $effect(() => scene?.setWalls(view.walls));
+  /** Its walls go solid as Simulate starts and the room's light goes down, and are as they were as it stops (v0.9 E884). */
+  const walls = $derived(wallsKey(!!sim));
+  $effect(() => scene?.setWalls(view[walls]));
   $effect(() => scene?.swing(view.open));
   $effect(() => {
     if (model) scene?.set(model);
@@ -172,7 +177,7 @@
           <button class:active={view.open} onclick={() => (view.open = true)}>Door open</button>
         </span>
       {/if}
-      <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view.walls} /></label>
+      <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view[walls]} /></label>
       {#if model}<button class:active={exporting} onclick={() => (exporting = !exporting)} title="A picture of the panel as it's shown here, saved as a PNG or put on a Layout sheet">Export picture…</button>{/if}
     </div>
     {#if exporting && model}

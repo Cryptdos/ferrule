@@ -76,10 +76,10 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     expect(() => setTrunkingDepth(p, pl.id, run.id, -5)).toThrow();
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(91);
   });
-  test("3D… on Layout's bar; three.js loaded only when it opens; walls by a slider, the door shut or open", () => {
+  test("3D… on Layout's bar; three.js loaded only when it opens, or as its button's pointed at (v0.9 E883); walls by a slider, the door shut or open", () => {
     expect(src("web/components/EditorView.svelte")).toContain(">3D…</button>");
     const w = src("web/components/Panel3dWindow.svelte");
-    expect(src("web/scene3d.ts")).toContain('await import("three")');
+    expect(src("web/scene3d.ts")).toContain('import("three")');
     expect(w).toContain('type="range" min="0" max="1"');
     expect(w).toContain(">Door open</button>");
     // A trunking's *Depth* row (v0.9 E414: the grid's).

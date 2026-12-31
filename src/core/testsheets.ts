@@ -164,16 +164,19 @@ function io(project: Project): TestSheet {
     // Points to the controller's channels; a panel-only point is tested by what it does (Functions).
     .filter((r) => r.point && r.type && r.goesTo !== "panel only")
     .map((r) => {
-      const ch = r.channel ? `${r.module} ${r.channel}` : "its channel (not allocated yet)";
       const what = `${r.tag} ${r.point}`;
+      // Power and a network have no channel, and aren't driven across a range (v0.9 E886).
+      if (r.type === "PWR") return [r.tag, r.point, r.type, r.signal, "", `With its supply on, measure ${what} at its terminals`, `${/\d/.test(r.signal) ? r.signal.replace(/ (in|out|in\/out)$/, "") : "Its voltage"}; dead with it off`];
+      if (r.type === "COMMS") return [r.tag, r.point, r.type, r.signal, "", `Ask for ${what} on its network`, "It answers"];
+      const [ch, its, Its] = r.channel ? [`${r.module} ${r.channel}`, `${r.module} ${r.channel}`, `${r.module} ${r.channel}`] : ["not allocated yet", "its channel", "Its channel"];
       const [doIt, see] =
         r.type === "DI"
-          ? [`Operate ${what} at the plant (or close its terminals)`, `${ch} on; off when released`]
+          ? [`Operate ${what} at the plant (or close its terminals)`, `${Its} on; off when released`]
           : r.type === "AI"
-            ? [`Vary ${what}'s signal${r.signal ? ` (${r.signal})` : ""} at the plant`, `${ch} reads it across its range`]
+            ? [`Vary ${what}'s signal${r.signal ? ` (${r.signal})` : ""} at the plant`, `${Its} reads it across its range`]
             : r.type === "DO"
-              ? [`Switch ${ch} on`, `${what} operates; off when switched off`]
-              : [`Drive ${ch} across its range`, `${what} follows`];
+              ? [`Switch ${its} on`, `${what} operates; off when switched off`]
+              : [`Drive ${its} across its range`, `${what} follows`];
       return [r.tag, r.point, r.type, r.signal, ch, doIt, see];
     });
   return { key: "io", title: "IO check", about: "Each point: what to do at the plant's terminals, what to see at its channel", columns: ["No.", "Tag", "Point", "IO type", "Signal", "Channel", "Do", "See"], rows: numbered(rows), results: true };

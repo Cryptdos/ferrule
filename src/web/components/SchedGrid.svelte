@@ -88,13 +88,19 @@
       ...(whose ? { lock: { says: whose.says, acts: (whose.acts ?? []).map((a) => ({ label: a.label, run: () => a.run(id) })) } } : {}),
     };
   };
+  /** What a row's one of several of (E885): what its first columns say, where they repeat from row to row. */
+  const ofOf = (p: SchedPart, r: object): string | undefined => {
+    const keys = freeze && repeats.includes(freeze) ? repeats.slice(0, repeats.indexOf(freeze) + 1) : [];
+    return keys.length && text(valueOf(r, freeze!)) ? [p.key, ...keys.map((k) => text(valueOf(r, k)))].join("|") : undefined;
+  };
   /** Its rows' order kept once one's been set here, so they don't move under the hand: its own again as it's next opened. */
   let kept: string[] = $state([]);
   const groups = $derived<GGroup[]>(
     parts.map((p) => {
       const rows = p.rows.map((r, i): GRow => {
         const id = idOf?.(p.key, i) ?? `${p.key}:${i}`;
-        return { id, cells: Object.fromEntries(cols.map(([k]) => [k, cellOf(p, r, i, k, id)])) };
+        const of = ofOf(p, r);
+        return { id, ...(of ? { of } : {}), cells: Object.fromEntries(cols.map(([k]) => [k, cellOf(p, r, i, k, id)])) };
       });
       const at = new Map(kept.map((id, i) => [id, i]));
       return { key: p.key, ...(p.head ? { head: p.head } : {}), folded: open.folded(p.key), rows: kept.length ? [...rows].sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)) : rows };
@@ -167,6 +173,13 @@
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
+  }
+  /* In a window with a size of its own, or a tile, it takes the room that's left and no more (v0.9 E887). */
+  :global(.window.sized) .sgrid,
+  :global(.docked) .sgrid {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 200px;
   }
   /* Its head (v0.9 E469): *Expand all* at its right. */
   .sbar {
