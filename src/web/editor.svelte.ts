@@ -21,6 +21,7 @@ import { checkProject, findingKey, type Finding } from "../core/checks";
 import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
+import { Steps } from "./steps";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
@@ -341,8 +342,8 @@ export class Editor {
    */
   linking: { from: string; address: string } | null = $state(null);
 
-  private undoStack: string[] = [];
-  private redoStack: string[] = [];
+  private undoStack = new Steps();
+  private redoStack = new Steps();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saving: Promise<void> | null = null;
   canUndo = $state(false);
@@ -612,7 +613,7 @@ export class Editor {
     if (!merging) this.undoStack.push(before);
     this.lastMerge = merge;
     if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
-    this.redoStack = [];
+    this.redoStack = new Steps();
     this.syncHistoryFlags();
     this.scheduleSave();
     this.edited();
@@ -1030,8 +1031,8 @@ export class Editor {
       if (!project.pages.some((p) => p.id === this.pageId)) this.pageId = project.pages[0]!.id;
       const ids = new Set(this.page.elements.map((e) => e.id).concat(this.page.segments.map((s) => s.id)));
       this.selection = this.selection.filter((id) => ids.has(id));
-      this.undoStack = [];
-      this.redoStack = [];
+      this.undoStack = new Steps();
+      this.redoStack = new Steps();
       this.syncHistoryFlags();
       this.saveState = "saved";
       this.flash(message);
