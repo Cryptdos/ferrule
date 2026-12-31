@@ -12,6 +12,7 @@
   import { plantById } from "../../core/elementindex";
   import { signalSaid, allocate, channelKind, channelTypes, noChannelReason, pointKey, pointType, unallocated } from "../../core/design";
   import { wontTake, type Carried, type DropPlan } from "../../core/dropplan";
+  import { WIRED, drawnTo, pointsWiredTo, putOnChannel, wiredSays } from "../../core/wiredchannels";
   import type { GridOption, GridRow } from "../../core/grid";
   import type { Controller, IoPoint, PlantItem } from "../../core/model";
   import { portsOf, powerPoint, powerText } from "../../core/moduleports";
@@ -88,6 +89,13 @@
   // What's to allocate, by system, found by its words.
   let find = $state("");
   const left = $derived(unallocated(editor.project));
+  /** Drawn to a channel and not on it (v0.9 E890): all put there in one press, one undo. */
+  const drawn = $derived(drawnTo(editor.project));
+  function putDrawn() {
+    const list = drawn;
+    if (!editor.apply((p) => list.forEach((x) => putOnChannel(p, x.plant.id, x.point.name, x.w, x.w)))) return;
+    editor.flash(list.length === 1 ? `${plantLabel(list[0]!.plant)} ${list[0]!.point.name} is on the channel it's drawn to` : `${list.length} points are on the channels they're drawn to`, { label: "Undo", run: () => editor.undo() }, { timed: true });
+  }
   /** What's to allocate, narrowed (ruled 30 Dec 2026, 12:59): by its IO type, its system and its signal, any of each, and by words. */
   const NONE = "No system";
   const systemOf = (u: At) => (u.plant.inPanel ? "Panel" : u.plant.system || NONE);
@@ -298,9 +306,13 @@
   /** The points a channel can be given: those to allocate that it takes, by system. */
   function choose(m: PlantItem, ch: IoPoint): GridOption[] {
     const on = onAt.get(chKey(m.id, ch.name));
+    // What the drawing brings to it first (v0.9 E890), one said to stay in the panel among them.
+    const its = pointsWiredTo(editor.project, m, ch);
+    const first = new Set(its.map((x) => x.point));
     return [
       ...(on ? [{ value: "", label: "Take it off", says: `${plantLabel(on.plant)} ${on.point.name}, back to Unallocated` }] : []),
-      ...left.filter((u) => !wontTake(editor.project, m, ch, u.point)).map((u) => ({ value: `${u.plant.id}|${u.point.name}`, label: `${plantLabel(u.plant)} ${u.point.name}`, says: [pointType(u.point.form), u.point.signal, u.plant.description].filter(Boolean).join(" · "), group: u.plant.system || "No system" })),
+      ...its.map((x) => ({ value: `${x.plant.id}|${x.point.name}`, label: `${plantLabel(x.plant)} ${x.point.name}`, says: [wiredSays(x.w), x.plant.description].filter(Boolean).join(" · "), group: WIRED })),
+      ...left.filter((u) => !first.has(u.point) && !wontTake(editor.project, m, ch, u.point)).map((u) => ({ value: `${u.plant.id}|${u.point.name}`, label: `${plantLabel(u.plant)} ${u.point.name}`, says: [pointType(u.point.form), u.point.signal, u.plant.description].filter(Boolean).join(" · "), group: u.plant.system || "No system" })),
     ];
   }
   /** Picked from its ▾: on it, what was there back to allocate. */
@@ -310,7 +322,7 @@
     const [pl = "", ...q] = value.split("|");
     editor.apply((p) => {
       if (was) allocate(p, was.plant.id, was.point.name, null);
-      if (value) allocate(p, pl, q.join("|"), { module: m, point: n.join("|") });
+      if (value) putOnChannel(p, pl, q.join("|"), { module: m, channel: n.join("|") });
     });
     if (value) s.hold([pointKey(pl, q.join("|"))]);
     sel = new Set([id]);
@@ -416,6 +428,10 @@
             {#if narrowed}<button class="fl clear" onclick={showAll} title="Every point still to allocate">Clear</button>{/if}
           </div>
           <div class="unlist" data-dragscroll>
+            {#if drawn.length && !s.on}
+              {@const [n, kept] = [drawn.length, drawn.filter((x) => x.point.goesTo === "panel").length]}
+              <p class="none drawn">{n === 1 ? "One point is" : `${n} points are`} drawn to a channel and not on it{kept === n ? `: ${n === 1 ? "it's" : "they're"} set Panel only` : kept ? `, ${kept} set Panel only` : ""}. <button class="link" onclick={putDrawn} title="Each on the channel its wire comes to, by its relay where it's by one. One undo">{n === 1 ? "Put it there" : "Put them there"}</button></p>
+            {/if}
             {#each systems as g (g.name)}
               <div class="sys" role="button" tabindex="-1" aria-expanded={!folded[g.name]} title="Drag it to take all {g.them.length} of its points; press it to fold it"
                 onpointerdown={(e) => drag.press(e, () => ((sel = new Set(g.them.map(ptKey))), g.them.map((u) => ({ plant: u.plant.id, point: u.point.name }))))}
@@ -816,6 +832,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(286px, 1fr));
     gap: 12px 10px;
+  }
+  .drawn {
+    border-bottom: 1px solid var(--line);
+    color: var(--text-2);
   }
   .cards > .none {
     grid-column: 1 / -1;

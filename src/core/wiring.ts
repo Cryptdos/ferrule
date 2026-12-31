@@ -19,6 +19,7 @@
  * A confirmation by hand is kept against the wiring at both ends as it was:
  * change either and it drops back to review by itself.
  */
+import { projectMemo } from "./elementindex";
 import type { Element, IoPoint, PlantItem, Project } from "./model";
 import { isMaster, slavesOf } from "./xref";
 import { terminalNames } from "./symbols";
@@ -157,6 +158,45 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
   }
   if (confirmed()) return { kind: "confirmed" };
   return project.conductors.some((c) => c.terminals.length > 1 && a.has(nets.find(c.id))) ? { kind: "review" } : { kind: "unwired" };
+}
+
+/** A channel a point's wire comes to on the drawing: straight, or through one relay. */
+export interface WiredTo {
+  module: string;
+  channel: string;
+  relay?: string;
+}
+
+/**
+ * The channels a point's wire comes to, whatever it's been given and whether it's said to go to one at all (v0.9 E890): by the
+ * same rules as `wiringOf`, looked up from the point's own end, so a whole panel's are had at once. A return missing is
+ * Check's to say, not a reason it isn't wired there.
+ */
+export function wiredChannels(project: Project, plant: PlantItem, point: IoPoint): WiredTo[] {
+  const { nets, channels, coils, contacts } = projectMemo(project, project, "wiredchannels", () => {
+    const nets = new Nets(project);
+    const put = <T>(m: Map<string, T[]>, k: string, v: T) => void (m.get(k)?.push(v) ?? m.set(k, [v]));
+    const channels = new Map<string, WiredTo[]>();
+    for (const m of project.plant) if (m.module) for (const ch of m.points ?? []) for (const n of nets.netsOf(m.id, ownPins(m, ch))) put(channels, n, { module: m.id, channel: ch.name });
+    // Each relay by the nets its coil is on, and by those its contacts are.
+    type Relay = { tag: string; coil: Set<string>; contacts: Set<string> };
+    const [coils, contacts] = [new Map<string, Relay[]>(), new Map<string, Relay[]>()];
+    for (const pg of project.pages) for (const el of pg.elements) {
+      if (el.symbol !== "coil" || !isMaster(el)) continue;
+      const on = (id: string, e: Element) => terminalNames(e).map((t) => nets.find(nets.term(id, t)));
+      const r: Relay = { tag: el.tag || "the relay", coil: new Set(on(el.id, el)), contacts: new Set(slavesOf(project, el).flatMap((s) => on(s.el.id, s.el))) };
+      for (const n of r.coil) put(coils, n, r);
+      for (const n of r.contacts) put(contacts, n, r);
+    }
+    return { nets, channels, coils, contacts };
+  });
+  if (plant.module) return [];
+  const mine = [...nets.netsOf(plant.id, ownPins(plant, point))];
+  const straight = mine.flatMap((n) => channels.get(n) ?? []);
+  const by = mine.flatMap((n) => [...(coils.get(n) ?? []).map((r) => ({ r, to: r.contacts })), ...(contacts.get(n) ?? []).map((r) => ({ r, to: r.coil }))]);
+  const via = by.flatMap(({ r, to }) => [...to].flatMap((n) => (channels.get(n) ?? []).map((c) => ({ ...c, relay: r.tag }))));
+  const seen = new Set<string>();
+  return [...straight, ...via].filter((c) => { const k = `${c.module}\u0000${c.channel}`; return !seen.has(k) && !!seen.add(k); });
 }
 
 /**

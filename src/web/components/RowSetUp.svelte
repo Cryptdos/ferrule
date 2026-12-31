@@ -34,6 +34,7 @@
   import { giveOffer, newDevice, offersOf } from "../newdevice";
   import { startPlacing } from "../placing";
   import { suggestHere } from "../suggesthere";
+  import { channelChoices, putOnChannel, wiredSays, wiredTo } from "../../core/wiredchannels";
   import MarkPic from "./MarkPic.svelte";
   import PointTabs from "./PointTabs.svelte";
   import TermsGrid from "./TermsGrid.svelte";
@@ -230,11 +231,14 @@
       case "channel": {
         if (!q || !pointType(q.form)) return [];
         const where = goesTo(q);
+        const wired = q.channel ? undefined : wiredTo(editor.project, plant, q);
         const out: GridRow[] = [
           // An analogue point, and a pulse, only ever go straight to their channel (E797, ruled 19:49 and 21:59).
           ...(straightOnly(q) ? [] : [{ id: "goes", category: "", label: "Goes to", value: where, editor: { kind: "choices", options: GOES_TO.filter((g) => !(g.value === "panel" && q.channel && editor.designView === "controller")).map((g) => opt(g.value, g.value === "relay" ? "Via relay" : g.value === "panel" ? "Panel only" : "Channel", g.hint)) }, why: "Where the point's wired to" } as GridRow]),
-          cell("channel", "Channel", { kind: "select", options: [opt("", "None yet"), ...opts("channel").filter(Boolean).map((v) => opt(v))] }, "The controller's channel it's on: only those free that take it", where === "panel" ? { off: "It stays in the panel, so it needs no channel" } : q.channel ? {} : { after: { label: "Suggest", to: "suggest", title: "The next free channel that takes this point, and only this one. The whole panel's is in Controller" } }),
+          cell("channel", "Channel", { kind: "select", options: [opt("", "None yet"), ...channelChoices(editor.project, plant, q).map((x) => ({ value: x.text, label: x.text, group: x.group, ...(x.says ? { says: x.says } : {}) }))] }, "The controller's channel it's on: only those free that take it, the one the drawing takes it to first", where === "panel" ? { off: "It stays in the panel, so it needs no channel" } : q.channel ? {} : { after: { label: "Suggest", to: "suggest", title: "The next free channel that takes this point, and only this one. The whole panel's is in Controller" } }),
         ];
+        // Drawn to a channel and not on it, or said to stay in the panel (v0.9 E890): where, and one press puts it there.
+        if (wired) out.push(read("wired", "Wired", `To ${wired.text}${wired.relay ? ` via ${wired.relay}` : ""}`, "Where the drawing takes it", { indent: true, after: { label: "Put it there", to: "wired", title: `On ${wired.text}, ${wired.relay ? "via relay" : "straight to its channel"}, as it's drawn` } }));
         if (q.channel) {
           const w = wiringOf(editor.project, plant, q);
           const said = w.kind === "direct" ? "Straight to its channel" : w.kind === "via" ? `To its channel via ${w.relay}` : w.kind === "confirmed" ? "Confirmed by hand" : w.kind === "half" ? `Not both sides: its ${w.missing}` : w.kind === "review" ? "Not straight to its channel" : "Not drawn yet";
@@ -365,6 +369,9 @@
     else if (to === "take") {
       let took: TookTerminals | undefined;
       if (editor.apply((p) => void (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
+    } else if (to === "wired") {
+      const w = point && wiredTo(editor.project, plant, point);
+      if (w && editor.apply((p) => putOnChannel(p, plant.id, point!.name, w))) editor.flash(`${plantLabel(plant)} ${point!.name} is on ${w.text}, ${wiredSays(w)}`);
     } else if (to === "suggest") suggestHere(editor, [{ plant: plant.id, point: point?.name }]);
     else if (to === "newNetwork") newNetworkHere(editor, [plant.id]);
     else if (to === "goNetwork") editor.goToNetwork(plant.id, wiredNet ?? plant.network ?? "");

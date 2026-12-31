@@ -28,6 +28,7 @@
   import { newNetworkHere } from "../networkhere";
   import { heldSays, noMore } from "../heldsays";
   import { PLANT_COLS, addFromEmpty, cellOf, copyRows, fillCell, meantWord, optionsOf, rowsOfPlant, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
+  import { channelChoices } from "../../core/wiredchannels";
   import { fits, followAgainAll, patternOf } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import { suitsKind } from "../../core/devices";
@@ -285,7 +286,9 @@
       };
     }
     const at = { plant: plantOf(r.plant), type: row.cells.type?.text };
-    const list = optionsOf(editor.project, r, c as PCol).map((t) => ({ text: t, says: t === "" ? "none" : choiceSays(editor.project, c as PCol, t, at), ...(c === "signal" && at.type === "COMMS" ? { group: protocolGroup(t) } : {}), ...(c === "type" && t ? { tone: t.toLowerCase() } : {}) }));
+    // The channel it's wired to first, then each module's under its name (v0.9 E890).
+    const q = c === "channel" ? at.plant?.points?.find((x) => x.name === r.point) : undefined;
+    const list = q ? [{ text: "", says: "none" }, ...channelChoices(editor.project, at.plant!, q).map(({ text, group, says }) => ({ text, group, says: says ?? "" }))] : optionsOf(editor.project, r, c as PCol).map((t) => ({ text: t, says: t === "" ? "none" : choiceSays(editor.project, c as PCol, t, at), ...(c === "signal" && at.type === "COMMS" ? { group: protocolGroup(t) } : {}), ...(c === "type" && t ? { tone: t.toLowerCase() } : {}) }));
     const extra = EXTRA[c as PCol]?.(row);
     // A signal is picked, or typed as anyone writes it (E797); the rest is off its list.
     const strict = c === "type" || c === "device" || c === "network" || c === "power" || c === "channel";

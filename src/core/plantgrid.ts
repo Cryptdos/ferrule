@@ -25,6 +25,7 @@ import { onTag, ownWords, saidFront, wordsOf } from "./owntag";
 import { tagForm } from "./tagform";
 import { plantById } from "./elementindex";
 import { tidiedOnce } from "./tidying";
+import { putOnChannel } from "./wiredchannels";
 
 export type PCol = "mark" | "power" | "system" | "tag" | "description" | "point" | "type" | "signal" | "terminals" | "channel" | "device" | "network" | "drawn";
 /** The grid's columns (18:38), with *System* first where it isn't grouped by. */
@@ -514,7 +515,7 @@ export function setCell(project: Project, r: PRow, c: PCol, value: string): void
       if (!q) return;
       if (!v) return allocate(project, p.id, q.name, null);
       const got = channelFor(project, v, pointType(q.form), { tag: p.tag, point: q.name });
-      if (got.ref) allocate(project, p.id, q.name, got.ref);
+      if (got.ref) putOnChannel(project, p.id, q.name, { module: got.ref.module, channel: got.ref.point });
       return;
     }
     case "device": {

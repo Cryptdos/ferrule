@@ -386,7 +386,7 @@
   /** Once it's where it's drawn: moved to the page's body, it'd lose the keyboard. */
   const focusIt = (el: HTMLInputElement) => void tick().then(() => (el.focus({ preventScroll: true }), el.setSelectionRange(el.value.length, el.value.length)));
   /** A list whose choices each say what they are: it's drawn here, as a browser's own can't show them. */
-  const says = (e: GridRow["editor"]) => e.kind === "select" && e.options.some((o) => o.says);
+  const says = (e: GridRow["editor"]) => e.kind === "select" && !isLongList(e) && e.options.some((o) => o.says);
   const seeActive = (r: GridRow) => void tick().then(() => document.getElementById(`${comboId(r)}-${active}`)?.scrollIntoView({ block: "nearest" }));
   /** Its keys, a pick-only list's: ↑ ↓, Enter or Space opens it and picks, Esc shuts it, a letter goes to the next it starts. */
   function listKey(e: KeyboardEvent, r: GridRow) {
