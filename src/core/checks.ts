@@ -17,6 +17,7 @@ import { PLATE_HOLE_MM, fitPlateWords, plateFitNote, plateFixing, plateHoles, pl
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { circuitOf, pinNode, type Circuit } from "./sim";
+import { UnionFind } from "./unionfind";
 import { contactShorts, shortSaid } from "./shorts";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
@@ -30,7 +31,7 @@ import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, des
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
-import { markingSupply, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
+import { markingSupply, netJoins, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthWires, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows, rowLeft, rowNeedsDevice } from "./devicerows";
@@ -40,7 +41,7 @@ import { columnOf } from "./geometry";
 import { isLetteredTag, lettered } from "./designations";
 import { networkSideChecks } from "./addresses";
 import { againstSheets, lanTree } from "./nettopo";
-import { address, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
+import { address, auxPoles, isSlave, isSwitch, isTimed, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { netName, portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
@@ -1126,6 +1127,37 @@ function plateTagChecks(project: Project): Finding[] {
   return out;
 }
 
+/**
+ * The poles of a coil that more than one contact is on (v0.9 E880, 31 Dec 2026, 19:32: "adding /2 NC over allocates that
+ * common"). `changeover`: a relay's normally open and normally closed contact with their commons on one wire, which is one
+ * pole drawn as its two contacts; `apart`: the same two, on different wires, or not both on one yet.
+ */
+function sharedPoles(project: Project, coil: Element): { pole: number; on: { page: Page; el: Element }[]; changeover: boolean; apart: "wired" | "yet" | null }[] {
+  const at = new Map<number, { page: Page; el: Element }[]>();
+  const taken = new Set<number>();
+  for (const s of slavesOf(project, coil)) {
+    if (s.el.symbol === "isolator") for (const k of auxPoles(s.el)) taken.add(k), at.set(k, [...(at.get(k) ?? []), s]);
+    else if (s.el.symbol === "contact") { const k = contactPole(s.el, isTimed(project, s.el)); at.set(k, [...(at.get(k) ?? []), s]); }
+  }
+  const more = [...at].filter(([, on]) => on.length > 1);
+  if (!more.length) return [];
+  // One wire: through terminals and link arrows, and a rail's every tap, on whichever sheets (`netJoins`).
+  const key = (id: string, t: string) => `${id}\u0000${t}`;
+  const cond = new Map(project.conductors.flatMap((c) => c.terminals.map(([id, t]) => [key(id, t), c.id] as const)));
+  const uf = new UnionFind();
+  for (const j of netJoins(project)) { const [a, b] = [cond.get(key(...j.a)), cond.get(key(...j.b))]; if (a && b) uf.union(a, b); }
+  const wireAt = (el: Element, t: string) => { const c = cond.get(key(el.id, t)); return c && uf.find(c); };
+  return more.map(([pole, on]) => {
+    const [a, b] = [on[0]!, on[1]!];
+    // A contactor's contacts are each their own; a timer's timed pole isn't its instantaneous one.
+    const two = on.length === 2 && !taken.has(pole) && coil.params.type !== "contactor" && isTimed(project, a.el) === isTimed(project, b.el) && [contactKind(a.el), contactKind(b.el)].sort().join() === "nc,no";
+    const common = (el: Element) => wireAt(el, contactKind(el) === "nc" ? "21" : "13");
+    const [ca, cb] = two ? [common(a.el), common(b.el)] : [];
+    const one = !!ca && ca === cb;
+    return { pole, on, changeover: one, apart: !two || one ? null : ca && cb ? "wired" : "yet" };
+  });
+}
+
 function polesChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
@@ -1150,8 +1182,10 @@ function polesChecks(project: Project): Finding[] {
         }
         continue;
       }
-      if (el.symbol !== "coil" || !el.device) continue;
-      const dev = project.devices?.find((d) => d.id === el.device);
+      if (el.symbol !== "coil") continue;
+      const shared = sharedPoles(project, el);
+      for (const s of shared) if (!s.changeover) out.push({ level: "error", field: "pole", message: `${sheetName(s.on[0]!.page)}: ${elementName(project, el)}: pole /${s.pole} is used by ${s.on.length === 2 ? "two" : s.on.length} contacts, at ${listed(s.on.map((x) => address(x.page, x.el.pos)))}${s.apart ? `, with their commons ${s.apart === "wired" ? "on different wires" : "not on one wire yet"}: a pole has one common` : ": give one a pole of its own"}`, pageId: s.on[0]!.page.id, ids: s.on.map((x) => x.el.id) });
+      const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
       // Its main contacts' normally closed poles against its device's (v0.8 E369).
       if (dev && typeof dev.mainNc === "number")
         for (const s of slavesOf(project, el)) {
@@ -1162,7 +1196,8 @@ function polesChecks(project: Project): Finding[] {
         }
       if (!dev?.poles) continue;
       // A contactor's auxiliaries on its symbol, NO and NC, and the Contacts driven by its coil (v0.8 E363).
-      const used = slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + isolatorAux(s.el).length : 1), 0);
+      // A changeover drawn as its two contacts is the one pole (v0.9 E880).
+      const used = slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + isolatorAux(s.el).length : 1), 0) - shared.filter((s) => s.changeover).length;
       if (used > dev.poles)
         out.push({
           level: "warning",

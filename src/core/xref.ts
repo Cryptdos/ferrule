@@ -123,6 +123,42 @@ export function slavesOf(project: Project, el: Element): Located[] {
   );
 }
 
+/**
+ * The poles of a coil or a switch that are taken (v0.9 E880), leaving out some contacts': the switch's own, a contactor's
+ * auxiliaries on its symbol (13-14 is pole 1), and each contact it drives.
+ */
+export function polesTaken(project: Project, master: Element, but: ReadonlySet<string> = new Set()): Set<number> {
+  const out = new Set<number>(Array.from({ length: switchPoles(master) }, (_, i) => i + 1));
+  for (const s of slavesOf(project, master)) {
+    if (s.el.symbol === "isolator") for (const k of auxPoles(s.el)) out.add(k);
+    else if (!but.has(s.el.id)) out.add(contactPole(s.el, isTimed(project, s.el)));
+  }
+  return out;
+}
+/** Which poles a contactor's auxiliaries on its symbol are, by their marks. */
+export const auxPoles = (el: Element): number[] => isolatorAux(el).map((a, k) => Number(a.a.length > 2 ? a.a.slice(0, -2) : a.a.slice(0, 1)) || k + 1);
+/** The lowest pole not taken, to 9 as a contact's goes. */
+export function freePole(taken: ReadonlySet<number>): number {
+  let n = 1;
+  while (taken.has(n) && n < 9) n++;
+  return n;
+}
+/**
+ * Contacts put on their coil's or their switch's next free poles as they're linked (v0.9 E880, ruled 31 Dec 2026, 20:16: "I
+ * just assumed it would be setup, when I selected it"), in the order given, with no wait for Renumber.
+ */
+export function takePoles(project: Project, els: readonly Element[]): void {
+  const left = new Set(els.map((e) => e.id));
+  for (const el of els) {
+    const m = el.symbol === "contact" ? masterOf(project, el) : null;
+    if (m) {
+      el.params.pole = freePole(polesTaken(project, m.el, left));
+      delete el.params.poleByHand;
+    }
+    left.delete(el.id);
+  }
+}
+
 /** The other arrow of an off-page pair. */
 export function partnerOf(project: Project, el: Element): Located | null {
   if (el.symbol !== "link") return null;
@@ -226,8 +262,9 @@ export function contactRows(project: Project, el: Element): { row: [string, stri
       main.push({ row: ["", "Main", where], id: s.el.id });
       mainPoles += Number(s.el.params.poles) || 1;
       // A contactor's auxiliaries, by the pole their marks are numbered on (13-14 is pole 1).
+      const on = auxPoles(s.el);
       isolatorAux(s.el).forEach((a, k) => {
-        const pole = Number(a.a.length > 2 ? a.a.slice(0, -2) : a.a.slice(0, 1)) || k + 1;
+        const pole = on[k]!;
         poles.push({ pole, row: [`/${pole}`, a.nc ? "NC" : "NO", where], id: s.el.id, order: order++ });
       });
     } else {

@@ -1243,7 +1243,7 @@ describe("§13 tests to add: timed contacts", () => {
     expect(contactTable(p, t).map((r) => r[1])).toEqual(["NC", "CO"]);
     expect(localGeometry(nc, elementTexts(nc, p)).prims.some((x) => x.t === "text" && x.text === "15")).toBe(false);
     expect(marks(nc)).toEqual(expect.arrayContaining(["15", "16"]));
-    expect(marks(co)).toEqual(expect.arrayContaining(["15", "16", "18"]));
+    expect(marks(co)).toEqual(expect.arrayContaining(["25", "26", "28"]));
     expect([arcs(nc), arcs(co)]).toEqual([1, 1]);
     // An off-delay's arc faces the other way from an on-delay's: the drawing follows the function.
     const off = localGeometry(nc, elementTexts(nc, p)).prims.find((x) => x.t === "arc");

@@ -53,9 +53,9 @@ describe("contacts follow their timer (6, 32, 76)", () => {
     expect([arcs(timed), arcs(inst)]).toEqual([1, 0]);
     // A timer's timed contact n5/n8, its instantaneous one as a relay's, n1/n4 (v0.8 E75): named so in the wire
     // list, not drawn (E151); the table by pole and kind (E154).
-    expect([contactMarkAt(p, timed, "13"), contactMarkAt(p, timed, "14"), contactMarkAt(p, inst, "13"), contactMarkAt(p, inst, "14")]).toEqual(["15", "18", "11", "14"]);
-    // Not renumbered here, so both are on the first pole of their kind.
-    expect(contactTable(p, t).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/1 NO"]);
+    expect([contactMarkAt(p, timed, "13"), contactMarkAt(p, timed, "14"), contactMarkAt(p, inst, "13"), contactMarkAt(p, inst, "14")]).toEqual(["15", "18", "21", "24"]);
+    // Each on the next free pole as it was linked (v0.9 E880).
+    expect(contactTable(p, t).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/2 NO"]);
   });
 });
 

@@ -846,8 +846,15 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   note(6, 76, [
     "Each contact tagged with its pole, /1 to /3, and no terminal numbers; each table by pole, the relay's /4 SPARE.",
     "The wire list and terminal plans keep each end's terminal: R8-8/2:22, a lamp's C or S.",
-    "C8-31's main contacts (E362, E369): three poles print its coil's label; four, the last two closed with it off, their own.",
+    "C8-31's main contacts: three poles print its coil's label; four, their own.",
+    "R8-8/1 is on two contacts, their commons not on one wire: Check has it as an error (v0.9 E880).",
   ]);
+  // v0.9 E880: a second contact set by hand to a pole that's taken, its common on nothing the other's is.
+  const twice = add("contact", 84, 80, { params: { contact: "nc" } });
+  linkContact(p, twice.id, parts.relay!.id);
+  // Both by hand, so Renumber leaves them where they are.
+  for (const c of [parts.relayNo!, twice]) updateElement(p, page.id, c.id, { params: { pole: 1, poleByHand: true } });
+  parts.relayTwice = twice;
   // E362, E369 (v0.8.x16, step 11): the contactor's main contacts, unwired, below its rail. Three poles with no label
   // of their own print the coil's, CONTACTOR; four poles, the last two normally closed (R1-R2, R3-R4), print their own.
   const fromCoil = add("isolator", 100, 82, { params: { function: "contactor", poles: 3 } });

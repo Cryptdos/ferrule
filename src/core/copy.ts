@@ -7,13 +7,14 @@
 import { fitBlock, spreadBlock } from "./blocks";
 import { refreshConductors } from "./conductors";
 import type { Vec } from "./geometry";
-import { AREA_UNITS } from "./geometry";
+import { AREA_UNITS, columnOf } from "./geometry";
 import { syncButtonLamps } from "./ga";
 import { fillColours } from "./legcolours";
 import { clone, newId, plantLabel, type Element, type Page, type PlantItem, type Project, type Segment, type TerminalRef } from "./model";
 import { freeSections, inPieces, moduleRuns, nextRun, plantDrawnOnce, pointsLeft, powerTerminals, runOf, sectionTerminals, viewPoints, type PlantSection } from "./modules";
 import { benchOf, linkEndTurn, requireSymbol, terminalPoint } from "./symbols";
 import { routeOf } from "./wires";
+import { takePoles } from "./xref";
 import { dropOrphanJunctions, fitToSheet, forgetShown, OpError, syncPlantViews, updateZones } from "./ops";
 
 /** Parts taken as they stand, with the wires between them: what's copied, whatever becomes of it since. */
@@ -156,6 +157,8 @@ export function placeClip(project: Project, page: Page, clip: Clip, opts: PlaceO
       }
     }
   }
+  // Each contact with its coil, or on the one it's still driven by, on that's next free pole (v0.9 E880).
+  takePoles(project, copies.map(({ el }) => el).filter((el) => el.symbol === "contact").sort((a, b) => columnOf(a.pos[0]) - columnOf(b.pos[0]) || a.pos[1] - b.pos[1]));
   const legs = new Map<string, Segment>();
   for (const s of clip.segments) {
     const from = of.get(s.from[0]);
