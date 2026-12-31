@@ -182,6 +182,7 @@ Calls: none that stop the build.
 - **An earth left off its low-voltage cores' mark** is a cable of its own in the schedule, not put with the extra-low ones: *an earth's run on its own* is the case in the entry's words.
 - **A field core's markers** have its cable's size, or none: they had the panel wire's.
 - **KS-01's sheet 46** has the fan's Fault wired to a relay, its two cores with no mark, and its note moved right to make room.
+- **E694 is for every box,** the set-up's steps it was found on having gone: one rule on the window, ahead of a box's own. Made to fail first in Ferrule itself: a cell typed in lost the keyboard as another window came to the front, and what was typed on coming back went to another cell; a property's box was changed as it went.
 
 ## 7. What follows
 

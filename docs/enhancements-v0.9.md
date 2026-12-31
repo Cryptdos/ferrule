@@ -2385,7 +2385,7 @@
   - *Your words (08:37, with a picture: a family picked, *001* typed in *Letters*, *EF-02-N-001-001 is free*):* this doesn't make sense.
   - **Drafted:** a box each: the number filled with the next free, the ending optional with those already used to pick; the whole tag always shown with whether it's free, and what has it where it isn't; a number typed as the ending goes to the number.
 
-- [ ] **E694. Leaving Ferrule for another app doesn't finish a step.** *Fix, nothing to rule. `PlantSetUp.svelte` l.168 (*Tag*: `onchange` gives the tag and moves on; the browser fires it as the window loses focus), l.211 (*Mark*'s *Other*, the same).*
+- [x] **E694. Leaving Ferrule for another app doesn't finish a step.** *Built: PR 615.* *Fix, nothing to rule. `PlantSetUp.svelte` l.168 (*Tag*: `onchange` gives the tag and moves on; the browser fires it as the window loses focus), l.211 (*Mark*'s *Other*, the same).*
   - *Your words (08:38):* alt + tab out to another app mid setting up this tag keeps jumping automatically to Description.
   - **The fix:** a box is finished by Enter, Tab or a press elsewhere in Ferrule, never by the window losing focus; what's typed stays, the cursor in it on coming back. Every step's boxes are gone through. *Read from the code: made to fail first.*
 
