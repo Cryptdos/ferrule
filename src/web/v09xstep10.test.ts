@@ -7,17 +7,17 @@ const bar = src("EditorView.svelte");
 const designBar = bar.slice(bar.indexOf('<div class="viewtabs" role="tablist" aria-label="Design view">'), bar.indexOf("{:else}", bar.indexOf('<div class="viewtabs"')));
 
 describe("v0.9 E42: Design's bar, its buttons in their usual place", () => {
-  test("from the left after the views: Check, Schedules, Devices, Place as sheet, Export PDF; nothing pushed right", () => {
+  test("from the left after the views: Check, Schedules, Devices, Place sheets, Export PDF; nothing pushed right", () => {
     expect(designBar).not.toContain('<span class="grow"></span>');
     const at = (s: string) => designBar.indexOf(s);
-    const order = ['label="Check"', 'label="Schedules"', 'label="Devices"', ">Place as sheet</button>", ">Export PDF</button>"].map(at);
+    const order = ['label="Check"', 'label="Schedules"', 'label="Devices"', ">Place sheets…</button>", ">Export PDF</button>"].map(at);
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  test("Place as sheet and Export PDF show on Network alone (v0.9 E138), enabled where it has a network to draw", () => {
+  test("Place sheets and Export PDF show on Network alone (v0.9 E138), enabled where it has a network to draw", () => {
     const net = designBar.indexOf('{#if editor.designView === "network"}');
     expect(net).toBeGreaterThan(-1);
-    for (const b of ["{@const canPlace = !!editor.project.networks?.length}", ">Place as sheet</button>", ">Export PDF</button>"]) expect(designBar.indexOf(b)).toBeGreaterThan(net);
+    for (const b of ["{@const canPlace = !!editor.project.networks?.length}", ">Place sheets…</button>", ">Export PDF</button>"]) expect(designBar.indexOf(b)).toBeGreaterThan(net);
     expect(bar).not.toContain("{#snippet networkPageActions()}");
   });
 });

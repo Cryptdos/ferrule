@@ -5,21 +5,18 @@
    * bar's tabs; they share the Needs line along the bottom.
    *
    * Each view's own actions live with what they act on (v0.8 E348): its list's head (*New plant*, *New device*,
-   * *+ Module*, *+ Network*, *Suggest…*), or its page's (*Place as sheet*, *Export PDF*). The bar has the views, and
+   * *+ Module*, *+ Network*, *Suggest…*), or its page's (*Place sheets…*, *Export PDF*). The bar has the views, and
    * *Check* and *Schedules*, and nothing else.
    */
   import type { Snippet } from "svelte";
   import type { Editor } from "../editor.svelte";
   import DevicesView from "./DevicesView.svelte";
   import NeedsLine from "./NeedsLine.svelte";
-  import ControllerView from "./ControllerView.svelte";
+  import ControllerSheet from "./ControllerSheet.svelte";
   import NetworkView from "./NetworkView.svelte";
-  import PlantList from "./PlantList.svelte";
-  import PlantPage from "./PlantPage.svelte";
-  import NewPlant from "./NewPlant.svelte";
-  import PartPage from "./PartPage.svelte";
+  import PlantSheet from "./PlantSheet.svelte";
 
-  let { editor, plantActions, partsActions, controllerActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet } = $props();
+  let { editor, controllerActions }: { editor: Editor; controllerActions?: Snippet } = $props();
 
   function backToCheck() {
     editor.checkBack = null;
@@ -92,22 +89,17 @@
   {/if}
   <div class="vrow" bind:this={row}>
   <!-- The lists' bar's edge (v0.9 E318): dragged wider, its width kept on this machine. -->
-  {#if !(editor.designView === "equipment" && editor.plantGrid)}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({parts ? gridW : listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
+  {#if editor.designView === "network"}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({parts ? gridW : listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
   {#if editor.designView === "controller"}
-    <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
+    <!-- Controller is one page (E730): what's to allocate, every module a property list, the picked one's beside them. -->
+    <div class="views one"><div class="panel"><ControllerSheet {editor} actions={controllerActions} /></div></div>
   {:else if editor.designView === "network"}
     <div class="views one"><NetworkView {editor} /></div>
   {:else if editor.designView === "parts"}
-    <div class="views equip parts">
-      <div class="panel list"><DevicesView {editor} actions={partsActions} /></div>
-      <div class="panel page"><PartPage {editor} /></div>
-    </div>
+    <div class="views one"><div class="panel"><DevicesView {editor} /></div></div>
   {:else}
-    <!-- As a grid (v0.9 E419): a view of its own, the whole width; the list and its page for everything else. -->
-    <div class="views equip" class:wide={editor.plantGrid}>
-      <div class="panel list"><PlantList {editor} actions={plantActions} /></div>
-      {#if !editor.plantGrid}<div class="panel page">{#if editor.newPlant}<NewPlant {editor} />{:else}<PlantPage {editor} />{/if}</div>{/if}
-    </div>
+    <!-- Equipment is a grid (E705): one table, its picked row's panel beside it. -->
+    <div class="views one"><div class="panel"><PlantSheet {editor} /></div></div>
   {/if}
   </div>
   <div class="needs"><NeedsLine {editor} /></div>

@@ -65,14 +65,17 @@
     spellcheck="true"
     oninput={(e) => oninput(e.currentTarget.value)}
   ></textarea>
-  <div class="hint">
+  <details>
+    <summary>How to write it</summary>
+    <div class="hint">
     Markdown: <code># Title</code> · <code>## Heading</code> · <code>### Subheading</code> · <code>**bold**</code> · <code>*italic*</code> ·
     <code>~~struck~~</code> · <code>`code`</code> · <code>- bullet</code> · <code>1. step</code> · <code>- [ ] task</code> ·
     <code>&gt; quote</code> · <code>```</code> code block · <code>| a | b |</code> table (a <code>|---|</code> row under the first makes it a
     heading row) · <code>---</code> line. Two spaces indent a list. Body text is Note (2.5 mm).
     <!-- Small text (v0.9 E391), apart from Markdown's own, as Markdown has no small text. -->
     <br />Not Markdown: <code>-# small</code> makes a line small, at the labels' size (2.3 mm).
-  </div>
+    </div>
+  </details>
 </div>
 
 <style>
@@ -80,9 +83,20 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
   }
+  summary {
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  summary:hover {
+    color: var(--text);
+  }
+  /* As many to a line as there's room for (30 Dec 2026, 16:30: cut off at the window's edge). */
   .bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
   }
   .bar button {

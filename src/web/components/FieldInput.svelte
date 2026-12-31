@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolveFields } from "../../core/fields";
   import type { Editor } from "../editor.svelte";
+  import DatePick from "./DatePick.svelte";
   import Icon from "./Icon.svelte";
 
   /**
@@ -18,6 +19,7 @@
     fields = true,
     autofocus = false,
     onkey,
+    date = "",
   }: {
     editor: Editor;
     value: string;
@@ -29,6 +31,8 @@
     autofocus?: boolean;
     /** Its keys, before the box's own (Esc going back, v0.9 E617). */
     onkey?: (e: KeyboardEvent) => void;
+    /** It's a date (E776): a calendar beside it, naming it so; typed as ever. */
+    date?: string;
   } = $props();
 
   /** Focused, the caret at the end of what's in it, as it's drawn. */
@@ -48,6 +52,7 @@
     <!-- Cut short, the whole on hover (v0.9 E431). -->
     <input {value} {placeholder} title={value || placeholder} use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)} />
   {/if}
+  {#if date}<DatePick {value} onpick={onchange} label={date} />{/if}
   <button
     class="icon chars"
     class:active={!!editor.open.chars}

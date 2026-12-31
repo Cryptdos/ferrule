@@ -97,7 +97,8 @@ describe("v0.9 E204: on or off over Design, Draft and Panel", () => {
     expect(ed).toContain('return this.simulating && this.mode !== "design";');
   });
   test("SOURCE: nothing is placed on a sheet while it's on, and To draw says so", () => {
-    expect(src("placing.ts").match(/heldBySimulate\(editor\)/g)!.length).toBe(2);
+    // A view, a run's block and the site's LAN's (v0.9 E771, E772).
+    expect(src("placing.ts").match(/heldBySimulate\(editor\)/g)!.length).toBe(3);
     expect(src("components/ToDrawView.svelte")).toContain("disabled={editor.simulating}");
   });
 });

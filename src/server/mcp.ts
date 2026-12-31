@@ -100,7 +100,8 @@ export class McpServer {
     try {
       const out = await tool.run(args, this.ctx);
       const content: Content[] =
-        Array.isArray(out) && out.every((c) => c && typeof c === "object" && "type" in c)
+        // Pieces of an answer, text or a picture; a list of rows that have a type of their own (the IO schedule's) is an answer.
+        Array.isArray(out) && out.length > 0 && out.every((c) => c?.type === "text" || c?.type === "image")
           ? (out as Content[])
           : [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 1) }];
       return { content };

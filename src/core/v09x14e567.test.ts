@@ -21,8 +21,9 @@ const members = (p: Project, by: "system" | "prefix" | "device" | "io") => {
 };
 
 describe("v0.9 E567: To draw's Group by", () => {
+  // *IO module* first since v0.9 E744, what a designer places by.
   test("its groupings, in the ruled order", () => {
-    expect(GROUPINGS.map((g) => g.label)).toEqual(["Type", "System", "Prefix", "Device", "IO type", "Power first"]);
+    expect(GROUPINGS.map((g) => g.label)).toEqual(["IO module", "Type", "System", "Prefix", "Device", "IO type", "Power first"]);
   });
 
   test("System: as Design's Equipment lists them, the panel's plant under Panel first, each system in order, No system after", () => {

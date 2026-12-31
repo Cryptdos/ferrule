@@ -16,7 +16,7 @@
     rotateElements,
   } from "../../core/ops";
   import { leftOutText } from "../../core/copy";
-  import { copyPicked, hasParts, notCopied, pasteParts } from "../copying";
+  import { copyPicked, hasParts, letGoOfCut, notCopied, pasteParts } from "../copying";
   import type { PlantItem } from "../../core/model";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
   import { api, ApiError } from "../api";
@@ -45,6 +45,7 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
+  import PlaceNetSheets from "./PlaceNetSheets.svelte";
   import PlaceViewsDialog from "./PlaceViewsDialog.svelte";
   import { builtExtent, placedStrips } from "../../core/strips";
   import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
@@ -57,6 +58,8 @@
   import Props from "./Props.svelte";
   import ProjectDialog from "./ProjectDialog.svelte";
   import ToDrawView from "./ToDrawView.svelte";
+  import DotTip from "./DotTip.svelte";
+  import { dotTip } from "../dottip.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
   import type { Asset } from "../../core/model";
@@ -76,9 +79,7 @@
   import DuplicateDialog from "./DuplicateDialog.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import DeleteSystemDialog from "./DeleteSystemDialog.svelte";
-  import SuggestDialog from "./SuggestDialog.svelte";
   import { allocate } from "../../core/design";
-  import { placeNetworkSheet } from "../../core/network";
   import { platesToMake } from "../../core/platemake";
   import Tiles from "./Tiles.svelte";
   import { canvases } from "../canvases";
@@ -101,7 +102,7 @@
   $effect(() => putBackRefused(editor));
   // To draw comes back (v0.8 E280) once the view picked from it is placed, or the placing is cancelled (Esc, another tool).
   $effect(() => {
-    if (editor.todrawAway && !(editor.tool === "place" && editor.placeSymbol === "plant-view")) editor.todrawAway = false;
+    if (editor.todrawAway && !(editor.tool === "place" && ["plant-view", "run", "sitelan"].includes(editor.placeSymbol ?? ""))) editor.todrawAway = false;
   });
   let savingAs = $state(false);
 
@@ -265,6 +266,14 @@
     const id = editor.pageId;
     if ((mode === "draft" || mode === "annotate" || mode === "ga") && worksOn(mode, sheetKind(editor.page))) lastSheet[mode] = id;
   });
+  /** *Schematic* (E794): back to the mode last used of its two; in either already, nothing moves. */
+  let lastMode: "draft" | "annotate" = "draft";
+  $effect(() => {
+    if (editor.mode === "draft" || editor.mode === "annotate") lastMode = editor.mode;
+  });
+  function pickSchematic() {
+    if (editor.mode !== "draft" && editor.mode !== "annotate") pickBench(editor.simulating ? "draft" : lastMode);
+  }
   function pickBench(mode: Bench) {
     const to = sheetForBench(mode, editor.project.pages, editor.pageId, lastSheet);
     if (to === false) {
@@ -400,28 +409,18 @@
     if (plant && point) editor.apply((p) => allocate(p, plant, point, null));
   }
 
-  /** Place as sheet: the network diagram on a sheet of its own, shown in Annotate. */
-  function placeNetwork() {
-    const existing = editor.project.pages.find((pg) => pg.elements.some((e) => e.symbol === "netmap"));
-    if (existing && !confirm(`Sheet ${existing.number} already has the network on it. Add another sheet with it?`)) return;
-    let id = "";
-    if (!editor.apply((p) => (id = placeNetworkSheet(p).id))) return;
+  /** The network's sheets made from its window (E800): the first shown, in Annotate. */
+  function netPlaced(id: string) {
     if (!editor.simulating) setMode("annotate");
     editor.setPage(id);
-    editor.flash("The network is on its own sheet: it's redrawn as Design's networks change");
   }
 
   /** The tab Schedules opens on: Bill of materials in Layout, Terminals elsewhere, Points from Design (v0.6 E45). */
   let schedulesTab: SchedulesTab = $state("terminals");
-  /** Schedules from a menu: opened on its usual tab, or closed again. */
+  /** Schedules, from any bar: opened on the tab that's the bench's (Design's its Points, v0.6 E45), or shut again. */
   function toggleSchedules() {
-    if (!open.schedules && !editor.windowTile("schedules")) schedulesTab = editor.mode === "ga" ? "bom" : "terminals";
+    if (!open.schedules && !editor.windowTile("schedules")) schedulesTab = editor.mode === "ga" ? "bom" : editor.mode === "design" ? "points" : "terminals";
     toggle("schedules");
-  }
-  /** Design's *Points schedule* (v0.6 E45): Schedules on its Points tab, opened if it isn't. */
-  function pointsScheduleTab() {
-    schedulesTab = "points";
-    if (!open.schedules && !editor.windowTile("schedules")) toggle("schedules");
   }
 
   let exporting = $state(false);
@@ -775,8 +774,9 @@
         return;
       }
       if (canvas?.cancel()) return;
-      // Then the window on top (13), then what's picked.
+      // Then the window on top (13), then a cut not pasted yet, then what's picked.
       if (closeTopmost()) return;
+      if (letGoOfCut(editor)) return;
       editor.stamp = null;
       editor.tool = "select";
       editor.placeSymbol = null;
@@ -803,7 +803,12 @@
       editor.stepPage(e.key === "PageDown" ? 1 : -1);
     }
   }
+  // What a dot lists goes where this editor's findings are (30 Dec 2026, 13:27).
+  $effect(() => {
+    dotTip.editor = editor;
+  });
 </script>
+<DotTip />
 
 <svelte:window
   onkeydown={onKey}
@@ -820,6 +825,11 @@
     // Ctrl+C (v0.9 E230): what's picked on the sheet. Text being typed or read is the browser's.
     if (!e.clipboardData || isTyping(e.target) || inWindow(e.target) || open.project || String(window.getSelection() ?? "")) return;
     if (copyPicked(editor, e.clipboardData)) e.preventDefault();
+  }}
+  oncut={(e) => {
+    // Ctrl+X (v0.9 E756): what's picked, moved where it's pasted.
+    if (!e.clipboardData || isTyping(e.target) || inWindow(e.target) || open.project || String(window.getSelection() ?? "")) return;
+    if (copyPicked(editor, e.clipboardData, true)) e.preventDefault();
   }}
   onpaste={(e) => {
     // What was copied on a drawing here last (v0.9 E230), else a picture.
@@ -845,7 +855,7 @@
 />
 
 <div class="editor">
-  <header>
+  <header data-bars>
     <div class="row one" bind:this={rowOne}>
       <button class="icon" onclick={onclose} title="Back to the project list"><Icon name="projects" /></button>
       <!-- The project's title, or its file's name until it has one (v0.6 E36); shortened first when the bar is narrow. -->
@@ -853,9 +863,13 @@
       <div class="workbench" role="group" aria-label="Workbench">
         <LabelButton icon="design" label="Design" compact={compactBar} keycap={altDown ? "1" : ""} active={editor.mode === "design"} onclick={() => pickBench("design")}
           title="What the panel has: systems, plant and points, the controller. Nothing is drawn here (Alt+1)" />
-        <LabelButton icon="draft" label="Draft" compact={compactBar} keycap={altDown ? "2" : ""} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
+        <!-- *Schematic* (E794, ruled 30 Dec 2026, 19:09: "each workbench takes you to a different UI, so therefore draft and
+             annotate have both been sub-workbenches of the same workbench"): one workbench, the sheets, and its two modes. -->
+        <LabelButton icon="schematic" label="Schematic" compact={compactBar} active={editor.mode === "draft" || editor.mode === "annotate"} onclick={pickSchematic}
+          title="The sheets. Draft and Annotate, beside it, are its two modes: this goes back to the one last used" />
+        <LabelButton icon="draft" label="Draft" compact keycap={altDown ? "2" : ""} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
           title={worksOn("draft", sheetKind(editor.page)) ? "The electrical drawing: parts, wires, rails, plant (Alt+2)" : "The electrical drawing: goes to the schematic sheet last drafted on (Alt+2)"} />
-        <LabelButton icon="annotate" label="Annotate" compact={compactBar} keycap={altDown ? "3" : ""} active={editor.mode === "annotate" && !editor.live} disabled={editor.simulating} onclick={() => pickBench("annotate")}
+        <LabelButton icon="annotate" label="Annotate" compact keycap={altDown ? "3" : ""} active={editor.mode === "annotate" && !editor.live} disabled={editor.simulating} onclick={() => pickBench("annotate")}
           title={editor.simulating ? "Not while Simulate's on: nothing in Annotate is simulated. Turn Simulate off to annotate" : "Text, boxes, sections, revision clouds and pictures, and on a layout sheet views and details of the panel (Alt+3)"} />
         <LabelButton icon="ga" label="Panel" compact={compactBar} keycap={altDown ? "4" : ""} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
           title="The panel laid out at true size: its door, its backplates, its sides, all on one canvas (Alt+4)" />
@@ -889,7 +903,7 @@
       {#if bench === "design"}
         <!-- Design's bar (v0.9 E42, E43; v0.8 E348 before them): the four views, then from the left as other bars are,
              *Check*, *Schedules*, *Expectations…* (v0.9 E140) and *Devices* (its window, as everywhere), and on Network
-             *Place as sheet* and *Export PDF*. Nothing pushed right. -->
+             *Place sheets…* and *Export PDF*. Nothing pushed right. -->
         <div class="viewtabs" role="tablist" aria-label="Design view">
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Systems, plant and their points">Equipment</button>
           <button role="tab" aria-selected={editor.designView === "parts"} class:on={editor.designView === "parts"} onclick={() => (editor.designView = "parts")} title="Every drawn part with the real device it is">Parts</button>
@@ -898,16 +912,16 @@
         </div>
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
         <!-- *Import…* (v0.9 E366): its window takes both sheets, plant and networks, so it's on Design's bar in every view. -->
-        <LabelButton icon="table" label="Import…" active={!!editor.open.designImport} onclick={() => (editor.open.designImport = !editor.open.designImport)} title="Plant and points, and networks, from a CSV: its templates, and an export of what's here, are in its window" />
+        <LabelButton icon="table" label="Import / Export…" active={!!editor.open.designImport} onclick={() => (editor.open.designImport = !editor.open.designImport)} title="Plant and points, and networks, from a CSV: its templates, and an export of what's here, are in its window" />
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
         {#if editor.designView === "network"}
           <!-- Network's own (v0.9 E42), shown only there (v0.9 E138): on the other views they did nothing. -->
           <span class="sep"></span>
           {@const canPlace = !!editor.project.networks?.length}
-          <button disabled={!canPlace} onclick={placeNetwork} title={canPlace ? "The network as a sheet at the end of the set, redrawn from the data as networks change" : "With a network made: its diagram as a sheet"}>Place as sheet</button>
+          <button class:active={!!editor.open.placeNetSheets} disabled={!canPlace} onclick={() => (editor.open.placeNetSheets = !editor.open.placeNetSheets)} title={canPlace ? "The sheets the Draft takes: shown first, with where they go and their titles" : "With a network made: its diagram on a sheet"}>Place sheets…</button>
           <button disabled={!canPlace || exporting} onclick={() => void exportPdf(true)} title={!canPlace ? "With a network made: its diagram by itself as a PDF" : exporting ? "Exporting…" : "The network diagram by itself as a PDF: nothing is added to the set"}>Export PDF</button>
         {/if}
       {:else}
@@ -1013,7 +1027,8 @@
   </header>
   <main>
     {#if bench === "design"}
-      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} /></div>
+      <div class="pane"><DesignView {editor} {controllerActions} /></div>
+      {#if editor.open.placeNetSheets && editor.designView === "network"}<PlaceNetSheets {editor} onplaced={netPlaced} onclose={() => (editor.open.placeNetSheets = false)} />{/if}
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} onbench={pickBench} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -1045,9 +1060,6 @@
     {#if bench === "design" && editor.systemToDelete}
       <!-- A system's Delete, its plant asked about (v0.9 E310). -->
       <DeleteSystemDialog {editor} name={editor.systemToDelete} onclose={() => (editor.systemToDelete = "")} />
-    {/if}
-    {#if bench === "design" && editor.open.designSuggest}
-      <SuggestDialog {editor} onclose={() => (editor.open.designSuggest = false)} />
     {/if}
     {#if editor.linking}
       <div class="linkbar">
@@ -1115,13 +1127,13 @@
   {:else if name === "view3d"}
     <Panel3dWindow {editor} {sim} onplace={placeShotOn} onclose={() => toggle("view3d")} />
   {:else if name === "distribution"}
-    <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
+    <SuppliesDialog {editor} onclose={() => ((editor.suppliesAt = null), toggle("distribution"))} />
   {:else if name === "todraw"}
-    <Modal title="To draw" store="todraw" width={1180} away={editor.todrawAway} onclose={() => toggle("todraw")}>
+    <Modal title="To draw" store="todraw" width={1180} fill away={editor.todrawAway} onclose={() => toggle("todraw")}>
       <ToDrawView {editor} />
     </Modal>
   {:else if name === "expectations"}
-    <ExpectationsDialog {editor} onclose={() => toggle("expectations")} />
+    <ExpectationsDialog {editor} judged={editor.simulating && sim ? sim.judged(editor.project.expectations) : undefined} onclose={() => toggle("expectations")} />
   {:else if name === "table"}
     <!-- Opened wider where the screen has room (v0.9 E500): 90% of its width, never under 1100 px; once dragged, as dragged (E71). -->
     <Modal title="Table" store="table" vw={90} width={1100} onclose={() => toggle("table")}>
@@ -1164,7 +1176,8 @@
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />
   <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
-  <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
+  <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="What it would put on each channel, shown there faintly: change how, drag any of it about, then take it all, a module's, or one. Nothing's on a channel till you take it">Suggest</button>
+  <button class:active={!!editor.open.placeSheets} disabled={!editor.project.controllers?.some((c) => c.slots.some((x) => x.module))} onclick={() => (editor.open.placeSheets = !editor.open.placeSheets)} title="A sheet for each module not drawn yet: shown first, with how its channels are split and where the sheets go">Place sheets…</button>
 {/snippet}
 
 {#snippet charsButton()}
@@ -1363,8 +1376,15 @@
   .workbench :global(button:last-child) {
     border-radius: 0 4px 4px 0;
   }
+  .workbench :global(button:only-child) {
+    border-radius: 4px;
+  }
   .workbench :global(button + button) {
     margin-left: -1px;
+  }
+  /* A workbench's own modes, joined to it (E794): icons, closer than a workbench is. */
+  .workbench :global(button.iconly:not(:first-child):not(:last-child)) {
+    padding: 4px 8px;
   }
   /* Simulate, apart from the workbenches it's over (v0.9 E204). */
   .workbench.layer {
@@ -1645,7 +1665,7 @@
     font-size: 13px;
     line-height: 1.4;
     overflow: hidden;
-    z-index: 40;
+    z-index: var(--z-popup); /* over every window: what one refuses is said here (30 Dec 2026) */
   }
   /* Its tone (R36): red for an error, amber for a warning. */
   .toast.tone-error {

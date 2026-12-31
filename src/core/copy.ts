@@ -10,9 +10,10 @@ import type { Vec } from "./geometry";
 import { AREA_UNITS } from "./geometry";
 import { syncButtonLamps } from "./ga";
 import { fillColours } from "./legcolours";
-import { clone, newId, plantLabel, type Element, type Page, type PlantItem, type Project, type Segment } from "./model";
-import { freeSections, moduleRuns, nextRun, plantDrawnOnce, powerTerminals, runOf, sectionTerminals, type PlantSection } from "./modules";
-import { benchOf } from "./symbols";
+import { clone, newId, plantLabel, type Element, type Page, type PlantItem, type Project, type Segment, type TerminalRef } from "./model";
+import { freeSections, inPieces, moduleRuns, nextRun, plantDrawnOnce, pointsLeft, powerTerminals, runOf, sectionTerminals, viewPoints, type PlantSection } from "./modules";
+import { benchOf, linkEndTurn, requireSymbol, terminalPoint } from "./symbols";
+import { routeOf } from "./wires";
 import { dropOrphanJunctions, fitToSheet, forgetShown, OpError, syncPlantViews, updateZones } from "./ops";
 
 /** Parts taken as they stand, with the wires between them: what's copied, whatever becomes of it since. */
@@ -37,6 +38,13 @@ export function clipOf(project: Project, page: Page, ids: Iterable<string>): Cli
     for (const s of between()) for (const id of [s.from[0], s.to[0]]) on.set(id, (on.get(id) ?? 0) + 1);
     for (const e of page.elements) if (e.symbol === "junction" && has.has(e.id) && (on.get(e.id) ?? 0) < 2) more = has.delete(e.id);
   }
+  // Tees wired only to each other, round a loop, aren't on anything picked.
+  const on = new Set([...has].filter((id) => want.has(id)));
+  for (let more = true; more; ) {
+    more = false;
+    for (const x of between()) if (on.has(x.from[0]) !== on.has(x.to[0])) more = !!on.add(x.from[0]).add(x.to[0]);
+  }
+  for (const id of [...has]) if (!on.has(id)) has.delete(id);
   const segments = picked ? between() : [];
   return {
     elements: clone(page.elements.filter((e) => has.has(e.id) && (picked > 0 || e.symbol !== "junction"))),
@@ -87,6 +95,15 @@ function viewOfCopy(project: Project, item: PlantItem, src: Element, copy: Eleme
     const next = nextRun(project, item);
     if (!next) return null;
     Object.assign(copy.params, next);
+    return "what's left";
+  }
+  // In pieces (E743): the points it showed, or those still to draw.
+  const names = viewPoints(src);
+  if (names || inPieces(project, item)) {
+    const some = pointsLeft(project, item).map((q) => q.name);
+    if (names?.every((n) => some.includes(n))) return "as it was";
+    if (!some.length) return null;
+    copy.params.shows = JSON.stringify(some);
     return "what's left";
   }
   // A section at a time (v0.8 E112): the one it showed, or the one that's still to draw.
@@ -209,4 +226,137 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
   const r = placeClip(project, page, clipOf(project, page, ids), { by: delta, onSheet: true });
   left.push(...r.left);
   return r.ids;
+}
+
+/** What moving some parts to another sheet did: the parts, now there, and what was drawn so nothing it's wired to changed. */
+export interface Moved {
+  ids: string[];
+  /** Rails, and earths, drawn on both sheets now, for wires that went to one from each. */
+  rails: number;
+  earths: number;
+  /** Pairs of linked ends, for wires between what went and any other part left behind. */
+  links: number;
+}
+const isLine = (e: Element): boolean => e.symbol === "earth" || (e.symbol === "rail" && typeof e.params.dist === "string" && !!e.params.dist);
+/** A link end's own settings, as one placed has them. */
+const linkParams = (): Element["params"] => Object.fromEntries(requireSymbol("link").params.flatMap((p) => (p.default === undefined ? [] : [[p.key, p.default]])));
+
+/**
+ * Parts cut from one sheet and pasted on another (E756, ruled 30 Dec 2026, 15:04): the same parts, with everything they are
+ * and are joined to, where they stood. **What's drawn where changes, never what's wired to what:** a wire between two of
+ * them goes with them; one to a rail, or an earth, that others are still on lands on the same one, drawn on both sheets;
+ * one to any other part is a wire on each sheet, their ends linked. A link end, or an earth, that only they're wired to
+ * goes with them, and on to an empty sheet the panel's boundary, where any of them was on it or below it.
+ */
+export function moveParts(project: Project, fromId: string, toId: string, ids: readonly string[]): Moved {
+  const src = project.pages.find((p) => p.id === fromId);
+  const to = project.pages.find((p) => p.id === toId);
+  if (!src || !to) throw new OpError("That sheet is gone");
+  if (src === to) throw new OpError("It's on this sheet already: open the sheet it's to go to, then paste");
+  if (to.surface) throw new OpError("What was cut goes on a sheet: open Draft to paste it");
+  const clip = clipOf(project, src, ids);
+  if (!clip.elements.length) throw new OpError("What was cut is gone: pick it again");
+  if (to.ga && clip.elements.some((e) => benchOf(e) !== "annotate")) throw new OpError("A layout sheet takes annotations, not parts: go to a schematic sheet to paste them");
+  const going = new Set(clip.elements.map((e) => e.id));
+  const wires = (id: string) => src.segments.filter((s) => s.from[0] === id || s.to[0] === id);
+  const far = (s: Segment, id: string) => (s.from[0] === id ? s.to[0] : s.from[0]);
+  // A link end or an earth on nothing but what's going goes too.
+  for (const e of src.elements) {
+    if (going.has(e.id) || (e.symbol !== "link" && e.symbol !== "earth")) continue;
+    const on = wires(e.id);
+    if (on.length && on.every((s) => going.has(far(s, e.id)))) going.add(e.id);
+  }
+  // A rail or an earth picked, others still on it: it's drawn on both.
+  const both = src.elements.filter((e) => going.has(e.id) && isLine(e) && wires(e.id).some((s) => !going.has(far(s, e.id))));
+  for (const e of both) going.delete(e.id);
+
+  const had = new Map(src.elements.map((e) => [e.id, e]));
+  const moved = src.elements.filter((e) => going.has(e.id));
+  /** Its wires as they're drawn, in their order: the router takes them in it, so each runs as it did. */
+  const legs = src.segments.map((s) => ({ s, ends: Number(going.has(s.from[0])) + Number(going.has(s.to[0])), pts: routeOf(src, s) }));
+  if (src.boundaryY !== null && to.boundaryY === null && !to.elements.length && moved.some((e) => e.zone === "external" || e.params.onBlock === true)) to.boundaryY = src.boundaryY;
+  src.elements = src.elements.filter((e) => !going.has(e.id));
+  src.segments = [];
+  to.elements.push(...moved);
+  const out: Moved = { ids: moved.filter((e) => e.symbol !== "junction").map((e) => e.id), rails: 0, earths: 0, links: 0 };
+
+  /**
+   * Where a wire on a rail, or an earth, lands on the new sheet: on that supply's rail where one's there over it already
+   * (its own place first), else on one drawn in its place.
+   */
+  const drawn = new Map<string, Element>();
+  const drawnThere = (o: Element): Element => {
+    const el: Element = { ...clone(o), id: newId("e"), tag: "", links: [] };
+    to.elements.push(el);
+    drawn.set(o.id, el);
+    out[o.symbol === "earth" ? "earths" : "rails"]++;
+    return el;
+  };
+  const like = (o: Element) => to.elements.filter((e) => !going.has(e.id) && e.symbol === o.symbol && e.params.dist === o.params.dist && e.params.type === o.params.type).sort((a, b) => Math.abs(a.pos[1] - o.pos[1]) - Math.abs(b.pos[1] - o.pos[1]));
+  const there = (o: Element, tap: string): { ref: TerminalRef; as: boolean } => {
+    const made = drawn.get(o.id);
+    if (made) return { ref: [made.id, tap], as: true };
+    const at = terminalPoint(o, tap);
+    for (const e of at ? like(o) : []) {
+      // A rail's taps are named by how far along it they are.
+      const t = e.symbol === "rail" ? String(at![0] - e.pos[0]) : tap;
+      const p = terminalPoint(e, t);
+      if (p && p[0] === at![0] && (e.symbol === "rail" || p[1] === at![1])) return { ref: [e.id, t], as: p[1] === at![1] };
+    }
+    return { ref: [drawnThere(o).id, tap], as: true };
+  };
+  for (const { s, ends, pts } of legs) {
+    if (ends !== 1) {
+      (ends ? to : src).segments.push(s);
+      continue;
+    }
+    const mineFirst = going.has(s.from[0]);
+    const other = mineFirst ? s.to : s.from;
+    const o = had.get(other[0])!;
+    if (isLine(o)) {
+      const { ref, as } = there(o, other[1]);
+      to.segments.push({ ...s, ...(as ? {} : { route: "auto" as const, points: [] }), ...(mineFirst ? { to: ref } : { from: ref }) });
+      continue;
+    }
+    const route = mineFirst ? pts : [...pts].reverse();
+    const [a, b] = [route[0]!, route[route.length - 1]!];
+    const end = (at: Vec, next: Vec, source: boolean): Element => ({ id: newId("e"), symbol: "link", tag: "", label: "", pos: [...at] as Vec, rot: linkEndTurn(at, next), zone: "internal", params: { ...linkParams(), source }, links: [] });
+    // Where it stood, an arrow its wire leaves by; on the new sheet, where what it went to stood, the arrow it comes in at.
+    const here = end(a, route[1] ?? b, true);
+    const over = end(b, route[route.length - 2] ?? a, false);
+    here.links.push(over.id);
+    over.links.push(here.id);
+    src.elements.push(here);
+    to.elements.push(over);
+    src.segments.push({ ...s, ...(mineFirst ? { from: [here.id, "1"] as TerminalRef } : { to: [here.id, "1"] as TerminalRef }) });
+    to.segments.push({ ...clone(s), id: newId("w"), conductor: "", ...(mineFirst ? { to: [over.id, "1"] as TerminalRef } : { from: [over.id, "1"] as TerminalRef }) });
+    out.links++;
+  }
+  // One picked itself goes on the sheet even with nothing cut on it.
+  for (const o of both) if (!drawn.has(o.id) && !like(o).some((e) => e.pos[0] === o.pos[0] && e.pos[1] === o.pos[1] && e.params.length === o.params.length)) drawnThere(o);
+  for (const page of [src, to]) {
+    dropOrphanJunctions(page);
+    updateZones(page);
+    spreadBlock(page);
+    fitBlock(page);
+  }
+  // A supply's wires on each sheet are a wire of their own, numbered alike: both still what the one was.
+  const was = new Map(project.conductors.flatMap((c) => c.terminals.map((r) => [r.join("|"), c] as const)));
+  if (moved.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
+  refreshConductors(project);
+  const old = new Set([...was.values()].map((c) => c.id));
+  for (const c of project.conductors) {
+    if (old.has(c.id)) continue;
+    const o = c.terminals.map((r) => was.get(r.join("|"))).find((x) => x);
+    if (o) Object.assign(c, { number: o.number }, ...(["locked", "released", "size", "cable"] as const).map((k) => (o[k] === undefined ? {} : { [k]: o[k] })));
+  }
+  return out;
+}
+
+/** What moving parts did, in words: *12 parts moved here from sheet 4, 1 rail drawn on both and 2 wires linked back to it*. */
+export function movedText(m: Moved, from: Page): string {
+  const n = m.ids.length;
+  const some = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
+  const more = [...some(m.rails, "rail drawn on both", "rails drawn on both"), ...some(m.earths, "earth drawn on both", "earths drawn on both"), ...some(m.links, "wire linked back to it", "wires linked back to it")];
+  return `${n} part${n === 1 ? "" : "s"} moved here from sheet ${from.number}${more.length ? `, ${more.length > 1 ? `${more.slice(0, -1).join(", ")} and ${more.at(-1)}` : more[0]}` : ""}`;
 }

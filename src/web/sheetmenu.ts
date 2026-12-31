@@ -3,9 +3,9 @@
  * distribute, v0.8 E199): a short menu for what's under the pointer, each item with its key, so the menu teaches them.
  *
  * - **A part:** its Properties, Go to device ↗ (where it has one), Rotate (where it turns), Flip (where it flips),
- *   Copy, Delete, Show in Table; a link end with a partner, Go to its other end.
+ *   Cut, Copy, Delete, Show in Table; a link end with a partner, Go to its other end.
  * - **A wire:** Fix its number (Unfix where it's fixed), Go to its other end (where it ends on a linked link end).
- * - **Several picked:** Copy, Delete, Align.
+ * - **Several picked:** Cut, Copy, Delete, Align.
  * - **The sheet:** Paste, Select all, Characters and fields.
  *
  * What it applies to and what each does is the canvas's; which items there are, their words and their keys are here,
@@ -15,7 +15,7 @@ import type { AlignHow } from "../core/align";
 import { KEYS, type KeyId } from "./keys";
 
 export type MenuOn = "part" | "wire" | "several" | "sheet";
-export type MenuItemId = "props" | "device" | "rotate" | "flip" | "copy" | "delete" | "table" | "fixNumber" | "unfixNumber" | "otherEnd" | "paste" | "all" | "chars" | `align:${AlignHow}`;
+export type MenuItemId = "props" | "device" | "rotate" | "flip" | "cut" | "copy" | "delete" | "table" | "fixNumber" | "unfixNumber" | "otherEnd" | "paste" | "all" | "chars" | `align:${AlignHow}`;
 
 export interface SheetMenuItem {
   id: MenuItemId;
@@ -60,13 +60,15 @@ export function sheetMenu(f: MenuFacts): SheetMenuItem[] {
     if (f.otherEnd) out.push({ id: "otherEnd", label: "Go to its other end" });
     if (f.turns) out.push({ id: "rotate", label: "Rotate", key: keyOf("menu-rotate"), sep: true });
     if (f.flips) out.push({ id: "flip", label: "Flip", ...(f.turns ? {} : { sep: true }) });
-    out.push({ id: "copy", label: "Copy", key: keyOf("menu-copy"), sep: true });
+    out.push({ id: "cut", label: "Cut", key: keyOf("menu-cut"), sep: true });
+    out.push({ id: "copy", label: "Copy", key: keyOf("menu-copy") });
     out.push({ id: "delete", label: "Delete", key: keyOf("menu-delete") });
     if (f.inTable) out.push({ id: "table", label: "Show in Table", sep: true });
   } else if (f.on === "wire") {
     out.push(f.numberFixed ? { id: "unfixNumber", label: "Unfix its number" } : { id: "fixNumber", label: "Fix its number" });
     if (f.otherEnd) out.push({ id: "otherEnd", label: "Go to its other end" });
   } else if (f.on === "several") {
+    out.push({ id: "cut", label: "Cut", key: keyOf("menu-cut") });
     out.push({ id: "copy", label: "Copy", key: keyOf("menu-copy") });
     out.push({ id: "delete", label: "Delete", key: keyOf("menu-delete") });
     ALIGNS.forEach(([how, name], i) => out.push({ id: `align:${how}`, label: name, ...(i === 0 ? { head: "Align", sep: true } : {}) }));
