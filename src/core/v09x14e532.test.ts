@@ -35,10 +35,11 @@ describe("v0.9 E532: the network block's Ethernet port drawn as a port", () => {
   });
   test("on a bus: its cores' terminals and labels as they were, no port drawn", () => {
     const g = block("bus");
-    expect(g.terminals.filter((t) => t.name.startsWith("O")).map((t) => t.name)).toEqual(["O+", "O-", "OG"]);
+    expect(g.terminals.filter((t) => t.name.startsWith("O")).map((t) => t.name)).toEqual(["O+", "O-", "OG", "OS"]);
     const socket = portPrims("ethernet", [2, 0], "up");
     expect(g.prims.some((x) => same(x, socket[0]!))).toBe(false);
-    for (const l of ["+", "−", "GND"]) expect((g.prims.find((q) => q.t === "text" && q.text === l) as Text).anchor).toBe("middle");
+    // Its reference and its screen only where the block says them (v0.9 E806).
+    for (const l of ["+", "−"]) expect((g.prims.find((q) => q.t === "text" && q.text === l) as Text).anchor).toBe("middle");
   });
 });
 
@@ -54,6 +55,6 @@ describe("v0.9 E532 on KS-01", () => {
     const socket = portPrims("ethernet", [2, 0], "up");
     expect(g.prims.some((x) => same(x, socket[0]!))).toBe(true);
     expect(g.prims.some((q) => q.t === "text" && q.text === "ETH")).toBe(true);
-    expect(g.prims.some((q) => q.t === "text" && /^RC-001 to RC-012/.test(q.text))).toBe(true);
+    expect(g.prims.some((q) => q.t === "text" && /^RC-001 to 012/.test(q.text))).toBe(true);
   });
 });

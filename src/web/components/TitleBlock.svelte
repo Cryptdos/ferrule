@@ -15,6 +15,13 @@
    */
   const footer = $derived(project.project.serialNo ? `S/N ${project.project.serialNo}` : "");
 
+  /**
+   * How far down its cell a label's baseline is; along the top, as far from the frame's thick line as the rest are from
+   * their thin ones (E775; put back in line, his picture of 30 Dec 2026, 19:58).
+   */
+  const LABEL = 1.8;
+  const LABEL_TOP = LABEL + (LINE_MM.frame - LINE_MM.thin) / 2;
+
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {
     return text.length * size * 0.5 > room ? room : undefined;
@@ -38,7 +45,7 @@
   {#each tb.cells as c (c.label)}
     {@const size = c.big ? TEXT_MM.heading : TEXT_MM.note}
     <rect x={c.x} y={c.y} width={c.w} height={c.h} />
-    <text class="label" x={c.x + 0.8} y={c.y + 1.8}>{c.label}</text>
+    <text class="label" x={c.x + 0.8} y={c.y ? c.y + LABEL : LABEL_TOP}>{c.label}</text>
     {#if c.value}
       <text
         class="value"
@@ -54,7 +61,7 @@
   <!-- The drawing's status as dots (v0.9 E377): the five, a dot each, the latest revision's filled, each with the issues
        that went out at it, in line with the revisions' rows. -->
   <rect x={tb.status.x} y="0" width={tb.status.w} height={tb.h} />
-  <text class="label" x={tb.status.x + 0.8} y={1.8}>Status</text>
+  <text class="label" x={tb.status.x + 0.8} y={LABEL_TOP}>Status</text>
   {#each tb.status.dots as d, i (d.status)}
     {@const cy = rv.headH + rv.rowH * (i + 0.5)}
     {@const room = tb.status.w - 4.4 - (d.issues ? textWidth(d.issues, TEXT_MM.detail) + 1 : 0)}
@@ -72,7 +79,7 @@
   {#each rv.cols as col, i (col.label)}
     {@const x = rv.x + rv.cols.slice(0, i).reduce((s, c) => s + c.w, 0)}
     {#if i}<line x1={x} y1={0} x2={x} y2={tb.h} />{/if}
-    <text class="label" x={x + 0.6} y={rv.headH - 0.8}>{col.label}</text>
+    <text class="label" x={x + 0.6} y={LABEL_TOP}>{col.label}</text>
     {#each rv.rows as row, r (r)}
       {@const y = rv.headH + rv.rowH * (r + 1 + REVISION_ROWS - rv.rows.length) - 0.9}
       {#if col.label === "Description"}

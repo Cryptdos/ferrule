@@ -23,6 +23,35 @@ export interface RangeRow {
 export const tagParts = (tag: string): string[] => tagForm(tag).split("-").filter((p) => p !== "");
 export const joinParts = (parts: string[]): string => parts.join("-");
 
+/**
+ * Tags in short with nothing lost (E771, ruled 30 Dec 2026, 16:26: "show the extent of all ranges, so no information is
+ * lost"): one line for each lot alike but for its last number, every run of it and every gap said, in the order they're
+ * given: *VAV-N-001 to 015*, *VAV-E-001, 003 to 005, 007*. Every other one is said so: *VAV-S-001 to 019, odd*.
+ */
+export function tagRuns(tags: readonly string[]): string[] {
+  const lots = new Map<string, { head: string; tail: string; nums: string[] }>();
+  for (const tag of tags) {
+    const m = /^(.*?)(\d+)(\D*)$/.exec(tag);
+    const key = m ? `${m[1]}\u0000${m[3]}` : `=${tag}`;
+    const lot = lots.get(key) ?? { head: m ? m[1]! : tag, tail: m ? m[3]! : "", nums: [] };
+    if (m) lot.nums.push(m[2]!);
+    lots.set(key, lot);
+  }
+  return [...lots.values()].map(({ head, tail, nums }) => {
+    if (!nums.length) return head;
+    const after = (n: string, by: number) => String(Number(n) + by).padStart(n.length, "0");
+    if (nums.length >= 4 && nums.every((n, i) => !i || n === after(nums[i - 1]!, 2))) return `${head}${nums[0]}${tail} to ${nums[nums.length - 1]}${tail}, ${Number(nums[0]) % 2 ? "odd" : "even"}`;
+    const runs: string[][] = [];
+    for (const n of nums) {
+      const run = runs[runs.length - 1];
+      if (run && n === after(run[run.length - 1]!, 1)) run.push(n);
+      else runs.push([n]);
+    }
+    const said = runs.flatMap((r) => (r.length > 2 ? [`${r[0]}${tail} to ${r[r.length - 1]}${tail}`] : r.map((n) => `${n}${tail}`)));
+    return `${head}${said.join(", ")}`;
+  });
+}
+
 const isNumber = (s: string) => /^\d+$/.test(s);
 const isLetters = (s: string) => /^[A-Z]+$/.test(s);
 

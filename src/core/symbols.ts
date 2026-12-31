@@ -13,6 +13,7 @@ import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { isGone } from "./terminals";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
+import { blockCore, blockSlot, RUN_KEYS } from "./cores";
 import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import type { DraftDrawing } from "./netdraft";
 import {
@@ -70,6 +71,8 @@ export type Prim = (
       rating?: boolean;
       /** A plant view's words beside a section's break (v0.8 E120): double-clicked, they go to the other view. */
       breakWords?: boolean;
+      /** Which of a plant's other pieces it says the place of (E743), in `pieces`' order. */
+      piece?: number;
       /** A rail's or block's colour code in its name (v0.8 E132). */
       colourCode?: boolean;
       /** A rail's colour code at that end, slid along the rail by itself (v0.8 E155). */
@@ -81,6 +84,8 @@ export type Prim = (
   net?: string;
   /** The tag of the box it's part of in a network diagram (v0.9 E69, E70): the view lights and picks by it; a sheet ignores it. */
   of?: string;
+  /** A help to wire by (E771): shown faint in Draft on screen, and nowhere else: not printed, exported or kept clear of. */
+  aid?: true;
 };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -96,6 +101,8 @@ export interface Beside {
   side: "left" | "right";
   x: number;
   y: number;
+  /** Its top there, not its middle at `y`: under the boundary's block, where the box is over it. */
+  under?: number;
 }
 
 export interface Geometry {
@@ -136,6 +143,8 @@ export interface ParamDef {
   fixed?: string;
   /** An example of the format to follow, shown greyed in an empty box. */
   placeholder?: string;
+  /** What it's in, after its box (a cable's core size, mm²), where it's typed or picked from a list. */
+  unit?: string;
   /** What it takes, shown on a "?" beside the box. */
   help?: string;
   /** Kept on the element but not shown for editing. */
@@ -204,28 +213,59 @@ const PORT_FOOT = 1.9;
 /** How much lower a LAN's block has its OUT and lines (v0.9 E566): ETH under its socket, as far below its foot as a label is below the block's top. */
 const LAN_DROP = PORT_FOOT;
 /** A *Networked Devices* block (v0.8 E295, E301): its lines from `t.run`, OUT terminals on its left and RETURN, where its return leg ends in the panel, on its right. */
+type RunPart = { line: string } | { head: string; rows: { tag: string }[]; perCol?: number };
+/** Between one of a block's terminals and the next, and a listed set's rows a column where it doesn't say (v0.8 E329). */
+const RUN_STEP = 3;
+const RUN_ROWS = 12;
+// Rows a column: its *Rows* (v0.8 E345, in place of E337's *Columns*), twelve where it's empty; the columns follow.
+const runPerCol = (p: { rows: unknown[]; perCol?: number }) => p.perCol || RUN_ROWS;
+/** A listed set's column, as wide as what's in it (v0.8 E333): the box and its widest tag; no address (v0.9 E678). */
+const runColW = (p: { rows: { tag: string }[] }) => 2.7 + Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL))) + 1.5;
+/**
+ * How wide a block is: what it says and its terminals, no wider (E771, ruled 30 Dec 2026, 16:27: "the width is far too
+ * great"; never under 40 before). Kept on the block (`w`), as where its RETURN is depends on it.
+ */
+export function blockWidth(parts: readonly RunPart[], cores: number, ret: boolean): number {
+  const span = RUN_STEP * (cores - 1);
+  const last = parts.length - 1;
+  const said = parts.map((p, i) => ("rows" in p ? Math.max(2 + Math.ceil(p.rows.length / runPerCol(p)) * runColW(p), textWidth(p.head, DETAIL) + 3) : textWidth(p.line, i === last ? TAG : DETAIL) + 3));
+  const w = Math.max(12, span + 4, ret ? 2 * span + RUN_STEP * 2 + 4 : 0, ...said);
+  return 2 * Math.ceil(w / 2);
+}
+/** A block's cores: a LAN's one Ethernet port; a bus's as its port names them (`cores`), else the usual three. */
+function runCores(el: Element, side: "O" | "R" = "O"): { key: string; label: string; /** Nothing's brought to it. */ aid?: true }[] {
+  if (bool(el, "lan", false)) return [{ key: "E", label: "ETH" }];
+  // Each says the core that's wired to it (E805), and what's left where nothing is.
+  const flex = str(el, "flex", "");
+  const cores = RUN_KEYS.map((key) => {
+    const slot = blockSlot(el.params, side + key);
+    return { key: key as string, label: blockCore(el.params, side + key).replace(/-$/, "−"), ...(slot > 1 && !flex.includes(side + (slot === 2 ? "G" : "S")) ? { aid: true as const } : {}) };
+  });
+  // Its reference where the port has it: before its pair on some.
+  cores.splice(num(el, "refAt", 2, 0, 2), 0, ...cores.splice(2, 1));
+  return cores;
+}
 function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lan = bool(el, "lan", false);
   const ret = bool(el, "ret", false) && !lan;
   const lines = t?.run ?? ["Networked Devices"];
-  const outs = lan ? [{ key: "E", label: "ETH" }] : RUN_CORES;
-  // Terminals along its top, from the panel's boundary terminals above: OUT at its left, RETURN at its right.
-  const STEP = 3;
+  const outs = runCores(el);
+  const rets = runCores(el, "R");
+  // Terminals along its top, from the panel's boundary terminals above: OUT at its left, its middle or its right (*Its
+  // terminals*, E771, 16:27), where they stay: the block's moved under them, so no wire is. RETURN is at its other side,
+  // or beside OUT in its middle.
+  const STEP = RUN_STEP;
+  const side = str(el, "out", "left");
+  const span = STEP * (outs.length - 1);
   // A set ticked *List each on its block* (v0.8 E329): a row a device, twelve to a column, more columns inside the
   // block past twelve; the block as wide as its widest set's columns.
   const parts = t?.runParts;
-  const ROWS = 12;
-  // Each listed set's column as wide as what's in it (v0.8 E333): the box and its widest tag; no address (v0.9 E678).
-  // Rows a column: its *Rows* (v0.8 E345, in place of E337's *Columns*), twelve where it's empty; the columns follow.
-  const perCol = (p: { rows: unknown[]; perCol?: number }) => p.perCol || ROWS;
-  const colW = (p: { rows: { tag: string }[] }) => 2.7 + Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL))) + 1.5;
-  const listedW = Math.max(
-    0,
-    ...(parts ?? []).map((p) => ("rows" in p ? 2 + Math.ceil(p.rows.length / perCol(p)) * colW(p) : 0)),
-    ...(parts ?? []).map((p) => ("rows" in p ? textWidth(p.head, DETAIL) + 3 : 0)),
-  );
-  // Never narrower than a block with no set listed.
-  const BW = Math.max(40, listedW);
+  const perCol = runPerCol;
+  const colW = runColW;
+  const BW = num(el, "w", 40, 8, 150);
+  const both = ret ? 2 * span + STEP * 2 : span;
+  const X0 = side === "right" ? 4 + span - BW : side === "mid" ? 2 + both / 2 - BW / 2 : 0;
+  const retAt = (i: number) => (side === "right" ? X0 + 2 + STEP * i : side === "mid" ? 2 + span + STEP * 2 + STEP * i : BW - 2 - STEP * (outs.length - 1 - i));
   // On a LAN, ETH under its socket and OUT under ETH (v0.9 E566, ruled 27 Dec 2026, 06:45): the block taller by what they
   // take, its lines that much lower.
   const drop = lan ? LAN_DROP : 0;
@@ -236,13 +276,13 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
     const last = parts.length - 1;
     parts.forEach((p, i) => {
       if ("rows" in p) {
-        body.push({ ...(text(1.5, y, p.head, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false, bold: true });
+        body.push({ ...(text(X0 + 1.5, y, p.head, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false, bold: true });
         y += 2.2;
         const R = perCol(p);
         const per = Math.min(R, p.rows.length);
         const CW = colW(p);
         p.rows.forEach((r, k) => {
-          const cx = 1 + Math.floor(k / R) * CW;
+          const cx = X0 + 1 + Math.floor(k / R) * CW;
           const ry = y + (k % R) * 2.2;
           // A box to tick by hand and its tag.
           body.push({ t: "line", pts: [[cx + 0.5, ry - 1.25], [cx + 1.9, ry - 1.25], [cx + 1.9, ry + 0.15], [cx + 0.5, ry + 0.15], [cx + 0.5, ry - 1.25]], w: W });
@@ -250,15 +290,16 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
         });
         y += per * 2.2 + 0.4;
       } else {
-        body.push({ ...(text(BW / 2, y, p.line, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last });
+        body.push({ ...(text(X0 + BW / 2, y, p.line, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last });
         y += 2.2;
       }
     });
     H = y - 2.2 + 1.2;
   }
-  const prims: Prim[] = [{ t: "line", pts: [[0, 0], [BW, 0], [BW, H], [0, H], [0, 0]], w: W }];
+  const prims: Prim[] = [{ t: "line", pts: [[X0, 0], [X0 + BW, 0], [X0 + BW, H], [X0, H], [X0, 0]], w: W }];
   const terminals: TerminalDef[] = [];
   const label = (x: number, y: number, s: string): Prim => ({ ...(text(x, y, s, DETAIL, "middle", "note") as Extract<Prim, { t: "text" }>), block: false });
+  const named = (at: number, c: (typeof outs)[number]): Prim => ({ ...label(at, 1.6, c.label), ...(c.aid ? { aid: true as const } : {}) });
   outs.forEach((c, i) => {
     const x = 2 + STEP * i;
     terminals.push({ name: `O${c.key}`, at: [x, 0], dir: "up" });
@@ -266,20 +307,55 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
     // socket a plant's port is drawn as (v0.8 E146), its latch's step at the top; ETH under it, centred on it (v0.9 E566;
     // beside it before), clear of its foot as a label is of the block's top.
     if (lan) prims.push(...portPrims("ethernet", [x, 0], "up"), label(x, PORT_FOOT + 1.6, c.label));
-    else prims.push(label(x, 1.6, c.label));
+    else prims.push(named(x, c));
     if (ret) {
-      const xr = BW - 2 - STEP * (outs.length - 1 - i);
+      const xr = retAt(i);
       terminals.push({ name: `R${c.key}`, at: [xr, 0], dir: "up" });
-      prims.push(label(xr, 1.6, c.label));
+      prims.push(named(xr, rets[i]!));
     }
   });
   // OUT under its labels, centred under them: under ETH on a LAN (v0.9 E566).
-  prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4 + drop, "OUT"));
-  if (ret) prims.push(label(BW - 2 - (STEP * (outs.length - 1)) / 2, 3.4, "RETURN"));
+  const mid = (cs: typeof outs) => {
+    const shown = cs.flatMap((c, i) => (c.aid ? [] : [i]));
+    return (STEP * (shown[0]! + shown[shown.length - 1]!)) / 2;
+  };
+  prims.push(label(2 + mid(outs), 3.4 + drop, "OUT"));
+  if (ret) prims.push(label(retAt(0) + mid(rets), 3.4, "RETURN"));
   // A line a set, then the network's name and protocol, in bold (v0.8 E301); a listed set's rows (v0.8 E329).
   const last = lines.length - 1;
   if (parts) prims.push(...body);
-  else lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + drop + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
+  else lines.forEach((l, i) => prims.push({ ...(text(X0 + BW / 2, 6 + drop + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
+  return { prims, terminals, body: { x: X0, y: 0, w: BW, h: H } };
+}
+
+/** Between one of the site's uplinks and the next. */
+const UPLINK_STEP = 6;
+/**
+ * The site's LAN on a sheet (E772, ruled 30 Dec 2026, 16:15 to 16:17): a box by others with an Ethernet socket for each of
+ * its uplinks, to wire the panel's own to. The sockets stay where they are as it's renamed; its name's beside them, not
+ * under, so the box fits in the strip under a patch point (17:14).
+ */
+function drawSite(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
+  const n = num(el, "up", 1, 1, 24);
+  const down = str(el, "edge", "top") === "bottom";
+  const lines = t?.run ?? ["Site LAN"];
+  const last = lines.length - 1;
+  const span = UPLINK_STEP * (n - 1);
+  const nameX = 3 + span + (n > 1 ? 3.6 : 3);
+  const BW = 2 * Math.ceil((nameX + Math.max(...lines.map((l, i) => textWidth(l, i === last ? TAG : DETAIL))) + 1) / 2);
+  // A whole number of units, so a socket along its bottom is on the grid, as one along its top is.
+  const H = Math.max(5, Math.ceil(1 + 2 * lines.length));
+  const word = (x: number, y: number, s: string, size = DETAIL, bold = false, anchor: Anchor = "middle"): Prim => ({ ...(text(x, y, s, size, anchor, bold ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold });
+  const y = (at: number, high: number) => (down ? H - at + high * CAP_HEIGHT : at);
+  const prims: Prim[] = [{ t: "line", pts: [[0, 0], [BW, 0], [BW, H], [0, H], [0, 0]], w: W }];
+  const terminals: TerminalDef[] = [];
+  for (let i = 0; i < n; i++) {
+    const at: Vec = [3 + UPLINK_STEP * i, down ? H : 0];
+    terminals.push({ name: `U${i + 1}`, at, dir: down ? "down" : "up" });
+    prims.push(...portPrims("ethernet", at, down ? "down" : "up"), word(at[0], y(PORT_FOOT + 1.6, DETAIL), n > 1 ? `UPLINK ${i + 1}` : "UPLINK"));
+  }
+  // Its name, in bold, then whose it is.
+  [lines[last]!, ...lines.slice(0, last)].forEach((l, i) => prims.push(word(nameX, 2.1 + 2 * i, l, i ? DETAIL : TAG, !i, "start")));
   return { prims, terminals, body: { x: 0, y: 0, w: BW, h: H } };
 }
 
@@ -2130,21 +2206,35 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "screen",
-    name: "Cable screen",
+    name: "Cable",
     group: "Connection",
     palette: true,
     params: [
       { key: "span", label: "Width across the cores (units)", type: "number", min: 1, max: 60, default: 3 },
-      // Dashed when placed (v0.8 E67); unticked, it's drawn solid.
-      { key: "dashed", label: "Dashed", type: "bool", default: true },
-      // The cable its cores are in (v0.6 E48): printed beside it, and Schedules lists it with them.
-      { key: "cable", label: "Cable", type: "text", default: "", placeholder: "e.g. 2-pair screened" },
+      // E687: ticked, the dashed loop with its drain; unticked, a slash on each core joined by a line.
+      { key: "screened", label: "Screened", type: "bool", default: false },
+      { key: "cable", label: "Cable", type: "text", default: "", placeholder: "e.g. SWA" },
+      { key: "size", label: "Core size", unit: "mm²", type: "text", default: "", placeholder: "e.g. 2.5" },
+      { key: "across", label: "Label across", type: "bool", default: false },
     ],
     // Not a part of its own: no tag (v0.2.1 note 25).
     kind: () => null,
     // Its two points are the one screen.
-    bridged: () => [["E", "E2"]],
-    draw(el) {
+    bridged: (el) => (bool(el, "screened", false) ? [["E", "E2"]] : []),
+    draw(el, t) {
+      const words = t?.cable?.text ?? str(el, "cable", "");
+      if (!bool(el, "screened", false)) {
+        // E687: a slash on each core, joined by a level line, no dot; its label turned along the last core, or across.
+        const span = num(el, "span", 3, 1, 60);
+        const xs = t?.cable?.xs.length ? t.cable.xs : [0, span];
+        const last = xs[xs.length - 1]!;
+        const prims: Prim[] = xs.map((x) => ({ t: "line", pts: [[x - 0.45, 0.45], [x + 0.45, -0.45]] }));
+        if (xs.length > 1) prims.push({ t: "line", pts: [[xs[0]!, 0], [last, 0]] });
+        const beside = bool(el, "across", false);
+        if (words) prims.push({ ...text(last + (beside ? 0.9 : 1.25), beside ? 0.35 : 0, words, DETAIL, beside ? "start" : "middle", "note"), ...(beside ? {} : { vertical: true }), rating: true } as Prim);
+        if (el.label) prims.push(text(xs[0]! - 0.8, 0.35, "{label}", DETAIL, "end", "label"));
+        return { prims, terminals: [], body: { x: (xs[0]! + last) / 2, y: 0, w: 0, h: 0 } };
+      }
       // A rounded rectangle drawn across the cores of a screened cable, with a
       // point at each end for its drain (screen) wire, left or right: no tail
       // (v0.2.1 note 13). Origin on the first core.
@@ -2164,7 +2254,7 @@ const SYMBOLS: SymbolDef[] = [
         ...corner(x0 + r, y0 + r, 180),
       ];
       outline.push(outline[0]!);
-      const prims: Prim[] = [{ t: "line", pts: outline, ...(bool(el, "dashed", true) ? { dash: true } : {}) }];
+      const prims: Prim[] = [{ t: "line", pts: outline, dash: true }];
       const terminals: TerminalDef[] = [
         { name: "E", at: [x1, 0], dir: "right" },
         { name: "E2", at: [x0, 0], dir: "left" },
@@ -2172,8 +2262,7 @@ const SYMBOLS: SymbolDef[] = [
       // Its label at 1.8 mm (v0.8 E41). The cable under it is a block of its own, as a rating is,
       // dragged by itself (v0.8 E87, turning round E67's second half).
       if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", DETAIL, "end", "label"));
-      const cable = str(el, "cable", "");
-      if (cable) prims.push({ ...text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"), rating: true } as Prim);
+      if (words) prims.push({ ...text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, words, DETAIL, "end", "note"), rating: true } as Prim);
       // No body: the wires pass through the screen.
       return { prims, terminals, body: { x: cx, y: 0, w: 0, h: 0 } };
     },
@@ -2222,7 +2311,7 @@ const SYMBOLS: SymbolDef[] = [
           { value: "end", label: "Right" },
         ],
       },
-      { key: "width", label: "Wrap at (units; 0: don't wrap)", type: "number", min: 0, max: 150, default: 0 },
+      { key: "width", label: "Wrap at", unit: "units", type: "number", min: 0, max: 150, default: 0, help: "Longer lines wrap at this width. 0: they don't" },
     ],
     kind: () => null,
     draw(el, t) {
@@ -2230,28 +2319,12 @@ const SYMBOLS: SymbolDef[] = [
       // lines are placed about it. Body text is Note; headings set their own sizes (v0.2.1 note 8).
       const size = TEXT_SIZES.note!;
       const width = num(el, "width", 0, 0, 150);
-      const n = notesLayout((t?.label ?? el.label) || "Text", size, width || 1000);
       const anchor = str(el, "align", "start");
-      if (anchor === "start") return { prims: n.prims, terminals: [], body: { x: 0, y: 0, w: Math.max(1, wrappedWidth(n.prims)), h: n.h } };
-      // Line by line: each line's text moves left by all (right) or half (centre) its width.
-      const lines = new Map<number, { x0: number; x1: number }>();
-      const key = (y: number) => Math.round(y * 100);
-      for (const p of n.prims) {
-        if (p.t !== "text") continue;
-        const w = textWidth(p.text, p.size);
-        const l = lines.get(key(p.at[1])) ?? { x0: Infinity, x1: -Infinity };
-        l.x0 = Math.min(l.x0, p.at[0]);
-        l.x1 = Math.max(l.x1, p.at[0] + w);
-        lines.set(key(p.at[1]), l);
-      }
-      const k = anchor === "middle" ? 0.5 : 1;
-      const prims = n.prims.map((p): Prim => {
-        if (p.t !== "text") return p;
-        const l = lines.get(key(p.at[1]))!;
-        return { ...p, at: [p.at[0] - (l.x1 - l.x0) * k, p.at[1]] };
-      });
-      const w = Math.max(1, ...[...lines.values()].map((l) => l.x1 - l.x0));
-      return { prims, terminals: [], body: { x: -w * k, y: 0, w, h: n.h } };
+      const k = anchor === "middle" ? 0.5 : anchor === "end" ? 1 : 0;
+      const n = notesLayout((t?.label ?? el.label) || "Text", size, width || 1000, k);
+      if (!k) return { prims: n.prims, terminals: [], body: { x: 0, y: 0, w: Math.max(1, wrappedWidth(n.prims)), h: n.h } };
+      const w = Math.max(1, n.wide);
+      return { prims: n.prims, terminals: [], body: { x: -w * k, y: 0, w, h: n.h } };
     },
   },
   {
@@ -2339,6 +2412,7 @@ const SYMBOLS: SymbolDef[] = [
       // Picked from the project's controllers (Props); empty: the first one.
       { key: "ctrl", label: "Controller", type: "text", default: "", hidden: true },
       { key: "width", label: "Width (units; wraps onto more rows)", type: "number", min: 20, max: 150, default: 120 },
+      { key: "io", label: "Show IO assignments", type: "bool", default: false },
     ],
     kind: () => null,
     draw(el, t) {
@@ -2376,9 +2450,22 @@ const SYMBOLS: SymbolDef[] = [
     params: [],
     kind: () => null,
     // OUT's and RETURN's cores are one conductor through the run (its devices chained along them): one wire number.
-    bridged: (el) => (bool(el, "ret", false) && !bool(el, "lan", false) ? RUN_CORES.map((c) => [`O${c.key}`, `R${c.key}`]) : []),
+    bridged: (el) => (bool(el, "ret", false) && !bool(el, "lan", false) ? runCores(el).map((c) => [`O${c.key}`, `R${c.key}`]) : []),
     draw(el, t) {
       return drawRun(el, t);
+    },
+  },
+  {
+    id: "sitelan",
+    // The site's LAN (E772): placed once, from To draw or its card on Network.
+    noRotate: true,
+    name: "Site LAN",
+    group: "Drawing",
+    palette: false,
+    params: [],
+    kind: () => null,
+    draw(el, t) {
+      return drawSite(el, t);
     },
   },
   {
@@ -3003,6 +3090,40 @@ export interface MapEntry {
   /** Every view's sheet-column. */
   where: string;
   spare?: boolean;
+  /** Its channels, where the map shows its IO assignments (E742): each one's name, the point on it and its signal. */
+  io?: { ch: string; on: string; signal: string }[];
+}
+
+/**
+ * How a controller map's boxes are set out: all of a width, as many to a row as fit, a row as tall as its tallest, so
+ * they stay in line. With its IO assignments a box runs on down, a ruled line a channel: its name, the point, its signal.
+ */
+function mapLayout(entries: MapEntry[], width: number) {
+  const lh = DETAIL * 1.45;
+  const pad = 0.8;
+  const r = 1.1;
+  const lines = (e: MapEntry) => (e.spare ? ["SPARE", "I/O"] : [e.maker.toUpperCase(), e.model.toUpperCase(), e.type, e.where]);
+  const wide = (list: string[]) => Math.max(0, ...list.map((l) => textWidth(l, DETAIL)));
+  const all = entries.flatMap((e) => e.io ?? []);
+  // The columns start at the same place in every box: a map's read across as well as down. A signal's at the right, so
+  // a row needs room for its own two, not for the longest of each (v0.9 E742: a port's protocol made every box wider).
+  const cols = { ch: wide(all.map((c) => c.ch)) + 1 };
+  const ioW = all.length ? cols.ch + Math.max(...all.map((c) => textWidth(c.on, DETAIL) + (c.signal ? textWidth(c.signal, DETAIL) + 1.2 : 0))) : 0;
+  const boxW = Math.ceil(Math.max(14, ioW, ...entries.map((e) => Math.max(textWidth(e.spare ? "" : e.tag, TAG) + 2 * r + 1.5, wide(lines(e))))) + 2 * pad);
+  const headH = Math.ceil(pad * 2 + TAG * 1.4 + 4 * lh);
+  const rowH = 1.6;
+  const per = Math.max(1, Math.floor((width + 0.5) / boxW));
+  const highs: number[] = [];
+  entries.forEach((e, i) => (highs[Math.floor(i / per)] = Math.max(highs[Math.floor(i / per)] ?? 0, headH + Math.ceil((e.io?.length ?? 0) * rowH))));
+  const tops = highs.map((_, k) => highs.slice(0, k).reduce((a, h) => a + h + 1, 0));
+  const at = (i: number) => ({ x: (i % per) * boxW, y: tops[Math.floor(i / per)]!, h: highs[Math.floor(i / per)]! });
+  return { lh, pad, r, lines, cols, boxW, headH, rowH, at, w: Math.min(entries.length, per) * boxW, h: highs.reduce((a, h) => a + h + 1, -1) };
+}
+
+/** Where each box of a controller map is, from the map's origin: its middle (v0.4.x T9, module tags from the map). */
+export function controllerMapSlots(entries: MapEntry[], width: number): Vec[] {
+  const m = mapLayout(entries, width);
+  return entries.map((_, i) => { const b = m.at(i); return [b.x + m.boxW / 2, b.y + b.h / 2]; });
 }
 
 /**
@@ -3010,36 +3131,12 @@ export interface MapEntry {
  * each with its tag and bus address (in a circle), maker, model, type and
  * where it's drawn; spare slots dashed. Wraps onto more rows to fit.
  */
-/** Where each box of a controller map is, from the map's origin: its middle (v0.4.x T9, module tags from the map). */
-export function controllerMapSlots(entries: MapEntry[], width: number): Vec[] {
-  const pad = 0.8;
-  const r = 1.1;
-  const lh = DETAIL * 1.45;
-  const lines = (e: MapEntry) => (e.spare ? ["SPARE", "I/O"] : [e.maker.toUpperCase(), e.model.toUpperCase(), e.type, e.where]);
-  const boxW = Math.ceil(Math.max(14, ...entries.map((e) => Math.max(textWidth(e.spare ? "" : e.tag, TAG) + 2 * r + 1.5, ...lines(e).map((l) => textWidth(l, DETAIL))))) + 2 * pad);
-  const boxH = Math.ceil(pad * 2 + TAG * 1.4 + 4 * lh);
-  const per = Math.max(1, Math.floor((width + 0.5) / boxW));
-  return entries.map((_, i) => [(i % per) * boxW + boxW / 2, Math.floor(i / per) * (boxH + 1) + boxH / 2]);
-}
-
 export function controllerMap(entries: MapEntry[], width: number): { prims: Prim[]; w: number; h: number } {
   if (!entries.length) return { prims: [text(0, 2, "CONTROLLER MAP: no modules yet (Controllers…)", TAG, "start", "label")], w: 40, h: 3 };
-  const lh = DETAIL * 1.45;
-  const pad = 0.8;
-  const r = 1.1;
-  const lines = (e: MapEntry) => (e.spare ? ["SPARE", "I/O"] : [e.maker.toUpperCase(), e.model.toUpperCase(), e.type, e.where]);
-  const boxW = Math.ceil(
-    Math.max(
-      14,
-      ...entries.map((e) => Math.max(textWidth(e.spare ? "" : e.tag, TAG) + 2 * r + 1.5, ...lines(e).map((l) => textWidth(l, DETAIL)))) ,
-    ) + 2 * pad,
-  );
-  const boxH = Math.ceil(pad * 2 + TAG * 1.4 + 4 * lh);
-  const per = Math.max(1, Math.floor((width + 0.5) / boxW));
+  const { lh, pad, r, lines, cols, boxW, headH, rowH, at, w, h } = mapLayout(entries, width);
   const prims: Prim[] = [];
   entries.forEach((e, i) => {
-    const x = (i % per) * boxW;
-    const y = Math.floor(i / per) * (boxH + 1);
+    const { x, y, h: boxH } = at(i);
     const pts: Vec[] = [[x, y], [x + boxW, y], [x + boxW, y + boxH], [x, y + boxH], [x, y]];
     prims.push(e.spare ? { t: "line", pts, dash: true, w: W } : line(...pts));
     const ty = y + pad + TAG * CAP_HEIGHT;
@@ -3051,9 +3148,17 @@ export function controllerMap(entries: MapEntry[], width: number): { prims: Prim
     lines(e).forEach((l, k) => {
       if (l) prims.push(text(x + pad, y + pad + TAG * 1.4 + (k + 1) * lh - 0.3, l, DETAIL, "start", "note"));
     });
+    (e.io ?? []).forEach((c, k) => {
+      const top = y + headH + k * rowH;
+      const base = top + rowH / 2 + (DETAIL * CAP_HEIGHT) / 2;
+      prims.push(line([x, top], [x + boxW, top]), text(x + pad, base, c.ch, DETAIL, "start", "note"));
+      if (c.on) prims.push(text(x + pad + cols.ch, base, c.on, DETAIL, "start", "note"));
+      if (c.signal) prims.push(text(x + boxW - pad, base, c.signal, DETAIL, "end", "note"));
+    });
+    // Its last line closed off where the row's tallest goes on under it.
+    if (e.io?.length && headH + e.io.length * rowH < boxH - 0.5) prims.push(line([x, y + headH + e.io.length * rowH], [x + boxW, y + headH + e.io.length * rowH]));
   });
-  const rows = Math.ceil(entries.length / per);
-  return { prims, w: Math.min(entries.length, per) * boxW, h: rows * boxH + (rows - 1) };
+  return { prims, w, h };
 }
 
 /** Module view sizes, grid units. */
@@ -3524,6 +3629,8 @@ export interface GeometryText {
   params?: Record<string, ParamValue>;
   /** A link end's own place (`2-7`, v0.8 E35), printed where it has no label. */
   own?: string;
+  /** A plant view's sheet's boundary: its block's top and bottom, from the view's place. */
+  strip?: [number, number];
   /** A plant or module view: the places of the plant's other views (v0.6 E28). */
   views?: string[];
   /** A plant view showing one of its sections (v0.8 E120): the other, and where it's drawn (sheet-column), if it is. */
@@ -3563,6 +3670,8 @@ export interface GeometryText {
   band?: "elv" | "lv";
   /** A block or rail on the panel's Earth (v0.8 E149): an earth rail draws thin and dash-dot, the earth sign by its name. */
   earth?: boolean;
+  /** A cable mark: where its cores cross it, and its words (E687). */
+  cable?: { xs: number[]; text: string };
   /** A contact timed by its timer coil: the coil's function (on, off, on-off…), so the delay mark is drawn. */
   timed?: string;
   /** A contact's coil's type (v0.8 E75): its marks are numbered as that kind of device's are. */
@@ -3573,6 +3682,8 @@ export interface GeometryText {
   up?: boolean;
   /** Its rating under its label on the left, with a wire or a part in its way on the right (v0.9 E244). */
   aside?: boolean;
+  /** Where the rest of a plant drawn in pieces is (E743), beside its break: a view each, its points and its place, *ENABLE*, *ON 6-4*. */
+  pieces?: [string, string][];
   /** A controller map's boxes. */
   modules?: MapEntry[];
   /** A network sheet's Draft (v0.9 E666): its part, drawn from the concept. */
@@ -3627,7 +3738,7 @@ function wrappedWidth(prims: Prim[]): number {
   return w;
 }
 
-export function localGeometry(el: Element, texts: string | GeometryText): Geometry {
+export function localGeometry(el: Element, texts: string | GeometryText, aids = false): Geometry {
   const t: GeometryText = typeof texts === "string" ? { tag: texts } : texts;
   // Drawn with what its device sets (v0.8 E291), its own kept underneath.
   if (t.params) el = { ...el, params: { ...el.params, ...t.params } };
@@ -3638,6 +3749,7 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   // on any sheet; the terminals are still there, named in the wire list. What's wired is still written: a plant or
   // module view's terminal numbers, an earth block's, and an incoming supply's conductor names.
   let raw = MARKS_KEPT.has(el.symbol) ? d.prims : d.prims.filter((p) => !(p.t === "text" && p.role === "term"));
+  if (!aids) raw = raw.filter((p) => !p.aid);
   const xrefPrim = raw.find((p) => p.t === "text" && p.text === "{xref}");
   if (xrefPrim && xrefPrim.t === "text" && !t.xref) {
     const y0 = xrefPrim.at[1];
@@ -3753,7 +3865,7 @@ function shiftBeside(prims: readonly Prim[], at: Beside): Vec | undefined {
   const boxes = prims.flatMap((p) => (p.t === "text" && p.text && inLabelBlock(p) ? [textBounds(p)] : []));
   if (!boxes.length) return undefined;
   const b = boxes.reduce(unionRect);
-  return [at.side === "left" ? at.x - (b.x + b.w) : at.x - b.x, at.y - (b.y + b.h / 2)];
+  return [at.side === "left" ? at.x - (b.x + b.w) : at.x - b.x, at.under !== undefined ? at.under - b.y : at.y - (b.y + b.h / 2)];
 }
 
 /** A mark's radius: a circle 4 mm across, and the height of a lozenge. */
@@ -4071,7 +4183,8 @@ export function viewSides(el: Element): { view: ViewSide; groups: Record<string,
   try {
     const raw = JSON.parse(str(el, "sides", "{}")) as Record<string, string>;
     // Any side, in any mix (v0.8 E89, turning round E25): the view's own is the default.
-    groups = Object.fromEntries(Object.entries(raw).filter(([, s]) => SIDES.includes(s as ViewSide) && s !== view)) as Record<string, ViewSide>;
+    // A port's own (`@` and its terminal, E764) stays though it's the view's: its group may face another.
+    groups = Object.fromEntries(Object.entries(raw).filter(([k, s]) => SIDES.includes(s as ViewSide) && (s !== view || k.startsWith("@")))) as Record<string, ViewSide>;
   } catch {
     /* none */
   }
@@ -4159,6 +4272,11 @@ export interface ViewGroup {
  * start of that edge with none there); a width typed grows the box from where
  * it starts.
  */
+type ViewPin = ReturnType<typeof parsePlantPins>[number];
+/** A module's port named as its point is: nothing to head it but what kind it is (E751). */
+const isSocketAlone = (p: ViewPin | undefined): boolean => !!p?.shownAs && !!p.id && p.label.toLowerCase() === p.id.toLowerCase();
+const socketWord = (k: PortKind): string => (k === "ethernet" ? "Ethernet" : k === "fibre" ? "Fibre" : "USB");
+
 export function viewLayout(el: Element) {
   const module = !!str(el, "pmod", "");
   const { view, groups: perGroup } = viewSides(el);
@@ -4173,11 +4291,27 @@ export function viewLayout(el: Element) {
   // Runs of shown terminals under the same name (their group, else their point), each on its side.
   const runs: ViewRun[] = [];
   for (const t of shown) {
-    const name = info.get(t)?.label ?? "";
+    const own = info.get(t)?.label ?? "";
+    // A module's socket on a point of its own is headed by its kind (E751), those side by side under the one: *ETHERNET*
+    // over eth0, eth1 and eth2, its name said once, under it.
+    const name = module && isSocketAlone(info.get(t)) ? socketWord(info.get(t)!.shownAs as PortKind) : own;
     const last = runs[runs.length - 1];
-    if (last && last.name === name) last.terms.push(t);
-    else runs.push({ name, terms: [t], side: perGroup[name] ?? view, lines: [], at: [] });
+    // Each port faces the side it's given, whatever the others of its group do (E764, ruled 30 Dec 2026, 16:01).
+    const side = perGroup[`@${t}`] ?? perGroup[name] ?? perGroup[own] ?? view;
+    if (last && last.name === name && last.side === side) last.terms.push(t);
+    else runs.push({ name, terms: [t], side, lines: [], at: [] });
   }
+  // Ports aren't headed by their kind (ruled 30 Dec 2026, 17:17 and 18:00), on any plant or module, where their sockets
+  // and their names say it: a port by itself, or a side with nothing on it but ports. Beside groups that are headed, as on a
+  // host, two or more side by side are too.
+  const lone = new Set<ViewRun>();
+  const byKind = (r: ViewRun) => r.terms.every((t) => { const p = info.get(t); return !!p?.shownAs && !!p.id && r.name.toLowerCase() === socketWord(p.shownAs as PortKind).toLowerCase(); });
+  for (const s of SIDES) {
+    const on = runs.filter((r) => r.side === s);
+    const plain = on.every(byKind);
+    for (const r of on) if (plain || (r.terms.length === 1 && byKind(r))) lone.add(r);
+  }
+  for (const r of lone) r.name = "";
   const sideRuns = (s: ViewSide) => runs.filter((r) => r.side === s);
   const across = (s: ViewSide) => s === "top" || s === "bottom";
   const used = SIDES.filter((s) => sideRuns(s).length);
@@ -4226,6 +4360,8 @@ export function viewLayout(el: Element) {
       prevRight = x0 + span / 2 + half;
     });
     const lastX = rs.length ? rs[rs.length - 1]!.at.at(-1)! : 0;
+    // Ports alone: as far each side of them as the least width is, so a box with one is even about it.
+    if (rs.length && rs.every((r) => lone.has(r))) return { l: -3, r: lastX + 3, first: 0, last: lastX };
     const nameEdge = (g: { lines: string[]; x0: number; x1: number }, side: -1 | 1) => (g.x0 + g.x1) / 2 + (side * linesW(g.lines)) / 2;
     const l = Math.min(-1.5, ...named.map((g) => nameEdge(g, -1) - 1));
     const r = Math.max(lastX + 1.5, l + 6, ...named.map((g) => nameEdge(g, 1) + 1));
@@ -4254,6 +4390,7 @@ export function viewLayout(el: Element) {
   // --- How deep each side's band is, into the box.
   const nameBandAcross = (s: ViewSide) => {
     const rs = sideRuns(s);
+    if (rs.length && rs.every((r) => lone.has(r))) return 1;
     const n = Math.max(1, ...rs.map((r) => r.lines.length));
     if (module) return Math.max(MODULE.groups, Math.ceil((0.7 + n * DETAIL * LINE + 0.4) * 2) / 2) + bracketOn(s);
     return Math.max(PLANT.below, Math.ceil((1.9 + (n - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracketOn(s);
@@ -4267,7 +4404,7 @@ export function viewLayout(el: Element) {
   // band across the top, its title on the left and the channels' name on the right; *Name at the side*, a block inside
   // on the left, the title over the channels' name. The title is the one kept on the view (`ptitle`, its tag, places,
   // type, maker and model and controller), wrapped at its separators.
-  let pm: { heading?: string; nameAt?: string } = {};
+  let pm: { heading?: string; nameAt?: string; h?: number } = {};
   try {
     pm = module ? (JSON.parse(str(el, "pmod", "{}")) as typeof pm) : {};
   } catch {
@@ -4399,7 +4536,8 @@ export function viewLayout(el: Element) {
   const dB = depth("bottom");
   const lr = sideRuns("left").length || sideRuns("right").length;
   const innerH = (lr ? Math.max(lengthDown("left"), lengthDown("right"), 4) : 0) + heading + Math.max(0, Math.ceil(blockH * 2) / 2 - dB);
-  let H = dT + innerH + dB;
+  // As tall as its controller's tallest (E752): what's over goes between its name and its terminals.
+  let H = Math.max(dT + innerH + dB, pm.h ?? 0);
   // Left and right runs, centred down the height left between the top and bottom bands (E7), on the grid.
   let deeper = 0;
   for (const s of ["left", "right"] as const) {
@@ -4425,7 +4563,8 @@ export function viewLayout(el: Element) {
   if (deeper > 1e-9) H += Math.ceil(deeper * 2) / 2;
   // With its own side on the bottom, the view's origin is that edge: a whole number of units down, so the terminals
   // down its left and right are on the grid (v0.8 E250).
-  if (view === "bottom" && lr) H = Math.ceil(H - 1e-9);
+  // So are those along its bottom where its top has some too.
+  if ((view === "bottom" && lr) || (sideRuns("top").length && sideRuns("bottom").length)) H = Math.ceil(H - 1e-9);
 
   // --- The origin: the view's own side's edge, at its first terminal (else where that edge starts).
   const own = sideRuns(view);
@@ -4485,9 +4624,12 @@ export function viewLayout(el: Element) {
   const mark = hasMark ? outlinePoint({ left, right, top, bottom }, markAt) : null;
   const cutLeft = module && !!all.length && !!shown.length && shown[0] !== all[0];
   const cutRight = module && !!all.length && !!shown.length && shown[shown.length - 1] !== all[all.length - 1];
+  // Its numbers' boxes, all as wide as its longest needs: at 2.5 mm where it fits so, else at 1.8 mm.
+  const numberW = Math.min(NUMBERED.most, Math.max(NUMBERED.size, ...terms.filter((tm) => !tm.port && !(hideIds && tm.pinId)).map((tm) => textWidth(tm.name, numberSize(tm.name, NUMBERED.most)) + NUMBERED.pad)));
   return {
     module,
     view,
+    numberW,
     terms,
     groups,
     labels,
@@ -4526,12 +4668,28 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
 
+/** A terminal's number's size in a box so wide: 2.5 mm where it fits, else 1.8 mm. */
+const numberSize = (s: string, w: number): number => (textWidth(s, TAG) + NUMBERED.pad <= w + 1e-9 ? TAG : DETAIL);
 /** A crossed terminal's X (v0.9 E232), as heavy as Simulate's (v0.8 E98): its number reads through it. */
 const CROSS = 0.22;
+/**
+ * A numbered terminal on a view (E757, as drawn by the user, 30 Dec 2026, 15:11): its number in a box standing just off the
+ * view's edge, one with the edge before; its corners square and its line as every other (15:33, 15:34). A longer number's is
+ * wider, and every one on a view as wide as its widest. It keeps to the 2 units it had, so nothing beside it moves.
+ */
+const NUMBERED = { size: 1.45, off: 0.4, pad: 0.55, most: 2.35 } as const;
 /** A terminal's box on a view's edge, from the view's layout (v0.8 E144): where its number is, or its name where that has its place. */
 export function terminalBox(lay: ReturnType<typeof viewLayout>, tm: { side: ViewSide; x: number }, named = false): Rect {
   const B = PLANT.box;
   const deep = named ? (tm.side === "top" || tm.side === "bottom" ? lay.rowH : lay.rowW) : B;
+  if (!named) {
+    const { size, off } = NUMBERED;
+    const across = tm.side === "top" || tm.side === "bottom";
+    const w = across ? lay.numberW : Math.min(lay.numberW, B - off);
+    const x = across ? tm.x - w / 2 : tm.side === "left" ? lay.left + off : lay.right - off - w;
+    const y = !across ? tm.x - size / 2 : tm.side === "top" ? lay.top + off : lay.bottom - off - size;
+    return { x, y, w, h: size };
+  }
   if (tm.side === "top") return { x: tm.x - B / 2, y: lay.top, w: B, h: deep };
   if (tm.side === "bottom") return { x: tm.x - B / 2, y: lay.bottom - deep, w: B, h: deep };
   return { x: tm.side === "left" ? lay.left : lay.right - deep, y: tm.x - B / 2, w: deep, h: B };
@@ -4541,8 +4699,10 @@ export function terminalBox(lay: ReturnType<typeof viewLayout>, tm: { side: View
 export function spareChannels(el: Element, wired: ReadonlySet<string>): string[] {
   const shown = new Set(str(el, "show", "").split(",").filter(Boolean));
   const byGroup = new Map<string, boolean>();
+  // Its power is no channel (E751, ruled 30 Dec 2026, 14:22): never spare.
+  const power = new Set((JSON.parse(str(el, "pmod", "") || "{}") as { power?: string[] }).power ?? []);
   for (const q of parsePlantPins(str(el, "ppins", ""))) {
-    if (!q.label || !shown.has(q.pin) || isGone(q.pin)) continue;
+    if (!q.label || !shown.has(q.pin) || isGone(q.pin) || power.has(q.point) || power.has(q.label)) continue;
     byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
   }
   return [...byGroup].filter(([, used]) => !used).map(([g]) => g);
@@ -4594,7 +4754,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // A plant view showing one of its sections (v0.8 E120) has a break as *power by others* has, and says where the
   // other section is beside it: *CONTROLS ON 5-3*, or *CONTROLS NOT DRAWN* while it has no view.
   const section = !module && !pbo ? t?.section : undefined;
-  const away = section ? [section.other === "power" ? "POWER" : "CONTROLS", section.at ? `ON ${section.at}` : "NOT DRAWN"] : null;
+  const away: [string, string] | null = section ? [section.other === "power" ? "POWER" : "CONTROLS", section.at ? `ON ${section.at}` : "NOT DRAWN"] : null;
   const rowAcross = lay.view === "top" || lay.view === "bottom";
   const used = new Set(lay.terms.map((tm) => tm.side));
   const free = (sd: ViewSide) => !used.has(sd);
@@ -4602,7 +4762,8 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // Power's break on the left, Controls' on the right (v0.8 E137): *POWER BY OTHERS* and *POWER ON 1-8* on the
   // left, *CONTROLS ON 5-6* on the right; where that edge has terminals, along the foot or else the top, never the
   // opposite side, which says the other thing (v0.9 E246).
-  const pboEdge = pbo || away ? breakEdge(used, section?.other === "controls") : null;
+  const parted = !module && !pbo && !section && !!t?.pieces?.length;
+  const pboEdge = pbo || away || parted ? breakEdge(used, parted || section?.other === "controls") : null;
   const broken = new Set<ViewSide>();
   if (pboEdge) broken.add(pboEdge);
   if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
@@ -4619,25 +4780,36 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   prims.push(heavy(HEAVY, ...(broken.has("left") ? breakLine("left") : [[eL, eT], [eL, eB]] as Vec[])));
   prims.push(heavy(HEAVY, ...(broken.has("right") ? breakLine("right") : [[eR, eT], [eR, eB]] as Vec[])));
   let pboBelow = 0;
-  // The words beside a break, *power by others*'s or a section's (E120), placed the one way.
-  const words = pbo ? ["POWER BY", "OTHERS"] : away;
-  if (words) {
+  // The words beside a break, placed the one way: *power by others*'s, a section's (E120), or where each of a plant's
+  // other pieces is (E743; beside the break as the rest are since E785, his words of 30 Dec 2026, 18:39).
+  const words: [string, string][] = pbo ? [["POWER BY", "OTHERS"]] : away ? [away] : parted ? t!.pieces! : [];
+  if (words.length) {
     const mid = (top + bottom) / 2;
-    const [w1, w2] = words as [string, string];
-    // E120's words follow the other view: double-clicked, they go to it (`breakWords`).
-    const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : pr);
-    // Right-aligned to a break on the left, left-aligned to one on the right, clear of its notch (v0.8 E137).
-    // They move out with the edge (v0.8 E157).
-    if (pboEdge === "left") prims.push(mark(text(eL - 1.2, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(eL - 1.2, mid + 1.2, w2, DETAIL, "end", "note")));
-    else if (pboEdge === "right") prims.push(mark(text(eR + 1.2, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(eR + 1.2, mid + 1.2, w2, DETAIL, "start", "note")));
-    else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, eT - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
+    // They follow the other view: double-clicked, they go to it (`breakWords`), a piece's to that piece.
+    const mark = (pr: Prim, k: number): Prim => (pbo ? pr : ({ ...pr, breakWords: true, ...(parted ? { piece: k } : {}) } as Prim));
+    const flat = words.map(([a, b], k) => ({ w: `${a} ${b}`, k }));
+    const step = 1.4;
+    // Beside a break at a side they read up the page (E795, ruled 30 Dec 2026, 19:20: "turn up on its side"), a line for
+    // each place, within the box's height, so the next plant can stand close: clear of the break's notch (v0.8 E137), and
+    // out with the edge (v0.8 E157). A point's name longer than the box is high is *OTHER*.
+    if (pboEdge === "left" || pboEdge === "right") {
+      const fits = (w: string) => textWidth(w, DETAIL) <= Math.max(bottom - top, 6) + 1.4;
+      // On one line where it fits beside the break, whose ends run past the box; else what and where on a line each.
+      const said = (a: string, b: string): string[] => (fits(`${a} ${b}`) ? [`${a} ${b}`] : fits(a) ? [a, b] : said("OTHER", b));
+      const rows = words.flatMap(([a, b], k) => said(a, b).map((w) => ({ w, k })));
+      const x0 = pboEdge === "left" ? eL - 1.1 - (rows.length - 1) * step : eR + 1.1 + DETAIL * CAP_HEIGHT;
+      rows.forEach((r, i) => prims.push(mark({ ...text(x0 + i * step, mid, r.w, DETAIL, "middle", "note"), vertical: true } as Prim, r.k)));
+    } else if (pboEdge === "top") flat.forEach((r, i) => prims.push(mark(text((left + right) / 2, eT - 0.9 - (flat.length - 1 - i) * step, r.w, DETAIL, "middle", "note"), r.k)));
     else if (pboEdge === "bottom") {
-      prims.push(mark(text((left + right) / 2, eB + 0.9 + DETAIL * CAP_HEIGHT, `${w1} ${w2}`, DETAIL, "middle", "note")));
-      pboBelow = eB - bottom + 0.9 + DETAIL * LINE;
+      flat.forEach((r, i) => prims.push(mark(text((left + right) / 2, eB + 0.9 + DETAIL * CAP_HEIGHT + i * step, r.w, DETAIL, "middle", "note"), r.k)));
+      pboBelow = eB - bottom + 0.9 + DETAIL * LINE + (flat.length - 1) * step;
     }
     // No free edge: the words on their own by the top left corner, a block dragged by itself as a rating is
     // (ratingAt; *Label back to its place* puts it back).
-    else prims.push(mark({ ...text(left - 0.9, top - 1.6, w1, DETAIL, "end", "note"), rating: true } as Prim), mark({ ...text(left - 0.9, top - 0.2, w2, DETAIL, "end", "note"), rating: true } as Prim));
+    else {
+      const rows = words.length > 2 ? flat : words.flatMap(([a, b], k) => [...wrapText(a, DETAIL, BREAK_W), b].map((w) => ({ w, k })));
+      rows.forEach((r, i) => prims.push(mark({ ...text(left - 0.9, top - 0.2 - (rows.length - 1 - i) * step, r.w, DETAIL, "end", "note"), rating: true } as Prim, r.k)));
+    }
   }
   // Each terminal (v0.8 E144): its number in a square box on the edge, where the wire lands, at 2.5 mm where it fits
   // and 1.8 mm where it's longer; its name small beside it, inside the box: over it on the bottom edge, under it on the
@@ -4648,7 +4820,10 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   const hide = bool(el, "phide", false);
   // Text in a box: across, centred.
   const across = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => text(cx, cy + (size * CAP_HEIGHT) / 2, s, size, "middle", role);
-  const numSize = (s: string) => (textWidth(s, TAG) <= B - 0.3 ? TAG : DETAIL);
+  const numbered = (tm: ViewTerm): Prim[] => {
+    const b = terminalBox(lay, tm);
+    return [rect(b.x, b.y, b.w, b.h), across(b.x + b.w / 2, b.y + b.h / 2, tm.name, numberSize(tm.name, b.w), "term")];
+  };
   const nameLh = DETAIL * LINE;
   for (const tm of lay.terms) {
     const a = tm.x;
@@ -4661,7 +4836,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       const yAt = (from: number, depth: number) => (onTop ? top + from : bottom - from - depth);
       if (!(hide && id)) {
         if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
-        else prims.push(rect(a - half, yAt(0, B), B, B), across(a, yAt(0, B) + B / 2, tm.name, numSize(tm.name), "term"));
+        else prims.push(...numbered(tm));
       }
       // The name beside the box, inside: its last line nearest the box on the bottom edge, its first on the top.
       lines.forEach((l, i) => {
@@ -4673,7 +4848,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       const xAt = (from: number, depth: number) => (onLeft ? left + from : right - from - depth);
       if (!(hide && id)) {
         if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
-        else prims.push(rect(xAt(0, B), a - half, B, B), across(xAt(0, B) + B / 2, a, tm.name, numSize(tm.name), "term"));
+        else prims.push(...numbered(tm));
       }
       if (id) {
         const y = a + (DETAIL * CAP_HEIGHT) / 2;
@@ -4758,9 +4933,10 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       }
     }
     // *SPARE* under a channel with nothing allocated or wired (v0.8 E144), as a job is written along its wire.
+    const labelOf = new Map(t?.spare?.length ? parsePlantPins(str(el, "ppins", "")).map((p) => [p.pin, p.label.toUpperCase()]) : []);
     for (const gname of t?.spare ?? []) {
-      const g = lay.groups.find((x) => x.name === gname.toUpperCase() && x.side === "bottom");
-      if (g) prims.push({ t: "text", at: [g.x0 - 0.55 + DETAIL * CAP_HEIGHT * 0.5, bottom + MODULE.labelGap], text: "SPARE", size: DETAIL, anchor: "end", role: "note", vertical: true });
+      const g = lay.terms.find((x) => x.side === "bottom" && labelOf.get(x.id) === gname.toUpperCase());
+      if (g) prims.push({ t: "text", at: [g.x - 0.55 + DETAIL * CAP_HEIGHT * 0.5, bottom + MODULE.labelGap], text: "SPARE", size: DETAIL, anchor: "end", role: "note", vertical: true });
     }
     const g = MODULE.labelGap;
     for (const l of lay.labels) {
@@ -4813,11 +4989,13 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // no terminals and no break, the left first, and clear of its mark.
   const side = !module && used.has("top") && used.has("bottom") ? (["left", "right"] as const).find((sd) => free(sd) && !broken.has(sd)) : undefined;
   const markW = side && lay.mark?.edge === side ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) / 2 : 0;
-  const beside: Beside | undefined = side && { side, x: side === "left" ? left - NAME_GAP - markW : right + NAME_GAP + markW, y: (top + bottom) / 2 };
+  const beside: Beside | undefined = side && { side, x: side === "left" ? left - NAME_GAP - markW : right + NAME_GAP + markW, y: (top + bottom) / 2, ...(t?.strip && t.strip[0] > top && t.strip[1] < bottom ? { under: t.strip[1] + 0.5 } : {}) };
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
   return { prims, terminals, body: { x: eL, y: eT, w: eR - eL, h: eB - eT }, ...(beside ? { beside } : {}) };
 }
 
+/** How far the words beside a break run before a point's name goes on to another line. */
+const BREAK_W = 7.5;
 /** Between a plant's box, or its mark, and its name beside it (v0.9 E246). */
 const NAME_GAP = 0.8;
 /** The edge a plant view's break is on (v0.8 E137, v0.9 E246): its own side, the right for its Controls and the left for its power, else the foot, else the top; null where all three have terminals. */

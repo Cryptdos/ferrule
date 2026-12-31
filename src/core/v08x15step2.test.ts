@@ -39,10 +39,11 @@ describe("E333: a listed set's columns as wide as what's in them", () => {
     const listed = blockOf(setGroups(p, net)[0]!.id, `${set.id}=0`);
     expect(localGeometry(listed, elementTexts(listed, p)).bbox.w).toBe(before);
   });
-  test("KS-01's heat meters: one column, the block its usual width", () => {
+  test("KS-01's heat meters: one column, the block no wider than it needs", () => {
     const { project: p } = buildKs01(null);
     const net = p.networks!.find((n) => n.name === "M-Bus from the gateway")!;
     const el = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "run" && e.params.run === setGroups(p, net)[0]!.id)!;
-    expect(localGeometry(el, elementTexts(el, p)).bbox.w).toBe(40);
+    // As wide as what's on it since v0.9 E771 (40 whatever it had before).
+    expect(localGeometry(el, elementTexts(el, p)).bbox.w).toBe(22);
   });
 });
