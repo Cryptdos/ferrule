@@ -1136,7 +1136,7 @@
   {:else if name === "devices"}
     <DevicesWindow {editor} onclose={() => toggle("devices")} />
   {:else if name === "chars"}
-    <CharsWindow {editor} onclose={() => toggle("chars")} />
+    <CharsWindow {editor} onbench={pickBench} onclose={() => toggle("chars")} />
   {:else if name === "strips"}
     <TerminalsWindow {editor} onclose={() => toggle("strips")} />
   {/if}
@@ -1151,7 +1151,7 @@
 
 {#snippet charsButton()}
   <!-- *Characters and fields* (v0.8 E334): after Fit, Split and Colour check; in Design, after Undo and Redo. -->
-  <button class="icon" class:active={!!open.chars} onclick={() => toggle("chars")} title="Characters and fields: click one to copy it, then paste it with Ctrl+V"><Icon name="chars" /></button>
+  <button class="icon" class:active={!!open.chars} onclick={() => toggle("chars")} title="Characters and fields: click them into words, copied to paste with Ctrl+V. Its Symbols go on the sheet"><Icon name="chars" /></button>
 {/snippet}
 {#snippet tileWindow(name: string, tile: string)}
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>

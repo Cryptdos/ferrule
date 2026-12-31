@@ -20,6 +20,7 @@
  */
 import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
+import { DRAWN_PARTS } from "../core/drawnparts";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, placeSite, syncSetBlocks } from "../core/runs";
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
@@ -1698,6 +1699,17 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "setting on a block or the diagram (v0.9 E678).",
     "Its GND and SCN are there once wired (v0.9 E771).",
   ]);
+  // v0.9 E781: components drawn alone, from the characters window's *Symbols*. One standing on two terminals, across the
+  // return leg's end, its value a Text; then one of each, two of them turned. Nothing that reads the drawing sees one.
+  add("drawn-resistor", 71, 48, { params: { legs: 2 } });
+  add("text", 71, 43, { label: "120 Ω" });
+  DRAWN_PARTS.forEach((d, i) => {
+    const [x, y] = [104 + 10 * (i % 4), i < 4 ? 8 : 15];
+    const turned = d.id === "drawn-diode" || d.id === "drawn-varistor";
+    add(d.id, turned ? x + 1 : x, turned ? y - 1 : y, { rot: turned ? 90 : 0 });
+    add("text", x, y + 2, { label: `-# ${d.name}`, params: { width: 9 } });
+  });
+  note(8, 33, ["Symbols (v0.9 E781): drawing only, from Characters and", "fields. A terminating resistor stands on X20's + and -", "where the return leg ends, 120 Ω a Text; one of each at", "the top right. Check, Simulate, Schedules, the bill and the", "wires say what they'd say without them."]);
   // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
   // 10.10.6.x, all in its subnet, so Check is quiet. E305: LAN straight's addresses are by others, its meter's kept.
   const lanSet = addNetwork(p, "lan", "BACnet/IP");

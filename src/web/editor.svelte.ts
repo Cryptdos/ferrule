@@ -234,6 +234,8 @@ export class Editor {
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
   devicesFirst: string[] = $state([]);
+  /** The tab *Characters and fields* is to open on (v0.9 E781: *Find a part…* sends you to its *Symbols*), taken by it. */
+  charsTab: "chars" | "fields" | "symbols" | null = $state(null);
   /** The plant or module the Terminals window shows (A67). */
   terminalsAsk = $state("");
   /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */

@@ -14,6 +14,7 @@ import { isGone } from "./terminals";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { blockCore, blockSlot, RUN_KEYS } from "./cores";
+import { DRAWN_LENGTH, DRAWN_PARTS, drawPart } from "./drawnparts";
 import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import type { DraftDrawing } from "./netdraft";
 import {
@@ -2712,6 +2713,22 @@ const SYMBOLS: SymbolDef[] = [
       return { prims: [], terminals: [], body: { x: 0, y: 0, w, h } };
     },
   },
+  // Components drawn alone (v0.9 E781): the *Symbols* of *Characters and fields*, on no list to place from.
+  ...DRAWN_PARTS.map(
+    (part): SymbolDef => ({
+      id: part.id,
+      bench: "annotate",
+      name: part.name,
+      group: "Drawing",
+      palette: false,
+      params: [
+        { key: "length", label: "Length", unit: "units", type: "number", min: DRAWN_LENGTH, max: 60, default: DRAWN_LENGTH, help: "From the end of one lead to the end of the other, in units: cores and terminals side by side are 3 apart" },
+        { key: "legs", label: "Legs", unit: "units", type: "number", min: 0, max: 30, default: 0, help: "Its leads turned down at their ends by this much, to stand on two terminals; the ends stay where they are" },
+      ],
+      kind: () => null,
+      draw: (el) => drawPart(part, num(el, "length", DRAWN_LENGTH, DRAWN_LENGTH, 60), num(el, "legs", 0, 0, 30), el.rot),
+    }),
+  ),
   {
     id: "supply",
     flips: () => true,
