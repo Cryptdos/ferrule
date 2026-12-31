@@ -9,6 +9,7 @@ import { terminalsOf } from "./devicefrom";
 import { DRAWN_ONLY, POINT_ROLES, PORT_KINDS, clone, type IoPoint, type PinInfo, type PinRole, type PlantItem, type PortKind, type Project } from "./model";
 import { OpError, addPin, deletePin, movePin, takeOffPin, updatePin, updatePlant } from "./ops";
 import { deleteTerminals, nameTerminal, showAs } from "./moduleports";
+import { takeKept } from "./plantgrid";
 import { ROLE_WORDS, commonNamed, commonRole, placeInList, roleMisfit, roleOfWord, withRoles } from "./points";
 
 /** The stand-in's id. */
@@ -52,6 +53,7 @@ export const standItem = (p: Project, id = STAND): PlantItem => p.plant.find((x)
 export function editOnDevice(project: Project, dev: Dev, fn: (p: Project) => void): { terminals: DeviceTerminal[]; points: IoPoint[] } {
   const p = standProject(project, dev);
   fn(p);
+  takeKept(p);
   const it = standItem(p);
   return { terminals: terminalsOf(it), points: (it.points ?? []).map((q) => productPoint(withSpoken(it, q))) };
 }

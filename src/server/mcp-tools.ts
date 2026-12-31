@@ -6,6 +6,7 @@
 import { sheetCount } from "../core/panel";
 import { gaSize, syncDoorDevices } from "../core/ga";
 import { syncStripNumbers } from "../core/strips";
+import { takeKept } from "../core/plantgrid";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -298,6 +299,8 @@ async function edit<T>(ctx: ToolContext, projectId: string, fn: (p: Project) => 
   return ctx.storage.edit(projectId, (p) => {
     const before = new Map(p.pages.map((pg) => [pg.id, JSON.stringify([pg.elements, pg.segments])]));
     const out = fn(p);
+    // What was typed in Equipment and kept, right now that this is done (v0.9 E826).
+    takeKept(p);
     for (const pg of p.pages) {
       if (before.get(pg.id) !== JSON.stringify([pg.elements, pg.segments])) routePage(avoid, pg);
     }

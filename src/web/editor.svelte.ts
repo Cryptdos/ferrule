@@ -14,6 +14,7 @@ import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { syncDetailFrames, syncDoorDevices } from "../core/ga";
 import { syncStripNumbers } from "../core/strips";
+import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, type Finding } from "../core/checks";
@@ -575,6 +576,8 @@ export class Editor {
     const draft: Project = JSON.parse(before);
     try {
       fn(draft);
+      // What was typed in Equipment and kept, right now that this is done (v0.9 E826).
+      takeKept(draft);
       // A network's blocks as wide as what they say, their cores as their port's (E771); the site's, a socket an uplink.
       const moved = syncSetBlocks(draft);
       // Keep every wire on the current page attached and routed.
