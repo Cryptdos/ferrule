@@ -363,7 +363,8 @@ export function renumber(project: Project): RenumberResult {
 }
 
 export interface RenumberChange {
-  kind: "Tag" | "Terminal" | "Plant" | "Wire" | "Pole";
+  /** A controller's module is said apart from the plant it's kept with (v0.9 E846). */
+  kind: "Plant" | "Module" | "Tag" | "Pole" | "Terminal" | "Wire";
   /** Sheet-column of the thing, or its sheet for a wire. */
   where: string;
   from: string;
@@ -398,7 +399,7 @@ export function renumberPreview(project: Project): { changes: RenumberChange[]; 
   const oldPlant = new Map(project.plant.map((p) => [p.id, p]));
   for (const item of copy.plant) {
     const old = oldPlant.get(item.id);
-    if (old && old.tag !== item.tag) changes.push({ kind: "Plant", where: item.description || "", from: old.tag || "–", to: item.tag, at: viewsOf(copy, item.id)[0]?.el.id });
+    if (old && old.tag !== item.tag) changes.push({ kind: item.module ? "Module" : "Plant", where: item.description || "", from: old.tag || "–", to: item.tag, at: viewsOf(copy, item.id)[0]?.el.id });
   }
   const oldCond = new Map(project.conductors.map((c) => [c.id, c]));
   const sheetOf = new Map<string, number>();
@@ -409,7 +410,13 @@ export function renumberPreview(project: Project): { changes: RenumberChange[]; 
     const sheets = [...new Set(c.terminals.map(([id]) => sheetOf.get(id)).filter((n): n is number => n !== undefined))].sort((a, b) => a - b);
     changes.push({ kind: "Wire", where: sheets.length ? `sheet ${sheets.join(", ")}` : "", from: old?.number || "–", to: c.number || "–", at: c.terminals.find(([id]) => sheetOf.has(id))?.[0] });
   }
-  const rank = { Plant: 0, Tag: 1, Pole: 2, Terminal: 3, Wire: 4 };
+  const rank = { Plant: 0, Module: 1, Tag: 2, Pole: 3, Terminal: 4, Wire: 5 };
   changes.sort((a, b) => rank[a.kind] - rank[b.kind] || a.where.localeCompare(b.where, undefined, { numeric: true }));
   return { changes, result: copy };
+}
+/** How many of each, in the list's order: *5 plant*, *3 modules*, *1 tag* (v0.9 E846). */
+export function changeCounts(changes: readonly RenumberChange[]): string[] {
+  const n = new Map<string, number>();
+  for (const c of changes) n.set(c.kind, (n.get(c.kind) ?? 0) + 1);
+  return [...n].map(([k, i]) => `${i} ${k.toLowerCase()}${i === 1 || k === "Plant" ? "" : "s"}`);
 }

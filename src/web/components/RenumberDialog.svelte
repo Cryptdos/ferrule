@@ -1,6 +1,6 @@
 <script lang="ts">
   /** What Renumber would change, on the grid (E813), before it does: sorted, filtered and copied as any, ↗ to where each is. */
-  import { renumber, renumberPreview } from "../../core/renumber";
+  import { changeCounts, renumber, renumberPreview } from "../../core/renumber";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import SchedGrid from "./SchedGrid.svelte";
@@ -10,9 +10,6 @@
 
   // Worked out once when the dialog opens: what Renumber would change, and nothing else.
   const changes = renumberPreview($state.snapshot(editor.project) as typeof editor.project).changes;
-  const counts = Object.entries(
-    changes.reduce<Record<string, number>>((acc, c) => ((acc[c.kind] = (acc[c.kind] ?? 0) + 1), acc), {}),
-  );
 
   function apply() {
     if (editor.apply((p) => renumber(p))) {
@@ -27,7 +24,7 @@
     <p>Everything is already numbered as Renumber would number it. Nothing to change.</p>
   {:else}
     <p class="hint">
-      Renumber would make these {changes.length} changes ({counts.map(([k, n]) => `${n} ${k.toLowerCase()}${n === 1 ? "" : "s"}`).join(", ")}).
+      Renumber would make {changes.length === 1 ? "this change" : `these ${changes.length} changes`} ({changeCounts(changes).join(", ")}).
       Locked tags and wire numbers are kept. Nothing changes until you press Apply, and Undo puts it all back.
     </p>
     <SchedGrid
