@@ -16,7 +16,7 @@
   import { LIVE_NO_COLOUR, liveColours } from "../livecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
-  import { benchOf, isBar, localGeometry } from "../../core/symbols";
+  import { benchOf, isBar, localGeometry, sectionTitle } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
   import { GA_ORIGIN, gaFrame, mmToUnits } from "../../core/ga";
   import type { GaItem } from "../../core/model";
@@ -187,7 +187,9 @@
     <g class="section" class:dim={dimAnnotate} data-dxf="ANNOTATIONS">
       <rect x={r[0]} y={r[1]} width={r[2]} height={r[3]} />
       {#if sec.label}
-        <text x={r[0] + 0.8} y={r[1] + 2}>{resolveFields(sec.label, project, { page })}</text>
+        {@const words = resolveFields(sec.label, project, { page })}
+        {@const at = sectionTitle(r, words).at}
+        <text x={at[0]} y={at[1]}>{words}</text>
       {/if}
     </g>
   {/each}

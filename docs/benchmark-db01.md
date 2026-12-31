@@ -6,6 +6,8 @@ A 14-sheet three-phase distribution board, redrawn from a real set at the end of
 
 Drawn entirely through the core operations, as the editor and the MCP tools draw: tags, terminal and wire numbers come from Renumber.
 
+On sheets 10 to 14 the rails' colours at their left ends are slid past the section's title, which the top one was printed through (v0.9 E854).
+
 ## Plant
 
 | Tags | What |

@@ -2969,7 +2969,7 @@
   - *Why it's worth the build:* the standard set of supplies changed once, then pasted over the next panel's, is what keeps wire numbers the same from panel to panel.
   - *To look at once built:* CP-02's supplies pasted over its own copy with a colour, a size and a number changed; one conductor more than there was; a supply that isn't there beside one that is.
 
-- [ ] **E854. Check says where a rail's colour is under a section's title.** *Tweak, ruled 31 Dec 2026, 15:19 and 17:01: "does this fall to much into automated placement? We don't do this with wire colours do we?", then "y". `checks.ts` `codeOverlaps` (CK-81), `cp02.ts`, `db01.ts`; R31, v0.8 E155.*
+- [x] **E854. Check says where a rail's colour is under a section's title.** *Built: PR 626.* *Tweak, ruled 31 Dec 2026, 15:19 and 17:01: "does this fall to much into automated placement? We don't do this with wire colours do we?", then "y". `checks.ts` `codeOverlaps` (CK-81), `cp02.ts`, `db01.ts`; R31, v0.8 E155.*
   - **As it is:** on a sheet whose top rail starts under its section's title, the rail's colour (*Rd*) prints through the title's words, and nothing says so. CP-02's sheets 2 to 14, DB-01's 10 to 14.
   - **Ruled:** nothing moves by itself. Check says it, as it does where a colour's under a part or a wire, and it's slid clear by hand.
   - The two examples' are slid clear.

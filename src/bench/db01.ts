@@ -60,6 +60,7 @@ import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
+import { slideCodesClear } from "./railcodes";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
 
@@ -446,6 +447,8 @@ function build(avoid: Avoid | null): Db01 {
   // The incomer's cables are larger than the bars' wiring.
   for (const c of p.conductors) if (c.terminals.some(([el]) => el === qInc.id || el === inc.id)) setConductorSize(p, c.id, "120");
   void incSheet;
+  // The top rails' colours clear of their section's title, their column with them (v0.9 E854).
+  slideCodesClear(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.

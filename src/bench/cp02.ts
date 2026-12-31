@@ -76,6 +76,7 @@ import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { localGeometry, terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
+import { slideCodesClear } from "./railcodes";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
 
@@ -1251,6 +1252,8 @@ function build(avoid: Avoid | null): Cp02 {
   void smallSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
   colourTheRest(p);
+  // The top rails' colours clear of their section's title, their column with them (v0.9 E854).
+  slideCodesClear(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The cut list on a sheet of its own (v0.8 E382): the backplate's five rails of one length, its trunking and earth bar.

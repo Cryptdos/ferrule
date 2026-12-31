@@ -452,7 +452,8 @@ describe("KS-01 sheet 7: text on the sheet", () => {
     expect(parts.sizes!.sizeRows?.map((r) => r.name)).toEqual(["Signals", "External voltages"]);
   });
   test("the rail names' numbers line up at the left ends (E39)", () => {
-    const rails = sheets.text.elements.filter((e) => e.symbol === "rail");
+    // But the short one at the top, under the section's title (v0.9 E854).
+    const rails = sheets.text.elements.filter((e) => e.symbol === "rail" && e.id !== parts.titledCode!.id);
     const xs = rails.map((r) => {
       const g = localGeometry(r, elementTexts(r, p));
       const num = g.prims.find((q) => q.t === "text" && q.endName === "left" && /^\d+$/.test(q.text))!;

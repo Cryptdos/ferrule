@@ -114,6 +114,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Spare: 19 controller channels",
   "info: Door switch Open (B#) to A#A:DI1: confirmed by hand",
   "info: T#: its Controls aren't drawn yet (To draw)",
+  "info: Sheet 7: 24V 3's colour code sits on its section's title: slide it clear along the rail",
   "info: Sheet 3: wire #'s colour code sits on a wire: slide it clear along its wire",
   "info: Backplate C2: 16 earth connections on the drawing; the layout's bars have 31 ways",
   "info: 84 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",

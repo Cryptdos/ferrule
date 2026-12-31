@@ -6,7 +6,7 @@ A 33-sheet BMS control panel (the original's 31, a module drawn over two sheets 
 
 Drawn entirely through the core operations: tags, terminal and wire numbers come from Renumber.
 
-On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along the rail, past the first drop into the terminals below, whose wire ran through it (v0.8 E155).
+On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along the rail, past the first drop into the terminals below, whose wire ran through it (v0.8 E155). On sheets 2 to 14 the top rail starts under the section's title, so its colour, and those of the rails under it, are slid past the title together (v0.9 E854).
 
 ## Rails
 

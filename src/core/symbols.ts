@@ -4053,6 +4053,12 @@ export function codeRects(el: Element, g: Geometry): { end: "left" | "right"; r:
   return out;
 }
 
+/** A section's title on the sheet: its words at the heading size, inside its box's top left corner, and the box round them. */
+export function sectionTitle([x, y]: readonly number[], words: string): { at: Vec; r: Rect } {
+  const at: Vec = [x! + 0.8, y! + 2];
+  return { at, r: textBounds({ t: "text", at, text: words, size: textUnits("heading"), anchor: "start", role: "note" }) };
+}
+
 /** An element's label block on the sheet: the box round its tags and labels, or null if it has none. */
 export function labelBlockRect(el: Element, g: Geometry): Rect | null {
   return blockRect(el, g, inLabelBlock);

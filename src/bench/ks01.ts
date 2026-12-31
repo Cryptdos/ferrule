@@ -775,6 +775,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // 0V's colour code slid along its rail towards the lamps, a label of its own; its name left in the column (E155).
   updateElement(p, page.id, t0.id, { codeAt: { end: "left", at: 22 } });
   parts.slidCode = t0;
+  // v0.9 E854: a rail starting under the section's title, its colour printed through the words: Check says so.
+  parts.titledCode = rail(V24!.id, 14, 5, 14);
+  add("text", 31, 3, { label: "This 24V's colour is under the title: Check says so, to slide it clear (v0.9 E854)." });
   // A coil and its contact, the contact table dragged (E42, E46).
   const kc = add("coil", 90, 60, { label: "RUN RELAY" });
   const kk = add("contact", 90, 30);
