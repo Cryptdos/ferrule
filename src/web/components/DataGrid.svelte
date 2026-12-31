@@ -25,7 +25,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, onceEach, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -771,7 +771,9 @@
     const t = edit.typed ? edit.value.trim().toLowerCase() : "";
     // Set for several picked: its head says so (mock-up 12's *Device, for the 4 cells picked*).
     const head = edit.many ? `${cols[edit.c]!.label}, for the ${edit.many.length} cells picked` : got.head;
-    return { ...got, ...(head ? { head } : {}), list: t ? got.list.filter((o) => o.text.toLowerCase().includes(t)) : got.list };
+    // Two devices of one name, a set shared and the usual one: what's picked is its words, so each is there once.
+    const list = onceEach(got.list, (o) => o.text);
+    return { ...got, ...(head ? { head } : {}), list: t ? list.filter((o) => o.text.toLowerCase().includes(t)) : list };
   });
 
   function pick(i: number, c: number, extend = false, add = false) {

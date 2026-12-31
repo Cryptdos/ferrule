@@ -13,6 +13,7 @@ import { commsPoint, protocolOf, setProtocol, mightTake, moduleLabel, addDesignP
 import { pinWiredAt, viewsOf } from "./modules";
 import { heldByDevice, OpError, deviceKeySuits, setDevices, updatePlant, useDevicePoint } from "./ops";
 import { isBlankPoint, pointsStand } from "./devicepoints";
+import { onceEach } from "./grid";
 import { nextTagFree } from "./tagnext";
 import { pointVoltage } from "./voltage";
 import { suitsKind, type ProjectDevice } from "./devices";
@@ -275,7 +276,8 @@ export function termSetsOf(project: Project, p: PlantItem, q: IoPoint): { text: 
   const more = [...commonsOffered(project, p, q)]
     .filter(([t]) => !q.pins.includes(t) && commonNamed(project, p, q, name(t)) === t)
     .map(([t, at]) => ({ text: set.text.replace(new RegExp(`\\S+=${ROLE_WORDS[own]}`), `${name(t)}=${ROLE_WORDS[own]}`), says: `${at.point}'s ${name(t)}, shared` }));
-  return [...more, ...sets];
+  // The usual one with the same names is the shared one: what's written names the terminal there is.
+  return onceEach([...more, ...sets], (s) => s.text);
 }
 
 /** The drop-down's choices for a cell, filtered by its row (18:38: the hierarchy, as everywhere). */
@@ -287,7 +289,8 @@ export function optionsOf(project: Project, r: PRow, c: PCol): string[] {
     case "system":
       return ["", ...(project.systems ?? [])];
     case "mark":
-      return ["", ...PLANT_MARKS.filter((m) => m.value !== "other").map((m) => m.label), ...new Set(project.plant.filter((x) => x.mark === "other" && x.markText).map((x) => x.markText!))];
+      // Letters of someone's own that are a mark's too (*ΔP*) are there once.
+      return [...new Set(["", ...PLANT_MARKS.filter((m) => m.value !== "other").map((m) => m.label), ...project.plant.filter((x) => x.mark === "other" && x.markText).map((x) => x.markText!)])];
     case "power":
       return ["None", "By others", "From the panel"];
     case "type":

@@ -24,10 +24,19 @@ export interface GridOption {
   tone?: string;
 }
 
+/**
+ * A list's choices, the first of any that read alike. What's picked is read by its words, so a second would do no more;
+ * and a list is drawn by them, so two the same stopped the grid it was opened in.
+ */
+export function onceEach<T>(list: readonly T[], words: (x: T) => string): T[] {
+  const had = new Set<string>();
+  return list.filter((x) => !had.has(words(x)) && !!had.add(words(x)));
+}
+
 /** A drop-down's options under their headings, in order: each run of one heading together; those with none, bare. */
 export function optionGroups(options: GridOption[]): { name: string; options: GridOption[] }[] {
   const out: { name: string; options: GridOption[] }[] = [];
-  for (const o of options) {
+  for (const o of onceEach(options, (x) => x.value)) {
     const name = o.group ?? "";
     const last = out[out.length - 1];
     if (last && last.name === name) last.options.push(o);
