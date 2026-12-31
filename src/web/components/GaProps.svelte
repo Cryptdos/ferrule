@@ -387,7 +387,7 @@
     }
     // *Look*: its turn, a drop-down of the turns it takes (v0.9 E440: 0° or 90°, as R turns it a quarter and back); none on
     // a door device (v0.8 E189: its legend's side is its Legend), nor on what doesn't turn.
-    if (turns(it)) add(rotationRow([it]));
+    if (turns(it)) add(rotationRow(it));
     return out;
   }
 
@@ -456,18 +456,15 @@
   }
 
   const gaRows = $derived(one ? gaRowsOf(one) : []);
-  /** Several picked (v0.9 E414, 18:05): the rows they all have, *(mixed)* where they differ; Rotate where every one turns. */
+  /** Several picked (v0.9 E414, 18:05): the rows they all have, *(mixed)* where they differ, Rotation one of them where every one turns. */
   const manyGaRows = $derived.by((): GridRow[] => {
     if (items.length < 2 || !page.ga) return [];
-    const shared = gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
-    return [...shared, ...(items.every(turns) ? [rotationRow(items)] : [])];
+    return gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
   });
 
-  /** Their *Rotation* (v0.9 E440): 0° or 90°, (mixed) where several differ. */
-  function rotationRow(its: GaItem[]): GridRow {
-    const at = its.map((it) => gaTurn(editor.project, it));
-    const alike = at.every((t) => t === at[0]);
-    return { id: "rotation", category: "Look", label: "Rotation", value: alike ? String(at[0]) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
+  /** Its *Rotation* (v0.9 E440): 0° or 90°. */
+  function rotationRow(it: GaItem): GridRow {
+    return { id: "rotation", category: "Look", label: "Rotation", value: String(gaTurn(editor.project, it)), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
   }
   /** A row changed on one item: where it's kept, as each box of Panel's Properties did. Called inside `editor.apply`. */
   function gaChangeOn(p: Project, it: GaItem, id: string, value: string) {

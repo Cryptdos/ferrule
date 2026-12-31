@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { gaTurn } from "./ga";
+import { gridMerged, type GridRow } from "./grid";
 import { setRotation } from "./ops";
 import { turnsOf } from "./symbols";
 
@@ -44,5 +45,17 @@ describe("v0.9 E440: Rotation a drop-down of the turns it takes; none where it d
     expect(ga).toContain('editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }');
     expect(ga).toContain('if (id === "rotation") return void (Number(value) !== gaTurn(p, it) && rotateGaItems(p, pid, [it.id]));');
     expect(ga).not.toContain('value: "Rotate (R)"');
+  });
+  test("Panel, several picked: Rotation once, among the rows they share, (mixed) where they differ, none where one doesn't turn", () => {
+    const row = (v: string): GridRow => ({ id: "rotation", category: "Look", label: "Rotation", value: v, editor: { kind: "select", options: [{ value: "0", label: "0°" }, { value: "90", label: "90°" }] } });
+    const own = (v: string): GridRow => ({ id: "x", category: "Place", label: "X", value: v, editor: { kind: "number" } });
+    const of = (...pages: GridRow[][]) => gridMerged(pages).filter((r) => r.id === "rotation").map((r) => [r.value, !!r.mixed]);
+    expect(of([own("1"), row("0")], [own("2"), row("0")])).toEqual([["0", false]]);
+    expect(of([own("1"), row("0")], [own("2"), row("90")])).toEqual([["", true]]);
+    expect(of([own("1"), row("0")], [own("2")])).toEqual([]);
+    // Each one's page holds its own, so nothing's added to the merged rows: a second made the grid fail to draw.
+    const ga = web("GaProps.svelte");
+    expect(ga).toContain("if (turns(it)) add(rotationRow(it));");
+    expect(ga.split("rotationRow(").length - 1).toBe(2);
   });
 });

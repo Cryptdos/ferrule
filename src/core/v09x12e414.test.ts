@@ -126,9 +126,7 @@ describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surfa
   test("one item: its rows by kind in the grid, Delete under it; several: their shared rows, (mixed), Rotate where all turn", () => {
     expect(ga).toContain("const gaRows = $derived(one ? gaRowsOf(one) : []);");
     expect(ga).toContain('<div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
-    expect(ga).toContain("const shared = gridMerged(items.map(gaRowsOf))");
-    // Rotation a drop-down of the turns they take since v0.9 E440.
-    expect(ga).toContain("...(items.every(turns) ? [rotationRow(items)] : [])");
+    expect(ga).toContain('return gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");');
     expect(ga).toContain("for (const it of its) gaChangeOn(p, it, id, value);");
     // Delete beside the head since v0.9 E432, for one and for several.
     expect((ga.match(/class="danger del"/g) ?? []).length).toBe(2);
