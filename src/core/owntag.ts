@@ -3,6 +3,7 @@
  * *FCU-02-N-01 supply air temperature*). Copied to another plant, filled down, or kept as its tag's changed, it says that
  * plant's tag in its place. Words only: no pattern is made or taught by it, and one that follows its pattern is its pattern's.
  */
+import { projectMemo, worksKept } from "./elementindex";
 import type { PlantItem, Project } from "./model";
 
 const escaped = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -29,10 +30,20 @@ export function onTag(description: string, was: string, now: string): string {
 }
 /** The plant whose words these are, its own tag in them, where they'd be on a plant of another: a copy not put right. */
 export function wordsOf(project: Project, item: Pick<PlantItem, "id" | "tag">, description: string): PlantItem | undefined {
-  if (!description || !item.tag || saidFront(item.tag, description)) return undefined;
+  // The front of a tag is two parts of it at least, with a number: words with none of that say no tag, whoever's they are.
+  if (!item.tag || !/[A-Za-z0-9]-[A-Za-z0-9]/.test(description) || !/\d/.test(description) || saidFront(item.tag, description)) return undefined;
   const n = partsOf(item.tag).length;
-  return project.plant.find((q) => q.id !== item.id && !q.module && q.description === description && partsOf(q.tag).length === n && !!saidFront(q.tag, description));
+  const its = (q: PlantItem) => !q.module && q.description === description && !!saidFront(q.tag, description);
+  const them = worksKept(project) ? sayingTheirOwn(project).get(description) : project.plant.filter((q) => q.description === description && its(q));
+  return them?.find((q) => q.id !== item.id && partsOf(q.tag).length === n);
 }
+/** Each description that says the tag of the plant it's on, with every such plant in the project's order. */
+const sayingTheirOwn = (project: Project): Map<string, PlantItem[]> =>
+  projectMemo(project, project, "sayingTheirOwn", () => {
+    const out = new Map<string, PlantItem[]>();
+    for (const q of project.plant) if (!q.module && q.description && saidFront(q.tag, q.description)) out.set(q.description, [...(out.get(q.description) ?? []), q]);
+    return out;
+  });
 /** A description filled, pasted or copied on to a plant: another's words say this one's tag. */
 export function ownWords(project: Project, item: Pick<PlantItem, "id" | "tag">, description: string): string {
   const from = wordsOf(project, item, description);

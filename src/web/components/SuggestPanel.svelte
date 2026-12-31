@@ -4,6 +4,7 @@
    * order they go on, dragged or left out; and what it comes to. What it'd do is on the channels, as it changes.
    */
   import { addModule, addModuleFromDevice, patternOfModule, updateController } from "../../core/controllers";
+  import { plantById } from "../../core/elementindex";
   import { channelsOfInRailOrder, needsLine, pointType, SUGGEST_FILL, SUGGEST_SPARE, SUGGEST_WITHIN } from "../../core/design";
   import type { GridRow } from "../../core/grid";
   import type { PlantItem, SuggestAnswers } from "../../core/model";
@@ -14,7 +15,7 @@
   import PropGrid from "./PropGrid.svelte";
 
   let { editor, s, nameOf }: { editor: Editor; s: Suggesting; /** A module as the page has it: its slot. */ nameOf: (m: PlantItem) => string } = $props();
-  const plantOf = (id: string) => editor.project.plant.find((p) => p.id === id);
+  const plantOf = (id: string) => plantById(editor.project, id);
   const modName = (id: string) => { const m = plantOf(id); return m ? nameOf(m) : "?"; };
   const total = $derived(s.lines.length);
   const stays = $derived([...s.stays.values()]);

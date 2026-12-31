@@ -39,12 +39,16 @@ export function projectMemo<T>(project: Project, key: unknown, name: string, fn:
   return v;
 }
 
+/** Whether what's worked out from a project is kept just now: the editor's own, or one an index is in force for. */
+export const worksKept = (project: Project): boolean => settled.has(project) || indexed?.project === project;
+
 /**
  * A thing in one of a project's lists by its id: from a map kept while the project can't change, as above; in the middle of
  * an operation, looked for. A grid of some thousands of plant asks for each many times over (v0.9 E705).
  */
-export function plantById(project: Project, id: string): PlantItem | undefined {
-  if (!settled.has(project) && indexed?.project !== project) return project.plant.find((p) => p.id === id);
+export function plantById(project: Project, id: string | undefined): PlantItem | undefined {
+  if (!id) return undefined;
+  if (!worksKept(project)) return project.plant.find((p) => p.id === id);
   return projectMemo(project, project, "plantById", () => new Map(project.plant.map((p) => [p.id, p]))).get(id);
 }
 

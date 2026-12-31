@@ -5,6 +5,7 @@
    */
     import { dotsLeft, type Dots } from "../griddots";
   import { viewsOf } from "../../core/modules";
+  import { plantById } from "../../core/elementindex";
   import { plantLabel } from "../../core/ops";
   import type { PCol, PRow } from "../../core/plantgrid";
   import type { Editor } from "../editor.svelte";
@@ -49,9 +50,12 @@
   } = $props();
 
   const pick = $derived(editor.designPick);
-  const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && !p.module && !p.equipment));
+  const many = $derived(pick.plant.map((id) => plantById(editor.project, id)).filter((p): p is NonNullable<typeof p> => !!p && !p.module && !p.equipment));
   /** Several rows picked, of one plant or more: what they share, as properties. */
-  const several = $derived(rows.length > 1 && rows.every((r) => pick.plant.includes(r.plant)) ? rows : []);
+  const several = $derived.by(() => {
+    const picked = new Set(pick.plant);
+    return rows.length > 1 && rows.every((r) => picked.has(r.plant)) ? rows : [];
+  });
   const plant = $derived(many.length === 1 && !several.length ? many[0] : undefined);
   const point = $derived(plant?.points?.find((q) => q.name === pick.point) ?? plant?.points?.[0]);
   const views = $derived(plant ? viewsOf(editor.project, plant.id) : []);

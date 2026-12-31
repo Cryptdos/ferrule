@@ -5,6 +5,7 @@
    * in the grid's own order.
    */
   import type { GridOption, GridRow } from "../../core/grid";
+  import { plantById } from "../../core/elementindex";
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { type PlantItem } from "../../core/model";
   import { allDrawn, needsChannel } from "../../core/design";
@@ -21,21 +22,27 @@
   let { editor, rows, order, col, moves, onsystems }: { editor: Editor; rows: PRow[]; /** The grid's columns, left to right, and its cell picked. */ order: PCol[]; col: PCol; moves: number; onsystems: (at: string) => void } = $props();
 
   const ids = $derived([...new Set(rows.map((r) => r.plant))]);
-  const many = $derived(ids.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p): p is PlantItem => !!p));
+  const many = $derived(ids.map((id) => plantById(editor.project, id)).filter((p): p is PlantItem => !!p));
   /** A row a plant, for what's the plant's; and the rows with a point, for what's its point's. */
-  const plants = $derived(ids.map((id) => rows.find((r) => r.plant === id)!));
+  const plants = $derived.by(() => {
+    const first = new Map<string, PRow>();
+    for (const r of rows) if (!first.has(r.plant)) first.set(r.plant, r);
+    return ids.map((id) => first.get(id)!);
+  });
   const points = $derived(rows.filter((r) => !!r.point));
   /** Those not as their device has them now. */
   const off = $derived(many.filter((p) => plantDiffersFromDevice(p, editor.project.devices?.find((d) => d.id === p.device))).map((p) => p.id));
   const POINT = new Set<PCol>(["point", "type", "signal", "terminals", "channel"]);
-  const pointOf = (r: PRow) => editor.project.plant.find((p) => p.id === r.plant)?.points?.find((q) => q.name === r.point);
+  const pointOf = (r: PRow) => plantById(editor.project, r.plant)?.points?.find((q) => q.name === r.point);
 
   const opt = (v: string, none = "None"): GridOption => ({ value: v, label: v || none });
   function shared(vs: string[]): { value: string; mixed?: true } {
     return vs.every((v) => v === vs[0]) ? { value: vs[0] ?? "" } : { value: "", mixed: true };
   }
   /** The choices every one of them has, in the first one's order. */
-  const common = (rs: PRow[], c: PCol) => rs.map((r) => optionsOf(editor.project, r, c)).reduce((a, b) => a.filter((x) => b.includes(x)));
+  const common = (rs: PRow[], c: PCol) => (SAME.has(c) ? rs.slice(0, 1) : rs).map((r) => optionsOf(editor.project, r, c)).reduce((a, b) => (a.length === b.length && a.every((x, i) => x === b[i]) ? a : a.filter((x) => b.includes(x))));
+  /** Those a row's own say doesn't change. */
+  const SAME = new Set<PCol>(["system", "mark", "power"]);
 
   const list = $derived.by((): GridRow[] => {
     if (!many.length) return [];
@@ -50,8 +57,8 @@
     const nets = editor.project.networks ?? [];
     /** Those whose device has the say of a line (ruled 30 Dec 2026, 12:37): it's read for them all. */
     const held = (c: PCol): Partial<GridRow> => {
-      const them = points.filter((r) => { const p = editor.project.plant.find((x) => x.id === r.plant); const q = pointOf(r); return !!q && heldCol(heldByDevice(editor.project, p), c, q); });
-      const devs = new Set(them.map((r) => editor.project.plant.find((x) => x.id === r.plant)!.device!));
+      const them = points.filter((r) => { const p = plantById(editor.project, r.plant); const q = pointOf(r); return !!q && heldCol(heldByDevice(editor.project, p), c, q); });
+      const devs = new Set(them.map((r) => plantById(editor.project, r.plant)!.device!));
       const one = devs.size === 1 ? editor.project.devices?.find((d) => d.id === [...devs][0]) : undefined;
       const on = [...new Set(them.map((r) => r.plant))];
       return them.length

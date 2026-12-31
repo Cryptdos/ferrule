@@ -20,7 +20,8 @@ import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } fr
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
-import { locatedById } from "./elementindex";
+import { locatedById, plantById } from "./elementindex";
+import { tidiedLater } from "./tidying";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
@@ -2604,9 +2605,14 @@ export function takeGoneOff(project: Project, pageId: string, id: string): void 
 }
 
 export function syncPlantViews(project: Project): void {
+  if (tidiedLater(project, "views", () => syncPlantViews(project))) return;
+  const plantOf = new Map(project.plant.map((p) => [p.id, p]));
+  const drawn = new Set<string>();
   // What has gone from a plant or a module since, and what's back (v0.9 E232), before its runs are worked out.
   for (const page of project.pages) for (const el of page.elements) {
-    const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+    if (el.symbol !== "plant-view") continue;
+    drawn.add(String(el.params.plant));
+    const item = plantOf.get(String(el.params.plant));
     if (item) keepGone(project, page, el, item);
   }
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
@@ -2618,13 +2624,15 @@ export function syncPlantViews(project: Project): void {
   for (const item of project.plant) {
     if (item.module) continue;
     tidyPower(item);
+    // Plant on no sheet has no view to say anything of: with thousands set at once, all of them were gone through each time.
+    if (!drawn.has(item.id)) continue;
     sections.set(item.id, viewSections(project, item));
     if (inPieces(project, item)) pieces.set(item.id, viewTerminals(project, item));
   }
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
-      const item = project.plant.find((p) => p.id === el.params.plant);
+      const item = plantOf.get(String(el.params.plant));
       const terms = item?.terminals ?? [];
       // A plant view shows its sections (v0.8 E88, E112); a module view its run of channels (v0.8 E94).
       if (item && !item.module && !powerTerminals(item) && !viewPoints(el)) delete el.params.shows;
@@ -5455,7 +5463,7 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
     return k ? [k] : null;
   }
   if (kind === "plant") {
-    const it = project.plant.find((x) => x.id === id);
+    const it = plantById(project, id);
     return it ? [it.module ? "module" : it.equipment ? "netEquipment" : "plant"] : null;
   }
   if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;

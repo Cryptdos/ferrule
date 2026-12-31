@@ -831,15 +831,13 @@ export const powerPointsOf = (item: PlantItem): IoPoint[] => (item.points ?? [])
 
 /** Its ticks kept to points it has of those forms; ticks without *From the panel* go. True if anything changed. */
 export function tidyPower(item: PlantItem): boolean {
-  const before = JSON.stringify([item.power, item.powerPoints]);
-  if (item.power !== "panel") delete item.powerPoints;
-  else {
-    const ok = new Set(powerPointsOf(item).map((p) => p.name));
-    const kept = (item.powerPoints ?? []).filter((n) => ok.has(n));
-    if (kept.length) item.powerPoints = [...new Set(kept)];
-    else delete item.powerPoints;
-  }
-  return JSON.stringify([item.power, item.powerPoints]) !== before;
+  const before = item.powerPoints;
+  if (!before) return false;
+  const ok = item.power === "panel" ? new Set(powerPointsOf(item).map((p) => p.name)) : undefined;
+  const kept = ok ? [...new Set(before.filter((n) => ok.has(n)))] : [];
+  if (kept.length) item.powerPoints = kept;
+  else delete item.powerPoints;
+  return !kept.length || kept.length !== before.length;
 }
 
 /** The terminals of its Power section, or null where it has none (not from the panel, or nothing ticked). */
