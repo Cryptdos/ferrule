@@ -950,7 +950,8 @@ export function blockModel(s: Size, ways: number, c: string, name = "", earth = 
     for (const [k, y] of [[3, 13.2], [2.1, 15.4], [1.2, 17.4]] as const) out.push(box(w / 2 - k, y, d + 0.6, w / 2 + k, y + 0.6, d + 0.7, ink));
     out.push(box(w / 2 - 0.3, 10.8, d + 0.6, w / 2 + 0.3, 13.2, d + 0.7, ink));
   } else if (name) out.push(text(w / 2, 18, d + 0.65, Math.min(7, 30 / Math.max(1, name.length)), name, ink));
-  out.push(box(7, h * 0.74, d - 1, w - 7, h * 0.74 + 7, d, "#141618"), ...head(w / 2, h * 0.74 + 3.5, d - 0.5, 1.9));
+  // A touch out from its front (v0.9 E892), as every slot here is: level with it, the two showed through each other.
+  out.push(box(7, h * 0.74, d - 1, w - 7, h * 0.74 + 7, d + 0.25, "#141618"), ...head(w / 2, h * 0.74 + 3.5, d + 0.25, 1.9));
   // Its ways: more at the top than the foot, at least one each.
   const top = Math.max(1, Math.ceil(ways * 0.6));
   const foot = Math.max(1, ways - top);
@@ -1286,7 +1287,7 @@ export function moduleModel(s: Size, f: ModuleFace): Solid[] {
     const tallRow = rows === 1 ? h * 0.11 : h * 0.065;
     laid.forEach((row, r) => {
       // The outer row lower than the inner, as a stepped one is, so both are reached.
-      const y = foot ? (rows === 1 ? h * 0.87 : h * (r ? 0.935 : 0.865)) : h * (rows === 1 ? 0.02 : r ? 0.005 : 0.075);
+      const y = foot ? (rows === 1 ? h * 0.87 : h * (r ? 0.93 : 0.86)) : h * (rows === 1 ? 0.02 : r ? 0.005 : 0.075);
       const front = low + (d - low) * (rows === 1 ? 0.55 : r ? 0.25 : 0.7);
       let x = x0;
       for (const q of row) {
@@ -1393,7 +1394,7 @@ export function batteryModel(s: Size, says: string): Solid[] {
   const r = Math.min(6, w * 0.05);
   return [
     box(0, h * 0.1, 0, w, h, d, "#25292d"),
-    box(-0.6, h * 0.1, -0, w + 0.6, h * 0.2, d + 0.6, TONE.black),
+    box(-0.6, h * 0.1 - 0.6, 0, w + 0.6, h * 0.2, d + 0.6, TONE.black),
     ...([[0.12, TONE.red], [0.88, TONE.black]] as const).flatMap(([x, c]) => [round(w * x, d * 0.5, r, h * 0.1, h * 0.04, c, { axis: "y" }), round(w * x, d * 0.5, r * 0.55, h * 0.04, 0, TONE.zinc, { axis: "y", m: "metal" })]),
     box(w * 0.14, h * 0.36, d, w * 0.86, h * 0.82, d + 0.2, "#e9e8e2"),
     ...(says ? [text(w / 2, h * 0.59, d + 0.25, Math.min(14, (w * 0.9) / says.length), says, TONE.black)] : []),
