@@ -9,9 +9,9 @@ import { sheetCount, sheetsOf } from "../core/panel";
 import { mount, tick, unmount } from "svelte";
 import { SHEET_MM } from "../core/geometry";
 import type { Project } from "../core/model";
-import { writeDxf, type DxfEntity, type DxfLayer } from "../core/dxf";
+import { dxfWithin, fanned, writeDxf, type DxfBox, type DxfEntity, type DxfLayer } from "../core/dxf";
 import { zipFiles } from "../core/zip";
-import { CAP_HEIGHT } from "../core/textwidth";
+import { CAP_HEIGHT, textWidth } from "../core/textwidth";
 import Sheet from "./components/Sheet.svelte";
 
 type Pt = [number, number];
@@ -26,8 +26,22 @@ function layerOf(el: Element): DxfLayer {
   return "PARTS";
 }
 
+/** The widest a filled mark is, mm: a dot, an arrowhead, a bar. */
+const MARK_MM = 3;
+
+/**
+ * Is it filled in ink, and a mark's size (v0.9 E841)? Everything's black in a DXF, so a pale or a coloured shape, or a dark
+ * one with words on it (a block of a terminal strip, a plate, a lamp), is its outline: filled, it hid what's on it.
+ */
+function inked(el: SVGGraphicsElement, fill: string, m: DOMMatrix): boolean {
+  const [r = 0, g = 0, b = 0, a = 1] = (fill.match(/[\d.]+/g) ?? []).map(Number);
+  if (Math.max(r, g, b) > 90 || a < 0.5) return false;
+  const box = el.getBBox();
+  return Math.min(box.width, box.height) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) <= MARK_MM;
+}
+
 /** Is it drawn at all: not hidden, and stroked or filled with something other than the paper. */
-function drawn(el: SVGGraphicsElement): { stroke: boolean; fill: boolean; dash: boolean } | null {
+function drawn(el: SVGGraphicsElement): { stroke: boolean; fill: string; dash: boolean } | null {
   const cs = getComputedStyle(el);
   if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return null;
   if (el.closest(".missing, .missing-text, .paper, .grid")) return null;
@@ -37,7 +51,28 @@ function drawn(el: SVGGraphicsElement): { stroke: boolean; fill: boolean; dash: 
   const stroke = paint(cs.stroke) && parseFloat(cs.strokeWidth || "1") > 0;
   const fill = paint(cs.fill) && !el.classList.contains("tint");
   if (!stroke && !fill) return null;
-  return { stroke, fill, dash: !!cs.strokeDasharray && cs.strokeDasharray !== "none" };
+  return { stroke, fill: fill ? cs.fill : "", dash: !!cs.strokeDasharray && cs.strokeDasharray !== "none" };
+}
+
+/** The frame a thing's cut to on the sheet (v0.9 E841): a detail's, and that of any it's inside, together. */
+function frameOf(svg: SVGSVGElement, el: Element, known: Map<Element, DxfBox | null>): DxfBox | null {
+  const by = el.closest<SVGGraphicsElement>("[clip-path]");
+  if (!by || !svg.contains(by)) return null;
+  if (known.has(by)) return known.get(by)!;
+  const id = /#([^)"']+)/.exec(by.getAttribute("clip-path") ?? "")?.[1];
+  const r = id ? svg.querySelector<SVGRectElement>(`clipPath[id="${CSS.escape(id)}"] rect`) : null;
+  const m = by.getCTM();
+  let box = by.parentElement ? frameOf(svg, by.parentElement, known) : null;
+  if (r && m) {
+    const [x, y, w, h] = [r.x, r.y, r.width, r.height].map((v) => v.baseVal.value) as [number, number, number, number];
+    const at = [toSheet(m, x, y), toSheet(m, x + w, y), toSheet(m, x + w, y + h), toSheet(m, x, y + h)];
+    const xs = at.map((p) => p[0]);
+    const ys = at.map((p) => p[1]);
+    const own = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    box = box ? { x0: Math.max(box.x0, own.x0), y0: Math.max(box.y0, own.y0), x1: Math.min(box.x1, own.x1), y1: Math.min(box.y1, own.y1) } : own;
+  }
+  known.set(by, box);
+  return box;
 }
 
 /** A point through an element's transform to the sheet, then y up. */
@@ -152,21 +187,26 @@ function pathEntities(el: SVGPathElement, m: DOMMatrix, layer: DxfLayer, dash: b
   flush();
 }
 
-/** A filled shape: a dot as a disc, a triangle or quadrilateral as a solid, anything bigger fanned into triangles from its first corner. */
-function fills(pts: Pt[], layer: DxfLayer, out: DxfEntity[]): void {
-  if (pts.length < 3) return;
-  if (pts.length <= 4) return void out.push({ t: "solid", layer, pts });
-  for (let k = 1; k < pts.length - 1; k++) out.push({ t: "solid", layer, pts: [pts[0]!, pts[k]!, pts[k + 1]!] });
-}
-
 /** One printed sheet's SVG (viewBox in millimetres, drawn at one unit a millimetre) as DXF entities. */
 function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
-  const out: DxfEntity[] = [];
+  const all: DxfEntity[] = [];
+  const known = new Map<Element, DxfBox | null>();
   for (const el of svg.querySelectorAll<SVGGraphicsElement>("line, polyline, polygon, rect, circle, ellipse, path, text")) {
-    const how = drawn(el);
-    if (!how) continue;
     const m = el.getCTM();
     if (!m) continue;
+    // What's in a detail's frame is cut to it. Words are there or not, by their middle.
+    const frame = frameOf(svg, el, known);
+    if (frame && el.tagName === "text") {
+      const b = el.getBBox();
+      const [x, y] = toSheet(m, b.x + b.width / 2, b.y + b.height / 2);
+      if (x < frame.x0 || x > frame.x1 || y < frame.y0 || y > frame.y1) continue;
+    }
+    const how = drawn(el);
+    if (!how) continue;
+    const out: DxfEntity[] = [];
+    // Filled as a mark is, in ink; else its outline alone.
+    const solid = !!how.fill && inked(el, how.fill, m);
+    const lined = how.stroke || !solid;
     const layer: DxfLayer = el.tagName === "text" ? "TEXT" : layerOf(el);
     const dash = how.dash;
     const det = m.a * m.d - m.b * m.c;
@@ -182,8 +222,8 @@ function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
         const pl = el as SVGPolylineElement;
         const pts = [...pl.points].map((p): Pt => toSheet(m, p.x, p.y));
         const closed = el.tagName === "polygon";
-        if (how.fill) fills(pts, layer, out);
-        if (how.stroke || !how.fill) out.push({ t: "poly", layer, pts, closed, dash });
+        if (solid) out.push(...fanned(pts, layer));
+        if (lined) out.push({ t: "poly", layer, pts, closed, dash });
         break;
       }
       case "rect": {
@@ -194,15 +234,15 @@ function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
         const h = r.height.baseVal.value;
         if (!(w > 0 && h > 0)) break;
         const pts = [toSheet(m, x, y), toSheet(m, x + w, y), toSheet(m, x + w, y + h), toSheet(m, x, y + h)];
-        if (how.fill) out.push({ t: "solid", layer, pts });
-        if (how.stroke) out.push({ t: "poly", layer, pts, closed: true, dash });
+        if (solid) out.push({ t: "solid", layer, pts });
+        if (lined) out.push({ t: "poly", layer, pts, closed: true, dash });
         break;
       }
       case "circle": {
         const c = el as SVGCircleElement;
         const centre = toSheet(m, c.cx.baseVal.value, c.cy.baseVal.value);
         const r = c.r.baseVal.value * scale;
-        if (how.fill) out.push({ t: "disc", layer, c: centre, r });
+        if (solid) out.push({ t: "disc", layer, c: centre, r });
         else out.push({ t: "circle", layer, c: centre, r, dash });
         break;
       }
@@ -241,6 +281,10 @@ function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
         const y = t.y.baseVal.numberOfItems ? t.y.baseVal.getItem(0).value : 0;
         const anchor = t.getAttribute("text-anchor") ?? cs.textAnchor;
         const middle = (t.getAttribute("dominant-baseline") ?? cs.dominantBaseline) === "central";
+        // Squeezed to fit its box in the title block, as it prints.
+        const fit = t.textLength.baseVal.value;
+        const own = t.hasAttribute("textLength") ? textWidth(text, size) : 0;
+        const squeeze = own > 0 && fit > 0 && fit < own ? Math.round((fit / own) * 1000) / 1000 : 0;
         // Upright: its angle on the sheet, y up.
         const rotation = (-Math.atan2(m.b, m.a) * 180) / Math.PI;
         out.push({
@@ -253,12 +297,14 @@ function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
           rotation: Math.abs(rotation) < 1e-6 ? 0 : rotation,
           align: anchor === "middle" ? "center" : anchor === "end" ? "right" : "left",
           ...(middle ? { valign: "middle" as const } : {}),
+          ...(squeeze ? { squeeze } : {}),
         });
         break;
       }
     }
+    all.push(...(frame && el.tagName !== "text" ? out.flatMap((e) => dxfWithin(e, frame)) : out));
   }
-  return out;
+  return all;
 }
 
 /** A file name as the PDF's is made. */
