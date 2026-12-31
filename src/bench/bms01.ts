@@ -60,6 +60,7 @@ import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
+import { once } from "./once";
 
 type End = [Element, string];
 
@@ -71,7 +72,7 @@ interface Bms01 {
   modules: Record<"host" | "psu" | "di" | "uio" | "ao" | "do", PlantItem>;
 }
 
-export function buildBms01(avoid: Avoid | null): Bms01 {
+function build(avoid: Avoid | null): Bms01 {
   const p = newProject("bms-01", "Example Office Building");
   updateProjectInfo(p, {
     panelName: "BMS-01 AIR HANDLING CONTROL PANEL",
@@ -730,3 +731,6 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     modules,
   };
 }
+
+/** Built once a test run, each test given a copy (E851). */
+export const buildBms01 = once("bms01", build);

@@ -47,6 +47,7 @@ import { terminalPoint, viewTerminalKey } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 import { giveVoltages } from "./voltages";
 import { addNetworkConcept } from "./ksnet";
+import { once } from "./once";
 
 export interface Ks01 {
   project: Project;
@@ -68,7 +69,7 @@ const BOUNDARY = 62;
  * `concept: false` builds it without its network concept (v0.9 E661 to E677), as it was drawn before: the cases of the
  * network diagram as drawn before the Draft (v0.9 E666), which was never made to draw a concept, are checked on it.
  */
-export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
+function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   const p = newProject("KS-01");
   updateProjectInfo(p, {
     title: "Kitchen sink",
@@ -3419,3 +3420,6 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     plant,
   };
 }
+
+/** Built once a test run, each test given a copy (E851). */
+export const buildKs01 = once("ks01", build);

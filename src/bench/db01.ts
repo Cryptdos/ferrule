@@ -61,6 +61,7 @@ import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
+import { once } from "./once";
 
 type End = [Element, string];
 
@@ -80,7 +81,7 @@ const RY = [5, 7, 9, 11, 13];
 const RX = 6;
 const RLEN = 136;
 
-export function buildDb01(avoid: Avoid | null): Db01 {
+function build(avoid: Avoid | null): Db01 {
   const p = newProject("db-01", "Example Office Building");
   updateProjectInfo(p, {
     panelName: "DB-01 MECHANICAL DISTRIBUTION BOARD",
@@ -461,3 +462,6 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     parts: { qInc, q1, q2, q3, q4a, q4b, q4c, q5, q6, stat, em, htr, ahu, ef },
   };
 }
+
+/** Built once a test run, each test given a copy (E851). */
+export const buildDb01 = once("db01", build);

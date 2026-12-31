@@ -71,6 +71,7 @@ import { terminalPoint } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
 import { giveVoltages } from "./voltages";
+import { once } from "./once";
 
 type End = [Element, string];
 
@@ -108,7 +109,7 @@ const FAN_Y = 74;
 const MB = 66;
 const MF = 74;
 
-export function buildCp01(avoid: Avoid | null): Cp01 {
+function build(avoid: Avoid | null): Cp01 {
   const p = newProject("cp-01", "Example Business Centre");
   updateProjectInfo(p, {
     panelName: "CP-01 AHU-01 CONTROL PANEL",
@@ -1367,3 +1368,6 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     return pg.elements.find((e) => e.symbol === "rail" && e.params.dist === D.V24.id)!;
   }
 }
+
+/** Built once a test run, each test given a copy (E851). */
+export const buildCp01 = once("cp01", build);

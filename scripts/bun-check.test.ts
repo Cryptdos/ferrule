@@ -49,7 +49,7 @@ describe("v0.9 E211: Bun's version in one place", () => {
 
 describe("v0.9 E212: the checks on a PR", () => {
   test("a test is stopped at 30 s, in CI and in the publish job as here", () => {
-    expect(JSON.parse(read("package.json")).scripts.test).toBe("bun test --timeout 30000");
+    expect(JSON.parse(read("package.json")).scripts.test).toBe("bun test --timeout 30000 --parallel --no-isolate");
     for (const [, text] of flows) expect(text).not.toMatch(/run: bun test/);
   });
   test("an older run is stopped for a newer commit on the same PR only", () => {
