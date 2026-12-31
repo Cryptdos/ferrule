@@ -19,6 +19,5 @@ describe("E303: Anything, then Plant, then the rest in their order", () => {
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);
-    expect(web("DevicesWindow.svelte")).toContain("{#each suitsFirst(kindsHere.filter((k) => k), categoryLabel) as k (k.key)}");
   });
 });

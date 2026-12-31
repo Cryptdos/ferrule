@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataGrid, { type GCol, type GGroup, type GRow } from "./DataGrid.svelte";
   import FieldInput from "./FieldInput.svelte";
   import { setNumberingLock } from "../../core/locks";
   import { addAsset, addRevision, deleteRevision, setLogo, setShowPanWays, updateProjectInfo, updateRevision } from "../../core/ops";
@@ -29,13 +30,15 @@
   /** A file's name, and its folder, from its path (Windows or anywhere else). */
   const fileOf = (path: string) => path.split(/[\\/]/).pop() ?? "";
   const folderOf = (path: string) => path.slice(0, Math.max(0, path.length - fileOf(path).length - 1));
-  const revCols: { key: keyof Revision; label: string; w: string }[] = [
-    { key: "rev", label: "Issue", w: "4em" },
-    { key: "date", label: "Date", w: "7em" },
-    { key: "drawnBy", label: "Drawn", w: "5em" },
-    { key: "description", label: "Description", w: "auto" },
-    { key: "status", label: "Status", w: "12em" },
-  ];
+  /** The revisions, on the grid (E816): in their order, the next one's row at the foot. */
+  const REV_COLS: GCol[] = [{ key: "rev", label: "Issue", w: 60 }, { key: "date", label: "Date", w: 110, date: true }, { key: "drawnBy", label: "Drawn", w: 80 }, { key: "description", label: "Description", w: 260 }, { key: "status", label: "Status", w: 170, drop: true }];
+  const revs = $derived<GGroup[]>([{ key: "all", rows: editor.project.revisions.map((r, i) => ({ id: String(i), cells: Object.fromEntries(REV_COLS.map((c) => [c.key, { text: String(r[c.key as "rev"] ?? ""), ...(c.key === "rev" ? { strong: true } : {}) }])) })), empty: { hint: "", cols: Object.fromEntries(REV_COLS.map((c) => [c.key, "The next issue"])), ghost: { rev: "<next>" } } }]);
+  const statusOf = (v: string) => REVISION_STATUSES.find((s) => s.toLowerCase() === v.trim().toLowerCase());
+  /** Today, its year as short as the last one's has it. */
+  const today = () => (/[/.\- ]\d{2}\s*$/.test(editor.project.revisions.at(-1)?.date ?? "") ? dateText().replace(/\d\d(\d\d)$/, "$1") : dateText());
+  /** What's typed of a new one, the rest as it comes: today's date, and who draws it. */
+  const issued = (l: Record<string, string>): Partial<Revision> => ({ date: today(), drawnBy: editor.project.project.drawnBy, ...Object.fromEntries(Object.entries(l).filter(([k, v]) => v.trim() && k !== "status")), ...(statusOf(l.status ?? "") ? { status: statusOf(l.status!) } : {}) });
+  const setRevs = (sets: { row: GRow; col: string; value: string }[]) => void editor.apply((p) => sets.forEach((x) => updateRevision(p, Number(x.row.id), { [x.col]: x.col === "status" ? (statusOf(x.value) ?? (x.value as Revision["status"])) : x.value })));
 </script>
 
 <svelte:window
@@ -59,6 +62,7 @@
           <FieldInput
             {editor}
             fields={false}
+            date={/Date$/.test(f.key) ? `the ${f.label.toLowerCase()}` : ""}
             value={editor.project.project[f.key] ?? ""}
             onchange={(v) => editor.apply((p) => updateProjectInfo(p, { [f.key]: v }))}
           />
@@ -207,50 +211,22 @@
       <span class="hint">A breaker on a pan assembly's way reads <em>F3 · 1L1</em>, and a rail on its lines <em>16 (PAN_L1) · PAN1</em>.</span>
     </div>
     <h3>Revisions</h3>
-    <table>
-      <thead>
-        <tr>
-          {#each revCols as c (c.key)}<th style:width={c.w}>{c.label}</th>{/each}
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each editor.project.revisions as r, i (i)}
-          <tr>
-            {#each revCols as c (c.key)}
-              <td>
-                {#if c.key === "status"}
-                  <!-- One of five (v0.9 E377): the title block shows it as its dot. -->
-                  <select value={r.status} onchange={(e) => editor.apply((p) => updateRevision(p, i, { status: e.currentTarget.value as Revision["status"] }))}>
-                    {#each REVISION_STATUSES as s (s)}<option value={s}>{s}</option>{/each}
-                  </select>
-                {:else}
-                <input
-                  value={r[c.key]}
-                  onchange={(e) => {
-                    const v = e.currentTarget.value;
-                    editor.apply((p) => updateRevision(p, i, { [c.key]: v }));
-                  }}
-                />
-                {/if}
-              </td>
-            {/each}
-            <td><button class="danger" title="Remove" onclick={() => editor.apply((p) => deleteRevision(p, i))}>✕</button></td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-    <div class="row">
-      <button
-        onclick={() =>
-          editor.apply((p) => addRevision(p, { date: dateText(), drawnBy: p.project.drawnBy }))}
-        >Add revision</button
-      >
-      <span class="hint">The latest five show in the title block, newest at the bottom; the latest's status is its filled dot.</span>
+    <div class="revs">
+      <DataGrid groups={revs} cols={REV_COLS} label="Revisions" store="revisions" ordered editable={() => true} choices={(_r, c) => (c === "status" ? { strict: true, list: REVISION_STATUSES.map((text) => ({ text })) } : undefined)} onset={setRevs} onpast={(lines) => void editor.apply((p) => lines.forEach((l) => addRevision(p, issued(l))))} onempty={(_g, c, v) => (editor.apply((p) => addRevision(p, issued({ [c]: v }))) ? String(editor.project.revisions.length - 1) : undefined)} emptyChoices={(c) => (c === "status" ? { strict: true, list: REVISION_STATUSES.map((text) => ({ text })) } : undefined)} ondeleterows={(rs) => void editor.apply((p) => rs.map((r) => Number(r.id)).sort((a, b) => b - a).forEach((i) => deleteRevision(p, i)))} undo={() => editor.undo()} redo={() => editor.redo()} count="{editor.project.revisions.length} issue{editor.project.revisions.length === 1 ? '' : 's'}" flash={(m) => editor.flash(m)} />
     </div>
+    <p class="hint">The latest five show in the title block, newest at the bottom, where the next one's typed: its letter, today's date and who draws it come by themselves. The latest's status is its filled dot.</p>
 </Modal>
 
 <style>
+  .revs {
+    display: flex;
+    flex-direction: column;
+    height: 230px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
   .file {
     display: flex;
     gap: 8px;
@@ -268,6 +244,15 @@
     width: 100%;
     color: inherit;
     opacity: 0.8;
+  }
+  .cell {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .cell input {
+    flex: 1;
+    min-width: 0;
   }
   .backups {
     display: flex;
@@ -313,7 +298,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px 12px;
   }
   label {

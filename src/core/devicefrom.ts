@@ -5,8 +5,10 @@
  * terminals: its name, its maker, its part number and its true size are what's left to give it. A part with a device
  * already starts a copy of that one, with its own terminals or settings over it.
  */
+import { isPowerForm } from "./points";
+import { isBlankPoint, productPoint, withSpoken } from "./devicepoints";
 import { newDeviceFor } from "./devicerows";
-import { nextName, type DeviceTerminal, type ProjectDevice } from "./devices";
+import { deviceHas, nextName, type DeviceHas, type DeviceTerminal, type ProjectDevice } from "./devices";
 import { DRIVES, ownParam } from "./drives";
 import { moduleTemplate } from "./controllers";
 import { deviceById } from "./ga";
@@ -56,7 +58,7 @@ function fromElement(project: Project, el: Element, kind: string, terminals: boo
 }
 
 /** A plant's terminals as a device holds them: number, id, group and how each is shown. */
-function terminalsOf(item: PlantItem): DeviceTerminal[] {
+export function terminalsOf(item: PlantItem): DeviceTerminal[] {
   return item.terminals.map((t) => {
     const pin = item.pins?.[t];
     const id = terminalId(item, t) || (terminalNumber(t) || t.startsWith("~#") ? "" : t.slice(1));
@@ -93,7 +95,12 @@ export function deviceFrom(project: Project, key: string | undefined): Omit<Proj
     const pts = it.module ? [] : (it.points ?? []);
     const takes = voltageTakes(pts.find((q) => q.form === "supply-in" || q.form === "supply-io")?.signal);
     const gives = voltageGives(pts.find((q) => q.form === "supply-out")?.signal);
-    return { ...base, ...own, ...(takes ? { takes } : {}), ...(gives ? { gives } : {}) };
+    // Its ticks, as its plant is: in the panel, powered (or giving), on a network.
+    const power = gives ? "gives" : takes || it.power === "panel" || it.power === "others" || pts.some((q) => isPowerForm(q.form)) ? "takes" : "none";
+    const has: DeviceHas = { panel: !!it.inPanel, power, net: it.connects === "comms" || it.connects === "both" };
+    // Its points as they're set up, and what's drawn in its box (E719).
+    const points = pts.filter((q) => !isBlankPoint(q)).map((q) => productPoint(withSpoken(it, q)));
+    return { ...base, ...own, ...(it.module ? {} : { has, ...(points.length ? { points } : {}), ...(it.hideNumbers ? { hideNumbers: true } : {}), ...(it.mark ? { mark: it.mark, ...(it.markText ? { markText: it.markText } : {}) } : {}) }), ...(takes ? { takes } : {}), ...(gives ? { gives } : {}) };
   }
   if (kind === "ebar") {
     const bar = earthBarById(project, id);
@@ -111,4 +118,19 @@ export function makeDeviceFor(project: Project, keys: string[]): { id: string; t
   if (!keys.length) throw new OpError("Pick a part to make a device for");
   const id = addProjectDevice(project, deviceFrom(project, keys[0])).id;
   return { id, took: setDevices(project, keys, id) };
+}
+
+/** A plant device's ticks with the plant that's it read: in the panel or not, whose supply, on a network. */
+export function hasOf(project: Project, d: Partial<ProjectDevice>): ReturnType<typeof deviceHas> {
+  const them = d.id ? project.plant.filter((p) => p.device === d.id) : [];
+  return deviceHas(d, them.map((p) => {
+    const fed = !!p.points?.some((q) => isPowerForm(q.form));
+    return { inPanel: !!p.inPanel, connects: p.connects ?? "hardwired", powered: p.power === "panel" || p.power === "others" || fed, others: p.power === "others" && !fed };
+  }));
+}
+/** A device as its figures are read: a plant device with its ticks (`hasOf`), any other as it is. */
+export function deviceAs<D extends Partial<ProjectDevice>>(project: Project, d: D): D {
+  if (d.kind !== "plant") return d;
+  const { from: _from, ...has } = hasOf(project, d);
+  return { ...d, has };
 }

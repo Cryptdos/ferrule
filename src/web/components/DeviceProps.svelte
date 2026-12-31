@@ -1,9 +1,12 @@
 <script lang="ts">
   import { MODELS_3D, MOUNTINGS, MOUNTING_NAMES, cutoutFields, hasFront, noShaft } from "../../core/devices";
   import type { Snippet } from "svelte";
+    import { hasOf } from "../../core/devicefrom";
+  import { spareTerms } from "../../core/devicestand";
+  import DevicePoints from "./DevicePoints.svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
-  import DigitalInputs from "./DigitalInputs.svelte";
+  import { digitalLines, digitalPatch } from "../digitalinputs";
   import DeviceInterfaces from "./DeviceInterfaces.svelte";
   import { EQUIPMENT_KINDS, deviceKind, equipmentLabel } from "../../core/equipment";
   import { deviceLinkNames } from "../../core/devices";
@@ -19,11 +22,11 @@
    */
   import { ANGLE_STEP, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsFirst, suitsGrouped, usualHandleAngles } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, givesPower, givingDraw, givingEfficiency, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceHas, deviceSays, editGives, editTakes, everyCap, givesPower, givingDraw, givingEfficiency, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
   import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, panSlot, parsePan, type PanSpec } from "../../core/pan";
   import { LAMP_COLOURS, LAMP_COLOUR_USES } from "../../core/symbols";
-  import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
+  import { DRIVEN_SIGNALS, MARK_LETTERS, OUTPUT_TYPES, PLANT_MARKS, READ_SIGNALS, type IoPoint, type OutputType } from "../../core/model";
   import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
@@ -104,7 +107,7 @@
   }
   function tickSignal(list: "ai" | "ao", s: string, on: boolean) {
     const cur = capsShown[list];
-    setCap({ [list]: (list === "ai" ? READ_NAMED : DRIVEN_NAMED).filter((x) => (x === s ? on : cur.includes(x))) });
+    setCap({ [list]: (list === "ai" ? READ_SIGNALS : DRIVEN_SIGNALS).filter((x) => (x === s ? on : cur.includes(x))) });
   }
   function sameAsAll() {
     if (!dev?.channelCaps?.by?.[capsFor]) return;
@@ -130,7 +133,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | "ports" | "equipKind" | "unitLoad" | "bridges" | "ringMost" | "chainMost" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "points" | "mark" | "markText" | "hideNumbers" | "has" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | "ports" | "equipKind" | "unitLoad" | "bridges" | "ringMost" | "chainMost" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -146,24 +149,26 @@
     const d = own;
     if (!d) return;
     const { notes: _notes, ...rest } = patch;
-    editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>), mergeKey ? { merge: mergeKey } : {});
+    editor.apply((p) => followed(updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>)), mergeKey ? { merge: mergeKey } : {});
   }
   /**
-   * A plant device's terminals (v0.8 E267): a row a terminal, as a plant's Terminals window has, never one typed box.
-   * A plant given the device takes them in order; a plant never changes them.
+   * A plant device's points and terminals (E719), set together as one change: a power point ticks *Powered*; a point renamed
+   * stays the one its plant's are matched to.
    */
-  const terms = $derived<DeviceTerminal[]>(dev?.terminals ?? []);
-  function setTerms(list: DeviceTerminal[]) {
-    save({ terminals: list.length ? list : undefined });
+  /** What its plant lost with it, where it lost anything: the rest follows without a word. */
+  function followed(did: ReturnType<typeof updateProjectDevice>) {
+    if (did?.gone.length) editor.flash(`${did.gone.join(", ")} taken off its ${did.plant === 1 ? "plant" : `${did.plant} plant`}${did.freed ? `, ${did.freed} channel${did.freed === 1 ? "" : "s"} free again` : ""}`);
   }
-  function setTerm(i: number, patch: Partial<DeviceTerminal>) {
-    setTerms(terms.map((t, j) => (j === i ? clean({ ...t, ...patch }) : t)));
-  }
-  const clean = (t: DeviceTerminal): DeviceTerminal => ({ n: t.shownAs ? "" : t.n.trim(), ...(t.id?.trim() ? { id: t.id.trim() } : {}), ...(t.group?.trim() ? { group: t.group.trim() } : {}), ...(t.shownAs ? { shownAs: t.shownAs } : {}) });
-  /** *New terminal*: the next number after the highest. */
-  function newTerm() {
-    const nums = terms.map((t) => Number(t.n)).filter((n) => Number.isInteger(n) && n > 0);
-    setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
+  function setPoints(held: { terminals: DeviceTerminal[]; points: IoPoint[] }, renamed?: { from: string; to: string }) {
+    const fed = held.points.some((q) => q.form === "supply-in" || q.form === "supply-io");
+    const own_ = own as ProjectDevice | undefined;
+    const comms = held.points.some((q) => q.form === "comms");
+    const net = comms !== !!dev?.points?.some((q) => q.form === "comms") ? { net: comms } : {};
+    const has_ = (fed && dev?.has?.power === "none") || "net" in net ? { has: { ...dev?.has, ...(fed && dev?.has?.power === "none" ? { power: "takes" as const } : {}), ...net }, ...(net.net === false ? { comms: undefined, unitLoad: undefined } : {}) } : {};
+    const patch = { terminals: held.terminals.length ? held.terminals : undefined, points: held.points.length ? held.points : undefined, ...has_ };
+    if (lib || !own_) return save(patch as never);
+    let did: ReturnType<typeof updateProjectDevice>;
+    if (editor.apply((p) => void (did = updateProjectDevice(p, own_.id, patch as Partial<ProjectDevice>, renamed)))) followed(did);
   }
   const says = $derived(deviceSays(dev?.kind ?? "", dev?.illuminated === true));
   /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
@@ -310,7 +315,12 @@
       out["Commons"] = "set here, every module that's this device takes it; not said, each module's own stands";
     }
     if (uniNames.length || dev.channelCaps) out["Universal channels"] = dev.channelCaps ? "as ticked: a point they don't take isn't offered them" : "nothing set: they take everything";
-    if (dev.kind === "plant") out["Terminals"] = terms.length ? `${terms.length}, in order: a plant given this device takes them` : "none yet";
+    if (dev.kind === "plant") {
+      const [t, q] = [dev.terminals?.length ?? 0, dev.points?.length ?? 0];
+      const spare = spareTerms(dev).length;
+      out["Points"] = q ? `${q}: plant given this device takes ${q === 1 ? "it" : "them"}` : "none yet";
+      out["Terminals"] = !t ? "none yet" : `${t}, ${!spare ? (t === 1 ? "on a point" : "all on a point") : `${spare} on none`}`;
+    }
     return out;
   });
 
@@ -318,10 +328,62 @@
    * What Simulate reads and isn't set, as its head's amber chip says (*Draw not set*), marked on its row too (v0.9 E468,
    * ruled 16:56, on mock-up 08): a little warning dot by its name, its why in the pane, as Check warns of it.
    */
+  /** A plant device's ticks (in the panel, powered, on a network): each opens what follows from it. */
+  const has = $derived(dev?.kind === "plant" ? (own ? hasOf(editor.project, own) : deviceHas(dev)) : undefined);
+  const PANEL_ONLY = new Set(["w", "h", "d", "cutout", "mounting", "clearAbove", "clearBelow", "proud", "model3d"]);
+  const isTakes = (id: string) => id.startsWith("takes.") || id === "va";
+  const isGives = (id: string) => id.startsWith("gives.") || id === "ratingVa" || id === "efficiency";
+  const isNet = (id: string) => id === "unitLoad" || id.startsWith("comms.") || id.startsWith("br:");
+  const shownRows = $derived.by((): GridRow[] => {
+    const h = has;
+    if (!h) return unsetMarked;
+    const tick = (id: string, k: "panel" | "power" | "net", label: string, on: boolean, why: string): GridRow => ({ id, category: k === "power" ? "Power" : k === "panel" ? "Where it goes" : "Network", label, value: on ? "1" : "0", editor: { kind: "tick" }, why, ...(h.from[k] ? { from: h.from[k]! } : {}) });
+    // Each trait is a section headed by its tick, what follows from it opening under it.
+    const of = (is: (id: string) => boolean, category: string) => unsetMarked.filter((r) => is(r.id)).map((r) => ({ ...r, category }));
+    const taken = (id: string) => PANEL_ONLY.has(id) || isTakes(id) || isGives(id) || isNet(id);
+    const traits: GridRow[] = [
+      tick("has.power", "power", "Powered", h.power !== "none", "Ticked, the voltage it takes and what it draws are asked for. Unticked, it's passive, as a thermistor or a volt-free contact is: it draws nothing"),
+      // Fed by others: what it takes is nothing to this panel, so it's not asked; shown still where it's set.
+      ...(h.power === "others" ? [{ id: "fedBy", category: "Power", label: "Fed by", value: "", shown: "Others", from: "its plant", editor: { kind: "read" as const }, why: "Every plant that's this device has Power By others, so its voltage and draw aren't asked. Set one's Power to From the panel and they are" }] : []),
+      ...(h.power !== "none" ? [...(h.power !== "others" || dev?.va || (own as ProjectDevice | undefined)?.takes ? of(isTakes, "Power") : []), tick("has.gives", "power", "Gives power", h.power === "gives", "Ticked, what it gives is asked for too, as a power supply's output is")] : []),
+      ...(h.power === "gives" ? of(isGives, "Power") : []),
+      tick("has.panel", "panel", "In the panel", h.panel, "Ticked, its size, cut-out, mounting, clearances and 3D model are asked for. Unticked, it's out in the field and none of them is"),
+      ...(h.panel ? of((id) => PANEL_ONLY.has(id), "Where it goes") : []),
+      tick("has.net", "net", "On a network", h.net, "Ticked, what it speaks on Ethernet and RS-485 is asked for"),
+      ...(h.net ? of(isNet, "Network") : []),
+    ];
+    const held = (r: GridRow) => r.id === "points" || r.id === "terminals";
+    const rest = unsetMarked.filter((r) => !taken(r.id) && !held(r));
+    const at = rest.findIndex((r) => r.category !== "Description");
+    const mid = [...traits, ...unsetMarked.filter(held)];
+    return at < 0 ? [...rest, ...mid] : [...rest.slice(0, at), ...mid, ...rest.slice(at)];
+  });
+  /** A tick changed: what no longer follows from its power or network is cleared with it, one undo. Its size is kept, unseen. */
+  function answer(id: string, on: boolean) {
+    if (!has) return;
+    const now = { ...((own as ProjectDevice | undefined)?.has ?? {}) };
+    const off: Record<string, undefined> = {};
+    if (id === "has.panel") now.panel = on;
+    if (id === "has.power") now.power = on ? "takes" : "none";
+    if (id === "has.gives") now.power = on ? "gives" : "takes";
+    if (now.power === "none") Object.assign(off, { takes: undefined, va: undefined });
+    const keep = (forms: string[]) => dev?.points?.some((q) => forms.includes(q.form)) && Object.assign(off, { points: dev.points.filter((q) => !forms.includes(q.form)) });
+    if (now.power === "none") keep(["supply-in", "supply-out", "supply-io"]);
+    else if (now.power === "takes") keep(["supply-out"]);
+    if (now.power && now.power !== "gives") Object.assign(off, { gives: undefined, ratingVa: undefined, efficiency: undefined });
+    if (id === "has.net") {
+      now.net = on;
+      // The tick and its COMMS point are one thing (E724): the one brings the other.
+      if (!on) Object.assign(off, { comms: undefined, unitLoad: undefined });
+      if (on && !dev?.points?.some((q) => q.form === "comms")) Object.assign(off, { points: [...(dev?.points ?? []), { name: dev?.points?.some((q) => q.name === "Comms") ? "Comms 2" : "Comms", form: "comms", pins: [] }] });
+      if (!on) keep(["comms"]);
+    }
+    save({ has: now, ...off } as never);
+  }
   const unsetMarked = $derived.by((): GridRow[] => {
     const d = dev;
     if (!d) return gridRows;
-    const unset = new Map(deviceChips(d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));
+    const unset = new Map(deviceChips(has ? { ...d, has } : d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));
     return gridRows.map((r) => (unset.has(r.id) ? { ...r, check: { level: "warning" as const, why: `${unset.get(r.id)} isn't set: Simulate reads it, and Check warns of a part with it unset` } } : r));
   });
   const gridRows = $derived.by((): GridRow[] => {
@@ -337,6 +399,12 @@
     add({ id: "name", category: c, label: "Name", value: d.name, editor: { kind: "text" }, from: "here", why: "Its name, as the lists and the bill show it" });
     add({ id: "maker", category: c, label: "Maker", value: d.maker ?? "", editor: { kind: "combo", options: listOf("maker"), placeholder: "Maker" }, why: "Its maker: typed, or picked from the makers the project's and the library's devices have", ...(set(d.maker) ? { from: "here" } : {}) });
     add({ id: "part", category: c, label: "Part number", value: d.part ?? "", editor: { kind: "combo", options: listOf("part"), placeholder: "Part number" }, why: d.maker ? `Its maker's part number: typed, or picked from ${d.maker}'s, the project's and the library's, its kind's first` : "Its maker's part number: typed, or picked from the project's and the library's devices', a maker's alone once its maker is set", ...(set(d.part) ? { from: "here" } : {}) });
+    if (d.kind === "plant") {
+      const letters = d.mark === "other" ? (d.markText ?? "") : (PLANT_MARKS.find((m) => m.value === d.mark)?.label ?? "");
+      add({ id: "mark", category: c, label: "Mark", value: letters, editor: { kind: "combo", options: PLANT_MARKS.filter((m) => m.value !== "other").map((m) => opt(m.label, m.label)), placeholder: "None" }, why: "What's drawn in its box: Fan, Pump, Damper… or letters of its own (T, RH, CO2). Plant given this device with no mark takes it", ...(d.mark ? { from: "here" } : {}) });
+      const bare = (d.terminals ?? []).filter((t) => !t.id && !t.shownAs).length;
+      add({ id: "hideNumbers", category: c, label: "Hide terminal numbers", value: d.hideNumbers ? "1" : "0", editor: { kind: "tick" }, ...(bare && !d.hideNumbers ? { off: `${bare} of its terminals ${bare === 1 ? "has" : "have"} no name yet: with numbers hidden, a terminal shows its name alone` } : {}), why: "Each terminal shows its name alone on the drawing, with no numbered box. Every plant that's this device follows, but one set its own way", ...(d.hideNumbers ? { from: "here" } : {}) });
+    }
     // Electrical.
     const electrical = drives.filter((x) => ELECTRICAL.has(x.field));
     if (says.takes || says.gives || says.poles || says.rated || says.ways || electrical.length) {
@@ -632,7 +700,8 @@
       add({ id: "doMaxA", category: c, label: "Max current", value: n(d.doMaxA), editor: { kind: "combo", unit: "A a channel", options: listOf("doMaxA"), placeholder: "–" }, why: "The most each digital output can switch", ...(set(d.doMaxA) ? { from: "here" } : {}) });
       add({ id: "outMaxA", category: c, label: "24 V out", value: n(d.outMaxA), editor: { kind: "number", unit: "A at most", min: 0, step: 0.1, placeholder: "–" }, why: "The most its power output (a 24 V out for field devices) can give", ...(set(d.outMaxA) ? { from: "here" } : {}) });
       // Its digital inputs (v0.9 E61): what it takes, which varies by maker: held, as its own editor.
-      add({ id: "inputs", category: "Inputs", label: "Digital inputs", value: "", editor: { kind: "held", wide: true }, why: "What its digital inputs take, which varies by maker: set here, every module that's this device takes it" });
+      // What its digital inputs take varies by maker: set here, every module that's this device takes it.
+      for (const r of digitalLines({ wets: d.diWets, reads: d.diReads ?? [] })) add({ ...r, category: "Inputs" });
       // Its commons (v0.9 E330, R46): linked inside or each its own.
       add({ id: "commons", category: "Commons", label: "Its commons", value: d.commons ?? "", editor: { kind: "choices", options: [opt("", "Not said"), opt("linked", "Linked inside"), opt("each", "Each its own")] }, why: "Its shared returns (C, RET, 0 V): joined inside the module, as most datasheets have them, or each a terminal of its own", ...(set(d.commons) ? { from: "here" } : {}) });
     }
@@ -651,17 +720,20 @@
         editor: {
           kind: "collection",
           rows: [
-            ...READ_NAMED.map((x) => ({ id: `caps.ai:${x}`, category: c, label: x, value: capsShown.ai.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })),
-            { id: "caps.loop", category: c, label: "Powers a 4–20 mA loop", value: capsShown.loop ? "1" : "0", editor: { kind: "tick" as const }, why: "It puts out 24 V to power a 2-wire 4–20 mA transmitter on its loop" + (capsShown.ai.includes("4–20 mA") ? "" : ". It takes 4–20 mA first") },
+            ...READ_SIGNALS.map((x) => ({ id: `caps.ai:${x}`, category: c, label: x, value: capsShown.ai.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })),
+            { id: "caps.loop", category: c, label: "Powers a 4–20 mA loop", value: capsShown.loop ? "1" : "0", editor: { kind: "tick" as const }, why: "It puts out 24 V to power a 2-wire 4–20 mA transmitter on its loop" + (capsShown.ai.includes("Current") ? "" : ". It takes a current first") },
           ],
         },
       });
-      add({ id: "caps.ao", category: c, label: "Analogue output", value: capsShown.ao.join(","), shown: capsShown.ao.length ? capsShown.ao.join(", ") : "none", editor: { kind: "collection", rows: DRIVEN_NAMED.map((x) => ({ id: `caps.ao:${x}`, category: c, label: x, value: capsShown.ao.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })) } });
+      add({ id: "caps.ao", category: c, label: "Analogue output", value: capsShown.ao.join(","), shown: capsShown.ao.length ? capsShown.ao.join(", ") : "none", editor: { kind: "collection", rows: DRIVEN_SIGNALS.map((x) => ({ id: `caps.ao:${x}`, category: c, label: x, value: capsShown.ao.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })) } });
       if (capsFor && d.channelCaps?.by?.[capsFor]) add({ id: "caps.same", category: c, label: capsFor, value: "Same as all", editor: { kind: "link", to: "caps.same", act: true } });
       if (d.channelCaps) add({ id: "caps.clear", category: c, label: "Every channel", value: "Clear: take everything", editor: { kind: "link", to: "caps.clear", act: true } });
     }
     // A plant device's terminals (v0.8 E267): a row each, held as its table; a plant given it takes them in order.
-    if (d.kind === "plant") add({ id: "terminals", category: "Terminals", label: "Its terminals", value: String(terms.length), editor: { kind: "held", wide: true }, why: "A row a terminal, as a plant's Terminals window has, never one typed box: a plant given the device takes them in order, and never changes them" });
+    if (d.kind === "plant") {
+      add({ id: "points", category: "Points", label: "", value: "", editor: { kind: "held", wide: true }, why: "What it has for the panel: a row a point, in Equipment's own columns, so cells copied there paste here. Plant given this device takes them" });
+      add({ id: "terminals", category: "Terminals", label: "", value: "", editor: { kind: "held", wide: true }, why: "As its data sheet lists them: each one's number and name, the point it's on and what it does there. Typing them in Points makes them here. A common can be on two points: Power, Speed" });
+    }
     if (lib) {
       c = "Notes and pictures";
       add({ id: "notes", category: c, label: "Notes", value: lib.notes ?? "", editor: { kind: "notes", placeholder: "e.g. coil 24 V DC, 4 changeover" }, why: "What to know about it, kept with the library's device", ...(set(lib.notes) ? { from: "here" } : {}) });
@@ -675,6 +747,19 @@
   /** A row changed in the grid: where it's kept, as each box of the page's did. */
   function change(id: string, value: string) {
     const d = dev;
+    if (id.startsWith("has.")) return answer(id, value === "1");
+    if (id === "hideNumbers") return save({ hideNumbers: value === "1" || undefined } as never);
+    if (id === "diWets" || id === "diReads") {
+      try {
+        return save({ ...digitalPatch(id, value, d?.diWets) } as never);
+      } catch (e) {
+        return editor.flash((e as Error).message);
+      }
+    }
+    if (id === "mark") {
+      const m = PLANT_MARKS.find((x) => x.label.toLowerCase() === value.trim().toLowerCase());
+      return save((!value.trim() ? { mark: undefined, markText: undefined } : m ? { mark: m.value, markText: undefined } : { mark: "other", markText: value.trim().slice(0, MARK_LETTERS) }) as never);
+    }
     // Which of its Ethernet ports can be bridged (v0.9 E677 B): all ticked is none said, as most products' are.
     if (id.startsWith("br:") && d) {
       const names = deviceLinkNames(d);
@@ -870,7 +955,7 @@
   <p class="none">No device yet.</p>
   <p class="hint">Pick one in its row, or make one with <strong>+ Device</strong>: it suits {row.tag} and is given to it. Until it has one, it's drawn and laid out at its generic size, and draws nothing in Simulate.</p>
 {:else if dev}
-  {@const chips = deviceChips(dev, dev.kind)}
+  {@const chips = deviceChips(has ? { ...dev, has } : dev, dev.kind)}
   <!-- Its page (v0.8 E290): a heading (its kind, its name, one quiet line, its chips, and what's done to it), then its
        settings as the property grid's rows (v0.9 E415, N11), in its categories, the why in the grid's pane. -->
   <div class="dhead">
@@ -883,7 +968,7 @@
       </div>
       <div class="chips">
         {#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}
-        <span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>
+        {#if !has || has.panel}<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>{/if}
       </div>
     </div>
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
@@ -891,7 +976,7 @@
   {#if error}<p class="error">{error}</p>{/if}
   {#key (lib ? "lib:" : "") + dev.id}
     <div class="devgrid" bind:this={page}>
-      <PropGrid rows={unsetMarked} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
+      <PropGrid rows={shownRows} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
     </div>
     {#if !lib && editor.project.useDeviceLibrary !== false}
       <p class="hint foot">Notes and pictures are kept with its library device: the Library tab.</p>
@@ -914,35 +999,8 @@
   {:else if r.id === "ports" && dev}
     <!-- Network equipment's interfaces (v0.9 E669): held here, taken by equipment given it. -->
     <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} upstream={deviceKind(dev) === "converter"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} />
-  {:else if r.id === "inputs" && dev}
-    <!-- Its digital inputs (v0.9 E61): what it takes, which varies by maker; set here, every module that's this device takes them. -->
-    <DigitalInputs wets={dev.diWets} reads={dev.diReads ?? []} onwets={(v) => save({ diWets: v ?? undefined })} onreads={(v) => save({ diReads: v.length ? v : undefined })} />
-  {:else if r.id === "terminals"}
-    <!-- A plant device's terminals (v0.8 E267): a row each; a plant given it takes them in order. -->
-    <div class="terms">
-      {#if terms.length}
-        <table>
-          <thead><tr><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1">Id</th><th>Group</th><th title="A terminal, or a port drawn as its symbol">Shown as</th><th></th></tr></thead>
-          <tbody>
-            {#each terms as t, i (i)}
-              <tr>
-                <td><input value={t.n} disabled={!!t.shownAs} placeholder="–" aria-label="Number" onchange={(e) => setTerm(i, { n: /^\d+$/.test(e.currentTarget.value.trim()) ? e.currentTarget.value : t.n })} /></td>
-                <td><input value={t.id ?? ""} aria-label="Id" onchange={(e) => setTerm(i, { id: e.currentTarget.value })} /></td>
-                <td><input value={t.group ?? ""} aria-label="Group" onchange={(e) => setTerm(i, { group: e.currentTarget.value })} /></td>
-                <td>
-                  <select value={t.shownAs ?? ""} aria-label="Shown as" onchange={(e) => setTerm(i, { shownAs: (e.currentTarget.value || undefined) as PortKind | undefined })}>
-                    <option value="">Terminal</option>
-                    {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-                  </select>
-                </td>
-                <td><button class="x" title="Delete this terminal" onclick={() => setTerms(terms.filter((_, j) => j !== i))}>✕</button></td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {/if}
-      <button onclick={newTerm}>New terminal</button>
-    </div>
+  {:else if (r.id === "points" || r.id === "terminals") && dev}
+    <div class="flush"><DevicePoints {editor} {dev} part={r.id} onset={setPoints} /></div>
   {:else if r.id === "drive:made" && dev}
     <!-- A selector's positions table on its device (v0.8 E363): a row a pole on it, a click makes or breaks it; the
          empty row below adds a pole. Empty, what Draft sets stands. -->
@@ -962,6 +1020,10 @@
 {/snippet}
 
 <style>
+  /* Its points and terminals, edge to edge under their headings. */
+  .flush {
+    margin: -4px -8px -6px -18px;
+  }
   /* Its page (v0.8 E290): a heading, then the property grid (v0.9 E415). */
   .dhead {
     display: flex;
@@ -1056,36 +1118,11 @@
     background: var(--field);
     outline: none;
   }
-  .terms,
   .made {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
-    width: 100%;
-  }
-  .terms table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-  }
-  .terms th:nth-child(1) {
-    width: 17%;
-  }
-  .terms th:nth-child(4) {
-    width: 36%;
-  }
-  .terms th:nth-child(5) {
-    width: 26px;
-  }
-  .terms th {
-    text-align: left;
-    font-weight: 500;
-    font-size: 12px;
-    color: var(--text-3);
-  }
-  .terms td input,
-  .terms td select {
     width: 100%;
   }
   .x {

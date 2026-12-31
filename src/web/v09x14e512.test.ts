@@ -6,14 +6,16 @@ import { gridFootKeys } from "./keys";
 // has them, Schedules' read only. Found on 0.9.153: the grids' feet each listed their own keys, and the Table alone had
 // some of what the user asked for.
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
-export const GRIDS = ["TableView", "DevicesView", "PlantGrid", "NetworkGrid", "SchedGrid"] as const;
+// Devices, Supplies, Expectations, a terminal strip's, a point's terminals and a device's interfaces since v0.9 E774 and E806 to E817.
+export const GRIDS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SchedGrid", "DevicesWindow", "SuppliesDialog", "ExpectationsDialog", "TermTable", "TermsGrid", "IfaceGrid", "TemplatesDialog", "ProjectDialog"] as const;
 
 describe("v0.9 E512: every grid to one standard", () => {
   test("every grid is the one grid", () => {
     for (const g of GRIDS) expect(src(`${g}.svelte`)).toContain("<DataGrid");
   });
   test("every grid's foot from one list of keys", () => {
-    for (const g of GRIDS) expect(src(`${g}.svelte`)).toMatch(/const footKeys = gridFootKeys\((\{ (readonly|duplicate): true \})?\);/);
+    // The grid's own where its owner says nothing (v0.9 E815).
+    expect(src("DataGrid.svelte")).toContain("const footKeys = $derived(footOwn ?? (fitted ? [] : gridFootKeys({");
     // Delete along it since v0.9 E674.
     expect(gridFootKeys().map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-clear", "grid-undo", "grid-find", "grid-menu"]);
     expect(gridFootKeys({ duplicate: true }).map((k) => k.id)).toEqual(["grid-edit", "grid-copy", "grid-clear", "grid-undo", "grid-find", "grid-duplicate", "grid-menu"]);
@@ -23,7 +25,7 @@ describe("v0.9 E512: every grid to one standard", () => {
 
 // E512 (2 of 2): what every grid has, made once in the grid (E501 to E511, E528), and the lists that aren't grids.
 const grid = src("DataGrid.svelte");
-const EDITS = ["TableView", "DevicesView", "PlantGrid", "NetworkGrid"] as const;
+const EDITS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SuppliesDialog", "ExpectationsDialog", "TermTable", "TermsGrid", "IfaceGrid"] as const;
 describe("v0.9 E512: every grid's keys and marks the same", () => {
   test("the one grid holds them all: undo, copied cells marked, row numbers lit, sort and filter, find, the menu", () => {
     for (const w of ["onKey(e: KeyboardEvent)", "copiedCells", "rowLit", "cycleSort", "openFilter", "openFind", "<ContextMenu", "seriesSets"]) expect(grid).toContain(w);
@@ -31,18 +33,17 @@ describe("v0.9 E512: every grid's keys and marks the same", () => {
   test("every grid that edits passes its undo and redo, and sets several cells at once", () => {
     for (const g of EDITS) {
       const s = src(`${g}.svelte`);
-      expect(s).toMatch(/undo=\{\(\) => editor\.undo\(\)\}\s+redo=\{\(\) => editor\.redo\(\)\}/);
-      expect(s).toMatch(/\{onsetmany\}|onsetmany=\{setMany\}/);
+      expect([g, /undo=\{\(\) => editor\.undo\(\)\}\s+redo=\{\(\) => editor\.redo\(\)\}/.test(s)]).toEqual([g, true]);
+      expect([g, /\{onsetmany\}|onsetmany=\{|\bonset=\{/.test(s)]).toEqual([g, true]);
     }
   });
-  test("Schedules' is read only: it copies, sorts, filters and finds, and edits nothing", () => {
+  test("Schedules' is read only but where one's edited (the terminals', v0.9 E806): it copies, sorts, filters and finds", () => {
     const s = src("SchedGrid.svelte");
-    expect(s).toContain("<DataGrid readonly ");
-    expect(s).not.toContain("onsetmany");
-    expect(s).not.toContain("onpaste");
+    expect(s).toContain("readonly={!edit}");
+    expect(s).toContain("{...edit ? { onsetmany: set, onpaste, undo: edit.undo, redo: edit.redo } : {}}");
   });
-  test("of the lists that aren't grids, the Devices window's sorts from its heads (E506); the Terminals window's rows and Check's list keep their own order", () => {
-    expect(src("DesignList.svelte")).toContain("onheadsort");
-    expect(src("TerminalsBody.svelte")).not.toContain("onheadsort");
+  test("a strip's rows keep the rail's order, never sorted (v0.9 E774); Check's list keeps its own", () => {
+    expect(src("TermTable.svelte")).toMatch(/\n    ordered\n/);
+    expect(src("ChecksDialog.svelte")).not.toContain("<DataGrid");
   });
 });

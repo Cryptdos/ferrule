@@ -16,20 +16,11 @@ describe("v0.9 E45: device kinds in order, under headings", () => {
     // Only a distribution block since v0.9 E397: terminals and strip parts aren't devices now.
     expect(suitGroup("connBlock")).toBe("Terminals");
   });
-  test("Suits and the Devices window's filter both list them so", () => {
+  test("Suits and the Devices window's *Kind* both list them so", () => {
     expect(web("components/DeviceProps.svelte")).toContain("{#each suitsGrouped() as g (g.group)}<optgroup label={g.group}>");
-    expect(web("components/DevicesWindow.svelte")).toContain("{#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup");
+    // The Devices window's *Kind* cell, on the grid since v0.9 E811: its list by the same groups.
+    expect(web("components/DevicesWindow.svelte")).toContain("...suitsGrouped().flatMap((g) => g.kinds.map(");
     expect(web("components/DeviceProps.svelte")).not.toContain("{#each SUITS as k (k.key)}<option");
   });
 });
 
-describe("v0.9 E46: a list's scroll area reads as one", () => {
-  test("Design's lists and the Devices window's sit on a tint off their panel, from the palette's names (no new name)", () => {
-    // Equipment's and Parts' on their one parent list since v0.9 E383.
-    // Network has no list since v0.9 E648.
-    for (const f of ["DesignList", "ControllerView"])
-      expect(web(`components/${f}.svelte`)).toContain("background: color-mix(in srgb, var(--raised) 60%, var(--panel));");
-    // The Devices window's on the parent list since v0.9 E415.
-    expect(web("components/DevicesWindow.svelte")).toContain("<DesignList");
-  });
-});

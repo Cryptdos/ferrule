@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { Opened } from "../opened.svelte";
-  import { tick as settled, untrack, type Snippet } from "svelte";
+  import { tick as settled, untrack } from "svelte";
   /**
    * Design's *Parts* (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device, grouped by
    * kind (plant has its own list, *Plant*), as a data grid alone since v0.9 E473 (a list and a fly-out before). A device
    * is picked in a row's drop-down cell, for the rows picked with it too, or at the view's right; the part picked shows
    * its device there. Parts are made and deleted in Draft only; the devices themselves are in the Devices window (E266).
    */
-  import { DEVICE_GROUPS, deviceRows, rowLeft, rowNeedsDevice, rowPlaced, whyNot, type DeviceRow } from "../../core/devicerows";
+  import { deviceRows, rowTarget, rowLeft, rowNeedsDevice, rowPlaced, whyNot, type DeviceRow } from "../../core/devicerows";
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
+  import { newDevice as newDeviceOf } from "../newdevice";
   import { giveOffer, offersOf, type Offer } from "../newdevice";
   import { setTagLocks, updateElementAnywhere } from "../../core/ops";
   import { gridFootKeys } from "../keys";
@@ -17,17 +17,23 @@
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
-  import DesignList, { type ListGroup } from "./DesignList.svelte";
+  import GridShell from "./GridShell.svelte";
+  import GroupBy from "./GroupBy.svelte";
+  import PartPage from "./PartPage.svelte";
+  import { address } from "../../core/xref";
+  import { resolveFields } from "../../core/fields";
   import { natural } from "../../core/plantsort";
+  import { drivenText, partDiffers } from "../../core/drives";
   import { stripPlacedSaid, stripsPlaced, type StripPlaced } from "../../core/termtable";
 
-  let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
+  let { editor }: { editor: Editor } = $props();
 
   /** Every row but plant, which is Equipment's *Plant* list (v0.8 E265). */
   const every = $derived(deviceRows(editor.project).filter((r) => r.group !== "plant"));
-  /** Find, and *No device* or *Not placed* (v0.8 E265). */
-  let q = $state("");
-  let filter = $state("");
+  /** Only what no column says by itself (30 Dec 2026, 11:42): no device's on *Device*, not placed on *In the panel*. */
+  let quick: string[] = $state([]);
+  const has = (k: string) => quick.includes(k);
+  let panel = $state(true);
   /** Check's dot on a part (v0.8 E348): a finding that picks it. */
   const flags = $derived(elementFlags(editor.findings));
   const flagOf = (r: DeviceRow) => (r.key.startsWith("el:") ? flags.get(r.key.slice(3)) : undefined);
@@ -49,76 +55,50 @@
   const stripLeft = (s: StripPlaced) => s.numbers - s.placed;
   const stripsShown = $derived(
     strips.filter((s) => {
-      if (filter === "nodevice" || filter === "check") return false;
-      if (filter === "notplaced" && !stripLeft(s)) return false;
-      const t = q.trim().toLowerCase();
-      return !t || [s.strip, stripPlacedSaid(s)].join(" ").toLowerCase().includes(t);
+      return !has("differs") && !has("check");
     }),
   );
-  const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length + strips.filter(stripLeft).length, check: every.filter((r) => flagOf(r)).length });
+  const elsById = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const))));
+  /** How it's drawn otherwise than its device has it, in words: its Device cell's corner says it. */
+  const diffsOf = (r: DeviceRow) => { const el = r.device && r.key.startsWith("el:") ? elsById.get(r.key.slice(3)) : undefined; return el ? partDiffers(editor.project, el).map((x) => `${x.drive.label}: drawn ${drivenText(x.own)}, ${drivenText(x.value)} on ${r.device!.name}`) : []; };
+  const differs = (r: DeviceRow) => diffsOf(r).length > 0;
+  const counts = $derived({ differs: every.filter(differs).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
-      if (filter === "nodevice" && !rowLeft(r)) return false;
-      if (filter === "notplaced" && rowPlaced(editor.project, r.key)) return false;
-      if (filter === "check" && !flagOf(r)) return false;
-      const t = q.trim().toLowerCase();
-      return !t || [r.tag, r.what, r.type, r.device?.name ?? ""].join(" ").toLowerCase().includes(t);
+      if (has("differs") && !differs(r)) return false;
+      return !has("check") || !!flagOf(r);
     }),
   );
-  const left = $derived(every.filter(rowLeft).length);
-  /**
-   * Parts as the plant list (v0.9 E367): *Sort by* its tag, what it is or its device, the same again reversing it; kept
-   * on this machine, never in the project. Its kinds are its headings. (*Compact*, E363's, went with v0.9 E428.)
-   */
-  const PREFS = "ferrule.partsList";
-  const SORTS = [
-    { key: "tag", label: "Tag", hint: "By its tag, numbers as numbers" },
-    { key: "what", label: "What it is", hint: "By what it is, then its tag" },
-    { key: "device", label: "Device", hint: "By its device, none first, then its tag" },
-  ] as const;
-  type Prefs = { sort: string; desc: boolean };
-  function loadPrefs(): Prefs {
-    try {
-      const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true };
-    } catch {
-      return { sort: "tag", desc: false };
-    }
+  /** Parts as one table (E705): a part a row, its kind a column, sorted and filtered from the columns' heads. */
+  const list = $derived([...rows].sort((a, b) => natural(a.tag, b.tag)));
+  /** The labelled section of its sheet each part's drawn in, the smallest it's in. */
+  const sectionOf = $derived(
+    new Map(
+      editor.project.pages.flatMap((pg) => {
+        const secs = pg.sections.filter((s) => s.label.trim()).sort((a, b) => a.rect[2] * a.rect[3] - b.rect[2] * b.rect[3]);
+        return secs.length ? pg.elements.flatMap((e): [string, string][] => { const s = secs.find((x) => e.pos[0] >= x.rect[0] && e.pos[0] <= x.rect[0] + x.rect[2] && e.pos[1] >= x.rect[1] && e.pos[1] <= x.rect[1] + x.rect[3]); return s ? [[e.id, resolveFields(s.label, editor.project, { page: pg })]] : []; }) : [];
+      }),
+    ),
+  );
+  const COLS: GCol[] = $derived([
+    { key: "tag", label: "Tag", w: 130 },
+    { key: "kind", label: "Kind", w: 160 },
+    { key: "label", label: "Label", w: 240 },
+    { key: "device", label: "Device", w: 200, drop: true },
+    { key: "drawn", label: "Drawn", w: 100 },
+    ...(sectionOf.size ? [{ key: "section", label: "Section", w: 160 }] : []),
+    { key: "placed", label: "In the panel", w: 110 },
+  ]);
+  /** *Group by* (E761, ruled 30 Dec 2026, 15:55): what each choice puts under its headings; where it's drawn, by its sheet. */
+  const BY = $derived([{ key: "", label: "Nothing" }, { key: "kind", label: "Kind" }, { key: "device", label: "Device" }, { key: "drawn", label: "Sheet" }, ...(sectionOf.size ? [{ key: "section", label: "Section" }] : []), { key: "placed", label: "In the panel" }]);
+  const sheetName = $derived(new Map(editor.project.pages.filter((p) => !p.ga).map((p) => [String(p.number), `Sheet ${p.number}${p.title ? ` · ${resolveFields(p.title, editor.project, { page: p })}` : ""}`])));
+  const bucket = (r: GRow, col: string) => { const t = r.cells[col]?.text ?? ""; return col === "drawn" ? (sheetName.get(t.split("-")[0]!) ?? "") : col === "placed" ? t || "Not placed yet" : t; };
+  const sheetOf = $derived(new Map(editor.project.pages.filter((p) => !p.ga).flatMap((p) => p.elements.map((e): [string, string] => [e.id, address(p, e.pos)]))));
+  function drawnAt(key: string) {
+    const id = rowTarget(editor.project, key);
+    const n = id ? sheetOf.get(id) : undefined;
+    return id && n !== undefined ? { id, n } : undefined;
   }
-  let prefs: Prefs = $state(loadPrefs());
-  function savePrefs() {
-    try {
-      localStorage.setItem(PREFS, JSON.stringify(prefs));
-    } catch {
-      /* kept for this session only */
-    }
-  }
-  const sortBy = (k: string) => ((prefs = { ...prefs, desc: prefs.sort === k ? !prefs.desc : false, sort: k }), savePrefs());
-  function order(a: DeviceRow, b: DeviceRow): number {
-    const by = prefs.sort === "what" ? natural(a.what, b.what) : prefs.sort === "device" ? natural(a.device?.name ?? "", b.device?.name ?? "") : 0;
-    const n = by || natural(a.tag, b.tag);
-    return prefs.desc ? -n : n;
-  }
-  // Its kinds in alphabetical order (v0.9 E469, ruled 16:56).
-  const groups = $derived([...DEVICE_GROUPS].sort((a, b) => a.label.localeCompare(b.label)).map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
-
-  /** Its groups for the parent list's head (v0.9 E383): *Expand all* reads their keys. Its rows are the grid's (v0.9 E473). */
-  const listGroups: ListGroup[] = $derived([...groups.map((g) => ({ key: g.key, tickable: false, rows: [] })), ...(stripsShown.length ? [{ key: "strips", tickable: false, rows: [] }] : [])]);
-  /** Its groups opened (v0.9 E469, P24): every kind folded when it opens. Not saved. */
-  const open = new Opened();
-
-  /**
-   * Parts as a data grid alone (v0.9 E473, ruled 25 Dec 2026, 16:58 and 16:59, on mock-up 09): a part a row, its tag,
-   * kind, label and device, and Check's mark, grouped by kind, folded to start (E469); no list and no fly-out, its rows
-   * picked as the Table's and Equipment's grids pick, with no tick boxes. Its device is a drop-down cell, set as any cell
-   * is (several picked take it at once, E467); the part picked shows its device at the view's right (`PartPage`).
-   */
-  const COLS: GCol[] = [
-    { key: "tag", label: "Tag", w: 90 },
-    { key: "kind", label: "Kind", w: 130 },
-    { key: "label", label: "Label", w: 140 },
-    { key: "device", label: "Device", w: 170, drop: true },
-  ];
   /** The parts whose tags are fixed (v0.9 E507), by their row's key. */
   const fixedTags = $derived(new Set(editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.locked === true).map((e) => `el:${e.id}`))));
   /** Its label, as it reads: what its row says after its kind. */
@@ -127,35 +107,28 @@
   const ownLabels = $derived(new Map<string, string>(editor.project.pages.flatMap((pg) => pg.elements.map((e): [string, string] => [`el:${e.id}`, e.label]))));
   /** Its mark the little dot (ruled 16:59: a row with an outstanding warning, E468's dot), its why on hover. */
   const gmark = (m: Mark | undefined) => (m ? { mark: { level: m.level === "error" ? ("error" as const) : ("warning" as const), n: Number(m.text) || 1, title: m.said, dot: true } } : {});
+  const checkDot = (r: DeviceRow) => { const l = flagOf(r); return l ? { dot: { level: l, title: markFor(r)?.said ?? "" } } : {}; };
   const partRow = (r: DeviceRow): GRow => ({
     id: r.key,
     cells: {
       // A fixed tag's flag before it (v0.9 E507), as the Table's.
-      tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}) },
+      tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}), ...checkDot(r) },
       kind: { text: r.type },
       // Edited in its cell (v0.9 E595), as the Table's: its editor starts with the label as it's kept.
       label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }), ...(ownLabels.has(r.key) && ownLabels.get(r.key) !== labelOf(r) ? { editValue: ownLabels.get(r.key) } : {}) },
       // An earth bar needs none (v0.9 E213): its size is worked out.
-      device: r.device ? { text: r.device.name } : rowLeft(r) ? { text: "none yet", faint: true } : { text: "by its size", grey: true, title: "Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own" },
+      device: r.device ? { text: r.device.name, go: `Go to ${r.device.name}, in the Devices window`, ...(differs(r) ? { dot: { level: "differs" as const, title: [`Not as ${r.device.name} has it now:`, ...diffsOf(r), "Its Properties take the device's"].join("\n") } } : {}) } : rowLeft(r) ? { text: "", dot: { level: "todo", title: "No device yet: pick one, or New device…" } } : { text: "by its size", grey: true, title: "Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own" },
+      drawn: drawnAt(r.key) ? { text: drawnAt(r.key)!.n, go: "Go to it on the drawing" } : { text: "" },
+      section: { text: sectionOf.get(drawnAt(r.key)?.id ?? "") ?? "" },
+      placed: rowPlaced(editor.project, r.key) ? { text: "Placed" } : { text: "", dot: { level: "later", title: "Not placed in the panel yet" } },
     },
-    ...gmark(markFor(r)),
   });
   const stripRow = (st: StripPlaced): GRow => ({
     id: `strip:${st.strip}`,
     cells: { tag: { text: st.strip, strong: true }, kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }, device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" } },
     ...gmark(markOf(stripLeft(st), stripLeft(st) ? [`${stripLeft(st)} of its numbers on no block yet: place them in Terminals`] : [])),
   });
-  const gridGroups = $derived<GGroup[]>([
-    ...groups.map((g) => {
-      // Its heading as the list's was (v0.9 E383): its kind and count, what's left at its right, red only for an error.
-      const gleft = g.rows.filter(rowLeft).length;
-      const right = gleft ? { right: { text: `${gleft} left`, level: g.rows.some((r) => flagOf(r) === "error") ? ("error" as const) : ("warning" as const) } } : {};
-      return { key: g.key, head: { label: `${g.label} (${g.rows.length})`, sub: "", ...right }, folded: open.folded(g.key), rows: g.rows.map(partRow) };
-    }),
-    ...(stripsShown.length
-      ? [{ key: "strips", head: { label: `Terminal strips (${stripsShown.length})`, sub: "", ...(stripsShown.some(stripLeft) ? { right: { text: `${stripsShown.reduce((a, x) => a + stripLeft(x), 0)} not placed`, level: "warning" as const } } : {}) }, folded: open.folded("strips"), rows: stripsShown.map(stripRow) }]
-      : []),
-  ]);
+  const gridGroups = $derived<GGroup[]>([{ key: "", rows: [...list.map(partRow), ...stripsShown.map(stripRow)] }]);
   const rowOf = (id: string) => every.find((r) => r.key === id);
   /**
    * What you set is edited in its cell (v0.9 E595, ruled 28 Dec 2026, 07:07): a part's device, and its label as the Table
@@ -180,7 +153,7 @@
     if (!r || !k) return [];
     return offersOf(editor.project, useLib && deviceLibrary.loaded ? deviceLibrary.list : [], k).filter((o) => !whyNot(editor.project, [r], o.d as ProjectDevice));
   }
-  const choices = (row: GRow, col: string): GChoices | undefined => (col === "device" ? { list: [{ text: "none yet" }, ...offers(row.id).map((o) => ({ text: o.d.name, ...(o.lib ? { says: "library" } : {}) }))] } : undefined);
+  const choices = (row: GRow, col: string): GChoices | undefined => (col === "device" ? { extra: { ...(rowOf(row.id)?.device ? { also: { text: `Go to ${rowOf(row.id)!.device!.name}`, says: "In the Devices window", run: () => editor.goToDevice(rowOf(row.id)!.device!.id) } } : {}), text: "New device…", says: pickedKeys.length > 1 ? `for the ${pickedKeys.length} picked` : "from this part", run: () => newDeviceOf(editor, pickedKeys.includes(row.id) ? pickedKeys : [row.id]) }, list: [{ text: "none yet" }, ...offers(row.id).map((o) => ({ text: o.d.name, ...(o.lib ? { says: "library" } : {}) }))] } : undefined);
   /** A device given in its cell, to the rows picked with it too (E467): the project's or the library's, one undo. */
   function giveTo(ids: string[], name: string) {
     const keys = ids.filter((id) => !!rowOf(id) && rowNeedsDevice(rowOf(id)!));
@@ -238,8 +211,10 @@
   }
   /** Its right-click menu's own items (v0.9 E528, as the Table's): *Fix tag* and *Unfix* for the parts picked. */
   const menuItems = (p: GPick) => {
+    const one = new Set(p.rows.map((x) => x.row.id)).size === 1 ? drawnAt(p.rows[0]!.row.id) : undefined;
+    const go = { label: "Go to it on the drawing", run: () => one && editor.goTo(one.id), off: !one, title: p.rows.length > 1 ? "Several are picked: pick one to go to it" : one ? one.n : "Not on a sheet" };
     const ids = [...new Set(p.rows.map((x) => x.row.id))].filter((k) => k.startsWith("el:")).map((k) => k.slice(3));
-    return ids.length ? [{ label: "Fix tag", run: () => editor.apply((pr) => setTagLocks(pr, ids, true)), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => editor.apply((pr) => setTagLocks(pr, ids, false)), title: "Renumber can number them again" }] : [];
+    return ids.length ? [go, { label: "Fix tag", run: () => editor.apply((pr) => setTagLocks(pr, ids, true)), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => editor.apply((pr) => setTagLocks(pr, ids, false)), title: "Renumber can number them again" }] : [go];
   };
   const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : col === "label" ? labelTo([row.id], value) : undefined);
   const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : col === "label" ? labelTo(rs.map((r) => r.id), value) : undefined);
@@ -248,7 +223,7 @@
    * What's picked in the grid is what the view's right shows (v0.9 E473): one part, its device; several, one device for
    * them all; a strip, its page. Picked as a spreadsheet picks; nothing here ticks.
    */
-  let grid: { pickRow: (id: string) => void; pickRows: (ids: string[]) => void } | undefined = $state();
+  let gridOf: DataGrid | undefined = $state();
   let gridKey = "";
   /** The parts the grid last said were picked: several picked from outside it (*Like these*) are picked in it too. */
   let gridTicks: string[] = [];
@@ -276,8 +251,7 @@
     untrack(() => {
       if (t.length < 2 || same(t, gridTicks)) return;
       gridTicks = t;
-      for (const g of new Set(t.map((k) => every.find((r) => r.key === k)?.group))) if (g) open.open(g);
-      void settled().then(() => grid?.pickRows(t));
+      void settled().then(() => gridOf?.pickRows(t));
     });
   });
   /** The pick in sight (v0.9 E336): a part picked from outside the grid opens its kind and is picked there. */
@@ -287,14 +261,11 @@
       if (!key || key === gridKey) return;
       const row = every.find((r) => r.key === key);
       // A filter hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
-      if (row && !rows.includes(row) && (filter || q.trim())) {
-        filter = "";
-        q = "";
+      if (row && !rows.includes(row) && quick.length) {
+        quick = [];
         editor.flash(`Filter cleared to show ${row.tag || row.what}`);
       }
-      const g = key.startsWith("strip:") ? "strips" : row?.group;
-      if (g) open.open(g);
-      void settled().then(() => grid?.pickRow(key));
+      void settled().then(() => gridOf?.pickRow(key));
     });
   });
   // Picks for rows that have gone (a part deleted) drop off.
@@ -306,48 +277,28 @@
   const footKeys = gridFootKeys();
 </script>
 
-<!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search and chips are DesignList's; its rows are a
-     data grid alone (v0.9 E473), as Equipment's *Grid* is, in the list's place. -->
-<DesignList
-  {editor}
-  name="Parts"
-  groups={listGroups}
-  columns={["Tag", "Kind", "Device", "Check"]}
-  chips={[
-    { key: "", label: "All" },
-    { key: "nodevice", label: `No device ${counts.nodevice}` },
-    { key: "notplaced", label: `Not placed ${counts.notplaced}` },
-    { key: "check", label: `Check ${counts.check}`, title: "Check flags them" },
+<GridShell
+  store="parts"
+  tests={[
+    { key: "differs", label: "Differs", title: "Drawn otherwise than its device has it now: its Properties, or its page, take the device's", n: counts.differs },
+    { key: "check", label: "Check", title: "Check has a warning or an error on it", n: counts.check },
   ]}
-  bind:filter
-  bind:q
-  placeholder="Find a part…"
-  {prefs}
-  sorts={SORTS}
-  onsort={sortBy}
-  folded={open.folded}
-  onfold={open.toggle}
-  onfoldall={open.all}
+  bind:quick
+  bind:panel
+  onclear={() => ((quick = []), gridOf?.clearFilters())}
 >
-  {#snippet head()}
-    <!-- Parts' own, from the bar (v0.8 E348): with the list they act on. -->
-    {#if actions}{@render actions()}{/if}
+  {#snippet tools()}
+    <GroupBy grid={gridOf} by={BY} />
   {/snippet}
-  {#snippet find()}
-    <span class="hint">{left} left of {every.length}</span>
-  {/snippet}
-  {#snippet body()}
+  {#snippet grid()}
     {#if !every.length && !strips.length}
       <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
-    {:else if !rows.length && !stripsShown.length}
-      <p class="hint pad">Nothing matches.</p>
     {:else}
-      <div class="pgrid">
-        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} {menuItems} {onsetmany} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
-      </div>
+      <DataGrid bind:this={gridOf} groups={gridGroups} cols={COLS} label="Parts" store="parts" freeze="tag" groupBy="kind" {bucket} bucketName={(k) => (k === "drawn" ? "sheet" : undefined)} ondetails={() => (panel = !panel)} {editable} {choices} oncommit={commit} oncommitmany={commitMany} {onpick} {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} {menuItems} {onsetmany} ongo={(row, c) => { if (c === "device") { const r = rowOf(row.id); return void (r?.device && editor.goToDevice(r.device.id)); } const d = drawnAt(row.id); if (d) editor.goTo(d.id); }} outOf={every.length + strips.length} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
     {/if}
   {/snippet}
-</DesignList>
+  {#snippet side()}<PartPage {editor} />{/snippet}
+</GridShell>
 
 <style>
   .hint {
@@ -357,12 +308,5 @@
   .pad {
     padding: 10px 12px;
     margin: 0;
-  }
-  /* The grid in the list's place (v0.9 E473): its height the list's, scrolling in itself. */
-  .pgrid {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    min-width: 0;
   }
 </style>

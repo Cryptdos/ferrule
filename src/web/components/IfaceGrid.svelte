@@ -7,91 +7,40 @@
    * Each change is one undo, and what it leaves its networks with is said (`settlePorts`). Given a device that holds
    * its interfaces (v0.9 E669), they're its device's, read here and edited in Devices.
    */
+  import ShortGrid from "./ShortGrid.svelte";
   import DataGrid, { type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import type { Editor } from "../editor.svelte";
   import { FIBRE_CONNECTORS, type NetPortKind, type Project } from "../../core/model";
-  import { NET_PORT_KINDS, SWITCH_PORT_KINDS, addEquipmentPorts, asksUpstream, deviceOfItem, moveEquipmentPort, removeEquipmentPort, updateEquipmentPort } from "../../core/equipment";
+  import { NET_PORT_KINDS, SWITCH_PORT_KINDS, addEquipmentPorts, asksUpstream, deviceOfItem, moveEquipmentPort, portsFixed, removeEquipmentPort, updateEquipmentPort } from "../../core/equipment";
   import { OpError } from "../../core/ops";
-  import { gridFootKeys } from "../keys";
+  import { ifaceCells, ifaceChoices, ifaceCols, ifaceKind, ifaceKinds, ifacePatch } from "../../core/ifacegrid";
   import { settlePorts } from "../../core/nettopo";
 
   let { editor, id }: { editor: Editor; id: string } = $props();
 
   const item = $derived(editor.project.plant.find((p) => p.id === id));
   const ports = $derived(item?.ports ?? []);
+  /** A patch point's two (E764): renamed, or of another kind, never added to or taken from. */
+  const fixed = $derived(!!item && portsFixed(item));
   /** What it can take: a switch, Ethernet and fibre (E662); anything else, any kind. */
   const isSwitch = $derived(item?.equipment === "switch");
-  const kinds = $derived(isSwitch ? NET_PORT_KINDS.filter((k) => SWITCH_PORT_KINDS.includes(k.value)) : NET_PORT_KINDS);
-  const takes = (k: NetPortKind) => {
-    if (isSwitch && !SWITCH_PORT_KINDS.includes(k)) throw new OpError("A switch takes Ethernet and fibre interfaces only");
-    return k;
-  };
-  const kindLabel = (k: NetPortKind) => NET_PORT_KINDS.find((x) => x.value === k)?.label ?? k;
-  const kindOf = (s: string) => NET_PORT_KINDS.find((x) => x.label.toLowerCase() === s.trim().toLowerCase() || x.value === s.trim().toLowerCase())?.value;
-  const connLabel = (c?: string) => FIBRE_CONNECTORS.find((x) => x.value === (c ?? "sfp"))?.label ?? "";
-  const connOf = (s: string) => FIBRE_CONNECTORS.find((x) => x.label.toLowerCase() === s.trim().toLowerCase() || x.value === s.trim().toLowerCase())?.value;
-
+  const kinds = $derived(ifaceKinds(isSwitch));
   /** *Upstream* where it's asked (v0.9 E663): a converter's. */
   const upCol = $derived(!!item && asksUpstream(item));
-  const cols = $derived([
-    { key: "kind", label: "Kind", w: 160, drop: true },
-    { key: "name", label: "Name", w: 200 },
-    { key: "connector", label: "Connector", w: 120, drop: true },
-    { key: "powers", label: "Powers it", w: 110, drop: true },
-    ...(upCol ? [{ key: "upstream", label: "Upstream", w: 110, drop: true }] : []),
-  ]);
-  const keys = $derived(cols.map((c) => c.key));
+  const cols = $derived(ifaceCols(upCol));
+  const keys = $derived<string[]>(cols.map((c) => c.key));
   const groups: GGroup[] = $derived([
     {
       key: id,
-      rows: ports.map((p, i) => ({
-        id: p.key,
-        n: i + 1,
-        cells: {
-          kind: { text: kindLabel(p.kind) },
-          name: { text: p.name },
-          connector: { text: p.kind === "fibre" ? connLabel(p.connector) : "" },
-          powers: { text: p.kind === "ethernet" ? (p.powers ? "Yes" : "No") : "" },
-          upstream: { text: p.upstream ? "Yes" : "" },
-        },
-      })),
-      empty: { hint: "+ an interface: type its name, or pick its kind", cols: { name: "its name", kind: "its kind" } },
+      rows: ports.map((p) => ({ id: p.key, cells: ifaceCells(p, fixed) })),
+      ...(fixed ? {} : { empty: { hint: "+ an interface: type its name, or pick its kind", cols: { name: "its name", kind: "its kind" } } }),
     },
   ]);
-  const portOf = (row: GRow) => ports.find((p) => p.key === row.id);
-  const editable = (row: GRow, c: string) => {
-    const p = portOf(row);
-    return !!p && (c === "kind" || c === "name" || (c === "upstream" && upCol) || (c === "connector" && p.kind === "fibre") || (c === "powers" && p.kind === "ethernet"));
-  };
-  const choices = (_row: GRow, c: string): GChoices | undefined =>
-    c === "kind"
-      ? { list: kinds.map((k) => ({ text: k.label })) }
-      : c === "connector"
-        ? { list: FIBRE_CONNECTORS.map((k) => ({ text: k.label })) }
-        : c === "powers"
-          ? { list: [{ text: "Yes", says: "PoE, one port at most" }, { text: "No" }] }
-          : c === "upstream"
-            ? { list: [{ text: "Yes", says: "the one it sits on a network by; one at most" }, { text: "No" }] }
-            : undefined;
+  const editable = (row: GRow, _c: string) => ports.some((p) => p.key === row.id);
+  const choices = (_row: GRow, c: string): GChoices | undefined => ifaceChoices(c, isSwitch);
 
   /** One cell set, as typed. */
-  function setOne(p: Project, key: string, c: string, value: string) {
-    const v = value.trim();
-    if (c === "kind") {
-      const k = kindOf(v);
-      if (!k) throw new OpError(`"${v}" isn't a kind of interface`);
-      updateEquipmentPort(p, id, key, { kind: takes(k) });
-    } else if (c === "name") {
-      if (!v) throw new OpError("An interface needs a name");
-      updateEquipmentPort(p, id, key, { name: v });
-    } else if (c === "connector") {
-      const k = connOf(v);
-      if (!k) throw new OpError(`"${v}" isn't a connector`);
-      updateEquipmentPort(p, id, key, { connector: k });
-    } else if (c === "powers") updateEquipmentPort(p, id, key, { powers: /^(yes|y|true|1|✓)$/i.test(v) });
-    // One at most (v0.9 E663): ticking one unticks the others, refused where a network leaves from it, saying which.
-    else if (c === "upstream") updateEquipmentPort(p, id, key, { upstream: /^(yes|y|true|1|✓)$/i.test(v) });
-  }
+  const setOne = (p: Project, key: string, c: string, value: string) => void updateEquipmentPort(p, id, key, ifacePatch(c, value, isSwitch));
   /** A change, then what it leaves its networks with (16:04): off one it can't be on now, said in the flash. One undo. */
   function change(f: (p: Project) => void, portsGone = true): boolean {
     let said = "";
@@ -113,9 +62,9 @@
   function onempty(_g: GGroup, c: string, value: string): string | void {
     let made = "";
     const ok = editor.apply((p) => {
-      const k = c === "kind" ? kindOf(value) : "ethernet";
+      const k = c === "kind" ? ifaceKind(value) : "ethernet";
       if (!k) throw new OpError(`"${value}" isn't a kind of interface`);
-      const port = addEquipmentPorts(p, id, takes(k), 1)[0]!;
+      const port = addEquipmentPorts(p, id, ifacePatch("kind", k, isSwitch).kind!, 1)[0]!;
       if (c === "name" && value.trim()) updateEquipmentPort(p, id, port.key, { name: value.trim() });
       made = port.key;
     });
@@ -137,7 +86,7 @@
         let key = whole ? undefined : it.ports?.[i0 + di]?.key;
         if (!key) {
           const kc = cells[keys.indexOf("kind") - c0];
-          const kk = (kc !== undefined && kindOf(kc)) || "ethernet";
+          const kk = (kc !== undefined && ifaceKind(kc)) || "ethernet";
           const port = addEquipmentPorts(p, id, isSwitch && !SWITCH_PORT_KINDS.includes(kk) ? "ethernet" : kk, 1)[0]!;
           key = port.key;
           added++;
@@ -167,13 +116,17 @@
     return [
       ...(ks.length === 1 && i > 0 ? [{ label: "Move up", run: () => void editor.apply((p) => moveEquipmentPort(p, id, ks[0]!, i - 1)) }] : []),
       ...(ks.length === 1 && i < ports.length - 1 ? [{ label: "Move down", run: () => void editor.apply((p) => moveEquipmentPort(p, id, ks[0]!, i + 1)) }] : []),
-      {
-        label: ks.length === 1 ? "Delete interface" : `Delete ${ks.length} interfaces`,
-        run: () =>
-          void change((p) => {
-            for (const k of ks) removeEquipmentPort(p, id, k);
-          }),
-      },
+      ...(fixed
+        ? []
+        : [
+            {
+              label: ks.length === 1 ? "Delete interface" : `Delete ${ks.length} interfaces`,
+              run: () =>
+                void change((p) => {
+                  for (const k of ks) removeEquipmentPort(p, id, k);
+                }),
+            },
+          ]),
     ];
   };
   let addN = $state(1);
@@ -182,7 +135,9 @@
 
 <div class="ifgrid">
   <!-- Added several at once, with no device holding them (a device's are set in Devices, v0.9 E669). -->
-  {#if !(item && deviceOfItem(editor.project, item)?.ports?.length)}
+  {#if fixed}
+  <p class="two">A patch point has two ports, one each side of its cable. For another cable, add another patch point.</p>
+  {:else if !(item && deviceOfItem(editor.project, item)?.ports?.length)}
   <div class="ifadd">
     <input type="number" min="1" max="64" bind:value={addN} aria-label="How many" />
     <span>×</span>
@@ -203,17 +158,13 @@
 {/if}
 {#if item && deviceOfItem(editor.project, item)?.ports?.length}
   {@const d = deviceOfItem(editor.project, item)!}
-    <table class="ro">
-      <thead><tr><th>Name</th><th>Kind</th><th>Connector</th><th>Powers it</th>{#if upCol}<th>Upstream</th>{/if}</tr></thead>
-      <tbody>
-        {#each d.ports as q (q.key)}<tr><td>{q.name}</td><td>{kindLabel(q.kind)}</td><td>{q.kind === "fibre" ? connLabel(q.connector) : ""}</td><td>{q.kind === "ethernet" ? (q.powers ? "Yes" : "No") : ""}</td>{#if upCol}<td>{q.upstream ? "Yes" : ""}</td>{/if}</tr>{/each}
-      </tbody>
-    </table>
+    <ShortGrid readonly groups={[{ key: "dev", rows: d.ports!.map((q) => ({ id: q.key, cells: ifaceCells(q, fixed) })) }]} {cols} label="Its device's interfaces" store="ifaces" />
 {:else}
 <DataGrid
     {groups}
     {cols}
     label="Its interfaces"
+    store="ifaces"
     {editable}
     {choices}
     {oncommit}
@@ -221,7 +172,6 @@
     {onpaste}
     {onsetmany}
     {menuItems}
-    footKeys={gridFootKeys({})}
     count="{ports.length} interface{ports.length === 1 ? '' : 's'}"
     flash={(s) => editor.flash(s)}
     undo={() => editor.undo()}
@@ -262,23 +212,5 @@
   }
   .whose button {
     flex: none;
-  }
-  table.ro {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-  }
-  table.ro th,
-  table.ro td {
-    padding: 4px 8px;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-  }
-  table.ro th {
-    color: var(--text-3);
-    font-weight: 600;
-  }
-  table.ro td {
-    color: var(--text-2);
   }
 </style>

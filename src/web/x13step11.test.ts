@@ -9,10 +9,9 @@ describe("E315: one list for Place parts and the Devices window", () => {
   const place = src("components/PlacePartsDialog.svelte");
   const devices = src("components/DevicesWindow.svelte");
   const list = src("components/GroupedList.svelte");
-  test("both draw their rows through GroupedList", () => {
+  test("Place parts draws its rows through GroupedList; the Devices window's on the grid since v0.9 E811", () => {
     expect(place).toContain("<GroupedList groups={listGroups}");
-    // The Devices window's on the parent list since v0.9 E415.
-    expect(devices).toContain("<DesignList");
+    expect(devices).toContain("<DataGrid");
     // The table and the kind chips are gone from Place parts: its kinds are its headings; its chips its filters (v0.9 E458).
     expect(place).not.toContain('<table class="parts">');
     expect(place).not.toContain("{#each kinds as k (k)}");
