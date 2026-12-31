@@ -8,12 +8,15 @@
     systems,
     value,
     onpick,
+    set = true,
     onnew,
     none = "No system",
   }: {
     systems: string[];
     value: string;
     /** A system picked, or "" for none. */
+    /** Whether it's been answered: none is lit till then (E689). */
+    set?: boolean;
     onpick: (name: string, e: Event) => void;
     /** A new system's name typed and Enter pressed: its caller makes it and puts what's set up in it. */
     onnew: (name: string, e: Event) => void;
@@ -45,7 +48,7 @@
 
 <div class="chips">
   {#each systems as s (s)}<button class="pt-chip" class:on={value === s} onclick={(e) => onpick(s, e)}>{s}</button>{/each}
-  <button class="pt-chip" class:on={!value} onclick={(e) => onpick("", e)}>{none}</button>
+  <button class="pt-chip" class:on={!value && set} onclick={(e) => onpick("", e)}>{none}</button>
   {#if adding}
     <input class="newsys" bind:value={name} placeholder="Its name, then Enter" aria-label="New system's name" use:focusNow onkeydown={enter} onblur={() => !name.trim() && (adding = false)} />
   {:else}

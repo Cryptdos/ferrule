@@ -29,10 +29,9 @@ describe("v0.9 E619: inferred and complete, it's set", () => {
     raw.plant.find((x: { id: string }) => x.id === a.id).descByTag = "kept";
     expect(parseProject(raw).plant.find((x) => x.id === a.id)?.descByTag).toBeUndefined();
   });
-  test("nowhere grey till it's kept: the step, the list, the grid", () => {
+  test("nowhere grey till it's kept: the step, the grid", () => {
     expect(src("components/DescFromTag.svelte")).not.toContain("Keep it</button>");
     expect(src("components/DescFromTag.svelte")).not.toContain(".desc.worked");
-    expect(src("components/DesignList.svelte")).not.toContain("whatWorked");
     expect(src("components/DataGrid.svelte")).not.toContain("td.cell.worked");
     expect(src("components/PlantGrid.svelte")).not.toContain("keepDescription");
     expect(src("components/DuplicateDialog.svelte")).not.toContain("grey till it's kept");

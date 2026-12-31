@@ -5,13 +5,13 @@
    * listed, each with its icons: edit its tag, split it or add the next letter below it, drop it. A tag already in the
    * project is marked and skipped. *Create* makes them all, as one undo.
    */
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { addSystem, duplicateAsTagged, duplicatePlant, setPlantDesign } from "../../core/design";
   import { plantLabel } from "../../core/ops";
   import { tagTyping } from "../../core/tagform";
   import { alongside, firstRange, joinParts, lettered, rangeRows, rangesOfPattern, setRanges, tagParts, type RangeRow, type TagRange } from "../../core/tagranges";
   import { copiesAsSet, copiesOnNetwork, netOfCopy } from "../../core/netcopies";
-  import { setSetTags, takenTags } from "../../core/runs";
+  import { setSetTags, setWhat, takenTags } from "../../core/runs";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
@@ -72,6 +72,13 @@
     const el = dlg?.querySelector<HTMLInputElement>(`[data-k="${k}"]`);
     el?.focus();
     el?.select();
+  }
+  // Opened from the grid's keys, it takes the keyboard: how far to count is typed straight away, and Enter makes them.
+  onMount(() => void focusBox("to"));
+  function boxKey(e: KeyboardEvent) {
+    if (e.key !== "Enter" || !(e.target as HTMLElement).matches("[data-k='from'], [data-k='to'], [data-k='by']") || !made || tooMany) return;
+    e.preventDefault();
+    go();
   }
   const isNum = (v: string) => /^\d+$/.test(v);
   /** The next of a number, as wide (*02* gives *03*). */
@@ -220,8 +227,29 @@
     if ("split" in l) list.splice(c.j, 1, make(l.split[0]), make(l.split[1]));
     else list.splice(c.j + 1, 0, make(nextFree(c, at)));
   }
+  /** E707: a count as wide as the tag's own (*1* is *01*); the wheel steps it. */
+  function pad(r: Range) {
+    if (!r.count) return;
+    const w = base[r.count.at]!.match(/^\d+/)?.[0].length ?? 0;
+    for (const k of ["from", "to"] as const) if (isNum(r.count[k])) r.count[k] = r.count[k].padStart(w, "0");
+  }
+  function wheel(e: WheelEvent, r: Range, k: "from" | "to") {
+    if (!r.count || document.activeElement !== e.currentTarget || !isNum(r.count[k])) return;
+    e.preventDefault();
+    r.count[k] = String(Math.max(0, Number(r.count[k]) + (e.deltaY < 0 ? 1 : -1)));
+    pad(r);
+  }
   function drop(c: Copy, on: boolean) {
     const list = listOf(c);
+    // E707: a half of a split dropped joins it back: 03A and 03B are 03 again.
+    const at = letterAt(c);
+    if (on && at >= 0 && list.length === 2 && !list.some((x) => x.dropped)) {
+      const [a, b] = list.map((x) => x.parts[at]!);
+      if (/^\d+A$/.test(a!) && b === a!.slice(0, -1) + "B") {
+        delete ranges[c.range]!.rows[c.key];
+        return;
+      }
+    }
     list[c.j] = { ...list[c.j]!, dropped: on };
     if (!on) delete list[c.j]!.dropped;
   }
@@ -330,8 +358,8 @@
   );
 </script>
 
-<Modal title={theSet ? `A set's tags: ${theSet.count} × ${theSet.device || "device"} on ${setNet?.name ?? ""}` : "Duplicate ×n"} store="design-duplicate-ranges" width={1320} {onclose}>
-  <div class="dup" bind:this={dlg}>
+<Modal title={theSet ? `A set's tags: ${theSet.count} × ${setWhat(theSet)} on ${setNet?.name ?? ""}` : "Duplicate ×n"} store="design-duplicate-ranges" width={1320} {onclose}>
+  <div class="dup" role="presentation" bind:this={dlg} onkeydown={boxKey}>
     {#if !rows.length && !setMode}
       <p class="hint pad">Pick one or more plant in the list first (Ctrl+click for a group).</p>
     {:else}
@@ -404,9 +432,9 @@
                   {#if r.count}
                     <div class="edit">
                       Count <b>{base[r.count.at]}</b> from
-                      <input data-k="from" class="short" value={r.count.from} oninput={(e) => (r.count!.from = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
-                      to <input data-k="to" class="short" value={r.count.to} oninput={(e) => (r.count!.to = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
-                      by <input class="short" type="number" min="1" value={r.count.by} oninput={(e) => (r.count!.by = Math.max(1, Math.floor(Number(e.currentTarget.value)) || 1))} />
+                      <input data-k="from" class="short" onwheel={(e) => wheel(e, r, "from")} onchange={() => pad(r)} value={r.count.from} oninput={(e) => (r.count!.from = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
+                      to <input data-k="to" class="short" onwheel={(e) => wheel(e, r, "to")} onchange={() => pad(r)} value={r.count.to} oninput={(e) => (r.count!.to = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
+                      by <input data-k="by" class="short" type="number" min="1" value={r.count.by} oninput={(e) => (r.count!.by = Math.max(1, Math.floor(Number(e.currentTarget.value)) || 1))} />
                       <span class="hint">· {isNum(r.count.from) ? `keeps its width, ${r.count.from}, ${nextOf(r.count.from)}…` : "letters step as letters"}</span>
                       <button class="icon" title="Stop counting it" aria-label="Stop counting {base[r.count.at]}" onclick={() => (r.count = null)}><Icon name="close" size={12} /></button>
                     </div>

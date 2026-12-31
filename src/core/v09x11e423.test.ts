@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import type { Project } from "./model";
 import { headingField, matchFile, matchedRows, matchSummary, readValue, valueCounts } from "./importmatch";
-import { reviewRows } from "./review";
+import { linesOfMatched, reviewSheet } from "./gridsheet";
 
 const ks = () => structuredClone(buildKs01(null).project) as Project;
 
@@ -33,7 +33,7 @@ describe("v0.9 E423: its columns to Ferrule's", () => {
       ["Plant Description", "description"],
       ["Point Description", "point"],
       ["Pt Type", "type"],
-      ["Signal", "kindSignal"],
+      ["Signal", "signal"],
       ["Address", "channel"],
       ["System", "system"],
       ["Comments", ""],
@@ -50,24 +50,17 @@ describe("v0.9 E423: its columns to Ferrule's", () => {
 });
 
 describe("v0.9 E423: its values to Ferrule's words", () => {
-  test("a volt-free contact by its side, a range by its family, an NTC 10k asked as a curve", () => {
-    expect(readValue("VFC", "DO")).toMatchObject({ form: "dry-in", signal: "Volt-free" });
-    expect(readValue("VFC", "DI")).toMatchObject({ form: "contact", signal: "Volt-free" });
-    expect(readValue("0-10V", "AO")).toMatchObject({ form: "analogue-in", signal: "0–10 V" });
-    expect(readValue("4-20mA", "AI")).toMatchObject({ form: "analogue-out", signal: "4–20 mA" });
-    expect(readValue("24vdc", "DI")).toMatchObject({ form: "powered-out", signal: "24 V DC" });
-    const ntc = readValue("NTC10K", "AI")!;
-    expect(ntc.ask).toBe("an NTC 10k is a curve: which?");
-    expect(ntc.options).toEqual(["NTC 10k", "10K3A1", "10K4A1"]);
+  test("each as what carries it, by its IO type (v0.9 E797: a range or a curve, and an NTC 10k asked as one, before)", () => {
+    expect([readValue("VFC", "DI")?.signal, readValue("24vdc", "DI")?.signal]).toEqual(["Volt-free", "Voltage"]);
+    expect([readValue("0-10V", "AO")?.signal, readValue("4-20mA", "AI")?.signal, readValue("NTC10K", "AI")?.signal]).toEqual(["Voltage", "Current", "Resistance"]);
+    expect(readValue("NTC10K", "AI")?.ask).toBeUndefined();
   });
-  test("the file's values listed once each, an unclear one to answer; the foot's count", () => {
+  test("the file's values listed once each; the foot's count", () => {
     const p = ks();
     const m = matchFile(p, LIST);
     expect(m.values.map((v) => `${v.text} with ${v.with}`)).toEqual(["VFC with DO", "VFC with DI", "NTC10K with AI", "0-10V with AO", "4-20mA with AI"]);
-    expect(valueCounts(m)).toEqual({ matched: 4, toAnswer: 1 });
-    expect(matchSummary(m)).toBe("9 columns, 7 taken · 4 values matched, 1 to answer");
-    m.values.find((v) => v.text === "NTC10K")!.answer = "10K4A1";
     expect(valueCounts(m)).toEqual({ matched: 5, toAnswer: 0 });
+    expect(matchSummary(m)).toBe("9 columns, 7 taken · 5 values matched");
   });
 });
 
@@ -81,12 +74,12 @@ describe("v0.9 E423: its rows", () => {
     expect(note.sections).toEqual(["VENTILATION", "FAN COILS"]);
     expect(note.carried).toBe(2);
     expect(note.tbc).toBe(1);
-    expect(rows.map((r) => [r.line, r.cells.tag, r.cells.point, r.cells.type, r.cells.form, r.cells.signal])).toEqual([
-      [5, "AHU-01", "Enable", "DO", "dry input", "Volt-free"],
-      [6, "AHU-01", "Status", "DI", "volt-free contact", "Volt-free"],
-      [7, "AHU-01", "Supply Air Temp", "AI", "analogue output", "10K3A1"],
-      [8, "AHU-01-SF", "Speed", "AO", "analogue input", "0–10 V"],
-      [10, "FCU-2E-01", "Room Temp", "AI", "analogue output", "4–20 mA"],
+    expect(rows.map((r) => [r.line, r.cells.tag, r.cells.point, r.cells.type, r.cells.signal])).toEqual([
+      [5, "AHU-01", "Enable", "DO", "VFC"],
+      [6, "AHU-01", "Status", "DI", "VFC"],
+      [7, "AHU-01", "Supply Air Temp", "AI", "NTC10K"],
+      [8, "AHU-01-SF", "Speed", "AO", "0-10V"],
+      [10, "FCU-2E-01", "Room Temp", "AI", "4-20mA"],
     ]);
     expect(rows[0]!.cells.description).toBe("Air Handling Unit 1");
     expect(rows[1]!.cells.description).toBe("Air Handling Unit 1");
@@ -104,7 +97,7 @@ describe("v0.9 E423: its rows", () => {
   test("what's read goes on to the review: its rows adds, as nothing of it is in KS-01", () => {
     const p = ks();
     const m = matchFile(p, LIST);
-    const rows = reviewRows(p, matchedRows(p, m).rows);
+    const rows = reviewSheet(p, linesOfMatched(matchedRows(p, m).rows)).rows;
     expect(rows.map((r) => r.kind)).toEqual(["add", "add", "add", "add", "add"]);
   });
 });

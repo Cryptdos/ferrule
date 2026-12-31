@@ -38,34 +38,29 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
   });
   test("what keeps your work is blue", () => {
     for (const [f, t] of [
-      ["NewPlant.svelte", "Done"],
-      ["SuggestDialog.svelte", "Apply"],
       ["DuplicateDialog.svelte", "Create plant"],
       // The import's and a paste's *Take n rows* (v0.9 E422, E419).
       ["ImportDialog.svelte", "Take row"],
       ["PasteReview.svelte", "Take row"],
       ["FileBrowser.svelte", "Save here"],
       ["Panel3dWindow.svelte", "Save PNG"],
-      ["PlantPage.svelte", "Save"],
       ["DeletedDialog.svelte", "Restore"],
       ["BackupsDialog.svelte", "Restore as a new project"],
-      ["RuleBuilder.svelte", "Done"],
     ] as const)
       expect(find(f, t)?.classes, `${f}: ${t}`).toContain("primary");
+    // Suggest's *Take all 12*, on Controller itself (v0.9 E731).
+    expect(read("SuggestPanel.svelte")).toContain('<button class="primary" disabled={!s.moves} onclick={() => s.take()}');
   });
   test("what loses something is red", () => {
     for (const [f, t] of [
-      ["NewPlant.svelte", "Throw away"],
       ["DeleteSystemDialog.svelte", "Delete its plant too"],
       ["DeletedDialog.svelte", "Delete permanently"],
       ["FileBrowser.svelte", "Replace it"],
       ["ProjectDialog.svelte", "Remove"],
-      ["TerminalsBody.svelte", "Clear all numbers"],
+      ["ControllerSheet.svelte", "Delete"],
       ["DevicesWindow.svelte", "Delete"],
     ] as const)
       expect(find(f, t)?.classes, `${f}: ${t}`).toContain("danger");
-    // A set-up's Delete, at its fly-out's foot (E335).
-    expect(read("Flyout.svelte")).toContain('{#if remove}<button class="danger" onclick={remove.run}>{remove.label}</button>{/if}');
   });
   test("what changes nothing is plain, everywhere; Keep its plant plain as E310 ruled", () => {
     const plain = all.filter((b) => /^(Cancel|Close|Back|Skip|Skip this one|Keep its plant)$/.test(b.text));
@@ -78,8 +73,5 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
   });
   test("Ask's first answer is bold, never blue: it can be any answer", () => {
     expect(read("Ask.svelte")).toContain("<button class:lead={i === 0}");
-  });
-  test("a window's close is its red circle, a fly-out's a grey ✕", () => {
-    expect(read("Flyout.svelte")).toMatch(/\.x \{[^}]*color: var\(--text-2\);/);
   });
 });

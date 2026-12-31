@@ -2,31 +2,34 @@
  * The import's matching (v0.9 E423, N1's board 6, ruled 22 Dec 2026 20:11 to 20:57 and 23 Dec 18:57, as drawn): a points
  * list laid out its own way read into Ferrule's fields. Its headings are found (a title above them isn't taken), its
  * columns suggested to Ferrule's fields from their headings for you to check, each changeable, with a note where one
- * isn't taken or is read with something dropped; its values put to Ferrule's words where they aren't Ferrule's already,
- * an unclear one asked (*an NTC 10k is a curve: which?*); its section titles left out, a plant's later rows taking the
+ * isn't taken or is read with something dropped; its values put to Ferrule's words where they aren't Ferrule's already
+ * (a range or a curve by how it's carried, E797), one it doesn't know asked; its section titles left out, a plant's later rows taking the
  * tag above where theirs is empty, *tbc* addresses taken with no channel; a column holding two things read as the
  * point after the plant's description, or split by a character picked, or taken whole. It's matched afresh for each
  * file: nothing is kept for the next (20:21). What it reads goes on to the review (v0.9 E422).
  */
-import { POINT_FORMS, READ_SIGNALS, DRIVEN_SIGNALS, DIGITAL_SIGNALS, VOLT_FREE, RESISTANCE_CURVES, type PointForm, type Project } from "./model";
+import type { Project } from "./model";
+import { POWER_SIGNALS, SIGNALS, ownSignal, powerSignal, readSignal, type IoType } from "./iotype";
 import { modulesOf } from "./modules";
-import { parseCsv } from "./importpoints";
+import { parseCsv } from "./csv";
 import type { RawRow, RCol } from "./review";
 
-/** What a file's column can be read as: one of Ferrule's fields, both a kind and a signal, or not taken. */
-export type MField = RCol | "kindSignal" | "channel" | "controller" | "";
+/** What a file's column can be read as: one of Ferrule's fields, or not taken. */
+export type MField = RCol | "controller" | "";
 export const MFIELDS: { value: MField; label: string }[] = [
   { value: "", label: "—" },
   { value: "system", label: "System" },
   { value: "tag", label: "Tag" },
   { value: "description", label: "Description" },
+  { value: "mark", label: "Mark" },
+  { value: "power", label: "Power" },
   { value: "point", label: "Point" },
   { value: "type", label: "IO type" },
-  { value: "form", label: "What kind" },
   { value: "signal", label: "Signal" },
-  { value: "kindSignal", label: "What kind and signal" },
   { value: "terminals", label: "Terminals" },
   { value: "channel", label: "Channel" },
+  { value: "network", label: "Network" },
+  { value: "device", label: "Device" },
   { value: "controller", label: "Controller" },
 ];
 
@@ -37,13 +40,16 @@ const HEADS: [MField, string[]][] = [
   ["description", ["description", "plantdescription", "desc", "plantname", "equipmentdescription", "name"]],
   ["point", ["point", "pointdescription", "pointname", "function", "iodescription", "signalname", "pointdesc"]],
   ["type", ["type", "pttype", "iotype", "io", "pointtype", "i/o", "i/otype"]],
-  ["form", ["form", "whatkind", "kind"]],
-  ["kindSignal", ["signal", "signaltype", "sensor", "sensortype", "range", "signalrange"]],
+  ["signal", ["signal", "signaltype", "whatkind", "kind", "form", "sensor", "sensortype", "range", "signalrange", "kindandsignal", "whatkindandsignal", "sensorsignal", "signalsensor", "sensororsignal", "sensorrange", "inputtype", "signalkind"]],
   ["terminals", ["terminals", "terminal"]],
   ["channel", ["channel", "address", "ioaddress", "hardwareaddress", "pointaddress", "hwaddress"]],
+  ["mark", ["mark", "letter"]],
+  ["power", ["power", "fedfrom", "poweredby"]],
+  ["network", ["network", "bus", "lan"]],
+  ["device", ["device", "model", "product", "partno", "partnumber"]],
   ["controller", ["outstation", "controller", "os", "outstationref", "controllerref"]],
 ];
-const squash = (s: string) => s.toLowerCase().replace(/[\s_.\-:()#]+/g, "");
+const squash = (s: string) => s.toLowerCase().replace(/[\s_.\-:()#/&+]+/g, "");
 
 /** A heading's field, where its words are one of Ferrule's; else none. */
 export function headingField(h: string): MField {
@@ -64,55 +70,31 @@ export interface ValueMatch {
   /** Its text as written, and the row's IO type it goes with (*VFC* with DO, *VFC* with DI). */
   text: string;
   with: string;
-  /** Ferrule's form and signal for it. */
-  form?: PointForm;
+  /** Ferrule's *Signal* for it, and the IO type where the row gave none. */
   signal?: string;
-  /** Unclear: the question, and the choices; `form`/`signal` the suggestion till it's answered. */
+  type?: IoType;
+  /** Not known: the question, and the choices. */
   ask?: string;
   options?: string[];
 }
-
-/** A form's words as the review reads them (*volt-free contact*). */
-const formWord = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.label.toLowerCase() ?? f;
-/** A value's family in any case, spaces and dashes aside: *0-10V*, *0–10 v*, *vfc*. */
+/** A value's spelling in any case, spaces and dashes aside: *0-10V*, *0–10 v*, *vfc*. */
 const vkey = (s: string) => s.toLowerCase().replace(/[\s\-–_.]+/g, "");
-
-/** The signals Ferrule names, by their squashed spelling. */
-const OWN_SIGNALS = new Map([...READ_SIGNALS, ...DRIVEN_SIGNALS, ...DIGITAL_SIGNALS, VOLT_FREE].map((s) => [vkey(s), s] as const));
-const VOLT_FREE_WORDS = ["vfc", "voltfree", "vf", "voltfreecontact", "drycontact", "contact", "dry", "vfco"];
-const NTC10K = ["ntc10k", "ntc10kohm", "10kntc", "ntc10"];
+const TYPES: IoType[] = ["DI", "AI", "DO", "AO", "PWR"];
+/** Every *Signal* as Ferrule says it, for a type or for any. */
+const ownWords = (type: string): string[] => (type === "PWR" ? POWER_SIGNALS : type in SIGNALS ? SIGNALS[type as "AI"].map((x) => x.value) : [...new Set(TYPES.flatMap(ownWords))]);
 
 /**
- * How Ferrule reads a value of a *What kind and signal* column (or a *Signal* one) with its row's IO type: a volt-free
- * contact by its side, a voltage or current by its range, a resistance by its curve; an NTC 10k asked, as it's a curve
- * by more than one name. Ferrule's own signals read as they are. None where it doesn't know it.
+ * How Ferrule reads a value of a *Signal* column with its row's IO type (E797): a volt-free contact, a voltage, a current
+ * or a resistance, whatever range or curve it's written as. With no IO type, the first that it says something of (*10K3A1*
+ * an AI's, *VFC* a DI's). None where it doesn't know it.
  */
 export function readValue(text: string, type: string): ValueMatch | undefined {
-  const k = vkey(text);
   const t = type.trim().toUpperCase();
-  if (!k) return undefined;
-  if (VOLT_FREE_WORDS.includes(k)) {
-    if (t === "DO") return { text, with: t, form: "dry-in", signal: VOLT_FREE };
-    return { text, with: t || "DI", form: "contact", signal: VOLT_FREE };
-  }
-  if (NTC10K.includes(k)) {
-    const curves = RESISTANCE_CURVES.flatMap((g) => g.list).filter((c) => /10k/i.test(c));
-    return { text, with: t || "AI", form: "analogue-out", signal: "10K3A1", ask: "an NTC 10k is a curve: which?", options: curves };
-  }
-  const own = OWN_SIGNALS.get(k);
-  if (own) {
-    const digital = DIGITAL_SIGNALS.includes(own) || own === VOLT_FREE;
-    if (own === VOLT_FREE) return { text, with: t, form: t === "DO" ? "dry-in" : "contact", signal: own };
-    if (digital) return { text, with: t, form: t === "DO" ? "powered-in" : "powered-out", signal: own };
-    // A range read by the controller (AI) or driven by it (AO).
-    if (t === "AO") return DRIVEN_SIGNALS.includes(own) ? { text, with: t, form: "analogue-in", signal: own } : undefined;
-    return READ_SIGNALS.includes(own) ? { text, with: t || "AI", form: "analogue-out", signal: own } : undefined;
-  }
-  // A digital voltage as typed (*24vdc*).
-  const m = /^(\d+(?:\.\d+)?)v?(ac|dc)$/.exec(k);
-  if (m) {
-    const s = `${Number(m[1])} V ${m[2]!.toUpperCase()}`;
-    return { text, with: t, form: t === "DO" ? "powered-in" : "powered-out", signal: s };
+  // With no type, a range is an analogue one's (*0–10 V*), a voltage alone a digital one's (*24 V DC*).
+  const any: IoType[] = /\d\s*[-–]\s*\d/.test(text) ? ["AI", ...TYPES] : TYPES;
+  for (const as of TYPES.includes(t as IoType) ? [t as IoType] : any) {
+    const got = readSignal(as, text);
+    if (got) return { text, with: t, signal: as === "PWR" ? powerSignal(got.form, got.signal) : ownSignal(got), ...(t ? {} : { type: as }) };
   }
   return undefined;
 }
@@ -192,13 +174,19 @@ export function annotate(project: Project, m: Matching): void {
     } else if (c.field === "point" && m.split.how === "after" && at(m, "description") >= 0) c.note = "the words after the plant's: Enable, …";
   }
   const vals = valuesOf(m);
-  const ks = m.cols.find((c) => c.field === "kindSignal" || c.field === "signal");
+  const ks = m.cols.find((c) => c.field === "signal");
   if (ks && vals.length) ks.note = `${vals.length} value${vals.length === 1 ? "" : "s"} to match, below`;
 }
 
-/** The values of a kind-and-signal (or a signal) column that aren't Ferrule's words, each once with its row's IO type. */
+/** A row's *Signal* as it'll be read, for the first rows shown: a value that isn't Ferrule's word by the one it's matched to. */
+export function signalAsRead(m: Pick<Matching, "values">, cells: { type?: string; signal?: string }): string {
+  const said = cells.signal ?? "";
+  const v = m.values.find((x) => vkey(x.text) === vkey(said) && x.with === (cells.type ?? ""));
+  return v?.answer ?? v?.signal ?? said;
+}
+/** The values of its *Signal* column that aren't Ferrule's words, each once with its row's IO type. */
 function valuesOf(m: Matching): ValueMatch[] {
-  const col = at(m, "kindSignal") >= 0 ? at(m, "kindSignal") : at(m, "signal");
+  const col = at(m, "signal");
   if (col < 0) return [];
   const typeCol = at(m, "type");
   const seen = new Map<string, ValueMatch>();
@@ -208,23 +196,12 @@ function valuesOf(m: Matching): ValueMatch[] {
     const type = typeCol >= 0 ? (r[typeCol] ?? "").trim().toUpperCase() : "";
     const key = `${vkey(text)}\u0000${type}`;
     if (seen.has(key)) continue;
-    // Ferrule's own words, read as they are, aren't listed.
-    if (at(m, "kindSignal") < 0 && [...OWN_SIGNALS.values()].includes(text)) continue;
-    const v = readValue(text, type) ?? { text, with: type, ask: "Ferrule doesn't know it: which?", options: optionsFor(type) };
+    // Ferrule's own words, read as they are, aren't listed; nor a comms point's, as what it speaks is anything.
+    if (type === "COMMS" || (type && ownWords(type).includes(text))) continue;
+    const v = readValue(text, type) ?? { text, with: type, ask: "Ferrule doesn't know it: which?", options: ownWords(type) };
     seen.set(key, v);
   }
   return [...seen.values()];
-}
-/** What a value can be read as, by its row's IO type. */
-function optionsFor(type: string): string[] {
-  switch (type) {
-    case "AI":
-      return READ_SIGNALS;
-    case "AO":
-      return DRIVEN_SIGNALS;
-    default:
-      return [VOLT_FREE, ...DIGITAL_SIGNALS];
-  }
 }
 /** How many values are matched, and how many still to answer (an unclear one not yet picked). */
 export function valueCounts(m: Matching): { matched: number; toAnswer: number } {
@@ -242,13 +219,12 @@ export interface RowsNote {
 
 /**
  * The file's rows read into Ferrule's fields (E423), for the review (E422): a section title (a row with no tag and no
- * point) isn't a row; a row with no tag takes the one above's; a *tbc* address is no channel. A kind-and-signal value
- * is read as its match says, an answered one as answered.
+ * point) isn't a row; a row with no tag takes the one above's; a *tbc* address is no channel. A value answered
+ * is read as answered.
  */
 export function matchedRows(project: Project, m: Matching): { rows: RawRow[]; note: RowsNote } {
   const body = m.all.slice(m.head + 1);
   const col = (f: MField) => at(m, f);
-  const ks = col("kindSignal");
   const note: RowsNote = { headRow: m.head + 1, title: m.head, sections: [], carried: 0, tbc: 0 };
   const rows: RawRow[] = [];
   let lastTag = "";
@@ -280,24 +256,12 @@ export function matchedRows(project: Project, m: Matching): { rows: RawRow[]; no
         if (at2 >= 0) point = point.slice(at2 + 1).trim();
       }
     }
-    const type = get("type").toUpperCase();
-    let form = get("form");
+    let type = get("type").toUpperCase();
     let signal = get("signal");
-    if (ks >= 0) {
-      const text = (r[ks] ?? "").trim();
-      const v = m.values.find((x) => vkey(x.text) === vkey(text) && x.with === (type || x.with));
-      const got = v ? { form: v.form, signal: v.answer ?? v.signal } : readValue(text, type);
-      if (got?.form) form = formWord(got.form);
-      if (got?.signal) signal = got.signal;
-    } else if (signal) {
+    if (signal) {
       const v = m.values.find((x) => vkey(x.text) === vkey(signal) && x.with === type);
       if (v?.answer) signal = v.answer;
-      else if (v?.signal) signal = v.signal;
-    }
-    // A form from the IO type alone, where none is given (*AI*: an analogue output).
-    if (!form && point && type) {
-      const f = { DI: "contact", DO: "dry-in", AI: "analogue-out", AO: "analogue-in" }[type] as PointForm | undefined;
-      if (f) form = formWord(f);
+      if (v?.type && !type) type = v.type;
     }
     let channel = get("channel");
     if (/^tbc$/i.test(channel)) {
@@ -312,7 +276,8 @@ export function matchedRows(project: Project, m: Matching): { rows: RawRow[]; no
     lastTag = tag;
     lastDesc = description;
     lastSystem = system;
-    rows.push({ line, cells: { system, tag, description, point, form, signal, type, terminals: get("terminals"), ...(channel ? { channel } : {}) } });
+    const more = Object.fromEntries((["mark", "power", "network", "device"] as const).map((f) => [f, get(f)] as const).filter(([, v]) => v));
+    rows.push({ line, cells: { system, tag, description, point, signal, type, terminals: get("terminals"), ...(channel ? { channel } : {}), ...more } });
   });
   return { rows, note };
 }

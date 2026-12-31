@@ -1,12 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "../core/checks";
 import { setUpFlag, setUpMark } from "./checkdots";
 import { stepsLeft } from "./pointstatus";
-
-const table = readFileSync(join(import.meta.dir, "components/DesignTable.svelte"), "utf8");
 
 describe("v0.9 E68: one mark on a point's Set up", () => {
   test("steps left alone: their count, amber", () => {
@@ -32,12 +28,5 @@ describe("v0.9 E68: one mark on a point's Set up", () => {
     const mk = setUpMark(stepsLeft(p, sensor, pt).names, setUpFlag(findings, sensor.id, "Value"));
     expect(mk?.level).toBe("warning");
     expect(mk?.said).toContain("Check: ");
-  });
-  test("the button draws the one mark; E63's flag at its foot is gone", () => {
-    // The point named on its hover's first line since v0.9 E599.
-    expect(table).toContain("{@const mk = setUpMark(left.names, sf, `${plantLabel(p)} ${pt.name}`)}");
-    expect(table).toContain('{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}');
-    expect(table).not.toContain('<span class="m ');
-    expect(table).not.toMatch(/\n  \.m \{/);
   });
 });

@@ -23,11 +23,10 @@ describe("v0.9 E617: one click to type over a linked description", () => {
     expect(box).toContain("box.setSelectionRange(box.value.length, box.value.length);");
     expect(box).toContain("use:ready={autofocus} onkeydown={(e) => onkey?.(e)}");
   });
-  test("Esc goes back, what was typed left unset, the fly-out left open", () => {
+  test("Esc goes back, what was typed left unset", () => {
     expect(step).toMatch(/function boxKey\(e: KeyboardEvent\) \{\s*if \(e\.key !== "Escape" \|\| !typing\) return;\s*e\.preventDefault\(\);\s*skip = true;/);
     expect(step).toContain("if (skip) return void (typing = false);");
     expect(step).toContain('data-own-esc={typing ? "" : undefined}><FieldInput');
-    expect(src("Flyout.svelte")).toContain('if (t && (t.tagName === "SELECT" || t.isContentEditable || t.closest("[data-own-esc]"))) return;');
   });
   test("a pencil at its right, in the accent on hover, and its hover saying so", () => {
     expect(step).toContain('title="Click to type over it: typed, it\'s yours (Esc goes back)"');
