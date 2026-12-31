@@ -39,6 +39,17 @@ describe("CP-02 fixture", () => {
     expect(out).toEqual([]);
   });
 
+  test("nothing on its cover is on anything else: the notes stand clear of the table over them (v0.9 E834)", () => {
+    const cover = p.pages[0]!;
+    const box = cover.elements.map((e) => ({ e, b: localGeometry(e, elementTexts(e, p)).bbox })).map(({ e, b }) => ({ e, x: e.pos[0] + b.x, y: e.pos[1] + b.y, w: b.w, h: b.h }));
+    expect(box.map((q) => q.e.symbol).sort()).toEqual(["text", "text", "text", "text", "wiresizes"]);
+    for (const [i, a] of box.entries())
+      for (const b of box.slice(i + 1)) {
+        const over = Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) && Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
+        expect({ over, a: a.e.symbol, b: b.e.symbol }).toEqual({ over: false, a: a.e.symbol, b: b.e.symbol });
+      }
+  });
+
   test("34 sheets: the original's 31 in order, a module over two sheets for the valves, the door's legend plates in a detail, and the cut list (v0.8 E382)", () => {
     expect(sheetsOf(p).map((pg) => resolveFields(pg.title, p))).toEqual([
       "Cover sheet",
