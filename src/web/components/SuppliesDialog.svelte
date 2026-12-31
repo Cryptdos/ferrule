@@ -188,6 +188,7 @@
         {choices}
         onset={set}
         onpast={more}
+        together={(fn) => editor.together(fn)}
         onempty={(_g, c, v) => (c === "supply" && v.trim() ? make(v) : undefined)}
         onplus={(row) => switched(row.id)}
         ondeleterows={remove}

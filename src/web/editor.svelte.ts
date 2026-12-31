@@ -601,9 +601,10 @@ export class Editor {
       return false;
     }
     this.project = draft;
-    const merging = !!opts.merge && opts.merge === this.lastMerge && this.undoStack.length > 0;
+    const merge = opts.merge ?? this.joined;
+    const merging = !!merge && merge === this.lastMerge && this.undoStack.length > 0;
     if (!merging) this.undoStack.push(before);
-    this.lastMerge = opts.merge ?? null;
+    this.lastMerge = merge;
     if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
     this.redoStack = [];
     this.syncHistoryFlags();
@@ -613,6 +614,16 @@ export class Editor {
   }
 
   private lastMerge: string | null = null;
+  private joined: string | null = null;
+  /** One act that makes several changes, a paste that sets cells and adds rows say, is one undo step (v0.9 E815). */
+  together(fn: () => void): void {
+    this.joined = `together ${this.edits}`;
+    try {
+      fn();
+    } finally {
+      this.joined = this.lastMerge = null;
+    }
+  }
 
   /** Edits made so far (v0.8 E210): a toast with a button stays until the next one. */
   edits = 0;
@@ -835,6 +846,20 @@ export class Editor {
     // Show where we've landed: the canvas brings it into view and rings it until it's unselected.
     this.highlight = id;
     this.focusRequest++;
+  }
+
+  /** Go to a sheet from a window (v0.9 E824): where it's worked on, from Design or the panel. */
+  goToSheet(id: string): void {
+    const page = this.project.pages.find((p) => p.id === id);
+    if (!page) return;
+    if (this.mode === "design" || this.mode === "ga") this.mode = page.ga ? "annotate" : "draft";
+    this.setPage(id);
+  }
+  /** A schedule asked for by name (v0.9 E824: the sheet list's *Sheets schedule…*), shown by the window's owner. */
+  scheduleAsked = $state("");
+  showSchedule(tab: string): void {
+    this.scheduleAsked = tab;
+    this.open.schedules = true;
   }
 
   /**
