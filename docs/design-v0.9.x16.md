@@ -186,6 +186,12 @@ Calls: none that stop the build.
 - **Two tests build each example once** (E611's, E249's). E611's built the kitchen sink twice, and took 31 of a test's 30 seconds on a slow machine of GitHub's, so this PR's first check failed on it. Nothing in Ferrule was wrong.
 - **E823, one window does both:** *Plant templates* keeps the plant picked and puts one's in, the library listed either way. *Delete* there is asked about in the window, as a template is a file with no undo. The empty row has a right-click of its own, with *From a template…* alone.
 
+### PR 3
+
+- **E818:** the list's ● and ✓ are in its *Drawn* column, with what's left; the page's *Needs placing* and *Placed*, each with two things in a cell, are *View*, *Placed* and *Its module*, one each. Where a thing is reads *5-6*, as it does everywhere else. The plan had a row dragged on to the sheet *as now*: there's no such drag, so there's none.
+- **Two faults of every grid's, found on these and put right:** a group's heading was drawn over the columns' names as it scrolled under them; and a drop-down opened on a faint cell was see-through, and under the heads of a grid below it.
+- **E820:** a generic size emptied was held as 0 and drawn nothing wide. It's Ferrule's again now, and a figure that isn't more than 0 is refused. The rules of thumb over them stay boxes: they're on the consistency sweep's list, for you to pick.
+
 ## 7. What follows
 
 - **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.

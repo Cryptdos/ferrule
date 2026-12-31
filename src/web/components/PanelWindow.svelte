@@ -5,15 +5,17 @@
    * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Terminal blocks*, the figures strips are laid out to and the common stacks (v0.9 E399; a page of its own, v0.9 E540); *Panel data and build notes*, held once
    * for the panel, one grid (v0.9 E537; two pages before, v0.9 E14), every Panel data and Build notes table following.
    */
-  import { gaSizes, layoutRules } from "../../core/ga";
+  import { GA_SIZES, layoutRules } from "../../core/ga";
   import { setGaSize, setLayoutRules, setTermFigure } from "../../core/ops";
   import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, termFigures, type MarkerSide, type TermStack } from "../../core/termrules";
   import { blockShapes } from "../../core/termdraw";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
+  import type { GCell, GCol, GGroup, GRow } from "../gridtypes";
   import Modal from "./Modal.svelte";
   import PanelEnclosure from "./PanelEnclosure.svelte";
   import PanelDataGrid from "./PanelDataGrid.svelte";
+  import ShortGrid from "./ShortGrid.svelte";
   import TermFace from "./TermFace.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
@@ -31,12 +33,40 @@
 
   const num = (v: string) => Number(v);
   const lr = $derived(layoutRules(editor.project));
+  // --- Its size tables on the grid (v0.9 E820) --------------------------------------------------------------------
+  /** A figure: the project's own bold, saying Ferrule's; else Ferrule's; none where it has neither. */
+  const figure = (own: number | undefined, start: number | undefined): GCell => ({ text: String(own ?? start ?? ""), strong: own !== undefined, title: own === undefined ? "" : start === undefined ? "Yours: empty it for none" : `Yours: empty it for Ferrule's ${start}`, ...(own === undefined && start === undefined ? { ghost: "–" } : {}) });
+  /** What's set in one, as figures in mm, null to have Ferrule's again: one change; words that aren't a figure refused. */
+  function figures(sets: { row: GRow; col: string; value: string }[], put: (p: typeof editor.project, row: string, col: string, v: number | null) => void) {
+    const them = sets.map((x) => ({ row: x.row.id, col: x.col, v: x.value.trim() === "" ? null : Number(x.value.replace(/\s*mm$/i, "").replace(",", ".")) }));
+    if (them.some((x) => x.v !== null && !(x.v > 0))) return editor.flash("That's a figure in mm, more than 0", undefined, { tone: "warning" });
+    editor.apply((p) => them.forEach((x) => put(p, x.row, x.col, x.v)));
+  }
   /** The size each kind of part is drawn at with no device (v0.9 E534: from a surface's Properties, gone with Panel's button). */
-  const sizes = $derived(gaSizes(editor.project));
+  const SIZE_COLS: GCol[] = [{ key: "part", label: "Part", w: 230 }, { key: "w", label: "W (mm)", w: 76 }, { key: "h", label: "H (mm)", w: 76 }];
+  const sizeRows = $derived<GGroup[]>([
+    { key: "sizes", rows: Object.entries(GA_SIZES).map(([k, v]): GRow => ({ id: k, cells: { part: { text: v.label }, w: figure(editor.project.gaSizes?.[k]?.w, v.w), h: figure(editor.project.gaSizes?.[k]?.h, v.h) } })) },
+  ]);
+  /** A terminal block's widths, by its connection and size; its heights, by its levels. */
+  const WIDTHS = [["width", "push", "Push-in"], ["width", "screw", "Screw"], ["fusedWidth", "push", "Fused, push-in"], ["fusedWidth", "screw", "Fused, screw"]] as const;
+  const WIDTH_COLS: GCol[] = [{ key: "name", label: "Width (mm)", w: 130 }, ...TERM_SIZES.map((z) => ({ key: String(z), label: `${z} mm²`, w: 74 }))];
+  const widthRows = $derived<GGroup[]>([
+    {
+      key: "widths",
+      rows: WIDTHS.map(([key, c, name]): GRow => {
+        const [own, start] = [editor.project.layoutRules?.terminals?.[key]?.[c], TERM_FIGURES[key][c]] as (Record<string, number> | undefined)[];
+        return { id: `${key} ${c}`, cells: { name: { text: name, title: key === "fusedWidth" ? "A block with a fused level, where its body is wider than a plain one's" : "" }, ...Object.fromEntries(TERM_SIZES.map((z) => [z, figure(own?.[z], start?.[z])])) } };
+      }),
+    },
+  ]);
+  const HEIGHT_COLS: GCol[] = [{ key: "name", label: "Height (mm)", w: 130 }, ...HEIGHT_KEYS.map((k, i) => ({ key: k as string, label: ["One level", "Two", "Three", "One, a switch", "Two, a switch"][i]!, w: 96 }))];
+  const heightRows = $derived<GGroup[]>([
+    { key: "heights", rows: ([["push", "Push-in"], ["screw", "Screw"]] as const).map(([c, name]): GRow => ({ id: c, cells: { name: { text: name }, ...Object.fromEntries(HEIGHT_KEYS.map((k) => [k, figure(editor.project.layoutRules?.terminals?.height?.[c]?.[k], TERM_FIGURES.height[c][k])])) } })) },
+  ]);
   const tf = $derived(termFigures(editor.project));
   /** A figure of the terminal table typed over (v0.9 E399), or Ferrule's again where it's emptied. */
-  function setFigure(key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance", v: string, at?: { connection: TermConnection; col: string }) {
-    editor.apply((p) => setTermFigure(p, key, v === "" ? null : num(v), at));
+  function setFigure(key: "bracket" | "plate" | "partition" | "tolerance", v: string) {
+    editor.apply((p) => setTermFigure(p, key, v === "" ? null : num(v)));
   }
   /** The common stacks' heads open (v0.9 E542): a connection's, `push`, and its levels', `push:2`; all folded to start. */
   let openStacks = $state(new Set<string>());
@@ -89,19 +119,8 @@
         <!-- Generic sizes (v0.9 E534, ruled 23:33 on mock-up 05): under the rules, where a surface's Properties had them. -->
         <div class="card gsizes">
           <div class="chead"><strong>Generic sizes</strong><span class="q" title="The size each kind of part is drawn at on the panel while it has no device: a device's own size takes over once one's picked">?</span></div>
-          <table class="ttable">
-            <thead><tr><th>Part</th><th>W (mm)</th><th>H (mm)</th></tr></thead>
-            <tbody>
-              {#each Object.entries(sizes) as [k, v] (k)}
-                <tr>
-                  <th title={k}>{v.label}</th>
-                  <td><input type="number" step="0.5" value={v.w} aria-label="{v.label}, width" onchange={(e) => editor.apply((p) => setGaSize(p, k, { w: num(e.currentTarget.value) }))} /></td>
-                  <td><input type="number" step="0.5" value={v.h} aria-label="{v.label}, height" onchange={(e) => editor.apply((p) => setGaSize(p, k, { h: num(e.currentTarget.value) }))} /></td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="hint">For this project, for parts with no device picked: parts already placed keep their size.</p>
+          <div class="tgrid"><ShortGrid groups={sizeRows} cols={SIZE_COLS} label="Generic sizes" store="panel.sizes" editable={(_row, c) => c !== "part"} onset={(sets) => figures(sets, (p, k, c, v) => setGaSize(p, k, { [c]: v }))} flash={(m) => editor.flash(m)} /></div>
+          <p class="hint">For this project, for parts with no device picked: parts already placed keep their size. A figure you've typed is bold; empty, it's Ferrule's again.</p>
         </div>
       {:else if picked === "terms"}
         <!-- The terminal table (v0.9 E399): the figures a strip's laid out to, typed over as the rules of thumb are (V3), and
@@ -109,35 +128,8 @@
              A page of its own (v0.9 E540, as drafted): a card on Rules of thumb's page before. -->
         <div class="card terms">
           <div class="chead"><strong>Terminal blocks</strong><span class="q" title="The figures every strip is laid out to: a block's width by its size and connection, its height by its levels, the brackets, plates and partitions between. From a sweep of the common bodies, the middle of the trade's; type over any that your blocks differ from">?</span><span class="grow"></span><button class="link-btn" disabled={!editor.project.layoutRules?.terminals} onclick={() => editor.apply((p) => { const r = { ...p.layoutRules }; delete r.terminals; if (Object.keys(r).length) p.layoutRules = r; else delete p.layoutRules; })} title="Every figure here back to Ferrule's">Reset</button></div>
-          <table class="ttable">
-            <thead><tr><th>Width (mm)</th>{#each TERM_SIZES as z (z)}<th>{z} mm²</th>{/each}</tr></thead>
-            <tbody>
-              {#each [["width", "push", "Push-in"], ["width", "screw", "Screw"], ["fusedWidth", "push", "Fused, push-in"], ["fusedWidth", "screw", "Fused, screw"]] as const as [key, c, name] (key + c)}
-                <tr>
-                  <th title={key === "fusedWidth" ? "A block with a fused level, where its body is wider than a plain one's" : ""}>{name}</th>
-                  {#each TERM_SIZES as z (z)}
-                    {@const own = (editor.project.layoutRules?.terminals?.[key]?.[c] as Record<string, number> | undefined)?.[String(z)]}
-                    {@const start = (TERM_FIGURES[key][c] as Record<string, number>)[String(z)]}
-                    <td><input type="number" min="0.1" step="0.1" class:own={own !== undefined} value={own ?? start ?? ""} placeholder="–" aria-label="{name}, {z} mm², width" onchange={(e) => setFigure(key, e.currentTarget.value, { connection: c, col: String(z) })} /></td>
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <table class="ttable">
-            <thead><tr><th>Height (mm)</th><th>One level</th><th>Two</th><th>Three</th><th>One, a switch</th><th>Two, a switch</th></tr></thead>
-            <tbody>
-              {#each [["push", "Push-in"], ["screw", "Screw"]] as const as [c, name] (c)}
-                <tr>
-                  <th>{name}</th>
-                  {#each HEIGHT_KEYS as k (k)}
-                    {@const own = editor.project.layoutRules?.terminals?.height?.[c]?.[k]}
-                    <td><input type="number" min="1" step="0.5" class:own={own !== undefined} value={own ?? TERM_FIGURES.height[c][k]} aria-label="{name}, {k}, height" onchange={(e) => setFigure("height", e.currentTarget.value, { connection: c, col: k })} /></td>
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+          <div class="tgrid"><ShortGrid groups={widthRows} cols={WIDTH_COLS} label="A block's width" store="panel.widths" editable={(_row, c) => c !== "name"} onset={(sets) => figures(sets, (p, id, col, v) => { const [key, c] = id.split(" ") as ["width" | "fusedWidth", TermConnection]; setTermFigure(p, key, v, { connection: c, col }); })} flash={(m) => editor.flash(m)} /></div>
+          <div class="tgrid"><ShortGrid groups={heightRows} cols={HEIGHT_COLS} label="A block's height" store="panel.heights" editable={(_row, c) => c !== "name"} onset={(sets) => figures(sets, (p, c, col, v) => setTermFigure(p, "height", v, { connection: c as TermConnection, col }))} flash={(m) => editor.flash(m)} /></div>
           <div class="grid">
             <label title="An end bracket at each end of each run">End bracket (mm)<input type="number" min="0.5" step="0.5" value={tf.bracket} onchange={(e) => setFigure("bracket", e.currentTarget.value)} /></label>
             <label title="Where the profile changes and at each run's right end, in the profile and colour of the block to its left">End plate (mm)<input type="number" min="0.1" step="0.1" value={tf.plate} onchange={(e) => setFigure("plate", e.currentTarget.value)} /></label>
@@ -274,26 +266,11 @@
   .gsizes {
     margin-top: 10px;
   }
-  .ttable {
+  .tgrid {
     margin: 8px 10px 0;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  .ttable th {
-    font-weight: 500;
-    color: var(--text-2);
-    text-align: left;
-    padding: 2px 6px 2px 0;
-    white-space: nowrap;
-  }
-  .ttable td {
-    padding: 2px 4px 2px 0;
-  }
-  .ttable input {
-    width: 64px;
-  }
-  .ttable input.own {
-    font-weight: 700;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
   }
   .stacks {
     margin: 10px 10px 0;

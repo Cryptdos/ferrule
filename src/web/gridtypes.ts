@@ -75,7 +75,7 @@ export interface GRow {
 /** A group under its heading (or none, not grouped), and the empty row at its foot. */
 export interface GGroup {
   key: string;
-  head?: { label: string; sub: string; right?: { text: string; level: "warning" | "error" } };
+  head?: { label: string; sub: string; right?: { text: string; level: "warning" | "error" }; /** More of what it is, on hover. */ title?: string };
   folded?: boolean;
   rows: GRow[];
   /** The empty row at its foot (v0.9 E419): its words, and the columns it takes, each with what it's for. */

@@ -101,7 +101,7 @@ import { jumperProblem, ownSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
-import { frameSnapped, gaCandidates } from "./ga";
+import { frameSnapped, GA_SIZES, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, syncSurfaceScales, fitViewScale, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -4695,10 +4695,25 @@ export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "h
   else delete project.layoutRules;
 }
 
-export function setGaSize(project: Project, key: string, size: { w?: number; h?: number } | null): void {
-  project.gaSizes ??= {};
-  if (!size) delete project.gaSizes[key];
-  else project.gaSizes[key] = { ...project.gaSizes[key], ...size };
+/**
+ * The size a kind of part is drawn at with no device, in mm: a figure of the project's own, or Ferrule's again where it's
+ * emptied, or typed as Ferrule has it (v0.9 E820); with no size at all, both.
+ */
+export function setGaSize(project: Project, key: string, size: { w?: number | null; h?: number | null } | null): void {
+  const start = GA_SIZES[key];
+  if (!start) throw new OpError(`No kind of part "${key}"`);
+  const own = { ...project.gaSizes?.[key] };
+  for (const k of ["w", "h"] as const) {
+    const v = size ? size[k] : null;
+    if (v === undefined) continue;
+    if (v !== null && !(v > 0)) throw new OpError("A size is in mm, more than 0");
+    if (v === null || v === start[k]) delete own[k];
+    else own[k] = v;
+  }
+  const all = { ...project.gaSizes, [key]: own };
+  if (!Object.keys(own).length) delete all[key];
+  if (Object.keys(all).length) project.gaSizes = all;
+  else delete project.gaSizes;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,9 +17,11 @@
   import { gridPlant, optionsOf, parseTsv, rowsOfPlant, type PCol } from "../../core/plantgrid";
   import type { Editor } from "../editor.svelte";
   import { deviceLibrary } from "../devices.svelte";
+  import type { GCell, GChoices, GCol, GGroup, GRow } from "../gridtypes";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import ReviewTable, { type RvRow } from "./ReviewTable.svelte";
+  import ShortGrid from "./ShortGrid.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -197,6 +199,68 @@
     editor.flash(`Imported: ${said}. Undo puts it all back.`);
     onclose();
   }
+  // --- The matching step on the grid (v0.9 E819): its columns, its values, its first rows ------------------------------
+  const COL_COLS: GCol[] = [{ key: "heading", label: "In the file", w: 130 }, { key: "first", label: "Its first rows", w: 180 }, { key: "field", label: "Ferrule's", w: 110, least: 96, drop: true }, { key: "note", label: "Note", w: 180 }];
+  /** A field by its label, as it's picked or typed; *Not taken*, or nothing, is none. */
+  const NOT_TAKEN = "Not taken";
+  const fieldSaid = (f: MField) => (f ? MFIELDS.find((x) => x.value === f)!.label : NOT_TAKEN);
+  const fieldOf = (v: string): MField | undefined => (!v.trim() || v.trim().toLowerCase() === NOT_TAKEN.toLowerCase() ? "" : MFIELDS.find((x) => x.value && x.label.toLowerCase() === v.trim().toLowerCase())?.value);
+  const toMatch = (note: string) => /to match/.test(note);
+  const colRows = $derived.by((): GGroup[] => [
+    {
+      key: "cols",
+      rows: (m?.cols ?? []).map((c): GRow => ({
+        id: String(c.index),
+        cells: {
+          heading: { text: c.heading || `Column ${c.index + 1}`, strong: true },
+          first: { text: c.first.filter(Boolean).join(" · "), grey: true },
+          field: { text: fieldSaid(c.field), faint: !c.field, editValue: c.field ? fieldSaid(c.field) : "" },
+          note: { text: c.field || c.note !== "not taken" ? c.note : "", ...(toMatch(c.note) ? { dot: { level: "todo", title: c.note } } : {}) },
+        },
+      })),
+    },
+  ]);
+  const colChoices = (_row: GRow, c: string): GChoices | undefined =>
+    c === "field" ? { strict: true, list: [{ text: NOT_TAKEN, says: "the column's left out" }, ...MFIELDS.filter((f) => f.value).map((f) => ({ text: f.label, says: m?.cols.some((x) => x.field === f.value) ? `now ${m!.cols.find((x) => x.field === f.value)!.heading}` : "" }))] } : undefined;
+  function setCols(sets: { row: GRow; col: string; value: string }[]) {
+    for (const x of sets) {
+      if (x.col !== "field") continue;
+      const f = fieldOf(x.value);
+      if (f === undefined) editor.flash(`Ferrule has no ${x.value.trim()} to put it in: pick one of its columns`, undefined, { tone: "warning" });
+      else setField(Number(x.row.id), f);
+    }
+  }
+  const VALUE_COLS: GCol[] = [{ key: "text", label: "In the file", w: 130 }, { key: "with", label: "With", w: 120 }, { key: "as", label: "Read as", w: 150, least: 110, drop: true }, { key: "note", label: "Note", w: 200 }];
+  const valueRows = $derived.by((): GGroup[] => [
+    {
+      key: "values",
+      rows: (m?.values ?? []).map((v, k): GRow => {
+        const said = v.ask ? (v.answer ?? v.signal ?? "") : [v.type, v.signal].filter(Boolean).join(" · ");
+        const asks = !!v.ask && !v.answer;
+        const as: GCell = { text: said, editValue: said, ...(said ? {} : { ghost: "pick one" }), ...(asks ? { dot: { level: "todo", title: v.ask! } } : {}) };
+        return { id: String(k), cells: { text: { text: v.text, strong: true }, with: { text: v.with ?? "", grey: true }, as, note: { text: asks ? v.ask! : v.with ? `for every ${v.with} with it in this file` : "" } } };
+      }),
+    },
+  ]);
+  const asked = (row: GRow) => !!m?.values[Number(row.id)]?.ask;
+  const valueChoices = (row: GRow, c: string): GChoices | undefined => (c === "as" && asked(row) ? { strict: true, list: (m!.values[Number(row.id)]!.options ?? []).map((o) => ({ text: o, says: !m!.values[Number(row.id)]!.answer && o === m!.values[Number(row.id)]!.signal ? "likeliest" : "" })) } : undefined);
+  function setValues(sets: { row: GRow; col: string; value: string }[]) {
+    for (const x of sets) {
+      const v = m?.values[Number(x.row.id)];
+      const to = v?.options?.find((o) => o.toLowerCase() === x.value.trim().toLowerCase());
+      if (x.col === "as" && to) answer(Number(x.row.id), to);
+    }
+  }
+  const FIRST_COLS: GCol[] = [{ key: "tag", label: "Tag", w: 90 }, { key: "description", label: "Description", w: 150 }, { key: "point", label: "Point", w: 100 }, { key: "type", label: "IO type", w: 62 }, { key: "signal", label: "Signal", w: 100 }, { key: "channel", label: "Channel", w: 80 }];
+  const firstCells = $derived.by((): GGroup[] => [
+    {
+      key: "first",
+      rows: firstRows.map((r, i): GRow => {
+        const type = r.cells.type ?? "";
+        return { id: String(i), cells: { tag: { text: r.cells.tag ?? "", strong: true }, description: { text: r.cells.description ?? "" }, point: { text: r.cells.point ?? "" }, type: { text: type, ...(type ? { badge: type } : {}) }, signal: { text: m ? signalAsRead(m, r.cells) : "" }, channel: { text: r.cells.channel ?? "" } } };
+      }),
+    },
+  ]);
   const cols = $derived(networks ? NET_COLS : SHEET_COLS);
   const firstRows = $derived(read ? linesOfMatched(read.rows.slice(0, 4)) : []);
   const counts = $derived(m ? valueCounts(m) : { matched: 0, toAnswer: 0 });
@@ -248,55 +312,15 @@
       <div class="two-col">
         <div class="left">
           <h4>Its columns, to Ferrule's <span class="sub">suggested from their headings: check each</span></h4>
-          <table class="grid">
-            <thead><tr><th>In the file</th><th>Its first rows</th><th></th><th>Ferrule's</th><th></th></tr></thead>
-            <tbody>
-              {#each m.cols as c (c.index)}
-                <tr>
-                  <td class="b">{c.heading || `Column ${c.index + 1}`}</td>
-                  <td class="dim">{c.first.filter(Boolean).join(" · ")}</td>
-                  <td class="dim">→</td>
-                  <td><select value={c.field} onchange={(e) => setField(c.index, e.currentTarget.value as MField)}>{#each MFIELDS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}</select></td>
-                  <td class="note" class:warn={/to match/.test(c.note)}>{c.note}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+          <ShortGrid groups={colRows} cols={COL_COLS} label="Its columns" store="import.cols" editable={(_row, c) => c === "field"} choices={colChoices} onset={setCols} flash={(w) => editor.flash(w)} />
           {#if m.values.length}
             <h4>Its values, to Ferrule's words <span class="sub">only those that aren't Ferrule's already</span></h4>
-            <table class="grid">
-              <thead><tr><th>In the file</th><th></th><th></th><th>Ferrule reads it as</th><th></th></tr></thead>
-              <tbody>
-                {#each m.values as v, k (k)}
-                  <tr>
-                    <td class="b">{v.text}</td>
-                    <td class="dim">{v.with ? `with ${v.with}` : ""}</td>
-                    <td class="dim">→</td>
-                    <td>
-                      {#if v.ask}
-                        <select class:asked={!v.answer} value={v.answer ?? v.signal ?? ""} onchange={(e) => answer(k, e.currentTarget.value)}>
-                          {#if !v.signal}<option value="">Pick one…</option>{/if}
-                          {#each v.options ?? [] as o (o)}<option value={o}>{o}{!v.answer && o === v.signal ? "?" : ""}</option>{/each}
-                        </select>
-                      {:else}{v.type ? `${v.type} · ` : ""}{v.signal}{/if}
-                    </td>
-                    <td class="note" class:warn={!!v.ask && !v.answer}>{v.ask && !v.answer ? v.ask : v.with ? `for every ${v.with} with it in this file` : ""}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+            <ShortGrid groups={valueRows} cols={VALUE_COLS} label="Its values" store="import.values" editable={(row, c) => c === "as" && asked(row)} choices={valueChoices} onset={setValues} flash={(w) => editor.flash(w)} />
           {/if}
         </div>
         <div class="right">
           <h4>Its first rows, as Ferrule will read them</h4>
-          <table class="grid">
-            <thead><tr><th></th><th>Tag</th><th>Description</th><th>Point</th><th>IO type</th><th>Signal</th><th>Channel</th></tr></thead>
-            <tbody>
-              {#each firstRows as r, i (i)}
-                <tr><td class="dim">{i + 1}</td><td class="b">{r.cells.tag}</td><td>{r.cells.description}</td><td>{r.cells.point}</td><td>{r.cells.type}</td><td>{m ? signalAsRead(m, r.cells) : ""}</td><td>{r.cells.channel ?? ""}</td></tr>
-              {:else}<tr><td colspan="7" class="dim">No rows read: pick its Tag column.</td></tr>{/each}
-            </tbody>
-          </table>
+          {#if firstRows.length}<ShortGrid readonly groups={firstCells} cols={FIRST_COLS} label="Its first rows" store="import.first" flash={(w) => editor.flash(w)} />{:else}<p class="hint">No rows read: pick its Tag column.</p>{/if}
           <p class="hint">A heading it doesn't know is offered every field and <em>Not taken</em>. A value it doesn't know is asked once, here, for every row that has it. The rows aren't taken yet: <em>Review</em> shows each as an add, change, rename or problem first.</p>
           {#if read}
             <h4>Its rows</h4>
@@ -465,46 +489,9 @@
     margin: 6px 0;
     font-size: 13px;
   }
-  table.grid {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  table.grid th,
-  table.grid td {
-    text-align: left;
-    padding: 3px 6px;
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  table.grid th {
-    background: var(--raised);
-    font-weight: 600;
-  }
-  td.b {
-    font-weight: 600;
-  }
-  td.dim {
-    color: var(--text-3);
-    max-width: 130px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  table.grid td.note {
-    color: var(--text-2);
-    white-space: normal;
-    min-width: 120px;
-  }
-  table.grid select {
-    max-width: 150px;
-  }
-  td.note.warn,
   li.warn,
   .warnt {
     color: var(--warn);
-  }
-  select.asked {
-    border-color: var(--warn);
   }
   ul.notes {
     margin: 0;

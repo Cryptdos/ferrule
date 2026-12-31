@@ -5,7 +5,7 @@
    * Draft: its tag, pins and channel labels come from the data. A point
    * with no pins gets them first, from a suggestion you edit.
    *
-   * A list and a page, as Supplies has them (v0.9 E418): the list by plant, network and equipment, each row ● left or
+   * A list and a page (v0.9 E418), each on the grid (E818): the list by plant, network and equipment, each row ● left or
    * ✓ drawn with what's left and its *Place*; the page, the picked row's points, channels or sets, with where each is
    * drawn and *Place* for what's left.
    */
@@ -23,8 +23,10 @@
   import FoldAllButton from "./FoldAllButton.svelte";
   import type { Editor } from "../editor.svelte";
   import type { IoPoint, PlantItem } from "../../core/model";
+  import type { GCell, GCol, GGroup, GPick, GRow } from "../gridtypes";
+  import DataGrid from "./DataGrid.svelte";
   import Icon from "./Icon.svelte";
-  import TypeBadge from "./TypeBadge.svelte";
+  import ShortGrid from "./ShortGrid.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -51,11 +53,6 @@
   /** The plant whose pins are being given, and the line being edited. */
   let pinning: { id: string; spec: string; points?: string[] } | null = $state(null);
 
-  const channels = (t: ToDraw) =>
-    (t.item.points ?? [])
-      .filter((p) => p.channel)
-      .map((p) => channelText(editor.project, p.channel))
-      .join(", ");
   const unallocated = (t: ToDraw) => (t.item.points ?? []).some((p) => !p.channel && p.goesTo !== "panel" && ["contact", "powered-out", "dry-in", "powered-in", "analogue-in", "analogue-out"].includes(p.form));
   const sheets = (n: number[]) => (n.length === 1 ? `sheet ${n[0]}` : `sheets ${n.join(", ")}`);
   /** A plant with a section drawn and the other not (v0.9 E221): *Power on sheet 2, Controls not drawn*. */
@@ -373,16 +370,17 @@
       if (startPlacingSets(editor, r.run.group.id)) editor.todrawAway = true;
     } else if (r.t) {
       place(r.t, r.points);
-      // Landed, the next left in its group follows the pointer, in the list's order; else it's the one picked as the window comes back.
+      // Landed, the next left in its group follows the pointer, in the list's order as it's sorted; else it's the one picked as the window comes back.
       const its = groups.find((g) => g.all.some((x) => x.key === r.key));
-      const after = inOrder.filter((x) => its?.all.includes(x)).map((x) => x.key);
+      const seen = listGrid?.inOrder() ?? [];
+      const after = (seen.includes(r.key) ? seen : inOrder.map((x) => x.key)).filter((k) => its?.all.some((x) => x.key === k));
       const on = after.slice(after.indexOf(r.key) + 1);
       if (editor.todrawAway)
         editor.afterPlaced = () => {
           const next = on.map((k) => inOrder.find((x) => x.key === k)).find((x) => x?.left && !x.held && !x.net);
           if (!next) return running ? editor.flash(`That's the last of ${its?.name ?? "them"}`) : undefined;
           if (running) placeRow(next);
-          else picked = next.key;
+          else (picked = next.key), listGrid?.pickRow(next.key);
         };
     }
   }
@@ -414,11 +412,137 @@
   /** Its terminals as the one-line entry writes them (v0.7 E4): its id, else its number. */
   const pinText = (item: PlantItem, t: string) => (t.startsWith("~") && !t.startsWith("~#") ? t : item.pins?.[t]?.id?.trim() || t);
   const ways = (item: PlantItem, p: IoPoint) => (p.pins.length ? `${p.pins.length} · ${p.pins.map((t) => pinText(item, t)).join(", ")}` : "");
-  const atText = (a: DrawnAt) => `Sheet ${a.sheet} · column ${a.column}`;
+  const atText = (a: DrawnAt) => `${a.sheet}-${a.column}`;
   const modOf = (id: string) => lists.modules.find((t) => t.item.id === id);
   const pagePoints = $derived(page?.t && (page.group === "field" || page.group === "panel") ? pointsDrawn(editor.project, page.t.item) : []);
   const pageChannels = $derived(page?.t && page.group === "modules" ? channelsDrawn(editor.project, page.t.item) : []);
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The list and the page's tables on the grid (v0.9 E818).
+
+  let listGrid: ReturnType<typeof DataGrid> | undefined = $state();
+  /** Its columns: by *IO module*, the channel it's on first. */
+  const LIST = $derived<GCol[]>([
+    ...(grouping === "module" ? [{ key: "lead", label: "Channel", w: 74 }] : []),
+    { key: "tag", label: "Tag", w: 110 },
+    { key: "what", label: "What it is", w: 170 },
+    { key: "count", label: "Drawn", w: 110, least: 84, custom: true },
+    { key: "place", label: "", w: 58 },
+  ]);
+  /** What its last cell does: *Place*, or to a cable's end; none where it's drawn, waits for something, or can't be placed yet. */
+  const actOf = (r: Row): GCell["act"] | undefined =>
+    r.cable
+      ? r.cable.el
+        ? { text: "Go to it", title: r.left ? "Go to it on its sheet, to wire it" : "Go to it on its sheet" }
+        : undefined
+      : r.left && r.group !== "network" && !editor.simulating && !(r.group === "modules" && !r.t!.item.terminals.length)
+        ? { text: "Place", title: placeTitle(r) }
+        : undefined;
+  const lineOf = (r: Row): GRow => {
+    const act = actOf(r);
+    return {
+      id: r.key,
+      cells: {
+        lead: { text: r.lead ?? "", grey: !!r.held },
+        tag: { text: r.tag, strong: !r.held, grey: !!r.held, title: r.tag },
+        what: { text: r.what, grey: !!r.held, title: r.what },
+        count: { text: r.count, title: r.title, grey: !r.left },
+        place: { text: "", ...(act ? { act } : {}) },
+      },
+    };
+  };
+  const byKey = $derived(new Map(listed.map((r) => [r.key, r])));
+  const listGroups = $derived<GGroup[]>(
+    visibleGroups.map((g) => ({
+      key: g.key,
+      head: { label: g.name, sub: g.all.length ? `${g.all.filter((r) => r.left).length} of ${g.all.length} left` : (g.empty ?? ""), ...(g.hint ? { title: g.hint } : {}) },
+      folded: folded.has(g.key),
+      rows: shown.filter((r) => g.all.includes(r)).map(lineOf),
+    })),
+  );
+  function onlist(pick: GPick) {
+    const last = pick.rows[pick.rows.length - 1]?.row.id;
+    if (last && pick.rows.length === 1) picked = last;
+  }
+  function act(row: GRow) {
+    const r = byKey.get(row.id);
+    if (!r) return;
+    if (r.cable) goCable(r.cable);
+    else placeRow(r);
+  }
+
+  /** Where a thing's placed, or its own *Place*; `can` is why it's there to press. */
+  const placedCell = (at: DrawnAt | undefined, can: { text: string; title: string } | false | undefined, none = "not yet"): GCell => (at ? { text: atText(at), title: `Sheet ${at.sheet}, column ${at.column}` } : can ? { text: "", act: can, dot: { level: "todo", title: "Not on a sheet yet" } } : { text: none, faint: true, dot: { level: "todo", title: "Not on a sheet yet" } });
+  const sectioned = $derived(pagePoints.some((d) => d.section));
+  const POINT_COLS = $derived<GCol[]>([
+    { key: "point", label: "Point", w: 120 },
+    { key: "io", label: "IO type", w: 62 },
+    { key: "channel", label: "Channel", w: 96 },
+    { key: "ways", label: "Terminals", w: 120 },
+    ...(sectioned ? [{ key: "view", label: "View", w: 76 }] : []),
+    { key: "at", label: "Placed", w: 84 },
+    { key: "mod", label: "Its module", w: 90 },
+  ]);
+  const pointRows = $derived<GGroup[]>([
+    {
+      key: "points",
+      rows: pagePoints.map((d): GRow => {
+        const t = page!.t!;
+        const b = badgeOf(d.point);
+        const mod = d.channel ? modOf(d.channel.module.id) : undefined;
+        const its = goesWith(t.item, d.point);
+        return {
+          id: d.point.name,
+          cells: {
+            point: { text: d.point.name, strong: true },
+            io: { text: b ?? "", ...(b ? { badge: b } : {}), title: goesTo(d.point) === "panel" ? "Panel only" : "" },
+            channel: d.channel ? { text: channelText(editor.project, d.point.channel) } : goesTo(d.point) === "panel" ? { text: "panel only", faint: true } : pointType(d.point.form) ? { text: "", ghost: "none yet", dot: { level: "todo", title: "Not on a channel: give it one in Design" } } : { text: "", dead: true, title: "It goes to no channel" },
+            ways: d.point.pins.length ? { text: ways(t.item, d.point) } : { text: "", ghost: "none yet", dot: { level: "todo", title: "No terminals yet: Place on sheet asks for them" } },
+            view: { text: d.section ? SECTION_NAMES[d.section] : "" },
+            at: placedCell(d.at, !!t.left && !editor.simulating && d.point.pins.length > 0 && { text: "Place", title: its.length > 1 ? `Place it with ${its.filter((q) => q !== d.point).map((q) => q.name).join(", ")}, as they share a terminal` : "Place it by itself: the rest of its plant stays to draw, and each says where the other is" }),
+            mod: d.channel ? placedCell(d.channel.at, !!mod?.left && !editor.simulating && mod.item.terminals.length > 0 && { text: "Place", title: `Place a view of ${plantLabel(mod.item)} with its channels not drawn yet` }) : { text: "", dead: true, title: "It's on no channel" },
+          },
+        };
+      }),
+    },
+  ]);
+  function onpoint(row: GRow, col: string) {
+    const d = pagePoints.find((x) => x.point.name === row.id);
+    if (!d || !page?.t) return;
+    if (col === "mod") {
+      const mod = d.channel && modOf(d.channel.module.id);
+      if (mod) place(mod);
+    } else place(page.t, goesWith(page.t.item, d.point).map((q) => q.name));
+  }
+  const CHANNEL_COLS: GCol[] = [{ key: "channel", label: "Channel", w: 90 }, { key: "io", label: "IO type", w: 62 }, { key: "on", label: "On it", w: 220 }, { key: "ways", label: "Terminals", w: 130 }, { key: "at", label: "Placed", w: 90 }];
+  const channelRows = $derived<GGroup[]>([
+    {
+      key: "channels",
+      rows: pageChannels.map((c): GRow => {
+        const t = page!.t!;
+        const b = chanBadge(t.item, c.channel);
+        const on = pointOnChannel(editor.project, { module: t.item.id, point: c.channel.name });
+        return {
+          id: c.channel.name,
+          cells: {
+            channel: { text: c.channel.name, strong: true },
+            io: { text: b ?? "", ...(b ? { badge: b } : {}) },
+            on: on ? { text: `${plantLabel(on.plant)} ${on.point.name}` } : c.channel.label ? { text: c.channel.label } : { text: "spare", faint: true },
+            ways: { text: ways(t.item, c.channel) },
+            at: placedCell(c.at, !!t.left && !editor.simulating && t.item.terminals.length > 0 && { text: "Place", title: "Another view of it, with the channels not drawn yet" }),
+          },
+        };
+      }),
+    },
+  ]);
+  const SET_COLS: GCol[] = [{ key: "tags", label: "Its tags", w: 200 }, { key: "what", label: "What it is", w: 260 }, { key: "count", label: "How many", w: 80 }];
+  const setRows = $derived<GGroup[]>([{ key: "sets", rows: (page?.run?.group.sets ?? []).map((x): GRow => ({ id: x.id, cells: { tags: { text: setTags(x), strong: true }, what: { text: [x.device, x.description].filter(Boolean).join(" · ") }, count: { text: String(x.count) } } })) }]);
 </script>
+
+{#snippet drawnOf(row: GRow, _col: string)}
+  {@const r = byKey.get(row.id)}
+  <span class="st" class:dim={!r?.left} title={r?.title}>{#if r?.left}<span class="dot">●</span>{" "}{:else if !r?.held}<span class="tick">✓</span>{" "}{/if}{r?.count}</span>
+{/snippet}
 
 <div class="todraw">
   <div class="head"><span class="title">To draw</span><span class="hint">{left} left of {total} · ● left · ✓ drawn</span></div>
@@ -455,37 +579,24 @@
     </div>
   </div>
   <div class="split" class:led={grouping === "module"}>
-    <div class="pt-slist list">
-      {#each groups as g (g.key)}
-        {@const all = g.all}
-        {@const mine = shown.filter((r) => all.includes(r))}
-        <!-- A group shows while it has a row in sight; Field plant and Modules say they're empty, unfiltered. -->
-        {#if showsGroup(g)}
-          <button class="ghead" onclick={() => fold(g.key)} aria-expanded={!folded.has(g.key)} title={g.hint ?? ""}>
-            <span class="caret">{folded.has(g.key) ? "▸" : "▾"}</span>
-            <strong>{g.name}</strong>
-            <span class="hint">{all.filter((r) => r.left).length} of {all.length} left</span>
-          </button>
-          {#if !folded.has(g.key)}
-            {#each mine as r (r.key)}
-              <div class="pt-srow trow" class:led={grouping === "module"} class:held={!!r.held} class:picked={page?.key === r.key} role="button" tabindex="0" title={r.title} onclick={() => (picked = r.key)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (picked = r.key))}>
-                {#if r.left}<span class="dot">●</span>{:else if r.held}<span></span>{:else}<span class="tick">✓</span>{/if}
-                {#if grouping === "module"}<span class="lead">{r.lead ?? ""}</span>{/if}
-                <strong class="tag" title={grouping === "module" ? r.tag : undefined}>{r.tag}</strong>
-                <span class="what">{r.what}</span>
-                <span class="count" class:dim={!r.left}>{r.count}</span>
-                {#if r.cable}
-                  <button class="icon place" disabled={!r.cable.el} onclick={(e) => (e.stopPropagation(), goCable(r.cable!))} title={r.left ? "Go to it on its sheet, to wire it" : "Go to it on its sheet"} aria-label="Go to it">↗</button>
-                {:else if r.left && r.group !== "network"}
-                  <button class="icon place" disabled={editor.simulating || (r.group === "modules" && !r.t!.item.terminals.length)} onclick={(e) => (e.stopPropagation(), placeRow(r))} title={placeTitle(r)} aria-label="Place"><Icon name="place" size={14} /></button>
-                {:else}<span></span>{/if}
-              </div>
-            {/each}
-            {#if !all.length && g.empty}<p class="hint pad">{g.empty}</p>{/if}
-          {/if}
-        {/if}
-      {/each}
-      {#if !shown.length && rows.length}<p class="hint pad">Nothing found.</p>{/if}
+    <div class="list">
+      {#if rows.length}
+        <DataGrid
+          bind:this={listGrid}
+          readonly
+          fitted
+          groups={listGroups}
+          cols={LIST}
+          label="To draw"
+          store={grouping === "module" ? "todraw.module" : "todraw"}
+          onfold={fold}
+          onpick={onlist}
+          onact={act}
+          custom={drawnOf}
+          count="{inOrder.length} shown"
+          flash={(m) => editor.flash(m)}
+        />
+      {/if}
     </div>
 
     <div class="page">
@@ -505,7 +616,7 @@
           <!-- Plant is drawn once (v0.8 E88), a section at a time: with both placed, it's done (v0.9 E221). -->
           {#if page.left}<button disabled={editor.simulating} onclick={() => placeRow(page!)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : page.points ? `Place its ${page.points.join(", ")} on the open sheet in Draft` : half(t) ? `Place its ${SECTION_NAMES[sectionLeft(editor.project, t.item)!]} on the open sheet in Draft` : "Place it on the open sheet in Draft"}>Place on sheet</button>{/if}
         </div>
-        {#if half(t) || unallocated(t) || channels(t)}
+        {#if half(t) || unallocated(t)}
           <p class="pline">
             {#if half(t)}<span class="amber">{half(t)}</span>{/if}{#if unallocated(t)}<span class="dim">{half(t) ? " · " : ""}not all allocated: give each point a channel in Design</span>{/if}
           </p>
@@ -521,35 +632,7 @@
           </form>
         {/if}
         {#if pagePoints.length}
-          <table class="pts">
-            <thead><tr><th>Point</th><th>IO</th><th>Channel</th><th>Ways</th><th>Needs placing</th><th>Placed</th></tr></thead>
-            <tbody>
-              {#each pagePoints as d (d.point.name)}
-                {@const b = badgeOf(d.point)}
-                {@const mod = d.channel ? modOf(d.channel.module.id) : undefined}
-                <tr>
-                  <td class="name">{d.point.name}</td>
-                  <td>{#if b}<span title={goesTo(d.point) === "panel" ? "Panel only" : ""}><TypeBadge type={b} /></span>{/if}</td>
-                  <td>{#if d.channel}{channelText(editor.project, d.point.channel)}{:else if goesTo(d.point) === "panel"}<span class="dim">panel only</span>{:else if pointType(d.point.form)}<span class="amber">not on a channel</span>{:else}<span class="dim">—</span>{/if}</td>
-                  <td>{#if d.point.pins.length}{ways(t.item, d.point)}{:else}<span class="amber">no terminals yet</span>{/if}</td>
-                  <td>
-                    <div class="line">{d.section ? `its ${SECTION_NAMES[d.section]} view` : "its view"}</div>
-                    {#if d.channel}<div class="line">{plantLabel(d.channel.module)}'s {d.channel.name}</div>{/if}
-                  </td>
-                  <td>
-                    <div class="line">
-                      {#if d.at}<span class="tick">✓</span> {atText(d.at)}{:else}<span class="dot">●</span> <span class="amber">not yet</span>{#if t.left}<button class="small" disabled={editor.simulating || !d.point.pins.length} onclick={() => place(t, goesWith(t.item, d.point).map((q) => q.name))} title={goesWith(t.item, d.point).length > 1 ? `Place it with ${goesWith(t.item, d.point).filter((q) => q !== d.point).map((q) => q.name).join(", ")}, as they share a terminal` : "Place it by itself: the rest of its plant stays to draw, and each says where the other is"}>Place</button>{/if}{/if}
-                    </div>
-                    {#if d.channel}
-                      <div class="line">
-                        {#if d.channel.at}<span class="tick">✓</span> {atText(d.channel.at)}{:else}<span class="dot">●</span> <span class="amber">not yet</span>{#if mod?.left}<button class="small" disabled={editor.simulating || !mod.item.terminals.length} onclick={() => place(mod)} title="Place a view of {plantLabel(mod.item)} with its channels not drawn yet">Place</button>{/if}{/if}
-                      </div>
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+          <div class="tbl"><ShortGrid readonly groups={pointRows} cols={POINT_COLS} label="Its points" store="todraw.points" onact={onpoint} flash={(m) => editor.flash(m)} /></div>
         {:else}
           <p class="hint pad">No points yet: {t.left ? "it's placed by its terminals" : `drawn on ${sheets(t.sheets)}`}.</p>
         {/if}
@@ -568,26 +651,7 @@
           <span class="hint">{drawnN} of {pageChannels.length} channels drawn{pageChannels.length - drawnN ? ` · ${pageChannels.length - drawnN} left` : ""}</span>
           {#if t.left}<button disabled={!t.item.terminals.length || editor.simulating} onclick={() => place(t)} title={t.sheets.length ? "Another view of it, with the channels not drawn yet" : "Place it at the top of a sheet in Draft, with every channel"}>{t.sheets.length ? "Place another view" : "Place on sheet"}</button>{/if}
         </div>
-        <table class="pts">
-          <thead><tr><th>Channel</th><th>IO</th><th>On it</th><th>Ways</th><th>Placed</th></tr></thead>
-          <tbody>
-            {#each pageChannels as c (c.channel.name)}
-              {@const b = chanBadge(t.item, c.channel)}
-              {@const on = pointOnChannel(editor.project, { module: t.item.id, point: c.channel.name })}
-              <tr>
-                <td class="name">{c.channel.name}</td>
-                <td>{#if b}<TypeBadge type={b} />{/if}</td>
-                <td>{#if on}{plantLabel(on.plant)} {on.point.name}{:else if c.channel.label}{c.channel.label}{:else}<span class="dim">spare</span>{/if}</td>
-                <td>{ways(t.item, c.channel)}</td>
-                <td>
-                  <div class="line">
-                    {#if c.at}<span class="tick">✓</span> {atText(c.at)}{:else}<span class="dot">●</span> <span class="amber">not yet</span>{#if t.left}<button class="small" disabled={!t.item.terminals.length || editor.simulating} onclick={() => place(t)} title="Another view of it, with the channels not drawn yet">Place</button>{/if}{/if}
-                  </div>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <div class="tbl"><ShortGrid readonly groups={channelRows} cols={CHANNEL_COLS} label="Its channels" store="todraw.channels" onact={() => place(t)} flash={(m) => editor.flash(m)} /></div>
         {#if !t.item.terminals.length}<p class="hint pad">It has no terminals yet: give its channels terminals in Design first.</p>{/if}
       {:else if page.cable}
         {@const c = page.cable}
@@ -624,14 +688,7 @@
           <span class="grow"></span>
           {#if r.sheets.length}<span class="hint"><span class="tick">✓</span> {sheets(r.sheets)}</span>{:else}<button disabled={editor.simulating} onclick={() => placeRow(page!)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
         </div>
-        <table class="pts">
-          <thead><tr><th>Its tags</th><th>What it is</th><th>How many</th></tr></thead>
-          <tbody>
-            {#each r.group.sets as s (s.id)}
-              <tr><td class="name">{setTags(s)}</td><td>{s.device}{s.description ? ` · ${s.description}` : ""}</td><td>{s.count}</td></tr>
-            {/each}
-          </tbody>
-        </table>
+        <div class="tbl"><ShortGrid readonly groups={setRows} cols={SET_COLS} label="Its sets" store="todraw.sets" flash={(m) => editor.flash(m)} /></div>
       {:else if page.net}
         {@const n = page.net}
         <div class="pt-phead phead">
@@ -765,12 +822,12 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    grid-template-columns: minmax(300px, 480px) minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
   }
   .split.led {
-    grid-template-columns: minmax(300px, 500px) minmax(0, 1fr);
+    grid-template-columns: minmax(340px, 590px) minmax(0, 1fr);
   }
   @container (max-width: 640px) {
     .split,
@@ -780,7 +837,22 @@
     }
   }
   .list {
+    display: flex;
     min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  /* ● left or ✓ drawn, then what's left or where it is. */
+  .st {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A table of the page's, as wide as it is. */
+  .tbl {
+    display: flex;
+    flex-direction: column;
   }
   /* Across the window over both panes (v0.9 E582): the search as wide as the list under it, its controls beside it; its
      lines from the left, the chips under the search (10:28), not centred as a list head's one line is (pattern.css). */
@@ -799,74 +871,12 @@
     padding: 1px 10px;
     font-size: 12px;
   }
-  .ghead {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    width: 100%;
-    padding: 6px 10px;
-    border: none;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: var(--raised);
-    text-align: left;
-    font-size: 13px;
-  }
-  .caret {
-    width: 1em;
-    color: var(--text-3);
-  }
-  .trow {
-    display: grid;
-    grid-template-columns: 1.2em 6.5em minmax(0, 1fr) auto 26px;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px 4px 12px;
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-    min-height: 32px;
-    cursor: pointer;
-  }
-  /* By IO module: the channel first, its plant and points in full. */
-  .trow.led {
-    grid-template-columns: 1.2em 5.2em minmax(0, 13.6em) minmax(0, 1fr) auto 26px;
-  }
-  .trow .lead {
-    font-size: 12px;
-    color: var(--text-2);
-    white-space: nowrap;
-  }
-  .trow.held .tag,
-  .trow.held .what,
-  .trow.held .lead {
-    color: var(--text-3);
-    font-weight: 400;
-  }
   .run {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     font-size: 12.5px;
     white-space: nowrap;
-  }
-  .trow .tag {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .trow .what {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
-  }
-  .count {
-    font-size: 12px;
-    color: var(--text-2);
-    white-space: nowrap;
-  }
-  .place {
-    padding: 3px;
   }
   .page {
     min-height: 0;
@@ -887,39 +897,6 @@
     padding: 6px 12px;
     font-size: 12px;
     border-bottom: 1px solid var(--line);
-  }
-  .pts {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .pts th {
-    text-align: left;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-2);
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--line);
-  }
-  .pts td {
-    padding: 5px 8px;
-    border-bottom: 1px solid var(--line);
-    vertical-align: top;
-  }
-  .pts td.name {
-    font-weight: 600;
-  }
-  .pts .line {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 22px;
-    white-space: nowrap;
-  }
-  .small {
-    padding: 0 8px;
-    font-size: 12px;
-    margin-left: 4px;
   }
   .foot {
     padding: 8px 12px;

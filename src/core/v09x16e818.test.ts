@@ -1,0 +1,27 @@
+/** v0.9 E818 (ruled 30 Dec 2026, 21:18; the build's third PR): To draw's list and its page on the grid. */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
+
+describe("v0.9 E818: To draw", () => {
+  const td = web("ToDrawView.svelte");
+  test("its list the grid, by its groupings, Place a cell's own; by IO module the channel first", () => {
+    expect(td).toContain("groups={listGroups}");
+    expect(td).toContain('...(grouping === "module" ? [{ key: "lead", label: "Channel", w: 74 }] : []),');
+    expect(td).toContain("place: { text: \"\", ...(act ? { act } : {}) },");
+    // One after another goes by the rows as they stand, sorted or filtered.
+    expect(td).toContain("const seen = listGrid?.inOrder() ?? [];");
+    expect(web("DataGrid.svelte")).toContain('export const inOrder = () => nav.flatMap((l) => (l.kind === "row" ? [l.r.id] : []));');
+  });
+  test("its page's points, channels and sets short grids", () => {
+    for (const s of ["groups={pointRows}", "groups={channelRows}", "groups={setRows}"]) expect(td).toContain(`<ShortGrid readonly ${s}`);
+  });
+  test("a heading going by never lies over the columns' names, in any grid", () => {
+    const css = web("DataGrid.svelte").split("<style>")[1]!;
+    const z = (sel: string) => Number(new RegExp(`\\n  ${sel.replace(/[.*+?^$()|[\]\\]/g, "\\$&")} \\{[^}]*z-index: (\\d+)`).exec(css)?.[1]);
+    expect(z("thead th")).toBeGreaterThan(z(".ghead td"));
+    // The frozen columns' line runs in the heads too, which are over it now.
+    expect(css).toContain("thead th.fzend {");
+  });
+});

@@ -29,9 +29,9 @@ describe("v0.9 E811 to E817: every table on the grid", () => {
     expect(() => ifacePatch("name", " ", false)).toThrow("needs a name");
     expect(ifaceChoices("kind", true)!.list.map((x) => x.text)).toEqual(["Ethernet", "Fibre"]);
   });
-  test("the tables still made by hand are the ones the build does last", () => {
+  test("no table is made by hand", () => {
     const by = readdirSync(dir).filter((f) => f.endsWith(".svelte") && /<table/.test(src(f)));
-    // The grid's own; To draw, Import's matching and Panel's sizes to come; a selector's positions, a picture of its contacts.
-    expect(by.sort()).toEqual(["DataGrid.svelte", "ImportDialog.svelte", "PanelWindow.svelte", "PositionsGrid.svelte", "ToDrawView.svelte"]);
+    // The grid's own (To draw, Import's matching and Panel's sizes since E818 to E820); and a selector's positions, a picture of its contacts.
+    expect(by.sort()).toEqual(["DataGrid.svelte", "PositionsGrid.svelte"]);
   });
 });
