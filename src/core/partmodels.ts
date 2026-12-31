@@ -907,7 +907,7 @@ export interface StripBit {
    */
   lv?: { type: StripBit["type"]; says: string; colour?: string; n?: number }[];
   /** Its levels a jumper joins (v0.9 E375): each its level and whether this is the jumper's first block and its last. */
-  jump?: { level: number; first: boolean; last: boolean }[];
+  jump?: { level: number; first: boolean; last: boolean; /** Its tooth out here: the bridge goes by, no leg down. */ out?: true }[];
   /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
   partition?: true;
   /** Its flash cover (v0.9 E476): over a screw block's two screws, or in its own place on a push-in block, its marker kept. */
@@ -924,6 +924,8 @@ export interface StripBit {
   unmarked?: true;
   /** A single level of three or four wires (V30, v0.9 E453): its extra clamp's end on one side, or one each side. */
   cc?: { n: 3 | 4; twoOn?: "field" | "panel" };
+  /** Its middle off the rail's, mm toward its panel side (E798). */
+  off?: number;
 }
 /**
  * A terminal strip as it's built (v0.9 E453): each piece in rail order from the one anatomy (`termmodels3d.ts`), its

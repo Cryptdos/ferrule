@@ -37,8 +37,10 @@ describe("v0.9 E484: a note for the builder on a terminal", () => {
     const x21 = strip(ks, "X21");
     expect(tableRows(ks, x21).find((r) => r.kind === "block")!.forBuilder).toBe(NOTE);
     expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "builderNote")).toMatchObject({ value: NOTE, editor: { kind: "text" }, from: "its terminals in Draft" });
-    const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
-    expect(win).toContain(`for the builder: {r.forBuilder}`);
+    // Its own column of the table since v0.9 E774, typed there.
+    const table = readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8");
+    expect(table).toContain('{ key: "builderNote", label: "Note for the builder", w: 230 }');
+    expect(table).toContain('const note = r.forBuilder ?? "";');
   });
   test("kept through Renumber and a file; not drawn", () => {
     const p = clone(ks);

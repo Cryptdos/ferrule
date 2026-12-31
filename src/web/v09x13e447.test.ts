@@ -10,6 +10,7 @@ describe("v0.9 E447: Jumper on the window's bar", () => {
     expect(win).toContain('<button class="genb jumpb" disabled={pickedBlocks.length < 2} onclick={makeJumper}');
     expect(win).toContain('Jumper <span class="dim">J{pickedBlocks.length >= 2 ? ` · ${pickedBlocks.length} rows` : ""}</span></button>');
     expect(win).toContain("J does the same");
-    expect(win).toContain('else if (k === "j" || k === "J") makeJumper();');
+    expect(win).toContain("jumper={makeJumper}");
+    expect(readFileSync(new URL("./components/TermTable.svelte", import.meta.url), "utf8")).toContain('else if (k === "j") jumper();');
   });
 });

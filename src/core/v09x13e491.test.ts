@@ -38,7 +38,7 @@ describe("v0.9 E491: the pack names a block by its words alone", () => {
     const x21 = stripSteps(ks, strip(ks, "X21"))[0]!;
     // Its part, then what to do under it, since v0.9 E576.
     // Two blocks of three connections since v0.9 E577 (one of four before).
-    expect(x21.lines.find((l) => l.part.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 3 connections, two on the field side, 2\.5 mm², beige: Marker in on the field side: 3; Note: /);
+    expect(x21.lines.find((l) => l.part.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 3 connections, two on the field side, 2\.5 mm², beige: Marker in on the field side: 41-45; Note: /);
     expect(x21.pick!.map((r) => `${r.n} × ${r.what}`)[0]).toBe("2 × Push-in, feed-through, 3 connections, two on the field side, 2.5 mm², beige");
     const x24 = stripSteps(ks, strip(ks, "X24"))[0]!;
     // Its blocks' lines, their markers and end plates under them since v0.9 E579 and E575.

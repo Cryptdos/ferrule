@@ -103,8 +103,7 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
   const earthAll = levels.length > 0 && levels.every((l) => l.fn === "earth");
   const colour = earthAll ? "GnYe" : p.colour;
   const sws = levels.flatMap((l, i) => (l.fn === "fuse" || l.fn === "disconnect" ? [{ level: i, kind: l.fn as "fuse" | "disconnect" }] : []));
-  const c0 = levels.length === 1 ? levels[0]!.conns : undefined;
-  const cc = c0 === 3 || c0 === 4 ? { n: c0, ...(levels[0]!.twoOn ? { twoOn: levels[0]!.twoOn } : {}) } : undefined;
+  const cc = wiresOf(levels);
   // An end bracket from its own anatomy (v0.9 E453, ruled 25 Dec 2026, 21:13 and 21:16), its name's marker kept where
   // its words aren't drawn.
   const bracket = !!opts.bracket;
@@ -301,12 +300,18 @@ function envelope(prof: readonly (readonly [number, number])[], L: number, step:
   return zs;
 }
 
-/** Where a level's jumper sits across its block: its channel's middle, mm from the rail's middle. */
-export function channelY(h: number, levels: readonly { fn: TermFn }[], level: number, connection: "push" | "screw" = "push", channel?: 2): number {
+/** A single level's three or four wires (V30), as its anatomy takes them; none for two, or for more levels. */
+const wiresOf = (levels: readonly { conns?: 3 | 4; twoOn?: "panel" }[]): { n: 3 | 4; twoOn?: "panel" } | undefined => {
+  const c = levels.length === 1 ? levels[0]!.conns : undefined;
+  return c === 3 || c === 4 ? { n: c, ...(levels[0]!.twoOn ? { twoOn: levels[0]!.twoOn } : {}) } : undefined;
+};
+
+/** Where a level's jumper sits across its block: its channel's middle, mm from its own middle. */
+export function channelY(h: number, levels: readonly { fn: TermFn; conns?: 3 | 4; twoOn?: "panel" }[], level: number, connection: "push" | "screw" = "push", channel?: 2): number {
   // From the one anatomy (v0.9 E455): its field side's slot (the panel side's for a second channel).
   const n = Math.max(1, levels.length);
   const sws = levels.flatMap((l, i) => (l.fn === "fuse" || l.fn === "disconnect" ? [{ level: i, kind: l.fn as "fuse" | "disconnect" }] : []));
-  const { feats } = anatomy(connection, n, h, 5.1, sws, "field", false, () => "");
+  const { feats } = anatomy(connection, n, h, 5.1, sws, "field", false, () => "", false, wiresOf(levels));
   const f = feats.find((q) => q.k === "channel" && q.level === Math.min(level, n - 1) && q.side === (channel === 2 ? "panel" : "field"));
   return f ? -h / 2 + (f.y0 + f.y1) / 2 : 0;
 }
@@ -349,6 +354,26 @@ export const stripFieldSide = (upright: boolean, turned = false): StripSide => s
  * as `blockShapes` takes them: a layout and the pack leave both out, for what they can't read.
  */
 export function stripPieceShapes(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces">, p: BuiltPiece, opts: { numbers?: readonly string[]; middle?: boolean; text?: boolean; tall?: number } = {}): TermShape[] {
+  const own = ownShapes(project, ps, p, opts);
+  const d = p.off;
+  if (!d) return own;
+  // One of three wires is further out on its side with two (E798): its shapes with it.
+  return own.map((q): TermShape => {
+    switch (q.t) {
+      case "circle":
+        return { ...q, cy: q.cy + d };
+      case "line":
+        return { ...q, y1: q.y1 + d, y2: q.y2 + d };
+      case "poly":
+        return { ...q, pts: q.pts.map(([x, y]) => [x, y + d]) };
+      default:
+        return { ...q, y: q.y + d };
+    }
+  });
+}
+
+/** A piece's shapes about its own middle. */
+function ownShapes(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces">, p: BuiltPiece, opts: { numbers?: readonly string[]; middle?: boolean; text?: boolean; tall?: number } = {}): TermShape[] {
   const st = stripSettingsOf(project, ps.rs.strip);
   // A bracket at its own length by its strip's connection, its marker at its strip's markers' side (v0.9 E453).
   if (p.kind === "bracket") return bracketShapes(p.w, Math.min(opts.tall ?? Infinity, st.connection === "push" ? PUSH_BRACKET_L : SCREW_BRACKET_L), st.group ? ps.rs.strip : "", st.connection, opts.text !== false, st.markers === "panel" ? "panel" : "field");

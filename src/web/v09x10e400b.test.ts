@@ -12,10 +12,9 @@ describe("the Terminals window as v2-loose-b3.png lays it out", () => {
     expect(win).toMatch(/\.body > \.page \{\s*grid-column: -2 \/ -1;\s*grid-row: 1 \/ span 2;/);
     expect(win).toMatch(/\.lower \{\s*grid-column: 1 \/ -2;\s*grid-row: 2;/);
   });
-  test("E400: a run of numbers dropped on the foot row, a block each; the + menu's default by its setup", () => {
+  test("E400: a run of numbers dropped at the table's foot, a block each", () => {
     expect(win).toContain("blocksForNumbers(p, at().page, at().rail, strip, ids)");
-    expect(win).toContain("drop a run of numbers here: a block each, copies of the last");
-    expect(win).toContain("Insert the strip's default · {d ? defaultSaid(d) : \"\"}");
+    expect(win).toContain("Drop here: a block each at the foot, copies of the last</div>");
   });
   test("E400: a gap's length typed on its dimension on the rail, as in its row", () => {
     expect(rail).toContain('class="gapdim"');

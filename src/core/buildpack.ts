@@ -29,7 +29,7 @@ import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { footOf, listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
-import { jumperChannels, jumperSideOf, sideWords } from "./jumpers";
+import { jumperChannels, jumperSideSaid } from "./jumpers";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -484,8 +484,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     for (const j of jumpers.filter((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks.at(-1)?.id ?? "") === i)) {
       const span = jumperSpan(ps.rs, j);
       const on = span.bridged.map((b) => numbersOn(pieces[pieceOfBlock(b.id)]!)[j.level] || "").filter(Boolean);
-      const jside = jumperSideOf(ps.rs, j);
-      const into = [jside ? sideWords(span.blocks[0]?.levels[j.level]?.fn ?? "feed", jside) : "", jumperChannels(project, ps.rs, j) > 1 ? `channel ${j.channel ?? 1}` : ""].filter(Boolean);
+      const into = [jumperSideSaid(ps.rs, j), jumperChannels(project, ps.rs, j) > 1 ? `channel ${j.channel ?? 1}` : ""].filter(Boolean);
       lines.push({ piece: i, marker: "", part: jumperName(ps.rs, j), do: [`Into ${on.length ? on.join(", ") : "its blocks"}${into.map((w) => `, ${w}`).join("")}`], jumper: true });
     }
   });
@@ -554,7 +553,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   // the numbers' line (E361) drawn over it.
   const shapes = pieces.map((p) => stripPieceShapes(project, ps, p, { middle: false, text: false }));
   // A bracket's height as the geometry draws it: its strip's tallest block's, short of its ends.
-  const bracketH = (Math.max(0, ...pieces.map((q) => q.h)) || 45) * 0.86;
+  const bracketH = (Math.max(0, ...pieces.map((q) => q.h + 2 * Math.abs(q.off ?? 0))) || 45) * 0.86;
   const pic = (p: BuiltPiece, i: number, at: StripPic["at"]): StripPic => {
     if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]!, ...(p.kind === "bracket" && named(i) ? { callout: strip } : {}) };
     // A bracket's callout only where it carries the strip's group marker (v0.9 E580, as drafted: on every bracket
@@ -570,7 +569,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const ends = b && b.levels.some((l) => (l.conns ?? 2) > 2) ? { field: side(["f1", "f2"]), panel: side(["p1", "p2"]) } : undefined;
     // Its note for the builder under the strip (v0.9 E554).
     const note = b ? blockBuilderNotes(project, b).join("; ") : "";
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}), ...(note ? { note } : {}) };
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h + 2 * Math.abs(p.off ?? 0), shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}), ...(note ? { note } : {}) };
   };
   // Pages (v0.9 E578): two columns of rows each, as many as the room over the picture takes; a step kept whole in one
   // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered

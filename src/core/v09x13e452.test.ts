@@ -22,7 +22,7 @@ describe("v0.9 E452: an earth's panel end worked out", () => {
     expect(p1).toMatchObject({ worked: true, id: f1.id, tag: f1.tag });
   });
   test("its hover says it's worked out, and can be typed over", () => {
-    const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
-    expect(win).toContain("Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back");
+    const win = readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8");
+    expect(win).toContain("Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put one of your own here; empty it and this comes back");
   });
 });

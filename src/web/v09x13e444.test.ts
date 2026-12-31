@@ -17,6 +17,7 @@ describe("v0.9 E444: no Add cover button", () => {
     expect(win).toContain("else apply((p) => applyBlockRow(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), id, value));");
   });
   test("a mains row's hint says where a cover is set", () => {
-    expect(win).toContain("A flash cover is yours to fit, in its block's page: Flash cover");
+    // Its *Cover* cell since v0.9 E774, as well as the block's page.
+    expect(readFileSync(new URL("./components/TermTable.svelte", import.meta.url), "utf8")).toContain("A cover's yours to add, in Cover");
   });
 });

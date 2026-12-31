@@ -158,6 +158,17 @@ export function blockHeight(project: Pick<Project, "strips" | "groupMarkers" | "
 }
 
 /**
+ * How far a block's middle is off its rail's, mm toward its panel side (E798): one of three wires reaches further on its
+ * side with two, its foot, its jumper slots and its other side where every block's are, so a jumper runs straight over
+ * it and its near end lines up with its neighbours'. None for any other (a fused block's the plain body, longer).
+ */
+export function blockOff(b: Pick<TermBlock, "levels">): number {
+  const l = b.levels.length === 1 ? b.levels[0]! : undefined;
+  if (l?.conns !== 3 || l.fn === "fuse") return 0;
+  return ((l.twoOn === "panel" ? 1 : -1) * EXTRA_CLAMPS[3][switchable(l.fn) ? "switched" : "plain"]) / 2;
+}
+
+/**
  * A block's side profile (v0.9 E560): its body's outline across the rail, as its face and its 3D are built (`bodyOf`,
  * `profileOf`, `termmodels3d.ts`), from its connection, its levels, a switching or fused body and its length; and a 3C or
  * 4C level's clamps. Its width isn't its profile, nor its colour, nor what stands on its top (a screw disconnect's
@@ -234,6 +245,8 @@ export interface BuiltPiece {
   /** Its length along the rail and its height across it, mm. */
   w: number;
   h: number;
+  /** Where its middle is off its rail's, mm toward its panel side (E798): a block of three wires, further out on its side with two. */
+  off?: number;
   /** A block's or a gap's, as held. */
   piece?: TermPiece;
   /** A block's number on its strip, 1 to n left to right (16:52); brackets, plates and gaps have none. */
@@ -335,9 +348,11 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     const setup = blockSetup(project, rs.strip, p);
     const w = blockWidth(project, rs.strip, p) + f.tolerance;
     const h = blockHeight(project, rs.strip, p);
+    const shift = blockOff(p);
+    const off = shift ? { off: shift } : {};
     const fns = p.levels.map((l) => l.fn);
     // Each level's terminal its one marker's (v0.9 E483): a ring's first along the strip.
-    push({ kind: "block", w, h, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
+    push({ kind: "block", w, h, ...off, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
     const next = blocks[i + 1];
     const nextBlock = next?.kind === "block" ? next : undefined;
     // The block to the left dictates the plate to its right (C3): wherever the side profile changes (v0.9 E560, as ruled
@@ -348,7 +363,7 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     const part = partitionAfter.get(i);
     // A partition stands proud of the blocks either side: as tall as the taller and a margin.
     if (part) push({ kind: "plate", w: f.partition, h: Math.max(h, nextBlock ? blockHeight(project, rs.strip, nextBlock) : 0) + 2 * PARTITION_PROUD, fns, terminals: [], colour: "", byItself: true, partition: part });
-    else if (changes) push({ kind: "plate", w: f.plate, h, fns, terminals: [], colour: setup.colour, byItself: true });
+    else if (changes) push({ kind: "plate", w: f.plate, h, ...off, fns, terminals: [], colour: setup.colour, byItself: true });
   });
   if (open) bracket();
   return out;
@@ -377,7 +392,7 @@ export function builtExtent(pieces: BuiltPiece[]): { from: number; w: number; h:
   if (!pieces.length) return { from: 0, w: 0, h: 0 };
   const from = pieces[0]!.at;
   const last = pieces[pieces.length - 1]!;
-  return { from, w: Math.round((last.at + last.w - from) * 100) / 100, h: Math.max(0, ...pieces.map((p) => p.h)) };
+  return { from, w: Math.round((last.at + last.w - from) * 100) / 100, h: Math.max(0, ...pieces.map((p) => p.h + 2 * Math.abs(p.off ?? 0))) };
 }
 
 /** A strip on its rail on a layout (v0.9 E397): where it is on the page, mm, its pieces, and which way its rail runs. */
@@ -392,14 +407,6 @@ export interface PlacedStrip {
   w: number;
   h: number;
   upright: boolean;
-}
-
-/** Where a piece of a placed strip is on its page, mm: its box, along its rail and across it. */
-export function pieceBox(ps: Pick<PlacedStrip, "rail" | "upright">, p: Pick<BuiltPiece, "at" | "w" | "h">, across: number): { x: number; y: number; w: number; h: number } {
-  const r = ps.rail;
-  const h = p.h || across;
-  if (ps.upright) return { x: r.x + r.w / 2 - h / 2, y: r.y + p.at, w: h, h: p.w };
-  return { x: r.x + p.at, y: r.y + r.h / 2 - h / 2, w: p.w, h };
 }
 
 /** Every strip on every rail, or on one layout's, with its pieces as built and its box. */

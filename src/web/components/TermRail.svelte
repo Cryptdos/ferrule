@@ -55,7 +55,7 @@
 
   const els = $derived(new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const)))));
   const pot = $derived(potentials(project));
-  const tall = $derived(Math.max(50, ...view.strips.flatMap((s) => s.pieces.map((p) => p.h))));
+  const tall = $derived(Math.max(50, ...view.strips.flatMap((s) => s.pieces.map((p) => p.h + 2 * Math.abs(p.off ?? 0)))));
   const cy = $derived(TOP + tall / 2);
   const bandY = $derived(TOP + tall + 1.5);
   const H = $derived(TOP + tall + (overlays.potentials ? 9 : 3));
@@ -160,7 +160,7 @@
             {#if blk}
               <g class="block" transform="translate({X(p.at)} {cy})" onclick={() => onpick(blk.id, s.rs.strip)} role="button" tabindex="-1" onkeydown={() => {}}>
                 {#each shapesOf(s, p) as sh, k (k)}{@render shape(sh)}{/each}
-                {#if picked.has(blk.id) && mine}<rect x="-0.35" y={-p.h / 2 - 0.35} width={p.w + 0.7} height={p.h + 0.7} fill="rgba(43,123,255,0.14)" stroke="#2b7bff" stroke-width="0.6" />{/if}
+                {#if picked.has(blk.id) && mine}<rect x="-0.35" y={(p.off ?? 0) - p.h / 2 - 0.35} width={p.w + 0.7} height={p.h + 0.7} fill="rgba(43,123,255,0.14)" stroke="#2b7bff" stroke-width="0.6" />{/if}
                 <title>{what(p)}</title>
               </g>
             {:else}
@@ -189,7 +189,7 @@
             {#if xs.length > 1}
               {@const first = xs[0]!}
               {@const lv = first.piece?.kind === "block" ? first.piece.levels : [{ fn: "feed" as const }]}
-              {@const ly = cy + channelY(first.h, lv, j.level, first.piece?.kind === "block" ? blockSetup(project, s.rs.strip, first.piece).connection : "push", j.channel === 2 ? 2 : undefined)}
+              {@const ly = cy + channelY(first.h, lv, j.level, first.piece?.kind === "block" ? blockSetup(project, s.rs.strip, first.piece).connection : "push", j.channel === 2 ? 2 : undefined) + (first.off ?? 0)}
               <!-- Down in its slot (v0.9 E455: every jumper slot is a recess, ruled 20:10), the slot's width, across each
                    block it bridges end to end; a tooth taken out shows as a gap where it is. -->
               <g class="jumper">

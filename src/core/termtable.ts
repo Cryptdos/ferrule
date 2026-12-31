@@ -8,6 +8,8 @@ import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip
 import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs, markerEnds } from "./termrules";
 import { displayTag } from "./tags";
+import { isBar } from "./symbols";
+import { natural } from "./plantsort";
 import { railNumber, runsUp, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
 import { terminalColourName } from "./devices";
@@ -96,16 +98,35 @@ function wiresOf(project: Project, lines = conductorsOnWires(project)): Map<stri
 /** A line as its wires are marked (as Simulate says it, v0.9 E396): its name and number, or its name alone where it marks them. */
 const lineSaid = (d: Distribution) => (d.markWithName || d.tag === undefined ? d.name : `${d.name} ${d.tag}`);
 
+/**
+ * The wires off one drawn rail or block that no supply's picked for, together (E783): one bar is one potential, whatever
+ * number each wire off it has. The first is what they're called by.
+ */
+function barsOf(project: Project): Map<string, Conductor[]> {
+  const bars = new Set(project.pages.flatMap((pg) => pg.elements.filter((e) => isBar(e) && !e.params.dist).map((e) => e.id)));
+  const up = new Map<string, string>();
+  const find = (x: string): string => (up.has(x) ? find(up.get(x)!) : x);
+  const on = bars.size ? project.conductors.filter((c) => c.terminals.some(([e]) => bars.has(e))) : [];
+  for (const c of on) for (const [e] of c.terminals) if (bars.has(e) && find(c.id) !== find(e)) up.set(find(c.id), find(e));
+  const sets = new Map<string, Conductor[]>();
+  for (const c of on) sets.set(find(c.id), [...(sets.get(find(c.id)) ?? []), c]);
+  const no = (c: Conductor) => c.number.trim();
+  for (const list of sets.values()) list.sort((a, b) => Number(!no(a)) - Number(!no(b)) || natural(no(a), no(b)));
+  return new Map(on.map((c) => [c.id, sets.get(find(c.id))!]));
+}
+
 /** Each terminal's potential, by its element id: what the table's *Potential* shows and the rail's bands colour. */
 export function potentials(project: Project): (id: string | undefined) => Potential | undefined {
   const lines = conductorsOnWires(project);
   const wires = wiresOf(project, lines);
+  const bars = barsOf(project);
   return (id) => {
     const c = id ? wires.get(id) : undefined;
     if (!c) return undefined;
-    const d = lines.get(c.id)?.[0]?.dist;
+    const them = bars.get(c.id) ?? [c];
+    const d = them.map((x) => lines.get(x.id)?.[0]?.dist).find(Boolean);
     if (d) return { name: lineSaid(d), ...(d.colour ? { colour: d.colour } : {}) };
-    const no = c.number.trim();
+    const no = them[0]!.number.trim();
     return no ? { name: no } : undefined;
   };
 }

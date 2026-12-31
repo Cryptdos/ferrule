@@ -299,7 +299,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   const group = st.group;
   // Its markers' side, or both (v0.9 E556).
   const markers = st.markers;
-  const tall = Math.max(1, ...ps.pieces.map((p) => p.h));
+  const tall = Math.max(1, ...ps.pieces.map((p) => p.h + 2 * Math.abs(p.off ?? 0)));
   const typeOf = (f: string): StripBit["type"] => (f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain");
   const tagOf = (id: string | undefined) => {
     for (const pg of project.pages) {
@@ -314,7 +314,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
     // E453 (a screw strip's on its blocks' profile with one screw to the rail, a push-in strip's flat-topped), its marker
     // along its whole top at its markers' side.
     if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.86, levels: 1, type: "plain", says: group ? ps.rs.strip : "", conn: st.connection, markers };
-    if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
+    if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, ...(p.off ? { off: p.off } : {}), levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
     const b = p.piece!.kind === "block" ? p.piece! : undefined;
     const levels = b?.levels ?? [];
     // Each level's marker its one number (v0.9 E483): a ring's first along the strip.
@@ -324,14 +324,14 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
     const jump = b
       ? jumpersOn(ps.rs, b.id).map((j) => {
           const span = jumperSpan(ps.rs, j).blocks;
-          return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
+          return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id, ...(j.out?.includes(b.id) ? { out: true as const } : {}) };
         })
       : [];
     const conn = b ? blockSetup(project, ps.rs.strip, b).connection : st.connection;
     // A single level of three or four wires (V30): its extra clamps' ends (v0.9 E453).
     const c0 = levels.length === 1 ? levels[0]!.conns : undefined;
     const cc = c0 === 3 || c0 === 4 ? { n: c0, ...(levels[0]!.twoOn ? { twoOn: levels[0]!.twoOn } : {}) } : undefined;
-    return { ...(cc ? { cc } : {}), kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.flash ? { flash: true as const } : {}), ...(jump.length ? { jump } : {}), conn, markers, ...(b && !blockMarked(b) ? { unmarked: true as const } : {}) };
+    return { ...(cc ? { cc } : {}), kind: "block", w: p.w, h: p.h, ...(p.off ? { off: p.off } : {}), levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.flash ? { flash: true as const } : {}), ...(jump.length ? { jump } : {}), conn, markers, ...(b && !blockMarked(b) ? { unmarked: true as const } : {}) };
   });
 }
 

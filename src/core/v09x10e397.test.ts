@@ -1,6 +1,6 @@
 /** v0.9.x10 PR 1: terminals as data on their rail; terminal devices go (v0.9 E397). */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
@@ -126,7 +126,7 @@ describe("v0.9 E397: terminal devices go", () => {
     expect([lib.kind, lib.notes]).toEqual(["", "Was a terminal strip part (terminal): a strip's blocks are set up in the Terminals window now"]);
   });
   test("the strip window, Layout's strip parts and Draft's jumpers are gone; Layout draws a rail's strips", () => {
-    expect(() => read("web/components/StripWindow.svelte")).toThrow();
+    expect(existsSync(new URL("../web/components/StripWindow.svelte", import.meta.url))).toBe(false);
     const layer = read("web/components/GaLayer.svelte");
     expect(layer).toContain("placedStrips(project, page).map(");
     expect(read("web/components/GaProps.svelte")).not.toContain("stripName");

@@ -24,9 +24,9 @@ describe("v0.9 E411: Design's Parts, a row a strip", () => {
   test("on two rails, both said", () => {
     expect(stripPlacedSaid({ strip: "X1", numbers: 17, placed: 15, rails: [3, 5].map((no) => ({ no }) as never) })).toBe("15 of 17 placed, rails 3 and 5");
   });
-  test("the grid (v0.9 E473): a Terminal strips group, no device in its device's place; its page with Terminals…", () => {
+  test("the grid (v0.9 E473, E705): a row each, *Terminal strip* its kind, no device in its device's place; its page with Terminals…", () => {
     const list = src("../web/components/DevicesView.svelte");
-    expect(list).toContain('key: "strips", head: { label: `Terminal strips (${stripsShown.length})`');
+    expect(list).toContain('kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }');
     expect(list).toContain('device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" }');
     const page = src("../web/components/PartPage.svelte");
     expect(page).toContain('<span class="pt-sub">Terminal strip · {stripPlacedSaid(s)}</span>');
