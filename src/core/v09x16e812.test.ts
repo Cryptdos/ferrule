@@ -60,7 +60,7 @@ describe("v0.9 E812: Supplies on the grid", () => {
   });
   test("lines pasted past the last row: a new supply a name, its conductors in order", () => {
     const { p } = mains();
-    const ids = pasteSupplies(p, [
+    const did = pasteSupplies(p, [
       { supply: "Controls", system: "DC", voltage: "24 V", name: "24V", tag: "100", colour: "Blue" },
       { supply: "Controls", name: "0V", tag: "0", colour: "Blue / White" },
       { supply: "Mains", name: "no" },
@@ -68,7 +68,7 @@ describe("v0.9 E812: Supplies on the grid", () => {
     ]);
     expect(says(p).slice(4)).toEqual(["Controls | DC | 24 V | +V | 24V | 100", "Controls | DC | 24 V | 0V | 0V | 0"]);
     expect(p.distributions.slice(-2).map((d) => d.colour)).toEqual(["Bu", "BuWh"]);
-    expect(ids).toEqual([p.distributions.at(-2)!.id]);
+    expect(did).toEqual({ made: [p.distributions.at(-2)!.id], here: ["Mains"], left: [] });
   });
   test("rows deleted: a switched line by itself, a supply where all its own are picked, its own never by themselves", () => {
     const { p, own } = mains();
