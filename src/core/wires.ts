@@ -10,7 +10,7 @@ import { BLOCK_INSET } from "./blocks";
 import { blockSlot } from "./cores";
 import { rotate, textUnits, type Rect, type Vec } from "./geometry";
 import { cleanSize, sizeText, DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type Project, type Segment, type TerminalRef } from "./model";
-import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
+import { getSymbol, isBar, terminalDir, terminalPoint, viewTerminalKey } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
 import { supplyOf, wireSize } from "./conductors";
@@ -1254,7 +1254,11 @@ export function fannedTextAt(at: Vec, f: Fanned | undefined): Vec {
  * or in a file saved before they were taken with it. A plant or module view's
  * terminals are its ticked ones, read from its params.
  */
-export function wiresOffPart(page: Page, el: Element): Segment[] {
-  if (getSymbol(el.symbol) === undefined) return [];
-  return page.segments.filter((s) => [s.from, s.to].some((r) => r[0] === el.id && !terminalPoint(el, r[1])));
+export function wiresOffPart(page: Page, el: Element, on = page.segments.filter((s) => s.from[0] === el.id || s.to[0] === el.id)): Segment[] {
+  const sym = getSymbol(el.symbol);
+  if (sym === undefined) return [];
+  if (!on.length) return [];
+  // The part's drawn once for all its wires (v0.9 E836): once a wire was most of the time a project took to open.
+  const has = new Set(sym.draw(el).terminals.map((t) => t.name));
+  return on.filter((s) => [s.from, s.to].some((r) => r[0] === el.id && !has.has(viewTerminalKey(el, r[1]))));
 }

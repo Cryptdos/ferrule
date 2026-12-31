@@ -59,6 +59,12 @@ interface ProjectSummary {
   error?: string;
 }
 
+/** What a list says of a project's file. */
+type Told = Pick<ProjectSummary, "title" | "panelName" | "client" | "revision" | "pages" | "error"> & {
+  /** Not a project of any version: nothing in it could be read. */
+  unread?: true;
+};
+
 /** A project in the Deleted folder (v0.5 A16). */
 interface DeletedProject {
   /** Its file's name in the Deleted folder: what Restore and Delete permanently are given. */
@@ -124,6 +130,8 @@ export class Storage {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** A project's file is changed by one at a time: the app's saves, tools' edits, a rename, a delete (v0.9 E835). */
   private turns = new Turns();
+  /** What a list says of a file, kept until it's written again (v0.9 E836): once every file was read whole for each look at it. */
+  private told = new Map<string, { stamp: string; says: Told }>();
   /** Files opened from outside the projects folder: id → path. */
   private recent: { id: string; path: string; opened: string }[] = [];
 
@@ -279,34 +287,31 @@ export class Storage {
     return n;
   }
 
+  /** What a list says of a file: read once, and again only when it's been written since. */
+  private async tell(file: string): Promise<{ says: Told; when: Date } | null> {
+    const st = await stat(file).catch(() => null);
+    if (!st?.isFile()) return null;
+    const stamp = `${st.mtimeMs} ${st.size}`;
+    const had = this.told.get(file);
+    if (had?.stamp === stamp) return { says: had.says, when: st.mtime };
+    let says: Told;
+    try {
+      const p = parseProject(JSON.parse(await readFile(file, "utf8")));
+      says = { title: p.project.title, panelName: p.project.panelName, client: p.project.client, revision: p.revisions.at(-1)?.rev ?? "", pages: sheetCount(p) };
+    } catch (e) {
+      says = { title: "", pages: 0, error: e instanceof ProjectFormatError ? e.message : "It can't be read", ...(e instanceof ProjectFormatError ? {} : { unread: true as const }) };
+    }
+    this.told.set(file, { stamp, says });
+    return { says, when: st.mtime };
+  }
+
   async list(): Promise<ProjectSummary[]> {
     const out: ProjectSummary[] = [];
     const add = async (id: string, file: string, where: ProjectSummary["where"], opened?: string) => {
-      try {
-        const p = await this.load(id);
-        const st = await stat(file);
-        const rev = p.revisions.at(-1)?.rev ?? "";
-        out.push({
-          id,
-          name: stem(basename(file)),
-          title: p.project.title,
-          panelName: p.project.panelName,
-          client: p.project.client,
-          revision: rev,
-          pages: sheetCount(p),
-          modified: st.mtime.toISOString(),
-          path: file,
-          where,
-          ...(opened ? { opened } : {}),
-        });
-      } catch (e) {
-        // A project this version can't open is listed with the reason, so it doesn't just vanish.
-        if (e instanceof ProjectFormatError) {
-          const st = await stat(file).catch(() => null);
-          if (st) out.push({ id, name: stem(basename(file)), title: "", pages: 0, modified: st.mtime.toISOString(), path: file, where, error: e.message, ...(opened ? { opened } : {}) });
-        }
-        // Anything else (unreadable, gone) is skipped; files stay on disk untouched.
-      }
+      const t = await this.tell(file);
+      // A project this version can't open is listed with the reason, so it doesn't just vanish. One that can't be read at all is skipped; files stay on disk untouched.
+      if (!t || t.says.unread) return;
+      out.push({ id, name: stem(basename(file)), ...t.says, modified: t.when.toISOString(), path: file, where, ...(opened ? { opened } : {}) });
     };
     const seen = new Set<string>();
     for (const name of (await readdir(this.dir)).filter(isProjectFile)) {
@@ -391,11 +396,8 @@ export class Storage {
     const project = await this.load(id);
     const copies: { file: string; taken: string; pages: number; error?: string }[] = [];
     for (const b of (await this.backupsOf(file)).reverse()) {
-      try {
-        copies.push({ file: b.file, taken: b.when, pages: parseProject(JSON.parse(await readFile(b.path, "utf8"))).pages.filter((pg) => !pg.surface).length });
-      } catch (e) {
-        copies.push({ file: b.file, taken: b.when, pages: 0, error: e instanceof ProjectFormatError ? e.message : "It can't be read" });
-      }
+      const t = await this.tell(b.path);
+      if (t) copies.push({ file: b.file, taken: b.when, pages: t.says.pages, ...(t.says.error ? { error: t.says.error } : {}) });
     }
     return { ...project.backups, copies };
   }
@@ -563,18 +565,10 @@ export class Storage {
     if (!existsSync(this.bin)) return [];
     const out: DeletedProject[] = [];
     for (const file of (await readdir(this.bin)).filter(isProjectFile)) {
-      const full = join(this.bin, file);
-      const st = await stat(full).catch(() => null);
-      if (!st?.isFile()) continue;
+      const t = await this.tell(join(this.bin, file));
+      if (!t) continue;
       const u = unstamp(file);
-      const name = u ? u.name : stem(file);
-      const deleted = u ? u.when : st.mtime.toISOString();
-      try {
-        const p = parseProject(JSON.parse(await readFile(full, "utf8")));
-        out.push({ file, name, deleted, title: p.project.title, pages: p.pages.filter((pg) => !pg.surface).length });
-      } catch (e) {
-        out.push({ file, name, deleted, title: "", pages: 0, error: e instanceof ProjectFormatError ? e.message : "It can't be read" });
-      }
+      out.push({ file, name: u ? u.name : stem(file), deleted: u ? u.when : t.when.toISOString(), title: t.says.title, pages: t.says.pages, ...(t.says.error ? { error: t.says.error } : {}) });
     }
     return out.sort((a, b) => b.deleted.localeCompare(a.deleted));
   }
