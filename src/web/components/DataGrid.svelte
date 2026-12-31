@@ -3050,14 +3050,17 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  /* One line: what's picked and shown whole, its keys cut short where there's no room for both. */
+  /* One line: what's picked and shown whole, and of its keys those there's room for, each whole or not there. */
   .foot .keys {
     flex: 1 1 0;
     min-width: 0;
+    height: 1.35em;
     display: flex;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 4px 16px;
     overflow: hidden;
     white-space: nowrap;
+    line-height: 1.35em;
   }
   .foot .count {
     flex: none;

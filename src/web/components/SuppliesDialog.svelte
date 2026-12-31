@@ -54,7 +54,7 @@
     {
       key: "all",
       rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, cells: cellsOf(r) }))],
-      empty: { hint: "", cols: { supply: "A new supply: type its name, then pick its system and voltage" }, ghost: { supply: "<supply>" } },
+      empty: { hint: "", cols: { supply: "Its name" }, ghost: { supply: "<supply>" } },
     },
   ]);
   const editable = (row: GRow, c: string) => { const r = byId.get(row.id); return !!r && c !== "fed" && c !== "sheets" && (c !== "role" || !!r.d.from); };

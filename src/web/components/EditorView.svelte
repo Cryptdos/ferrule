@@ -1544,7 +1544,7 @@
     max-width: 12em;
   }
   /* A toast (v0.8 E240): a card at the bottom right, over the hint box, which keeps its place under it. */
-  /* The bottom bar (v0.8 E289): the panel's ground, one line, the hints cut at the right. */
+  /* The bottom bar (v0.8 E289): the panel's ground, one line, those hints shown there's room for, each whole. */
   .bottombar {
     display: flex;
     align-items: center;
@@ -1560,11 +1560,14 @@
   .bb-hints {
     flex: 1;
     min-width: 0;
+    height: 18px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
+    gap: 8px 14px;
     padding: 0 12px;
     overflow: hidden;
+    line-height: 18px;
   }
   .bb-title {
     color: var(--text);
