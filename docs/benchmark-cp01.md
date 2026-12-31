@@ -31,7 +31,7 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 
 | Sheet | What |
 |---|---|
-| 1 | Cover: the general notes, and the title |
+| 1 | Cover: the general notes, and the title over the set's contents (v0.9 E858) |
 | 2 | Revisions and the symbol legend |
 | 3 | The door at true scale: two leaves, the lamps, the touchscreen, the label plates |
 | 4, 6, 7, 22 | Spare |

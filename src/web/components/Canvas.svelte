@@ -3,7 +3,8 @@
   import { hot } from "../hotbar.svelte";
   import { sameMiddle, wholeIn } from "../viewfit";
   import { paletteItems, pickItem } from "../partkeys";
-  import { sheetCount } from "../../core/panel";
+  import { contentsRows } from "../../core/annotations";
+  import { sheetCount, sheetsOf } from "../../core/panel";
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
   import { lineUp, placeSetBlock, placeSite } from "../../core/runs";
   import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
@@ -78,7 +79,7 @@
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
-  import { benchOf, canFlip, canRotate, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canFlip, canRotate, contentsSheetAt, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherPieces, otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -2036,7 +2037,7 @@
     if (sim) {
       if (!at) return [];
       const hit = hitElement(at) ?? doorPartAt(at);
-      if (!hit) return [];
+      if (!hit) return contentsAt(at) ? ["contents"] : [];
       const input = simInputAt(hit, at);
       if (input && sim.isPress(input)) return ["sim-button"];
       if (input && sim.isSelector(input)) return ["sim-selector"];
@@ -2052,7 +2053,7 @@
       const it = at ? hitGa(at) : null;
       // A strip on its rail (v0.9 E410): slid, nudged along it, or opened in the Terminals window.
       if (at && hitStrip(at, it)) return ["layout-strip"];
-      return it ? (it.kind === "rail" ? ["layout-item", "layout-rail"] : ["layout-item"]) : [];
+      return it ? (it.kind === "rail" ? ["layout-item", "layout-rail"] : ["layout-item"]) : at && contentsAt(at) ? ["contents"] : [];
     }
     // A Text dragged by itself moves freely, Ctrl in half units (v0.8 E357).
     if (g?.kind === "drag") return g.ids.length && g.ids.every((id) => page.elements.find((x) => x.id === id)?.symbol === "text") ? ["dragging", "text"] : ["dragging"];
@@ -2067,6 +2068,8 @@
     if (!at || g) return [];
     // A plant view's break words, outside its box (v0.8 E236: a double-click follows them).
     if (bench === "draft" && page.elements.some((el) => breakWordsAt(el, at))) return ["plant", "break-words"];
+    // A row of a Contents table (v0.9 E858): what a double-click there does comes before what a part's keys do.
+    if (contentsAt(at)) return ["contents"];
     // What's under the pointer by its body, not its texts' box, so a coil reads as a coil beside its table.
     const hit = hitBody(at) ?? hitElement(at);
     if (hit)
@@ -2106,6 +2109,7 @@
     if (!isActive || !hintRows.length) return "";
     const g = gesture;
     const named = (el: Element) => [getSymbol(el.symbol)?.name ?? el.symbol, el.tag].filter(Boolean).join(" ");
+    const row = () => { const listed = pointer && contentsAt(pointer); return listed ? `Sheet ${listed.number}` : ""; };
     if (page.ga) {
       if (g?.kind === "gadrag") return "Moving";
       if (g?.kind === "stripslide") return g.to ? (g.to.fits ? `Onto ${g.to.name}` : `${g.strip} doesn't fit on ${g.to.name}: let go and it stays`) : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";
@@ -2114,7 +2118,7 @@
       const it = pointer ? hitGa(pointer) : null;
       const sp = pointer ? hitStrip(pointer, it) : null;
       if (sp) return `Strip ${sp.rs.strip}`;
-      return it ? (isGeneric(it) ? "A generic part" : ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind]) : "";
+      return it ? (isGeneric(it) ? "A generic part" : ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind]) : row();
     }
     if (g?.kind === "drag") return "Moving";
     if (g?.kind === "wireend") return "A wire's end";
@@ -2127,7 +2131,7 @@
     if (editor.tool === "polygon") return "Drawing a polygon";
     if (!pointer) return "";
     const hit = (sim ? (hitElement(pointer) ?? doorPartAt(pointer)) : (hitBody(pointer) ?? hitElement(pointer))) ?? null;
-    return hit ? named(hit) : hitWire(pointer) ? "A wire" : "";
+    return row() || (hit ? named(hit) : hitWire(pointer) ? "A wire" : "");
   });
   /** Where the pointer is (v0.8 E289): sheet-column on a schematic (*2-30*), millimetres on a layout. */
   const pointerPlace = $derived.by((): string => {
@@ -2935,12 +2939,20 @@
         return;
       }
     }
+    // A row of a Contents table: its sheet, in Draft and in Annotate alike (v0.9 E858).
+    const listed = contentsAt(pt);
+    if (listed) return editor.setPage(listed.id);
     // A coil's contact table: a single click went to its row's contact already (v0.9 E362).
     if (hitTable(pt)) return;
     const hit = hitElement(pt);
     if (!hit) return;
     const target = linkedTarget(editor.project, hit);
     if (target) editor.goTo(target);
+  }
+  /** The sheet a *Contents* table on this one has in the row at `pt` (v0.9 E858). */
+  function contentsAt(pt: Vec): Page | undefined {
+    const el = page.elements.find((e) => e.symbol === "contents" && contentsSheetAt(e, contentsRows(editor.project), pt) >= 0);
+    return el && sheetsOf(editor.project)[contentsSheetAt(el, contentsRows(editor.project), pt)];
   }
   /** A row of a coil's contact table: its contact, gone to (v0.9 E362: on a click, as a link end goes to its partner). */
   function goToRow(coilId: string, rowNo: number) {

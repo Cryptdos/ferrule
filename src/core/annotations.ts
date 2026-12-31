@@ -6,6 +6,8 @@ import { withDevice } from "./drives";
 import { TEXT_MM, lineUnits, type Vec } from "./geometry";
 import { cleanSize, sizeText, type Element, type Project } from "./model";
 import { colourText } from "./wirecolours";
+import { resolveFields } from "./fields";
+import { sheetsOf } from "./panel";
 import { COIL_NAMES, coilType, contactName, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 
@@ -649,6 +651,53 @@ export function wireSizesTable(rows: string[][], size: number): { prims: Prim[];
   for (let r = 0; r <= n; r++) prims.push(hline(0, w, r * rowH, r <= 2 || r === n ? RULE : THIN));
   prims.push(txt(0, n * rowH + rowH * 0.9, "UNLESS MARKED ON THE WIRE", size));
   return { prims, w, h: n * rowH + rowH };
+}
+
+// ---------------------------------------------------------------------------
+// Contents (v0.9 E858, ruled 31 Dec 2026, 17:13)
+
+/** The set's sheets as they are now, each its number and title, a layout's among them: added, moved, renamed or deleted, the table follows. */
+export const contentsRows = (project: Project): string[][] => sheetsOf(project).map((p) => [String(p.number), resolveFields(p.title, project, { page: p }) || "Untitled sheet"]);
+
+/** Rows under one another before *Auto* starts another column: what stands on a cover beside its notes. */
+const CONTENTS_ROWS = 25;
+/** How it's set out: its columns, the rows in each, and where each starts. */
+function contentsLayout(rows: string[][], size: number, cols: number) {
+  const n = Math.max(1, Math.min(cols || Math.ceil(rows.length / CONTENTS_ROWS), rows.length || 1));
+  const per = Math.max(1, Math.ceil(rows.length / n));
+  const rowH = size * 1.8;
+  const pad = size * 0.5;
+  const no = Math.max(textWidth("SHEET", size), ...rows.map((r) => textWidth(r[0]!, size))) + 2 * pad;
+  let x = 0;
+  const runs = Array.from({ length: n }, (_, i) => {
+    const mine = rows.slice(i * per, (i + 1) * per);
+    const title = Math.max(size * 10, ...mine.map((r) => textWidth(r[1]!, size))) + 2 * pad;
+    const at = x;
+    x += no + title;
+    return { rows: mine, x: at, title: at + no, end: x };
+  });
+  return { runs, per, rowH, pad, w: x, h: (per + 2) * rowH };
+}
+/** The row under a point from its corner, as its place in the set, or -1. */
+export function contentsRowAt(rows: string[][], size: number, cols: number, [x, y]: Vec): number {
+  const l = contentsLayout(rows, size, cols);
+  const run = l.runs.findIndex((r) => x >= r.x && x < r.end);
+  const row = Math.floor(y / l.rowH) - 2;
+  return run >= 0 && row >= 0 && row < l.runs[run]!.rows.length ? run * l.per + row : -1;
+}
+/** The Contents table: a heading across, SHEET and TITLE over each of its columns, and a row a sheet. */
+export function contentsTable(rows: string[][], size: number, cols: number): { prims: Prim[]; w: number; h: number } {
+  const { runs, per, rowH, pad, w, h } = contentsLayout(rows, size, cols);
+  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
+  const prims: Prim[] = [txt(w / 2, mid(0), "CONTENTS", size, true, "middle")];
+  runs.forEach((run, i) => {
+    prims.push(txt(run.x + pad, mid(1), "SHEET", size, true), txt(run.title + pad, mid(1), "TITLE", size, true), vline(run.title, rowH, h));
+    if (i) prims.push(vline(run.x, rowH, h, RULE));
+    run.rows.forEach((r, k) => prims.push(txt(run.x + pad, mid(k + 2), r[0]!, size), txt(run.title + pad, mid(k + 2), r[1]!, size)));
+  });
+  prims.push(vline(0, 0, h, RULE), vline(w, 0, h, RULE));
+  for (let r = 0; r <= per + 2; r++) prims.push(hline(0, w, r * rowH, r <= 2 || r === per + 2 ? RULE : THIN));
+  return { prims, w, h };
 }
 
 // ---------------------------------------------------------------------------

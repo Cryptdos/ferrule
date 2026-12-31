@@ -3148,6 +3148,15 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "word with an ellipsis, and Check warns. Every sheet's title block",
     "has it.",
   ]);
+  // v0.9 E858: the set's contents, filled in by itself; past 25 sheets, two columns of them.
+  parts.contents = add("contents", 74, 12);
+  note(6, 30, [
+    "CONTENTS (v0.9 E858): every sheet's number and title as they",
+    "are, the layouts' too, not the panel's surfaces; past 25, a",
+    "second column (Columns, Auto). Double-click a row to go to its",
+    "sheet, in Draft and in Annotate. Add a sheet, move one, rename",
+    "one: it follows.",
+  ]);
 
   // ---------------------------------------------------------------- Every block family (v0.9 E453 to E455)
   // The last sheet, so no other sheet's number moves: backplate C1's rail with X30 to X33 on it (above) in a detail at

@@ -44,7 +44,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 
 | Sheet | What |
 |---|---|
-| 1 | Cover: the wire sizes table, what each rail is, notes, the title |
+| 1 | Cover: the wire sizes table, the set's contents (v0.9 E858), what each rail is, notes, the title |
 | 2 | The door-interlocked isolator, the panel live lamp, TX1 with a breaker on each side onto CCT and 0 V, control circuit healthy; the fire alarm and emergency stop relays (the stop in the field, E24's head) and their lamps; FCCT, PCCT; the lamp test |
 | 3 | The pressurisation units' healthy relays and lamps; the smoke extract's running relay |
 | 4–6 | Seven lifts' faults, a relay and a lamp each |

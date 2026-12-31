@@ -21,7 +21,7 @@ On sheets 10 to 14 the rails' colours at their left ends are slid past the secti
 
 | Sheet | What |
 |---|---|
-| 1 | Cover: the wire sizes table, cable colours, the field terminal note, the title |
+| 1 | Cover: the wire sizes table, cable colours, the field terminal note, the set's contents (v0.9 E858), the title |
 | 2 | The revision list, with its status |
 | 3 | The door at 1:9.2: the rain hood over it, the danger label plate, the isolator's door handle, the panel data |
 | 4 | The backplate: the incomer, the meter, the heater and its thermostat on one rail, the breakers on the next, the outgoing terminals on the last |

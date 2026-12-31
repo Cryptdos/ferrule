@@ -217,7 +217,7 @@
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
-    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
+    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
   /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
   const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
   /**

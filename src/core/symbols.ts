@@ -15,7 +15,7 @@ import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { blockCore, blockSlot, RUN_KEYS } from "./cores";
 import { DRAWN_LENGTH, DRAWN_PARTS, drawPart } from "./drawnparts";
-import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
+import { bomTable, contentsRowAt, contentsTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import type { DraftDrawing } from "./netdraft";
 import {
   type Dir,
@@ -2371,6 +2371,36 @@ const SYMBOLS: SymbolDef[] = [
     },
   },
   {
+    // The set's own contents (v0.9 E858): every sheet's number and title, filled in by itself.
+    id: "contents",
+    turnsText: true,
+    bench: "annotate",
+    name: "Contents",
+    group: "Tables",
+    palette: true,
+    params: [
+      {
+        key: "cols",
+        label: "Columns",
+        type: "select",
+        default: "0",
+        options: [{ value: "0", label: "Auto" }, ...["1", "2", "3", "4"].map((value) => ({ value, label: value }))],
+      },
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        default: "note",
+        options: TEXT_SIZE_OPTIONS,
+      },
+    ],
+    kind: () => null,
+    draw(el, t) {
+      const r = contentsTable(t?.rows ?? [], contentsSize(el), Number(str(el, "cols", "0")));
+      return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
+    },
+  },
+  {
     // The assembly's ratings (v0.7 E34): every row there with its name, each ticked to draw it, its value typed.
     id: "paneldata",
     turnsText: true,
@@ -4051,6 +4081,14 @@ export function codeRects(el: Element, g: Geometry): { end: "left" | "right"; r:
     out.push({ end: p.codeEnd, r: { x: b.x + el.pos[0], y: b.y + el.pos[1], w: b.w, h: b.h } });
   }
   return out;
+}
+
+const contentsSize = (el: Element): number => TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
+/** The sheet a *Contents* has in the row under a point on the sheet (v0.9 E858), as its place in the set, or -1; turned or not. */
+export function contentsSheetAt(el: Element, rows: string[][], pt: Vec): number {
+  if (el.symbol !== "contents") return -1;
+  const at = rotate([pt[0] - el.pos[0], pt[1] - el.pos[1]], ((360 - el.rot) % 360) as Rotation);
+  return contentsRowAt(rows, contentsSize(el), Number(str(el, "cols", "0")), at);
 }
 
 /** A section's title on the sheet: its words at the heading size, inside its box's top left corner, and the box round them. */

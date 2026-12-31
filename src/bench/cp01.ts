@@ -547,11 +547,13 @@ function build(avoid: Avoid | null): Cp01 {
       "Isolate the main supply at source. The 24 V circuits stay live from the UPS with the isolator off.",
     ].join("\n"),
   });
-  text(108, 22, "{project:title}", "title", "middle");
-  text(108, 34, "ELECTRICAL SCHEMATIC DRAWINGS", "heading", "middle");
-  text(108, 41, "{project:panelName}", "heading", "middle");
-  text(108, 58, "CLIENT: {project:client}\nJOB No.: {project:jobNo}", "note", "middle");
-  text(108, 66, "DRAWING No.: {project:drawingNo}\nSHEETS: {sheets}   REVISION: {rev}", "note", "middle");
+  text(108, 10, "{project:title}", "title", "middle");
+  text(108, 19, "ELECTRICAL SCHEMATIC DRAWINGS", "heading", "middle");
+  text(108, 25, "{project:panelName}", "heading", "middle");
+  text(108, 32, "CLIENT: {project:client}\nJOB No.: {project:jobNo}", "note", "middle");
+  text(108, 38, "DRAWING No.: {project:drawingNo}\nSHEETS: {sheets}   REVISION: {rev}", "note", "middle");
+  // Its contents, under the title (v0.9 E858): small, as there are two columns of them.
+  addElement(p, page.id, "contents", [83, 46], { params: { size: "detail" } });
   const cover = page;
 
   // Sheet 2: revisions and the symbol legend (annotations only).

@@ -21,7 +21,7 @@ import { panelRows } from "./panelrows";
 import { cableCores, cableCrossings, labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
 import { mapEntriesOf } from "./ctrlmap";
 import { makerModel, moduleTitle, otherPieces, otherSection, otherViewPlaces } from "./modules";
-import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
+import { contentsRows, legendEntries, revisionRows, wireSizeRows } from "./annotations";
 
 /**
  * A part's letters for its tag (v0.9 E288): Ferrule's one set, R a relay, C a contactor, TX a transformer and the rest
@@ -179,6 +179,7 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   }
   if (el.symbol === "revtable") t.rows = revisionRows(project);
   else if (el.symbol === "wiresizes") t.rows = wireSizeRows(project, el);
+  else if (el.symbol === "contents") t.rows = contentsRows(project);
   else if (el.symbol === "bomtable") t.bom = billOfMaterials(project).map((r) => [r.sheet, r.item, r.maker, r.part, String(Math.round(r.quantity * 100) / 100), r.unit, r.tags]);
   // The cut list (v0.8 E382), kept up as the bill of materials is.
   else if (el.symbol === "cutlist") t.cut = cutTableRows(cutList(project), pieceNumbers);

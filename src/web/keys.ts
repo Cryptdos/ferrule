@@ -46,6 +46,8 @@ export type KeyContext =
   | "contact"
   | "link"
   | "break-words"
+  /** A row of a *Contents* table (v0.9 E858). */
+  | "contents"
   | "drawing-polygon"
   | "layout-dimension"
   | "layout-rail"
@@ -138,6 +140,7 @@ export const KEYS = [
   { id: "dbl-link", bench: ["draft", "simulate"], on: ["link"], key: "Double-click", does: "go to its partner" },
   { id: "click-table", bench: ["draft", "simulate"], on: ["coil"], key: "Click a row of its table", does: "go to that contact" },
   { id: "dbl-break", bench: ["draft", "simulate"], on: ["break-words"], key: "Double-click", does: "go to the plant's other section" },
+  { id: "dbl-contents", bench: ["draft", "annotate", "layout", "simulate"], on: ["contents"], key: "Double-click", does: "go to that sheet" },
   { id: "dbl-polygon", bench: ["annotate"], on: ["drawing-polygon"], key: "Double-click", does: "close the polygon" },
   { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },
   // A strip on its rail (v0.9 E410): slid along it, and opened in the Terminals window, from Panel.

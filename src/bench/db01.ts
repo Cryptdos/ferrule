@@ -225,6 +225,8 @@ function build(avoid: Avoid | null): Db01 {
   add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "", size: "" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
   text(6, 30, "## Cable colours\nPhases brown, black or grey by phase (Bn, Bk, Gy). Neutral blue (Bu). Earth green and yellow.\nCommunication cables to suit their data rates.", "note", "start", 70);
   text(84, 6, "## Field terminals\nIdentified from left to right, read from the cable's end.", "note", "start", 60);
+  // Its contents, at the right (v0.9 E858).
+  addElement(p, page.id, "contents", [119, 6]);
   text(75, 50, "{project:title}", "title", "middle");
   text(75, 60, "{project:panelName}", "heading", "middle");
   text(75, 70, "CLIENT: {project:client}   JOB No.: {project:jobNo}\nDRAWING No.: {project:drawingNo}   SHEETS: {sheets}   REVISION: {rev}", "note", "middle");
