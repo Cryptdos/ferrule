@@ -8,7 +8,7 @@
   import { STAND, TERM_COLS, byPoint, deleteTerms, moveTerms, newTerm, offPoint, pointTerm, setPointRole, setTerm, termOptions, termText, theirs, type TermCol } from "../../core/devicestand";
   import { channelKind } from "../../core/design";
   import { FORM_GROUPS, POINT_FORMS, type IoPoint, type PlantItem, type Project } from "../../core/model";
-  import { parseTsv, termSetsOf } from "../../core/plantgrid";
+  import { termSetsOf } from "../../core/plantgrid";
   import { ROLE_WORDS, commonNamed, commonsOffered, formLabel } from "../../core/points";
   import { OpError, heldByDevice, updatePoint } from "../../core/ops";
   import { idsOffered } from "../../core/termids";
@@ -16,7 +16,8 @@
   import { pointVoltage } from "../../core/voltage";
   import type { Editor } from "../editor.svelte";
   import { heldSays } from "../heldsays";
-  import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
+  import { landing, linesOf, type PasteAt } from "../pastecells";
+  import DataGrid, { type GCell, type GChoices, type GGroup, type GRow } from "./DataGrid.svelte";
 
   let {
     editor,
@@ -172,21 +173,19 @@
     const now = new Map<string, string>();
     for (const s of [...sets].sort((a, b) => Number(a.col === "role") - Number(b.col === "role"))) now.set(s.key, put(p, now.get(s.key) ?? s.key, s.col as Col, s.value));
   }
-  function onpaste(text: string, at: { row?: GRow; col: string; picked?: GPick }) {
-    const lines = parseTsv(text);
-    if (!lines.length) return;
-    const ks = cols.map((c) => c.key).slice(cols.findIndex((c) => c.key === at.col));
-    const from = at.row ? keys.indexOf(at.row.id) : keys.length;
-    const tall = Math.max(lines.length, at.picked && at.picked.rows.length % lines.length === 0 ? at.picked.rows.length : 0);
+  /** Cells pasted land as any grid's do (`landing`); past the last row, and whole rows from another's, a terminal more each. */
+  function onpaste(_text: string, at: PasteAt) {
+    const { sets, past, keys: ks } = landing(at);
+    const more = linesOf(past, ks);
+    const mine = sets.filter((s) => s.value);
+    if (!mine.length && !more.length) return;
     run((p) => {
-      const sets: { key: string; col: string; value: string }[] = [];
-      for (let i = 0; i < tall; i++) {
-        const line = lines[i % lines.length]!;
-        if (!line.some((t) => t.trim())) continue;
-        const key = keys[from + i] ?? (point === undefined ? newTerm(p, id) : pointTerm(p, id, point, line[ks.indexOf("name")] ?? ""));
-        ks.forEach((k, n) => line[n]?.trim() && sets.push({ key, col: k, value: line[n]! }));
+      const all = [...(at.cut ?? []), ...mine].map((s) => ({ key: s.row.id, col: s.col, value: s.value }));
+      for (const v of more) {
+        const key = point === undefined ? newTerm(p, id) : pointTerm(p, id, point, v.name ?? "");
+        for (const k of ks) if (v[k]) all.push({ key, col: k, value: v[k]! });
       }
-      setAll(p, sets);
+      setAll(p, all);
     });
   }
   const emptyChoices = (c: string): GChoices | undefined =>

@@ -422,10 +422,14 @@ export class Editor {
     const first = fresh[0]!;
     const sheet = first.pageId ? this.project.pages.find((p) => p.id === first.pageId)?.number : Number(/^Sheet (\d+)/.exec(first.message)?.[1] ?? 0) || undefined;
     const words = first.message.replace(/^Sheet \d+: /, "");
+    const said = fresh.length === 1 ? words : `${words}, and ${fresh.length - 1} more`;
+    const heading = fresh.length === 1 ? "New error" : `${fresh.length} new errors`;
+    // What this same edit said stays, Check's after it (v0.9 E815): a paste's *Mains is here already* was gone before it was read.
+    const told = this.message && !this.messageAction && this.messageAt === this.edits ? this.message.replace(/\.?\s*$/, ".") : "";
     this.flash(
-      fresh.length === 1 ? words : `${words}, and ${fresh.length - 1} more`,
+      told ? `${told} ${heading}: ${said}` : said,
       { label: "Show", run: () => (this.open.checks = true) },
-      { tone: "error", heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}), timed: true },
+      { tone: "error", ...(told ? {} : { heading, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}) }), timed: true },
     );
   }
   /** A part to show in the Table as it opens (v0.9 E497's *Show in Table*): its id, taken as the Table shows it. */

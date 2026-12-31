@@ -190,8 +190,15 @@
   }
   /** Lines pasted past the last are new ones, those that say what they're about. */
   function more(lines: Record<string, string>[]) {
-    const made = lines.map((l) => (["of", "word", "when", "is", "join", "also", "is2", "note"] as const).reduce<Rule>((r, k) => { const to = l[k] ? withCell(r, k, l[k]!) : r; return typeof to === "string" ? r : to; }, begin())).filter((r) => r.of);
+    const left: string[] = [];
+    let out = 0;
+    const made = lines.flatMap((l) => {
+      const r = (["of", "word", "when", "is", "join", "also", "is2", "note"] as const).reduce<Rule>((r, k) => { const to = l[k] ? withCell(r, k, l[k]!) : r; return typeof to === "string" ? (left.push(to), r) : to; }, begin());
+      if (!r.of) out++;
+      return r.of ? [r] : [];
+    });
     if (made.length) put(made);
+    if (left.length || out) editor.flash([made.length ? `${made.length} added` : "Nothing added", out ? `${out} line${out === 1 ? "" : "s"} left out` : ""].filter(Boolean).join(", ") + (left.length ? `: ${left[0]}${left.length > 1 ? `, and ${left.length - 1} more like it` : ""}` : ": each starts with what it's about"), undefined, { tone: "warning" });
   }
   function remove(rows: GRow[]) {
     const ids = new Set(rows.map((r) => r.id));

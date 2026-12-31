@@ -10,6 +10,7 @@
   import ShortGrid from "./ShortGrid.svelte";
   import DataGrid, { type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import type { Editor } from "../editor.svelte";
+  import { landing, linesOf, type PasteAt } from "../pastecells";
   import { type NetPortKind, type Project } from "../../core/model";
   import { SWITCH_PORT_KINDS, addEquipmentPorts, asksUpstream, deviceOfItem, moveEquipmentPort, portsFixed, removeEquipmentPort, updateEquipmentPort } from "../../core/equipment";
   import { OpError } from "../../core/ops";
@@ -70,44 +71,41 @@
     });
     if (ok) return made;
   }
-  /** A paste: rows copied whole as new rows after the cursor's; cells into cells from it, rows past the last added. */
-  function onpaste(text: string, at: { row?: GRow; group: GGroup; col: string }) {
-    const grid = text.replace(/\r?\n$/, "").split(/\r?\n/).map((l) => l.split("\t"));
-    const whole = grid.every((cells) => cells.length === keys.length);
-    const c0 = whole ? 0 : Math.max(0, keys.indexOf(at.col));
-    const i0 = at.row ? ports.findIndex((p) => p.key === at.row!.id) : ports.length;
-    let n = 0;
-    let left = 0;
-    let added = 0;
+  /**
+   * A paste, landing as any grid's does (`landing`): cells into cells, what runs past the last row, and whole rows, a new
+   * interface each, those after the cursor's. A name already taken is left as the new one's own.
+   */
+  function onpaste(_text: string, at: PasteAt) {
+    const { sets, past, keys } = landing(at);
+    const more = linesOf(past, keys);
+    const after = at.read.rows && at.row ? ports.findIndex((p) => p.key === at.row!.id) + 1 : -1;
+    let [n, left] = [0, 0];
     let said = "";
-    editor.apply((p) => {
+    const ok = editor.apply((p) => {
       const it = p.plant.find((x) => x.id === id)!;
-      grid.forEach((cells, di) => {
-        let key = whole ? undefined : it.ports?.[i0 + di]?.key;
-        if (!key) {
-          const kc = cells[keys.indexOf("kind") - c0];
-          const kk = (kc !== undefined && ifaceKind(kc)) || "ethernet";
-          const port = addEquipmentPorts(p, id, isSwitch && !SWITCH_PORT_KINDS.includes(kk) ? "ethernet" : kk, 1)[0]!;
-          key = port.key;
-          added++;
-          if (whole && at.row) moveEquipmentPort(p, id, key, Math.min(i0 + 1 + di, (it.ports?.length ?? 1) - 1));
+      const put = (key: string, c: string, v: string) => {
+        try {
+          setOne(p, key, c, v);
+          n++;
+        } catch {
+          left++;
         }
-        cells.forEach((v, dc) => {
-          const c = keys[c0 + dc];
-          if (!c || (whole && c === "kind")) return;
-          // A name already taken is left as the new one's own.
-          if (c === "name" && whole && it.ports?.some((x) => x.key !== key && x.name === v.trim())) return void left++;
-          try {
-            if (v.trim() || c === "powers") setOne(p, key!, c, v);
-            n++;
-          } catch {
-            left++;
-          }
-        });
+      };
+      for (const c of at.cut ?? []) setOne(p, c.row.id, c.col, c.value);
+      for (const s of sets) if (s.value || s.col === "powers") put(s.row.id, s.col, s.value);
+      more.forEach((v, i) => {
+        const kind = ifaceKind(v.kind ?? "") || "ethernet";
+        const { key } = addEquipmentPorts(p, id, isSwitch && !SWITCH_PORT_KINDS.includes(kind) ? "ethernet" : kind, 1)[0]!;
+        if (after >= 0) moveEquipmentPort(p, id, key, Math.min(after + i, (it.ports?.length ?? 1) - 1));
+        for (const c of keys) {
+          if (c === "kind" || !v[c]) continue;
+          if (c === "name" && it.ports?.some((x) => x.key !== key && x.name === v[c])) left++;
+          else put(key, c, v[c]!);
+        }
       });
       said = settlePorts(p, id, true);
     });
-    editor.flash(`${said ? `${said}. ` : ""}${added ? `${added} interface${added === 1 ? "" : "s"} added; ` : ""}pasted into ${n} cell${n === 1 ? "" : "s"}${left ? `; ${left} left, where a cell doesn't take what was copied or the name is taken` : ""}`);
+    if (ok) editor.flash(`${said ? `${said}. ` : ""}${more.length ? `${more.length} interface${more.length === 1 ? "" : "s"} added; ` : ""}pasted into ${n} cell${n === 1 ? "" : "s"}${left ? `; ${left} left, where a cell doesn't take what was copied or the name is taken` : ""}`);
   }
   const menuItems = (pick: GPick) => {
     const ks = pick.rows.map((r) => r.row.id).filter((k) => ports.some((p) => p.key === k));

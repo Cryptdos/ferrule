@@ -37,7 +37,8 @@
       lines.reduce((l, x) => {
         const { ports: next, added } = add(l, ifaceKind(x.kind ?? "") ?? "ethernet");
         key = added[0]!.key;
-        return Object.entries(x).reduce((a, [c, v]) => (v && c !== "kind" ? portsPatched(a, key, ifacePatch(c, v, switchOnly)) : a), next);
+        // A name that's taken is left as its own, as a box's is.
+        return Object.entries(x).reduce((a, [c, v]) => (v && c !== "kind" && !(c === "name" && a.some((p) => p.key !== key && p.name === v.trim())) ? portsPatched(a, key, ifacePatch(c, v, switchOnly)) : a), next);
       }, ports),
     );
     return ok ? key : undefined;

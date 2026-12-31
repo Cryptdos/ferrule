@@ -8,7 +8,7 @@
  * first (v0.9 E422). Each change is one undo (the caller's). The list and its pages stay for everything else.
  */
 import { POWER_SIGNALS, SIGNALS, ioTypeOf, readSignal, IO_TYPES } from "./iotype";
-import { LEADS, PORT_KINDS, PROTOCOLS, PLANT_MARKS, isLead, DRAWN_ONLY, POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, plantLabel, voltageKind, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project, powerVoltage } from "./model";
+import { LEADS, PORT_KINDS, PROTOCOLS, PLANT_MARKS, isLead, DRAWN_ONLY, POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, voltageKind, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project, powerVoltage } from "./model";
 import { commsPoint, protocolOf, setProtocol, mightTake, moduleLabel, addDesignPlant, addDesignPoint, addSystem, allocate, pointOnChannel, pointType, renameSystem, setPlantDesign, systemGroups, updateDesignPoint, signalSaid } from "./design";
 import { pinWiredAt, viewsOf } from "./modules";
 import { heldByDevice, OpError, deviceKeySuits, setDevices, updatePlant, useDevicePoint } from "./ops";
@@ -110,7 +110,8 @@ function valueOf(project: Project, p: PlantItem, q: IoPoint | undefined, c: PCol
     case "system":
       return p.inPanel ? "Panel" : (p.system ?? "");
     case "tag":
-      return plantLabel(p);
+      // None yet is none, never the *?* it's called by: copied or exported, that came back as its tag (E815).
+      return p.tag;
     case "description":
       return p.description;
     case "mark":
@@ -557,15 +558,31 @@ export function addFromEmpty(project: Project, g: Pick<PGroup, "system" | "rows"
 
 /** A row's cells as a spreadsheet's line, tab-separated, in the columns given. */
 export function copyRows(project: Project, rows: PRow[], cols: PCol[]): string {
-  return rows.map((r) => cols.map((c) => cellOf(project, r, c).text.replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  return rows.map((r) => cols.map((c) => asCell(cellOf(project, r, c).text)).join("\t")).join("\n");
 }
 
-/** A spreadsheet's lines, tab-separated (a quoted cell as a spreadsheet writes one). */
-export function parseTsv(text: string): string[][] {
+/** A cell's words as a spreadsheet copies them: in quotes where they're on several lines, or start with one. */
+export const asCell = (t: string): string => (/[\t\r\n]|^"/.test(t) ? `"${t.replace(/\t/g, " ").replace(/"/g, '""')}"` : t);
+/** A spreadsheet's lines that have anything in them. */
+export const parseTsv = (text: string): string[][] => cellLines(text).filter((r) => r.some((x) => x.trim()));
+/**
+ * A spreadsheet's lines, tab-separated (a quoted cell as a spreadsheet writes one), its empty ones among them, so a column
+ * with gaps in it lands with them (E815). A spreadsheet ends its last line; a grid's own copy (`open`) doesn't.
+ */
+export function cellLines(text: string, open = false): string[][] {
   const out: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
+  // A quote opens a cell only where one closes it, at its end: *"Auto" mode* is its own words.
+  const closes = (from: number): boolean => {
+    for (let i = from; i < text.length; i++) {
+      if (text[i] !== '"') continue;
+      if (text[i + 1] === '"') i++;
+      else return i + 1 >= text.length || /[\t\r\n]/.test(text[i + 1]!);
+    }
+    return false;
+  };
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
     if (quoted) {
@@ -574,7 +591,7 @@ export function parseTsv(text: string): string[][] {
         i++;
       } else if (ch === '"') quoted = false;
       else cell += ch;
-    } else if (ch === '"' && !cell) quoted = true;
+    } else if (ch === '"' && !cell && closes(i + 1)) quoted = true;
     else if (ch === "\t") {
       row.push(cell);
       cell = "";
@@ -586,11 +603,11 @@ export function parseTsv(text: string): string[][] {
       cell = "";
     } else cell += ch;
   }
-  if (cell || row.length) {
+  if (cell || row.length || (open && /[\r\n]$/.test(text))) {
     row.push(cell);
     out.push(row);
   }
-  return out.filter((r) => r.some((x) => x.trim()));
+  return out;
 }
 
 /** How many cells are kept as typed, wrong (Check counts them, 18:38). */

@@ -61,7 +61,7 @@ describe("v0.9 E823: from the grid's right-click", () => {
     expect(g).toContain('label: `Save ${ids.length === 1 ? "it" : `the ${ids.length}`} as a template…`');
     expect(g).toContain('{ label: "From a template…", title: "Plant kept in the library, put in after this, tags to give", run: () => ontemplates?.({ after: ids[ids.length - 1]! }) },');
     expect(g).toContain('emptyItems={() => [{ label: "From a template…"');
-    expect(web("DataGrid.svelte")).toContain('if (menuAt.on === "empty") return emptyItems?.() ?? [];');
+    expect(web("DataGrid.svelte")).toMatch(/if \(menuAt\.on === "empty"\) return \[\.\.\.\(onpaste \? \[\{ label: "Paste"[^\n]*\.\.\.\(emptyItems\?\.\(\) \?\? \[\]\)\];/);
     expect(web("PlantSheet.svelte")).toContain("onmade={(ids) => gridOf?.nameThem(ids)}");
   });
   test("its window: the library's, each counted, its name typed over; one deleted is asked about, as it has no undo", () => {

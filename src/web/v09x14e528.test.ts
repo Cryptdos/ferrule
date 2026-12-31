@@ -25,7 +25,9 @@ describe("v0.9 E528: the grid's right-click menu", () => {
     expect(g).toContain('{#if onsetmany && !readonly}<input type="text" placeholder="Replace with"');
   });
   test("Clear empties what can be emptied: a cell typed in, or a drop-down's none", () => {
-    expect(g).toContain('const none = list.find((o) => o.text === "" || /^none/i.test(o.text));');
+    expect(g).toContain('const none = c.list.find((o) => o.text === "" || /^none/i.test(o.text));');
+    // One whose list is only offered (a size, a colour) can be typed empty, so it clears (v0.9 E815).
+    expect(g).toContain('return none ? none.text : c.strict ? null : "";');
   });
   test("the Table's and Parts' Fix tag and Unfix on it", () => {
     for (const f of ["TableView", "DevicesView"]) {

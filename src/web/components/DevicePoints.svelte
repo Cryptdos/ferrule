@@ -11,13 +11,14 @@
   import { addDesignPoint, deleteDesignPoint, updateDesignPoint } from "../../core/design";
   import { VOLTAGE_FORMS, plantLabel, type IoPoint, type PointForm, type Project } from "../../core/model";
   import { OpError } from "../../core/ops";
-  import { PLANT_COLS, protocolsBy, cellOf, optionsOf, parseTsv, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
+  import { PLANT_COLS, protocolsBy, cellOf, optionsOf, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
   import { choiceSays, protocolGroup, typeSays } from "../../core/choicesays";
   import { ioWord } from "../../core/devicepoints";
   import { ioTypeOf, powerSignal } from "../../core/iotype";
   import type { Editor } from "../editor.svelte";
+  import { landing, linesOf, type PasteAt } from "../pastecells";
   import TermsGrid from "./TermsGrid.svelte";
-  import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
+  import DataGrid, { type GCell, type GChoices, type GGroup, type GRow } from "./DataGrid.svelte";
 
   type Held = { terminals: DeviceTerminal[]; points: IoPoint[] };
   let {
@@ -124,32 +125,23 @@
   const emptyChoices = (c: string): GChoices | undefined => (c === "type" ? { strict: true, list: TYPES.map((text) => ({ text, says: typeSays(text) })) } : undefined);
 
   /**
-   * Cells pasted, from here or from Equipment, whose columns these are: down and across from the one picked, one value or
-   * block over all those picked; past the last row, a point more each.
+   * Cells pasted, from here or from Equipment, whose columns these are, land as any grid's do (`landing`); past the last row,
+   * and whole rows from another device's, a point more each, one named as a point here is given a name of its own.
    */
-  function onpaste(text: string, at: { row?: GRow; col: string; picked?: GPick }) {
-    let lines = parseTsv(text);
-    if (!lines.length) return;
-    let keys = COLS.map((c) => c.key as string).slice(COLS.findIndex((c) => c.key === at.col));
-    const names = lines[0]!.map((t) => COLS.find((c) => c.label.toLowerCase() === t.trim().toLowerCase())?.key);
-    if (lines.length > 1 && names.filter(Boolean).length > 1) {
-      const keep = names.flatMap((k, i) => (k ? [i] : []));
-      [keys, lines] = [keep.map((i) => names[i]!), lines.slice(1).map((l) => keep.map((i) => l[i] ?? ""))];
-    }
-    const order = points.map((q) => q.name);
-    const from = at.row ? order.indexOf(at.row.id) : order.length;
-    const tall = Math.max(lines.length, at.picked && at.picked.rows.length % lines.length === 0 ? at.picked.rows.length : 0);
+  function onpaste(_text: string, at: PasteAt) {
+    const { sets, past, keys } = landing(at);
+    const more = linesOf(past, keys);
+    // Its type before its signal and terminals, which are read by it; its name last, as its row's found by it.
+    const order = ["type", "signal", "terminals", "point"];
+    const mine = sets.filter((s) => s.value).sort((a, b) => order.indexOf(a.col) - order.indexOf(b.col));
+    if (!mine.length && !more.length) return;
     run((x) => {
-      for (let i = 0; i < tall; i++) {
-        const v = Object.fromEntries(keys.map((k, n) => [k, lines[i % lines.length]![n]]).filter(([, t]) => t !== undefined)) as Record<string, string>;
-        if (!Object.values(v).some((t) => t.trim())) continue;
-        let name = order[from + i];
-        if (!name) {
-          const have = standItem(x).points ?? [];
-          name = addDesignPoint(x, STAND, v.point?.trim() && !have.some((q) => q.name === v.point!.trim()) ? { name: v.point.trim() } : {}).name;
-        }
-        for (const k of ["type", "kind", "signal", "terminals"]) if (v[k]?.trim()) put(x, name, k, v[k]!);
-        if (order[from + i] && v.point?.trim()) put(x, name, "point", v.point);
+      for (const c of at.cut ?? []) put(x, c.row.id, c.col, c.value);
+      for (const s of mine) if (editable(s.row, s.col)) put(x, s.row.id, s.col, s.value);
+      for (const v of more) {
+        const have = standItem(x).points ?? [];
+        const name = addDesignPoint(x, STAND, v.point && !have.some((q) => q.name === v.point) ? { name: v.point } : {}).name;
+        for (const k of order) if (k !== "point" && v[k]) put(x, name, k, v[k]!);
       }
     });
   }

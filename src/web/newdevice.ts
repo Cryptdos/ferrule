@@ -33,11 +33,13 @@ export function deviceKeyOf(project: Project, el: Element): string | null {
 }
 
 /** Give some parts a device offered, or none. */
-export function giveOffer(editor: Editor, keys: string[], offer: Offer | null, library: (id: string) => DeviceEntry | undefined): void {
-  let took: TookTerminals[] = [];
+export const giveOffer = (editor: Editor, keys: string[], offer: Offer | null, library: (id: string) => DeviceEntry | undefined): void => giveOffers(editor, [{ keys, offer }], library);
+/** Several given at once, each its own parts, with what else goes with them (`also`): one undo (E815). */
+export function giveOffers(editor: Editor, gives: { keys: string[]; offer: Offer | null }[], library: (id: string) => DeviceEntry | undefined, also?: (p: Project) => void): void {
+  const took: TookTerminals[] = [];
   editor.apply((p) => {
-    const id = offer && (offer.lib ? useLibraryDevice(p, library(offer.id)!).id : offer.id);
-    took = setDevices(p, keys, id);
+    also?.(p);
+    for (const { keys, offer } of gives) took.push(...setDevices(p, keys, offer && (offer.lib ? useLibraryDevice(p, library(offer.id)!).id : offer.id)));
   });
   if (took.length) editor.flash(tookAllText(took));
 }

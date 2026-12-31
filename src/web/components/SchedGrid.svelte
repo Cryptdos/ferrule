@@ -17,7 +17,6 @@
    * work out (`edit`: a terminal's strip, 21:07), as a spreadsheet's cells are: typed, filled down, pasted, several at once.
    */
   import { Opened } from "../opened.svelte";
-  import { parseTsv } from "../../core/plantgrid";
   import { landing, type PasteAt } from "../pastecells";
   import DataGrid, { type GChoices, type GCol, type GCell, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { gridFootKeys } from "../keys";
@@ -119,8 +118,9 @@
     if (!kept.length) kept = groups.flatMap((g) => g.rows.map((r) => r.id));
     edit.set(mine.map((s) => ({ id: s.row.id, col: s.col, value: s.value })));
   }
-  function onpaste(words: string, at: PasteAt) {
-    const { sets } = landing(parseTsv(words), at, gcols.map((c) => c.key));
+  function onpaste(_words: string, at: PasteAt) {
+    const { sets, same } = landing(at);
+    if (!sets.length && same) return;
     if (!sets.some((s) => editable(s.row, s.col))) return flash?.(`${gcols.find((c) => c.key === at.col)?.label} isn't set here: ${edit!.cols.map((k) => gcols.find((c) => c.key === k)?.label).join(" and ")} is`);
     set(sets);
   }
