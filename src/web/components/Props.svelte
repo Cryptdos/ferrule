@@ -1397,8 +1397,11 @@
     </div>
     <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
          (mixed) where they differ, one undo; their Look, whatever their kinds. -->
-    {#if sel.length > 1}
+    {#if sel.length > 1 && manyRows.length}
       <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
+    {:else if sel.length > 1}
+      <!-- An empty list, with a search over nothing, took half the panel (E891). -->
+      <p class="hint">These parts have no settings in common.</p>
     {/if}
     <!-- Several wires as several parts (v0.9 E439, E438): what they share, (mixed) where they differ, one undo; Reset
          routes beside their route where any was drawn by hand. -->

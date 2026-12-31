@@ -800,7 +800,7 @@
         {/if}
       {/each}
     {/if}
-    {#if !ordered.length}<p class="none">Nothing matches.</p>{/if}
+    {#if !ordered.length}<p class="none">{words.trim() ? "Nothing matches." : "Nothing to set here."}</p>{/if}
     {@render foot?.()}
   </div>
   {#if !bare}
