@@ -83,7 +83,7 @@ describe("v0.9 E568: the Enclosure's size, a value of three", () => {
 
   test("the one grid opens it for any cell made of several; pastes into it; never clears or fills it", () => {
     const dg = web("DataGrid.svelte");
-    expect(dg).toContain("fields?: HeldFields;");
+    expect(readFileSync(new URL("../web/gridtypes.ts", import.meta.url), "utf8")).toContain("fields?: HeldFields;");
     expect(dg).toContain("valuesAt = { fields: several, ...(first !== undefined ? { start: first } : {}) };");
     expect(dg).toContain("if (several) return pasteSeveral(several, withoutHeads(text));");
     expect(dg).toContain("if (readonly || !editable(r, k) || r.cells[k]?.fields) return null;");

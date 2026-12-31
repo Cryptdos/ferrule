@@ -142,6 +142,12 @@ describe("v0.9 E666, the user's 15:52 and 15:55: lines that join, networks frame
     for (const ps of all)
       for (const t of texts(ps).filter((x) => x.bold && / of 32 UL$/.test(x.text))) expect(t.at[1]).toBeLessThan(NET_SHEET_H - 8);
   });
+  test("a big job's Draft drawn in well under a second: what it reads of the drawing worked out once", () => {
+    const { project } = buildKs01(null);
+    const t = performance.now();
+    draftDiagram(project, 146);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
   test("comms on no network wrap at its foot (E660)", () => {
     const { project } = buildKs01(null);
     const loose = looseComms(project).map((x) => x.tag);

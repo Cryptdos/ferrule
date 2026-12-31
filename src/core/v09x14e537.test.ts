@@ -161,7 +161,7 @@ describe("v0.9 E537: KS-01 and the Panel window", () => {
   });
   test("the grid's tick box: its cell's box, clicked or Space or Enter with it picked; typing doesn't edit it", () => {
     const d = web("components/DataGrid.svelte");
-    expect(d).toContain("tick?: boolean;");
+    expect(web("gridtypes.ts")).toContain("tick?: boolean;");
     // Clicked through its span since v0.9 E679, the box drawn from what's stored.
     expect(d).toContain('<span class="tkat" class:off={!canEdit(l, c.key)} onclick={(e) => canEdit(l, c.key) && tickClick(e, l.i, ci)}');
     expect(d).toContain('<input type="checkbox" class="tk" checked={cell.tick}');

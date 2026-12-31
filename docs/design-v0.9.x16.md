@@ -161,6 +161,7 @@ Calls: none that stop the build.
   - **Lost by the board and put back:** *Delete* on a jumper picked in the Terminals table, *Duplicate ×n* on the network table, a filter cleared by *Show*, find and replace's own place, and every grid's keys through the one table of keys (v0.8 E207).
   - **In the examples:** a bus's block is brought up to its wires as they're built (§4a's fault). A block's *RETURN* side printed *SCN* with nothing on it.
   - **Export DXF** draws an earth's dash as its own (E681).
+  - **The Draft's speed.** Reading what the cables reach (E773) again for every row, a job the kitchen sink's size took over 8 seconds to draw its network sheet outside the editor; it's worked out once now, under a tenth of one.
 - **The file is strict about a *Signal*** (E797): only the words a point is asked for in are kept; a range or a curve in a file made by hand is left out, never read as something near it. The import is where words are read for what they mean.
 - **Decided:**
   - *IO points* and *Plant points*, in Schedules, have *IO type* and *Signal* where they had *Form*, as the points schedule does (E788, E797).
@@ -172,6 +173,7 @@ Calls: none that stop the build.
 - **Seen, not built** (no entry; for you to pick):
   - CP-02's cover sheet: its *Wire sizes* table runs over the notes under it (as in v0.9.172).
   - The 3D window's keys stay on the bar at the foot when it's shut with `Esc` and the pointer over it (as in v0.9.172).
+  - **The whole test run is an hour and more, most of it building the kitchen sink** (8 to 14 seconds, in 359 of the 806 files). Built once a run and handed out as copies, the same tests take under four minutes: tried here, outside the repo. It'd bring a PR's checks down from an hour to about ten minutes.
 
 ## 7. What follows
 

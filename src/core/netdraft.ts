@@ -16,6 +16,7 @@
  *
  * Every line, box and word of a network carries its id (`net`), so the view lights it.
  */
+import { withElementIndex } from "./elementindex";
 import { lineUnits, textUnits } from "./geometry";
 import type { NetSet, Network, PlantItem, Project } from "./model";
 import { plantLabel } from "./model";
@@ -361,7 +362,8 @@ function draftRows(project: Project, width: number): Row[] {
  */
 export function draftDiagram(project: Project, width = 146, opts: { height?: number; part?: number } = {}): DraftDrawing {
   const height = opts.height ?? NET_SHEET_H;
-  const rows = draftRows(project, width);
+  // What it reads of the drawing (which box a cable reaches, a network's devices) is worked out once, not once a row.
+  const rows = withElementIndex(project, () => draftRows(project, width));
   const sheets: { prims: Prim[]; w: number; h: number }[] = [];
   let sheet: Prim[] = [];
   let sx = 0;
