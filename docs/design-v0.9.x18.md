@@ -1,4 +1,4 @@
-# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E870, seven PRs)
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E876, seven PRs)
 
 *Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **PRs 1 to 4 were started at 18:03 the same day** ("feel free to start"); 5 to 7 wait till he's been through the board: what he says of it goes on its entries, and this plan is put right to match.*
 
@@ -53,7 +53,7 @@
 |---|---|---|---|
 | 1. The checks | 0.9.182 | Step 0, E851 | None |
 | 2. Rows and words | 0.9.183 | E843, E844, E845, E846, E847, E848, E849, E850, E852, E853, E856, E857 | None (KS-01's plant with whole numbers typed is to read as it was, E843) |
-| 3. Property lists, characters and symbols | 0.9.184 | E855, E840, E781 | KS-01's new case (E781) |
+| 3. Property lists, characters and symbols | 0.9.184 | E855, E871, E872, E840, E781, E873, E874, E875, E876 | KS-01's new cases (E781, E875) |
 | 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859). **CP-01:** its cover, every sheet with an arrow. **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow. **KS-01:** its arrows, and the new cases |
 | 5. The logic | 0.9.186 | E862, E863, E864, E865 | KS-01's new cases |
 | 6. What hangs off it | 0.9.187 | E866, E867, E870 | None |
@@ -84,6 +84,10 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 1. **E855:** *Project details*, *Settings*, Panel's *Rules of thumb*. Every row the forms have, a test counting them; each with its words at the foot, as E821's test asks.
 2. **E840:** the box, its *Copy*, the last few built under it.
 3. **E781:** the tab, eight symbols drawn as the standard's shapes, nothing to anything else: no terminal, no tag, out of Check, Simulate, the schedules, the bill and *To draw*. In the DXF as lines.
+
+4. **E871** and **E872** with E855, in *Project details*.
+5. **E876,** then **E873:** the Devices window's one bar and its page's head, as on the board, and *Used by*.
+6. **E874** and **E875:** Check, from the board's `sameButNamed` and its second supply.
 
 ### PR 4: the drawing
 
@@ -132,9 +136,14 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 ## 6. Changed during build
 
+- **E871 to E876 came in while the build ran** (31 Dec 2026, 18:23 to 19:04), from his going through the board: Ferrule's own faults and tweaks, put in PR 3. What he said of the board itself is on E862 to E865.
 - **PR 1, step 0:** `bun run bun:check`: fixed at Bun 1.5.0, the newest (18 Dec 2026). The rules were read; this build turns none round (§2).
 - **PR 1, started before the board's been gone through:** his word (31 Dec 2026, 18:03), "feel free to start", for PRs 1 to 4. PRs 5 to 7 wait for what he says of the board.
 - **PR 1, E851, one run rather than two halves:** Bun's own `--parallel`, a worker to each processor, does what two halves by hand would, and shares the files out as each worker's free. Held to GitHub's last run before it by name: 4,971 tests in 831 files, none missing and none new, all passing; 83 minutes there, under three here.
+- **PR 2, E843, calls as built:** a number that's another point's own (its NO, its signal) is flagged at its cell and kept as typed, and taken by itself once it's free; one it has as a common is shared, a volt-free contact's too, as a number can only mean the one terminal. A terminal that had a name is known by the number typed for it, unless another point has it by that name. Two points' numbers changed over, in a paste or a sheet, both land. A whole number in a terminal's *Name* is its number, and changes places with one that has it, as *No.* does; a module's and a port's stay names. *0* and *01* are numbers, as they are in the one line.
+- **PR 2, E853, calls as built:** a new supply pasted beside one that's here is in the same review. A conductor's matched by its *Role*, a switched line by its name. A *System* with fewer conductors says which would go. A value it can't read is left as it was, and said at its cell. **E857:** the lowest numbers no supply has.
+- **PR 2, E845:** counts and lengths go in as numbers, so they add up; all else as it's written. The markers' and *Terminal blocks*' *Export* are a supplier's, and stay as they are. Each test sheet has its own *Excel*. **E850:** the pencil's by *Terminals* too, for its *Strip*.
+- **PR 2, E856:** with no tag above them, lines of points with none go on one plant with no tag yet, not one each.
 
 ## 7. What follows
 
