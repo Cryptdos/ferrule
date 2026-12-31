@@ -168,6 +168,13 @@
     border-radius: 6px;
     overflow: hidden;
   }
+  /* In a window with a size of its own, or a tile, it takes the room that's left and no more (v0.9 E887). */
+  :global(.window.sized) .sgrid,
+  :global(.docked) .sgrid {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 200px;
+  }
   /* Its head (v0.9 E469): *Expand all* at its right. */
   .sbar {
     display: flex;

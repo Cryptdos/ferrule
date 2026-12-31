@@ -222,7 +222,7 @@
 {/snippet}
 
 <!-- As wide as the Supplies window (v0.9 E332): its list takes 280 px of it. -->
-<Modal title="Schedules" {onclose} width={1320}>
+<Modal title="Schedules" {onclose} width={1320} vh={92}>
 <div class="sview" class:shut>
   {#if shut}
     <!-- Folded away (v0.9 E332): a tab at the window's left brings it back, the table then the window's full width. -->
@@ -386,20 +386,25 @@
     border-radius: 6px;
     overflow: hidden;
   }
-  /* A list and a page (v0.9 E332), as the Supplies window: the list stays in sight while the page scrolls. */
+  /* A list and a page (v0.9 E332), as the Supplies window. The two share the window's height, whatever it is, and each
+     scrolls inside it (v0.9 E887: sized off the screen, they were taller than the window, which scrolled round them). */
   .sview {
+    flex: 1 1 auto;
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 12px;
-    align-items: start;
+    min-height: 0;
+  }
+  :global(.docked) > .sview {
+    height: 100%;
   }
   .sview.shut {
     grid-template-columns: auto minmax(0, 1fr);
   }
   .slist {
-    position: sticky;
-    top: 0;
-    max-height: calc(100vh - 170px);
+    align-self: start;
+    max-height: 100%;
     overflow: auto;
     border: 1px solid var(--line);
     border-radius: 6px;
@@ -453,8 +458,7 @@
   }
   /* Folded away: the sheet browser's tab, at the window's left (v0.9 E332). */
   .stab {
-    position: sticky;
-    top: 0;
+    align-self: start;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -468,8 +472,16 @@
     border-radius: 5px;
     padding: 5px 9px;
   }
+  /* Its head and its words as tall as they are, its grid the rest. */
   .spage {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .spage > * {
+    flex: none;
   }
   .phead {
     display: flex;
