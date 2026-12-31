@@ -2319,6 +2319,9 @@
   td.cell.faint {
     color: var(--text-3);
     font-style: italic;
+  }
+  /* Its words alone: on the cell, its drop-down's list would be seen through (v0.9 E819). */
+  td.cell.faint > .t {
     opacity: 0.8;
   }
   tr > td.cell.inrange:not(.fz) {
@@ -2411,7 +2414,7 @@
     background: var(--panel);
   }
   /* What drops from a cell being set lies over the heads, and over a grid under this one. */
-  td.cell.editing,
+  td.cell.at.editing,
   td.cell.at.wrong {
     z-index: 12;
   }

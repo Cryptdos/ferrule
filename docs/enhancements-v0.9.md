@@ -2883,7 +2883,7 @@
 ### After the board, in the build
 
 - [x] **E818. *To draw* is on the grid.** *Built: PR 616.* *Tweak, ruled 30 Dec 2026, 21:18; left for the build at 22:42. `ToDrawView.svelte` (its list, and its page's points, channels and sets), `todraworder.ts`.* Its groupings, its order and *Place* as they are; its page's three tables short grids (E815).
-- [ ] **E819. Import's matching step is on the grid.** *Tweak, ruled 30 Dec 2026, 21:18; left for the build. `ImportDialog.svelte` (its columns, its values, its first rows).*
+- [x] **E819. Import's matching step is on the grid.** *Built: PR 616.* *Tweak, ruled 30 Dec 2026, 21:18; left for the build. `ImportDialog.svelte` (its columns, its values, its first rows).*
 - [ ] **E820. Panel's size tables are on the grid.** *Tweak, ruled 30 Dec 2026, 21:18; left for the build. `PanelWindow.svelte` (*Generic sizes*, a terminal's widths and heights).* A figure of the project's own bold, emptied, Ferrule's again.
 - [ ] **E821. Every setting says what it's for.** *Tweak, asked for 30 Dec 2026, 16:52 (E778's sweep); left for the build. Every property list's rows (`why`); a test that holds it.* *Your words:* "should we do a sweep and ensure that system wide we have adequate hint details for all settings/properties etc.?"
 - [ ] **E822. What nothing uses goes.** *Tweak, from the consistency check, 30 Dec 2026, 22:45.* The components, operations and tests of what the board replaced; the keys read outside `keys.ts` (E207's rule).
