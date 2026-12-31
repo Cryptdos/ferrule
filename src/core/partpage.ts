@@ -8,8 +8,9 @@
  * *(mixed)* where they differ (P18). The grid knows nothing of parts: this is where a part's rows are made.
  */
 import { partDriven } from "./drives";
-import { keptByDevices, type GridOption, type GridRow } from "./grid";
+import { keptByDevices, sentences, type GridOption, type GridRow } from "./grid";
 import { WIRE_SIZES, type Element, type ParamValue, type Project } from "./model";
+import { paramWhy } from "./paramwords";
 import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
 import { swatchCss } from "./wirecolours";
 import { drivenText } from "./drives";
@@ -133,16 +134,18 @@ export function paramRows(project: Project, el: Element, category: string): Grid
   const def = requireSymbol(el.symbol);
   const driven = new Map(partDriven(project, el).map((x) => [x.drive.param, x]));
   const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
+  /** What each is for (v0.9 E821). */
+  const what = (p: ParamDef) => paramWhy(el.symbol, p);
   const out: GridRow[] = [];
   for (const p of shownParams(el, project)) {
     const label = p.labelFor?.(el) ?? p.label;
     const v = el.params[p.key] ?? p.default;
-    const base = { id: paramId(p.key), category, label, ...(p.help ? { why: p.help } : {}) };
+    const base = { id: paramId(p.key), category, label, ...(what(p) ? { why: what(p)! } : {}) };
     const optionLabel = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label;
     if (!paramApplies(p, el, project)) {
       // What can't be set and tells nothing isn't shown (v0.9 E441, ruled 16:49 and 16:51). One that says where it comes from
       // (*From its device*) still tells that; one set before that no longer applies stays, warned, as a device's does (E415).
-      if (p.fixed !== undefined && /^from /i.test(String(p.fixed))) out.push({ ...base, value: "", shown: String(p.fixed), editor: { kind: "read" }, why: `${p.fixed}, as it's set` });
+      if (p.fixed !== undefined && /^from /i.test(String(p.fixed))) out.push({ ...base, value: "", shown: String(p.fixed), editor: { kind: "read" }, why: sentences(what(p), `${p.fixed}, as it's set`) });
       else if (setHere(el, p) && String(el.params[p.key]) !== String(p.fixed ?? "")) out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, warn: true, hint: `Set before, it doesn't apply to this ${def.name.toLowerCase()} as it's set now`, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set: kept from before` });
       continue;
     }
@@ -161,7 +164,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
         shown: `${said(dv.value)} (its device's)`,
         editor: { kind: "read" },
         from: "its device",
-        why: dv.drive.terminals ? "Its device's, set in Devices: Take the device's draws the part to it" : `Its device's, set in Devices; its own (${said(dv.own)}) is kept, and back if the device's is cleared or the device changed`,
+        why: sentences(what(p), dv.drive.terminals ? "Its device's, set in Devices: Take the device's draws the part to it" : `Its device's, set in Devices; its own (${said(dv.own)}) is kept, and back if the device's is cleared or the device changed`),
         ...(differs ? { hint: `Drawn with ${said(dv.own)}: not as its device has it.`, warn: true } : {}),
       });
       continue;
@@ -227,12 +230,12 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
     const alike = vs.every((v) => String(v) === String(vs[0]));
     const own = devs.filter((d) => d === undefined).length;
     const said = keptByDevices(own, sel.length);
-    const why = [p.help, said].filter(Boolean).join(" ");
+    const why = sentences(paramWhy(first.symbol, p), said);
     const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(why ? { why } : {}), ...(sel.some((el) => setHere(el, p)) ? { from: "here" } : !own ? { from: "its device" } : {}) };
     if (!own) {
       // Every one of them takes it from its device: read here, as one part's is.
       const label = alike ? (p.options?.find((o) => o.value === String(vs[0]))?.label ?? drivenText(vs[0]!)) : "";
-      return { ...base, from: "its device", shown: alike ? `${label} (their devices')` : "", editor: { kind: "read" as const }, why: [p.help, "Their devices', set in Devices"].filter(Boolean).join(" ") };
+      return { ...base, from: "its device", shown: alike ? `${label} (their devices')` : "", editor: { kind: "read" as const }, why: sentences(paramWhy(first.symbol, p), "Their devices', set in Devices") };
     }
     if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
     if (p.type === "select") {

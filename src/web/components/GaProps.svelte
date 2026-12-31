@@ -165,9 +165,9 @@
               const e = byId.get(r);
               return e
                 ? { id: `ref:${r}`, category: c, label: name(r), value: `sheet ${e.pg.number}`, editor: { kind: "link", to: `goto:${r}` }, why: "Show it on the schematic", indent: true }
-                : { id: `ref:${r}`, category: c, label: r, value: "no longer on the schematic", editor: { kind: "read" }, alert: true, indent: true };
+                : { id: `ref:${r}`, category: c, label: r, value: "no longer on the schematic", editor: { kind: "read" }, alert: true, why: "What this stands for on the panel was taken off the schematic", indent: true };
             }),
-            ...(refs.length > 12 ? [{ id: "ref:more", category: c, label: "More", value: `and ${refs.length - 12} more`, editor: { kind: "read" as const }, indent: true }] : []),
+            ...(refs.length > 12 ? [{ id: "ref:more", category: c, label: "More", value: `and ${refs.length - 12} more`, editor: { kind: "read" as const }, why: "The first twelve are listed", indent: true }] : []),
           ],
         },
         why: "Its parts on the schematic: each goes to it",
@@ -181,7 +181,7 @@
     if (it.kind === "detail") {
       c = "Detail";
       const f = frameOf(proj, it.id);
-      add({ id: "letter", category: c, label: "Letter", value: it.letter ?? "", editor: { kind: "text" }, ...here(it.letter) });
+      add({ id: "letter", category: c, label: "Letter", value: it.letter ?? "", editor: { kind: "text" }, why: "The detail's name: on its circle here and under its frame on a sheet", ...here(it.letter) });
       add({ id: "detailTitle", category: c, label: "Title", value: it.text ?? "", editor: { kind: "held" }, why: "Its title (SUPPLY FAN, say): drafting characters offered", ...here(it.text) });
       if (f) add({ id: "detailShown", category: c, label: "Shown", value: `sheet ${f.page.number} at ${zoomText(f.it.zoom ?? 1)}`, editor: { kind: "link", to: `goto:${f.it.id}` }, why: "Show its frame on its sheet" });
       else add({ id: "detailShown", category: c, label: "Shown", value: "not yet", editor: { kind: "read" }, warn: true, why: "Not shown yet: add a detail sheet and use Place detail… there" });
@@ -189,12 +189,12 @@
     // A view of a whole surface (v0.9 E1): its scale, and whether its dimensions and notes show; or a detail's frame.
     if (it.kind === "frame") {
       c = it.surface ? "View" : "Detail frame";
-      add({ id: "caption", category: c, label: "Of", value: frameCaption(proj, it), editor: { kind: "read" } });
+      add({ id: "caption", category: c, label: "Of", value: frameCaption(proj, it), editor: { kind: "read" }, why: "What it's a view of, as it says under it" });
       if (it.surface) {
         const s = proj.pages.find((p) => p.id === it.surface);
         if (s) {
           add({ id: "zoom", category: c, label: "Scale", value: String(it.zoom ?? 1), editor: { kind: "select", options: viewScales(s).map((n) => gopt(String(1 / n), `${scaleText(n)}${n === s.ga?.scale ? " (its own)" : ""}`)) }, why: "Its scale on this sheet" });
-          add({ id: "plain", category: c, label: "Show dimensions and notes", value: it.plain ? "0" : "1", editor: { kind: "tick" } });
+          add({ id: "plain", category: c, label: "Show dimensions and notes", value: it.plain ? "0" : "1", editor: { kind: "tick" }, why: "What's measured and noted on the surface shown here too. Unticked, its parts alone" });
           add({ id: "gotoSurface", category: c, label: "Its surface", value: s.title, editor: { kind: "link", to: `page:${s.id}` }, why: `Go to ${s.title}` });
         }
       } else {
@@ -330,7 +330,7 @@
       if (it.shape === "pocket") add({ id: "paper", category: c, label: "Its paper", value: it.h >= it.w ? "portrait" : "landscape", editor: dd([gopt("portrait", "A4 portrait"), gopt("landscape", "A4 landscape")]), why: "An A4 pocket, portrait (240 × 320 mm) or landscape (320 × 240 mm)" });
       else if (it.shape === "sled") add({ id: "sledIs", category: c, label: "A sled", value: "a steel tray along its top", editor: { kind: "read" }, why: "A steel tray along its top edge, braced to the plate under each end: what stands on it stands on the tray" });
       const on = standingOn(ip, it);
-      if (on.length) add({ id: "standingOn", category: c, label: on.length === 1 ? "Stands on it" : "Stand on it", value: on.map((s) => gaItemName(proj, s)).join(", "), editor: { kind: "read" } });
+      if (on.length) add({ id: "standingOn", category: c, label: on.length === 1 ? "Stands on it" : "Stand on it", value: on.map((s) => gaItemName(proj, s)).join(", "), editor: { kind: "read" }, why: "What stands on it moves with it" });
     }
     if (it.kind === "assembly") {
       // A pan assembly (v0.9 E153): its tag, what's on its ways, and what it's made of, its device's; what's on it is Draft's (v0.9 E277).
@@ -338,7 +338,7 @@
       const s = panOf(proj, it);
       const on = panSeats(proj).filter((q) => q.seat.asm.id === it.id);
       const poles = on.filter((q) => q.seat.pole).length;
-      add({ id: "asmTag", category: c, label: "Tag", value: it.tag ?? "", editor: { kind: "text", placeholder: "e.g. PAN1", tag: true }, ...here(it.tag) });
+      add({ id: "asmTag", category: c, label: "Tag", value: it.tag ?? "", editor: { kind: "text", placeholder: "e.g. PAN1", tag: true }, why: "What it's called on the panel, on its label and in the build pack", ...here(it.tag) });
       add({ id: "asmWays", category: c, label: "Ways", value: `${s.ways} of ${s.poles} pole${s.poles === 1 ? "" : "s"} at ${s.pitch} mm, ${poles} part${poles === 1 ? "" : "s"} on them`, editor: { kind: "read" }, from: "its device", why: "Each breaker's way is set in Draft, its Pan way in its Properties: Panel puts each in place by itself, and they move with it. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in" });
       add({ id: "asmIncomer", category: c, label: "Its incomer", value: on.some((q) => q.seat.slot) ? on.filter((q) => q.seat.slot).map((q) => gaItemName(proj, q.it)).join(", ") : `not marked yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`, editor: { kind: "read" }, why: "The device that switches a supply onto its lines is marked its Pan incomer in Draft" });
     }
@@ -387,7 +387,7 @@
     }
     // *Look*: its turn, a drop-down of the turns it takes (v0.9 E440: 0° or 90°, as R turns it a quarter and back); none on
     // a door device (v0.8 E189: its legend's side is its Legend), nor on what doesn't turn.
-    if (turns(it)) add(rotationRow([it]));
+    if (turns(it)) add(rotationRow(it));
     return out;
   }
 
@@ -405,16 +405,16 @@
     add({ id: "textMm", category: c, label: "Engraved text height", value: String(it.textMm ?? 5), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(it.textMm), why: "Its lines are drawn at their heights, to scale, on the layout, in a detail and in the export" });
     add({ id: "text2Mm", category: c, label: "Second line", value: it.text2Mm === undefined ? "" : String(it.text2Mm), editor: { kind: "number", unit: "mm", min: 1, step: 0.5, placeholder: String(it.textMm ?? 5) }, ...set(it.text2Mm), why: "The second line's height: the first's unless typed" });
     // Its colours (v0.8 E23): the back picked, its text black or white by it, shown, never set.
-    add({ id: "plateColour", category: c, label: "Colour", value: it.colour ?? "white", editor: { kind: "colour", options: plateSwatches }, ...set(it.colour) });
+    add({ id: "plateColour", category: c, label: "Colour", value: it.colour ?? "white", editor: { kind: "colour", options: plateSwatches }, ...set(it.colour), why: "The colour of the plate itself. Its words are engraved black or white, whichever reads on it" });
     add({ id: "plateTextColour", category: c, label: "Its text", value: plateColours(it).text === "black" ? "Black" : "White", editor: { kind: "read" }, from: "its colour", why: "Worked out from its colour: black on White and Yellow, white on the rest" });
     // Its symbol (v0.8 E23): from the library of sixteen, in four groups, at its left.
     add({ id: "plateSymbol", category: c, label: "Symbol", value: it.symbol ?? "", editor: dd(symbols), ...set(it.symbol), why: "A symbol at its left, from the library of sixteen, under its four headings" });
-    if (it.symbol === "arrow") add({ id: "plateArrow", category: c, label: "Arrow", value: it.arrow ?? "up", editor: dd(arrows), ...set(it.arrow) });
+    if (it.symbol === "arrow") add({ id: "plateArrow", category: c, label: "Arrow", value: it.arrow ?? "up", editor: dd(arrows), ...set(it.arrow), why: "Which way its arrow points" });
     // Its fixing (v0.8 E23): 2 holes to start (ruled), 4, or adhesive; a door back's adhesive only.
     if (ip.ga?.view === "door-back") add({ id: "plateFixing", category: c, label: "Fixing", value: "Adhesive", editor: { kind: "read" }, why: "Adhesive: on a door back its fixings would show on the front of the door, so holes aren't offered" });
     else {
-      add({ id: "plateFixing", category: c, label: "Fixing", value: plateFixing(it, false), editor: dd((["2", "4", "adhesive"] as const).map((f) => gopt(f, FIXING_NAMES[f]))), ...set(it.fixing) });
-      if (plateFixing(it, false) !== "adhesive") add({ id: "plateHole", category: c, label: "Hole Ø", value: String(it.holeMm ?? PLATE_HOLE_MM), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(it.holeMm) });
+      add({ id: "plateFixing", category: c, label: "Fixing", value: plateFixing(it, false), editor: dd((["2", "4", "adhesive"] as const).map((f) => gopt(f, FIXING_NAMES[f]))), ...set(it.fixing), why: "How it's held on: by adhesive, or by two or four fixings, whose holes the pack marks out and drills" });
+      if (plateFixing(it, false) !== "adhesive") add({ id: "plateHole", category: c, label: "Hole Ø", value: String(it.holeMm ?? PLATE_HOLE_MM), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(it.holeMm), why: "Its fixing holes, in the plate and in the panel behind it" });
     }
     // Where the text sits on the plate (v0.4.x T12); split above and below its cut-out (v0.9 E287).
     add({ id: "textAt", category: c, label: "Text position", value: it.textAt ?? "middle", editor: { kind: "held" }, ...set(it.textAt), why: "Where its text sits on the plate, or Split: its text above its cut-out and below it, or at its top and its foot where it has none. A blank line in its text marks where it's split; with none, its first line goes above and the rest below" });
@@ -428,11 +428,11 @@
     add({ id: "lpColour", category: c, label: "Colour", value: lp.colour ?? "white", editor: { kind: "colour", options: plateSwatches }, ...set(lp.colour), why: "The plate its legend is made on, when it isn't on a label plate: in the label plates export" });
     add({ id: "lpTextColour", category: c, label: "Its text", value: plateColours({ colour: lp.colour }).text === "black" ? "Black" : "White", editor: { kind: "read" }, from: "its colour", why: "Worked out from its colour: black on White and Yellow, white on the rest" });
     add({ id: "lpFixing", category: c, label: "Fixing", value: lp.fixing ?? "adhesive", editor: dd((["adhesive", "2", "4"] as const).map((f) => gopt(f, FIXING_NAMES[f]))), ...set(lp.fixing), why: "Adhesive to start: held by the device through its hole. Given holes, the plate grows to keep its words clear of them" });
-    if (lp.fixing) add({ id: "lpHole", category: c, label: "Hole Ø", value: String(lp.holeMm ?? PLATE_HOLE_MM), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(lp.holeMm) });
+    if (lp.fixing) add({ id: "lpHole", category: c, label: "Hole Ø", value: String(lp.holeMm ?? PLATE_HOLE_MM), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(lp.holeMm), why: "Its fixing holes, in the plate and in the panel behind it" });
     add({ id: "lpTextMm", category: c, label: "Engraved text height", value: String(lp.textMm ?? 5), editor: { kind: "number", unit: "mm", min: 1, step: 0.5 }, ...set(lp.textMm), why: "Its legend's engraved height: on the door, in a detail and in the export" });
     add({ id: "lpText2Mm", category: c, label: "Second line", value: lp.text2Mm === undefined ? "" : String(lp.text2Mm), editor: { kind: "number", unit: "mm", min: 1, step: 0.5, placeholder: String(lp.textMm ?? 5) }, ...set(lp.text2Mm), why: "Its second line's height: the first's unless typed" });
     add({ id: "lpSymbol", category: c, label: "Symbol", value: lp.symbol ?? "", editor: dd(symbols), ...set(lp.symbol), why: "A symbol at its left, from the library of sixteen, under its four headings" });
-    if (lp.symbol === "arrow") add({ id: "lpArrow", category: c, label: "Arrow", value: lp.arrow ?? "up", editor: dd(arrows), ...set(lp.arrow) });
+    if (lp.symbol === "arrow") add({ id: "lpArrow", category: c, label: "Arrow", value: lp.arrow ?? "up", editor: dd(arrows), ...set(lp.arrow), why: "Which way its arrow points" });
   }
 
   /** An earth bar's rows (v0.8 E149, E254, E291; E230): its thread and its ways picked, or its device's; its size worked out. */
@@ -443,31 +443,28 @@
     const devWhy = "Its device's, set in Devices: Take the device's sizes the bar to it";
     const th = byDev.get("thread");
     if (th) add({ id: "thread", category: c, label: "Thread", value: String(th.value), editor: { kind: "read" }, from: "its device", why: devWhy });
-    else add({ id: "thread", category: c, label: "Thread", value: z.hole, editor: chooserFor(EARTH_BAR_THREADS.map((t) => gopt(t, t))), ...(it.hole ? { from: "here" } : {}) });
+    else add({ id: "thread", category: c, label: "Thread", value: z.hole, editor: chooserFor(EARTH_BAR_THREADS.map((t) => gopt(t, t))), why: "The size of its studs or screws: the bar's width and how far apart its ways are follow", ...(it.hole ? { from: "here" } : {}) });
     const wy = byDev.get("ways");
     if (wy) add({ id: "points", category: c, label: "Ways", value: String(wy.value), editor: { kind: "read" }, from: "its device", why: devWhy });
-    else add({ id: "points", category: c, label: "Ways", value: String(z.points), editor: { kind: "number", min: EARTH_BAR_WAYS[0], max: EARTH_BAR_WAYS[1], step: 1 }, ...(it.points ? { from: "here" } : {}) });
+    else add({ id: "points", category: c, label: "Ways", value: String(z.points), editor: { kind: "number", min: EARTH_BAR_WAYS[0], max: EARTH_BAR_WAYS[1], step: 1 }, why: "How many it has, an earth on each: the bar's length follows", ...(it.points ? { from: "here" } : {}) });
     const differs = earthBarDiffers(editor.project, it);
     if (differs.length) add({ id: "takeBarDevice", category: c, label: "Not as its device", value: "Take the device's", editor: { kind: "link", to: "takeBarDevice", act: true }, warn: true, hint: `Drawn with ${differs.map((q) => `${q.label.toLowerCase()} ${q.own}`).join(" and ")}: not as its device has it`, why: "Size the bar to its device's thread and ways" });
     add({ id: "barSize", category: c, label: "Size", value: `${z.length} × ${z.width} mm`, editor: { kind: "read" }, from: "its thread and ways", why: `From its thread and ways: ${z.points} holes ${earthBarPitch(z.hole)} mm apart, a fixing slot at each end` });
     // The earth points the job needs (v0.8 E230).
     const need = earthPointsLine(editor.project);
-    if (need) add({ id: "barNeed", category: c, label: "The job needs", value: need, editor: { kind: "read" } });
+    if (need) add({ id: "barNeed", category: c, label: "The job needs", value: need, editor: { kind: "read" }, why: "How many earths the drawing has, to size the bars by" });
   }
 
   const gaRows = $derived(one ? gaRowsOf(one) : []);
-  /** Several picked (v0.9 E414, 18:05): the rows they all have, *(mixed)* where they differ; Rotate where every one turns. */
+  /** Several picked (v0.9 E414, 18:05): the rows they all have, *(mixed)* where they differ, Rotation one of them where every one turns. */
   const manyGaRows = $derived.by((): GridRow[] => {
     if (items.length < 2 || !page.ga) return [];
-    const shared = gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
-    return [...shared, ...(items.every(turns) ? [rotationRow(items)] : [])];
+    return gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
   });
 
-  /** Their *Rotation* (v0.9 E440): 0° or 90°, (mixed) where several differ. */
-  function rotationRow(its: GaItem[]): GridRow {
-    const at = its.map((it) => gaTurn(editor.project, it));
-    const alike = at.every((t) => t === at[0]);
-    return { id: "rotation", category: "Look", label: "Rotation", value: alike ? String(at[0]) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
+  /** Its *Rotation* (v0.9 E440): 0° or 90°. */
+  function rotationRow(it: GaItem): GridRow {
+    return { id: "rotation", category: "Look", label: "Rotation", value: String(gaTurn(editor.project, it)), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
   }
   /** A row changed on one item: where it's kept, as each box of Panel's Properties did. Called inside `editor.apply`. */
   function gaChangeOn(p: Project, it: GaItem, id: string, value: string) {

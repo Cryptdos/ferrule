@@ -67,7 +67,7 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   if (cond) {
     const what = earth ? "This earth wire's own: the wire it meets keeps its own" : "This field core's own, apart from the panel wire at its terminal";
     const mark = wire.mark ? [wire.mark.params.cable, wire.mark.params.size && `${wire.mark.params.size}mm²`].filter(Boolean).join(" ") : "";
-    if (wire.mark) add({ id: "cable", category: c, label: "Cable", value: "", shown: String(wire.mark.params.cable || "None"), editor: { kind: "read" }, off: "Its cable's mark says it: change it there", why: "" });
+    if (wire.mark) add({ id: "cable", category: c, label: "Cable", value: "", shown: String(wire.mark.params.cable || "None"), editor: { kind: "read" }, off: "Its cable's mark says it: change it there", why: "What cable it's a core of" });
     else add({ id: "cable", category: c, label: "Cable", value: wire.cable, editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: wire.own ? what : "The whole wire's: printed beside its colour, and listed in Schedules as a cable", ...(wire.cable ? { from: "here" } : {}) });
     const fromSupply = supplyOf(project, cond)?.size ?? "";
     const typed = wire.own ? seg.ownSize ?? (wire.printed ? wire.size : "") : cond.size ?? "";

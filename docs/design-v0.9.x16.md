@@ -192,6 +192,12 @@ Calls: none that stop the build.
 - **Two faults of every grid's, found on these and put right:** a group's heading was drawn over the columns' names as it scrolled under them; and a drop-down opened on a faint cell was see-through, and under the heads of a grid below it.
 - **E820:** a generic size emptied was held as 0 and drawn nothing wide. It's Ferrule's again now, and a figure that isn't more than 0 is refused. The rules of thumb over them stay boxes: they're on the consistency sweep's list, for you to pick.
 
+### PR 4
+
+- **E821, how it was swept:** the test reads every row written in the source; then every part, wire, panel item, plant, device and window of the kitchen sink was picked in turn in Ferrule itself, noting any row shown with no words. Ninety-seven settings of parts, the ways back to a thing's place, its sizes read from its device and the network's readings had none.
+- **A channel's row on Controller** has no pane under it, so its words are on its name's hover.
+- **A fault that sweep found, put right (E440, in v0.9.172 too):** with two or more things picked on a panel, Properties stayed on the first one picked, so nothing could be set on them all. *Rotation* was in the list twice, which the list can't draw.
+
 ## 7. What follows
 
 - **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.

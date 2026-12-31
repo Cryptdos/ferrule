@@ -38,7 +38,8 @@
           : f.kind === "number"
             ? { kind: "number" as const, ...(f.unit ? { unit: f.unit } : {}), live: true }
             : { kind: "text" as const },
-      ...(faults[f.id] ? { alert: true, why: faults[f.id]! } : f.why ? { why: f.why } : {}),
+      why: faults[f.id] ?? f.why,
+      ...(faults[f.id] ? { alert: true } : {}),
     })),
   );
   const set = (id: string, v: string) => (values = { ...values, [id]: v });

@@ -159,7 +159,7 @@
       const mine = uses.filter((u) => u.kind === k);
       const total = totals.get(k) ?? 0;
       const free = total - mine.length;
-      const line = (id: string, label: string, value: string, more: Partial<GridRow> = {}): GridRow => ({ id: `role:${k}:${id}`, category: "", label: `${short(k)} · ${label}`, value, editor: { kind: "read" }, ...more });
+      const line = (id: string, label: string, value: string, more: Partial<GridRow> = {}): GridRow => ({ id: `role:${k}:${id}`, category: "", label: `${short(k)} · ${label}`, value, editor: { kind: "read" }, why: "Counted, not named: which port it is, is Draft's", ...more });
       return {
         id: `roles:${k}`,
         category: "",
@@ -179,7 +179,7 @@
     const it = plantById(r.plant);
     if (r.kind === "net" && net?.sitsOn) {
       const straight = lanTree(project, net).top.map((k) => ({ what: k.kind === "set" ? `${k.set.count} × ${setWhat(k.set)}` : named(k.item), n: k.kind === "set" ? setPorts(k.set) : k.links }));
-      return [{ id: "straight", category: "", label: "Plugged straight in", value: straight.map((x) => x.what).join(" · "), shown: straight.map((x) => x.what).join(" · ") || "nothing yet", editor: { kind: "collection", rows: straight.map((x, i) => ({ id: `straight:${i}`, category: "", label: x.what, value: `${x.n} link${x.n === 1 ? "" : "s"}`, editor: { kind: "read" as const } })) }, why: "What takes the site's uplinks" }];
+      return [{ id: "straight", category: "", label: "Plugged straight in", value: straight.map((x) => x.what).join(" · "), shown: straight.map((x) => x.what).join(" · ") || "nothing yet", editor: { kind: "collection", rows: straight.map((x, i) => ({ id: `straight:${i}`, category: "", label: x.what, value: `${x.n} link${x.n === 1 ? "" : "s"}`, editor: { kind: "read" as const }, why: "Plugged into the site's LAN itself, a link for each socket it takes" })) }, why: "What takes the site's uplinks" }];
     }
     if (r.kind === "set" && net) {
       const set = net.sets?.find((s) => s.id === r.set);
@@ -196,7 +196,7 @@
           value: String(tags.length),
           shown: `${setTags(set)} · ${tags.length}${hit.length ? ` · ${hit.length} taken already` : ""}`,
           ...(hit.length ? { warn: true } : {}),
-          editor: { kind: "collection", rows: [...tags.slice(0, 200).map((t, k): GridRow => ({ id: `stag:${k}`, category: "", label: t, value: taken.has(t) ? "taken already" : "", editor: { kind: "read" }, ...(taken.has(t) ? { alert: true } : {}) })), ...(tags.length > 200 ? [{ id: "stag:more", category: "", label: `and ${tags.length - 200} more`, value: "", editor: { kind: "read" as const } }] : [])] },
+          editor: { kind: "collection", rows: [...tags.slice(0, 200).map((t, k): GridRow => ({ id: `stag:${k}`, category: "", label: t, value: taken.has(t) ? "taken already" : "", editor: { kind: "read" }, why: taken.has(t) ? "Another plant or set has this tag" : "One of the set's tags", ...(taken.has(t) ? { alert: true } : {}) })), ...(tags.length > 200 ? [{ id: "stag:more", category: "", label: `and ${tags.length - 200} more`, value: "", editor: { kind: "read" as const }, why: "The first two hundred are listed" }] : [])] },
           why: "Every tag the set gives, a line each; one a plant or another set has already is marked",
         },
         ...(net.kind === "lan" && set.wiredAs

@@ -523,7 +523,7 @@
         ...(el.params.dist ? { from: "here" } : {}),
         ...(el.params.dist === EARTH_DIST ? {} : { after: el.params.dist ? { label: "Set up…", to: "supplies", title: "Its supply in Supplies: its voltage, its system and its conductors" } : { label: "New…", to: "supplies", title: "A new supply, set up in Supplies" } }),
       });
-      if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: `${n}: needs at least ${n} way${n === 1 ? "" : "s"}`, editor: { kind: "read" } });
+      if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: `${n}: needs at least ${n} way${n === 1 ? "" : "s"}`, editor: { kind: "read" }, why: "How many wires land on it, a way for each: what its device needs at the least" });
     }
     // An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors.
     if (el.symbol === "supply")
@@ -693,7 +693,7 @@
             kind: "collection",
             rows: item.points.map((pt) => {
               const mine = proj.expectations.filter((x) => x.point === pointRef(item.id, pt.name));
-              return { id: `point:${pt.name}`, category: c, label: pt.name, value: `${formLabel(pt.form)} · ${pt.pins.map((t) => terminalLabel(item, t)).join(" ")}`, editor: { kind: "read" as const }, why: mine.length ? mine.map((x) => describeExpectation(proj, x)).join("; ") : isInputForm(pt.form) ? "No expectation (Expectations…)" : "" };
+              return { id: `point:${pt.name}`, category: c, label: pt.name, value: `${formLabel(pt.form)} · ${pt.pins.map((t) => terminalLabel(item, t)).join(" ")}`, editor: { kind: "read" as const }, why: mine.length ? mine.map((x) => describeExpectation(proj, x)).join("; ") : isInputForm(pt.form) ? "No expectation (Expectations…)" : "Its form, and the terminals it's on" };
             }),
           },
           why: "Its points, each with its form and terminals; an input's expectation in its why",
@@ -773,19 +773,19 @@
     }
     if (list.length === 1) {
       const el = first;
-      const back = (id: string, label: string, value: string, why?: string) => out.push({ id, category: c, label, value, editor: { kind: "link", to: id, act: true }, ...(why ? { why } : {}) });
+      const back = (id: string, label: string, value: string, why: string) => out.push({ id, category: c, label, value, editor: { kind: "link", to: id, act: true }, why });
       // Its label block or its rating was dragged clear (v0.4.x T14, v0.8 E40): both go back.
       if (el.labelAt || el.ratingAt || el.tagAt) back("labelBack", "Its label", "Back to its place", "Its label block, its rating and its tag, dragged clear, go back");
       // Turned by hand (v0.7 E3): it no longer follows its wire until this.
-      if (el.symbol === "link" && el.params.turned === true) back("followWire", "Turned by hand", "Follow the wire");
+      if (el.symbol === "link" && el.params.turned === true) back("followWire", "Turned by hand", "Follow the wire", "It stays as it was turned: Follow the wire has it turn with its wire again");
       // Its mark slid round the outline by hand (v0.7 E6).
-      if (el.symbol === "plant-view" && typeof el.params.markAt === "number") back("markBack", "Its mark", "Back to its place");
+      if (el.symbol === "plant-view" && typeof el.params.markAt === "number") back("markBack", "Its mark", "Back to its place", "Its mark, slid round the outline by hand, goes back");
       // A rail's or block's names at its ends, each dragged by itself (v0.7 E13).
-      if (el.namesAt?.left) back("nameBackLeft", "Left name", "Back to its place");
-      if (el.namesAt?.right) back("nameBackRight", "Right name", "Back to its place");
+      if (el.namesAt?.left) back("nameBackLeft", "Left name", "Back to its place", "The name at its left end, dragged clear, goes back");
+      if (el.namesAt?.right) back("nameBackRight", "Right name", "Back to its place", "The name at its right end, dragged clear, goes back");
       // A rail's colour code at each end, slid along it by itself (v0.8 E155).
-      if (el.codesAt?.left !== undefined) back("codeBackLeft", "Left colour", "Back to its place");
-      if (el.codesAt?.right !== undefined) back("codeBackRight", "Right colour", "Back to its place");
+      if (el.codesAt?.left !== undefined) back("codeBackLeft", "Left colour", "Back to its place", "The colour code at its left end, slid along it, goes back");
+      if (el.codesAt?.right !== undefined) back("codeBackRight", "Right colour", "Back to its place", "The colour code at its right end, slid along it, goes back");
       if (isMaster(el) && (typeof el.params.xrefDx === "number" || typeof el.params.xrefDy === "number")) back("xrefBack", "Its contact table", "Back beside the coil", "Put the contact table back beside the coil");
     }
     return out;

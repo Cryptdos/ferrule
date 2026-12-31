@@ -20,8 +20,8 @@ export interface ValueField {
   unit?: string;
   /** A choice's options. */
   options?: readonly { value: string; label: string }[];
-  /** What it's for, in the window's help with it picked. */
-  why?: string;
+  /** What it's for, in the window's help with it picked (every one's, v0.9 E821). */
+  why: string;
   /** Shown only where this says so, from the others' values (a round cut-out's *Diameter*, v0.9 E570). */
   shows?: (values: FieldValues) => boolean;
   /** What's wrong with a value, or null, checked as it's typed. */

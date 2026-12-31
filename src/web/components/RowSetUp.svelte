@@ -93,7 +93,7 @@
   const locked = (r: GridRow): GridRow => (lock && holds(r.id) ? { ...r, lock, after: undefined } : r);
   /** What a column's choice is, in a few words. */
   const says = (c: PCol, v: string) => choiceSays(editor.project, c, v, { plant, type: point ? ioWord(point.form) : "" });
-  const read = (id: string, label: string, value: string, why = "", more: Partial<GridRow> = {}): GridRow => ({ id, category: "", label, value, editor: { kind: "read" }, why, ...more });
+  const read = (id: string, label: string, value: string, why: string, more: Partial<GridRow> = {}): GridRow => ({ id, category: "", label, value, editor: { kind: "read" }, why, ...more });
   /** A few short choices as buttons, more as a list. */
   const pickFrom = (list: string[], c?: PCol): GridRow["editor"] => {
     const options = list.map((v) => ({ ...opt(v, v || "None", c && says(c, v)), ...(c === "type" && v ? { tone: v.toLowerCase() } : {}) }));
@@ -148,7 +148,7 @@
         if (x.unset || (x.text && x.text !== "–" && x.text !== "none")) more.push(read(`dev.${c}`, DEVICE_COL_LABELS[c], x.text || "Not set", "Its device's, set in the Devices window", x.unset ? { warn: true } : {}));
       }
       if (d.points?.length) more.push(read("dev.points", "Points", d.points.map((q) => `${q.name} ${ioWord(q.form)}`).join(", "), "Those it has. Any this plant doesn't use are offered beside its own"));
-      if (d.maker || d.part) more.push(read("dev.part", "Maker · Part", [d.maker, d.part].filter(Boolean).join(" · ")));
+      if (d.maker || d.part) more.push(read("dev.part", "Maker · Part", [d.maker, d.part].filter(Boolean).join(" · "), "Its device's, as the bill of materials says it"));
       more.push(read("dev.used", "Used by", n === 1 ? "This one" : `${n} plant`, "Sort or filter by Device to see them together"));
     }
     return cell("device", "Device", { kind: "select", options }, dev ? "The real device it is: its points, terminals and mark come from it, and follow it as it's changed. No device lets it go, its points and terminals staying as its own" : "Pick one, and its points, terminals and mark come with it. Or skip it: a device can be given at any time", {

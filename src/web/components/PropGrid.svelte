@@ -691,7 +691,7 @@
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
     {#if hasMore(r)}<button type="button" class="exp" tabindex="-1" aria-expanded={!!opened[r.id]} aria-label="{opened[r.id] ? "Shut" : "Open"} {r.label}" title={opened[r.id] ? "Shut it" : "More of it"} onclick={(e) => (e.stopPropagation(), toggle(r))}>{opened[r.id] ? "▾" : "▸"}</button>{/if}
-    <span class="label" role="rowheader" ondblclick={() => hasMore(r) && toggle(r)} title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} role="img" title="" aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"} use:dotSays={{ said: r.check.why, level: r.check.level }}></span>{/if}{r.label}{#if r.icon}<span class="licon" title={r.icon.says} role="img" aria-label={r.icon.says}><Icon name={r.icon.name as IconName} size={14} /></span>{/if}</span>
+    <span class="label" role="rowheader" ondblclick={() => hasMore(r) && toggle(r)} title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : bare && r.why ? `${r.label}: ${r.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} role="img" title="" aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"} use:dotSays={{ said: r.check.why, level: r.check.level }}></span>{/if}{r.label}{#if r.icon}<span class="licon" title={r.icon.says} role="img" aria-label={r.icon.says}><Icon name={r.icon.name as IconName} size={14} /></span>{/if}</span>
     <span class="value" role="gridcell" title={r.off ?? undefined}>{@render value(r)}</span>
   </div>{/if}
   {#if r.editor.kind === "pick" && pickFor === r.id}

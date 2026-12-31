@@ -290,6 +290,7 @@
       // The exception alone (E793): straight to the channel is the usual, and says nothing.
       ...(on?.point.goesTo === "relay" ? { icon: { name: "relay", says: "Via a relay: the channel works a relay in the panel, or a relay works it" } } : {}),
       editor: { kind: "pick", from: () => choose(m, ch), ...(ch.label ? { placeholder: `spare · ${ch.label}` } : {}), find: "Find a point…" },
+      why: "The point on this channel. Its drop-down holds the points to allocate that it takes; a point drags on to it, to another and off",
       ...(mk ? { check: { level: mk.level === "error" ? ("error" as const) : ("warning" as const), why: mk.said } } : {}),
     };
   }

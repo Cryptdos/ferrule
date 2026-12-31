@@ -20,7 +20,7 @@
   let { editor, ctrl, module, channel, slot, choose, onsave }: { editor: Editor; ctrl: Controller; module?: PlantItem; channel?: IoPoint; slot?: number; /** The points a channel can be given. */ choose?: (m: PlantItem, ch: IoPoint) => GridOption[]; /** The module kept as a device. */ onsave?: (id: string) => void } = $props();
 
   const opt = (value: string, label = value, says?: string): GridOption => ({ value, label, ...(says ? { says } : {}) });
-  const read = (id: string, label: string, value: string, why = "", more: Partial<GridRow> = {}): GridRow => ({ id, category: "", label, value, editor: { kind: "read" }, why, ...more });
+  const read = (id: string, label: string, value: string, why: string, more: Partial<GridRow> = {}): GridRow => ({ id, category: "", label, value, editor: { kind: "read" }, why, ...more });
   const at = $derived(module ? ctrl.slots.findIndex((s) => s.module === module.id) : (slot ?? -1));
   const on = $derived(module && channel ? pointOnChannel(editor.project, { module: module.id, point: channel.name }) : undefined);
   const device = $derived(module?.device ? editor.project.devices?.find((d) => d.id === module.device) : undefined);
@@ -79,7 +79,7 @@
         : []),
       ...(ins.length ? [read("inputs", "Digital inputs", [inputs?.wets ? `volt-free at ${inputs.wets}` : "", inputs?.reads?.length ? `reads ${inputs.reads.join(", ")}` : ""].filter(Boolean).join("; ") || "Not said", `The voltage it puts on a volt-free contact, and those it reads, for its ${ins.length} digital inputs. ▸ has them`, { sub: inputLines })] : []),
       ...(shared.length > 1 ? [{ id: "commons", category: "", label: "Commons", value: info.commons?.length ? "1" : "0", editor: { kind: "choices" as const, options: [opt("1", "Linked inside", "one return carries them all"), opt("0", "Each its own")] }, why: `Its ${shared.length} commons, ${shared.map((t) => terminalLabel(m, t)).join(", ")}: joined inside the module as its data sheet has it, or each a terminal of its own`, ...(said ? { off: "Its device says", shown: said === "linked" ? "Linked inside" : "Each its own" } : {}) }] : []),
-      ...(others.length ? [read("others", "Its other points", others.map((q) => q.name).join(", "), "Its power, a 24 V it gives, a port: points that aren't channels", { sub: others.map((q) => read(`other:${q.name}`, q.name, `${q.form === "none" ? "No form yet" : formLabel(q.form)}${q.pins.length ? `, ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}`)) })] : []),
+      ...(others.length ? [read("others", "Its other points", others.map((q) => q.name).join(", "), "Its power, a 24 V it gives, a port: points that aren't channels", { sub: others.map((q) => read(`other:${q.name}`, q.name, `${q.form === "none" ? "No form yet" : formLabel(q.form)}${q.pins.length ? `, ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}`, "What it is and the terminals it's on: Terminals… sets them")) })] : []),
       read("terms", "Terminals", String((m.terminals ?? []).length || "None yet"), "Made from its channels, or typed", { after: { label: "Terminals…", to: "terminals", title: "Every one, in its window" } }),
       read("drawn", "Drawn", v ? `Sheet ${v.page.number}` : "Not yet", "Its view on a sheet: To draw, in Draft, places it", v ? { after: { label: "Go to it ↗", to: "go" } } : {}),
     ];
