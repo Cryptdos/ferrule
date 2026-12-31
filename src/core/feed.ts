@@ -13,6 +13,7 @@
  * feed. Nothing here reads a wire number, so the order is always the drawing,
  * then the feed, then the number.
  */
+import { projectMemo } from "./elementindex";
 import type { Element, Page, Project } from "./model";
 import { circuitOf, currentFlow, type Circuit, type SimState } from "./sim";
 import { terminalPoint } from "./symbols";
@@ -209,16 +210,12 @@ export function feedSideColours(project: Project): Map<string, string> {
   return colours;
 }
 const lastColours: { sig: string; colours: Map<string, string> }[] = [];
-/** The plant's points and pins and the supplies' conductors, as text, kept by identity of the plant list. */
-const plantSigs = new WeakMap<object, string>();
-function plantSig(project: Project): string {
-  let s = plantSigs.get(project.plant);
-  if (s === undefined) {
-    s = JSON.stringify([project.plant.map((p) => [p.id, p.points, p.pins, p.terminals]), project.distributions.map((d) => [d.id, d.colour, d.supply])]);
-    plantSigs.set(project.plant, s);
-  }
-  return s;
-}
+/**
+ * The plant's points and pins and the supplies' conductors, as text: kept while the project can't change, never in the middle
+ * of an operation (v0.9 E828), where a point changed after it was first asked for left the colours as they'd been before.
+ */
+const plantSig = (project: Project): string =>
+  projectMemo(project, project, "plantSig", () => JSON.stringify([project.plant.map((p) => [p.id, p.points, p.pins, p.terminals]), project.distributions.map((d) => [d.id, d.colour, d.supply])]));
 
 function feedSideColoursOf(project: Project): Map<string, string> {
   const out = new Map<string, string>();
