@@ -71,10 +71,11 @@
   .badge {
     position: absolute;
     top: -7px;
-    right: -7px;
+    /* From just inside its corner, outward: a long count (*99+*) grew back over the button's name (v0.9 E838). */
+    left: calc(100% - 10px);
     min-width: 16px;
     height: 16px;
-    padding: 0 4px;
+    padding: 0 3px;
     box-sizing: border-box;
     border-radius: 8px;
     font-size: 10px;

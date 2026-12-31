@@ -460,7 +460,7 @@
           <div class="k">Put copies in</div>
           <SystemPick systems={[...systems, ...madeHere]} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
         {/if}
-        {#if setMode}<p class="hint grow"></p>{:else}<p class="hint grow">Each copy's description is inferred from its tag where a pattern knows its shape; else it's the original's, as typed. A tag already in the project is marked and skipped.</p>{/if}
+        {#if setMode}<p class="hint grow"></p>{:else}<p class="hint grow">Each copy's description is inferred from its tag where a pattern knows its shape; else it's the original's, with the copy's own tag where it says the original's. A tag already in the project is marked and skipped.</p>{/if}
       </div>
       <div class="right">
         <div class="thead">Tag</div>
@@ -535,9 +535,13 @@
 <style>
   .putin {
     display: flex;
-    align-items: center;
     gap: 8px;
-    margin: 4px 0 2px;
+    padding: 8px 10px 0;
+  }
+  /* Beside its first line of systems, however many there are. */
+  .putin .hint {
+    flex: none;
+    line-height: 24px;
   }
   .dup {
     display: grid;

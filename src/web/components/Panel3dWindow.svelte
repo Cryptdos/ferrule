@@ -60,6 +60,8 @@
     return () => {
       alive = false;
       mine?.dispose();
+      // Shut by a key with the pointer over it, it's never told the pointer left (v0.9 E838).
+      editor.over3d = false;
     };
   });
   // Folded away and opened again, its body's made afresh (v0.9 E354): the picture goes into the new box.
