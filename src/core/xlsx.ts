@@ -235,26 +235,36 @@ export function readXlsx(b: Uint8Array): string[][] {
 /** A sheet to write: its name, its rows, the first its headings, and what a column's cells can be picked from. */
 export interface XSheet {
   name: string;
-  rows: string[][];
+  /** Words go in as they're written, so *+24V* is no formula and *1-31* no date; a number goes in as one, to be added up. */
+  rows: (string | number)[][];
+  /** Its headings' row, counted from 0, where they aren't the first (a test sheet's, under its own head); -1, none. */
+  heads?: number;
   /** Each column's width, in characters; its choices, a drop-down in Excel. */
   cols?: { w?: number; list?: string[] }[];
 }
+/** One whose every cell is words, as Equipment's and Network's are: what's read back. */
+export type WordSheet = XSheet & { rows: string[][] };
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const colName = (i: number): string => (i >= 26 ? colName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
-/** A workbook of sheets, every cell text, their headings bold and kept in sight, with a filter on each. */
+/** A workbook of sheets, their headings bold and kept in sight, with a filter on each. */
 export function writeXlsx(sheets: XSheet[]): Uint8Array {
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const sheet = (s: XSheet) => {
     const wide = Math.max(1, ...s.rows.map((r) => r.length));
-    const width = (i: number) => s.cols?.[i]?.w ?? Math.min(60, Math.max(8, ...s.rows.map((r) => (r[i] ?? "").length)) + 3);
-    const cells = s.rows.map((r, y) => `<row r="${y + 1}">${r.map((t, x) => (t ? `<c r="${colName(x)}${y + 1}" s="${y ? 1 : 2}" t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>` : "")).join("")}</row>`).join("");
+    const width = (i: number) => s.cols?.[i]?.w ?? Math.min(60, Math.max(8, ...s.rows.map((r) => String(r[i] ?? "").length)) + 3);
+    const heads = s.heads ?? 0;
+    const cell = (t: string | number, x: number, y: number) =>
+      typeof t === "number" ? `<c r="${colName(x)}${y + 1}" s="0"><v>${t}</v></c>` : t ? `<c r="${colName(x)}${y + 1}" s="${y === heads ? 2 : 1}" t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>` : "";
+    const cells = s.rows.map((r, y) => `<row r="${y + 1}">${r.map((t, x) => cell(t, x, y)).join("")}</row>`).join("");
+    const held = heads < 0 ? "" : `<pane ySplit="${heads + 1}" topLeftCell="A${heads + 2}" activePane="bottomLeft" state="frozen"/>`;
+    const filter = heads < 0 ? "" : `<autoFilter ref="A${heads + 1}:${colName(wide - 1)}${Math.max(heads + 1, s.rows.length)}"/>`;
     const lists = (s.cols ?? []).flatMap((c, i) => {
       const list = `"${(c.list ?? []).join(",")}"`;
       return c.list?.length && list.length <= 257 && !c.list.some((x) => x.includes(",")) ? [`<dataValidation type="list" allowBlank="1" errorStyle="information" sqref="${colName(i)}2:${colName(i)}5000"><formula1>${esc(list)}</formula1></dataValidation>`] : [];
     });
-    return `${HEAD}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${Array.from({ length: wide }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i)}" style="1" customWidth="1"/>`).join("")}</cols><sheetData>${cells}</sheetData><autoFilter ref="A1:${colName(wide - 1)}${Math.max(1, s.rows.length)}"/>${lists.length ? `<dataValidations count="${lists.length}">${lists.join("")}</dataValidations>` : ""}</worksheet>`;
+    return `${HEAD}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0">${held}</sheetView></sheetViews><cols>${Array.from({ length: wide }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i)}" style="1" customWidth="1"/>`).join("")}</cols><sheetData>${cells}</sheetData>${filter}${lists.length ? `<dataValidations count="${lists.length}">${lists.join("")}</dataValidations>` : ""}</worksheet>`;
   };
   const styles = `${HEAD}<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   return zip([

@@ -120,7 +120,7 @@
         {#if logo}<button class="danger" onclick={() => editor.apply((p) => setLogo(p, null))}>Remove</button>{/if}
       </div>
     </div>
-    <h3>GA devices</h3>
+    <h3>Devices</h3>
     <label class="inline">
       <input
         type="checkbox"

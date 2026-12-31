@@ -9,13 +9,16 @@
   import { gridMerged } from "../../core/grid";
   import { SUPPLY_SYSTEMS, VOLTAGES_OFFERED, EARTH_DIST, WIRE_SIZES, roleSwitches } from "../../core/model";
   import { addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateElement } from "../../core/ops";
-  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, pasteSupplies, readColour, suppliesPastedSaid, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, readColour, readSystem, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { SUPPLY_SHEET, anyHere, pasteSupplies, reviewSupplies, suppliesPastedSaid, takeSupplies, type SupplyReviewRow } from "../../core/supplypaste";
   import { coreChoices } from "../../core/wirepage";
   import { changeDistributionColour } from "../colourask";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import Modal from "./Modal.svelte";
+  import PasteReview from "./PasteReview.svelte";
   import PropGrid from "./PropGrid.svelte";
+  import type { RvRow } from "./ReviewTable.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   let gridOf: DataGrid | undefined = $state();
@@ -110,10 +113,15 @@
     editor.suppliesAt = null;
     return id;
   }
-  /** Lines pasted that are more rows: supplies, whole (`pasteSupplies`). */
+  /**
+   * Lines pasted that are more rows: supplies, whole. A copy of one of these, or none of them here, goes straight in
+   * (`pasteSupplies`); with one that's here already, what would change is shown first (v0.9 E853).
+   */
+  let paste: Record<string, string>[] | null = $state.raw(null);
   function more(lines: Record<string, string>[], own: boolean) {
     let got: ReturnType<typeof pasteSupplies> | undefined;
     if (!lines.some((l) => l.supply)) return editor.flash("Nothing pasted: a new supply starts with its name");
+    if (!own && anyHere(editor.project, lines)) return void (paste = lines);
     if (!editor.apply((p) => void (got = pasteSupplies(p, lines, own))) || !got) return;
     const did = got;
     editor.flash(suppliesPastedSaid(editor.project, did), undefined, did.left.length ? { tone: "warning" } : {});
@@ -172,7 +180,32 @@
     });
   });
   const n = $derived(editor.project.supplies.length);
+  /** What a cell of the review can be set to. */
+  function reviewChoices(r: RvRow, c: string): GChoices | undefined {
+    if (c === "voltage") return { list: VOLTAGES_OFFERED[readSystem(r.cells.system ?? "") ?? "1ph"].map((v) => ({ text: `${v} V` })) };
+    if (c === "system") return { strict: true, list: SUPPLY_SYSTEMS.map((s) => ({ text: s.label })) };
+    if (c === "colour") return { list: colours };
+    if (c === "size") return { list: WIRE_SIZES.map((text) => ({ text })) };
+    return TICKS.includes(c) ? { strict: true, list: [{ text: "Yes" }, { text: "No" }] } : undefined;
+  }
 </script>
+
+{#if paste}
+  {@const raw = paste}
+  <PasteReview
+    {editor}
+    n={raw.length}
+    where="Supplies"
+    hint="Some of these are here already, so what would change is shown first. An empty cell leaves what's there, and nothing's removed."
+    store="review.supplies"
+    cols={SUPPLY_SHEET}
+    left="Each can be taken: that cell's left as it was"
+    review={(p, edits) => reviewSupplies(p, raw, edits) as RvRow[]}
+    choices={reviewChoices}
+    take={(p, rs, _edits, taken) => takeSupplies(p, rs as unknown as SupplyReviewRow[], (r) => taken(r as unknown as RvRow))}
+    onclose={() => (paste = null)}
+  />
+{/if}
 
 <Modal title="Supplies" store="supplies" {onclose} width={1500}>
   <div class="sview">

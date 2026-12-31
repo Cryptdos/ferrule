@@ -29,6 +29,7 @@
     store,
     examples = 0,
     choices,
+    left = "They can be taken as they are: each value's kept as typed and flagged in the grid, to put right there",
     ondecide,
     onedit,
     onnew,
@@ -40,6 +41,8 @@
     examples?: number;
     /** What a cell can be set to, by its row. */
     choices?: (r: RvRow, col: string) => GChoices | undefined;
+    /** What becomes of a wrong value taken as it is. */
+    left?: string;
     ondecide: (ids: string[], d: Decision) => void;
     onedit: (sets: { id: string; col: string; value: string }[]) => void;
     /** A rename taken as new plant instead. */
@@ -119,7 +122,7 @@
     {#each KINDS as k (k)}
       {#if counts[k]}<button class="chip rv-{k}" class:on={chip === k} onclick={() => (chip = chip === k ? "" : k)}>{KIND_WORDS[k]} {counts[k]}</button>{/if}
     {/each}
-    {#if flagged}<button class="chip warnt" class:on={chip === "flagged"} title="They can be taken as they are: each value's kept as typed and flagged in the grid, to put right there" onclick={() => (chip = chip === "flagged" ? "" : "flagged")}>With a value to put right {flagged}</button>{/if}
+    {#if flagged}<button class="chip warnt" class:on={chip === "flagged"} title={left} onclick={() => (chip = chip === "flagged" ? "" : "flagged")}>With a value to put right {flagged}</button>{/if}
     {#if examples}<span class="said">{examples} example row{examples === 1 ? "" : "s"} left out: their tags start #</span>{/if}
     <span class="grow"></span>
     <button class="small" disabled={!can.length} onclick={() => all("take")}>Tick all shown</button>

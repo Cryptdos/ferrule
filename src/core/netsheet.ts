@@ -18,7 +18,7 @@ import { OpError } from "./ops";
 import type { RowKind } from "./review";
 import { tagsSaid, setTags } from "./runs";
 import { tagForm } from "./tagform";
-import type { XSheet } from "./xlsx";
+import type { WordSheet, XSheet } from "./xlsx";
 
 type Cells = Partial<Record<NCol, string>>;
 export interface NetLine {
@@ -56,7 +56,7 @@ export function networkSheetRows(project: Project): string[][] {
 }
 export const networkSheet = (project: Project): XSheet => ({ name: "Network", rows: networkSheetRows(project), cols: colsOf(NET_COLS) });
 /** *The template*: the table's columns with rows to follow, their names starting # so they're never taken, and what each column takes. */
-export function networkTemplate(): XSheet[] {
+export function networkTemplate(): WordSheet[] {
   const eg = (cells: Cells) => NET_TAKEN.map((c) => cells[c.key] ?? "");
   return [
     {
@@ -77,15 +77,14 @@ export function networkTemplate(): XSheet[] {
 }
 
 /** Other words a list has for the table's headings. */
-const ALIASES: Record<string, NCol> = { kind: "type", description: "name", quantity: "count", qty: "count", "no. off": "count", count: "count", parent: "plug", "leaves from": "plug", "connects to": "plug", "connected to": "plug", tags: "tag", model: "device", ul: "ul", ports: "ifs" };
+const ALIASES: Record<string, NCol> = { kind: "type", quantity: "count", qty: "count", "no. off": "count", count: "count", parent: "plug", "leaves from": "plug", "connects to": "plug", "connected to": "plug", tags: "tag", model: "device", ul: "ul", ports: "ifs" };
 const headOf = (h: string): NCol | undefined => {
   const w = h.trim().toLowerCase();
-  const a = ALIASES[w];
-  return NET_COLS.find((c) => c.label.toLowerCase() === w)?.key ?? a;
+  return NET_COLS.find((c) => c.label.toLowerCase() === w)?.key ?? NET_COLS.find((c) => c.also?.some((x) => x.toLowerCase() === w))?.key ?? ALIASES[w];
 };
 /** Headings that are plant's and its points': such a sheet is Equipment's, whatever else it has. */
 const POINTS = ["system", "point", "io type", "what kind", "signal", "terminals", "channel", "mark", "power"];
-/** Those only the network's table has: one of them, or *Network* with nothing else to go by, says what a sheet is. */
+/** Those only the network's table has: one of them, or *Network* with nothing else to go by, says what a sheet is. *Description* is Equipment's too, so it says nothing; *Name*, as it was called, does. */
 const OWN: NCol[] = ["type", "name", "count", "plug", "wired", "protocol", "ul", "up", "ifs", "uplinks", "ret"];
 /** A file's rows as the network's: its headings found in the first few, *Network* among them and nothing of a point's. */
 export function networkLayout(rows: readonly string[][]): { lines: NetLine[]; examples: number; not: string[] } | undefined {
@@ -123,7 +122,7 @@ function isWhat(c: Cells): Is | string {
 }
 const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
-/** The row a line is of, where it's there already: a network by its name; a thing by its tag, else its name; a set by its tags, its first, or its name. */
+/** The row a line is of, where it's there already: a network by its name; a thing by its tag, else its description; a set by its tags, its first, or its description. */
 function rowFor(project: Project, c: Cells, w: Is): string | undefined {
   if (w.kind === "net") {
     const n = (project.networks ?? []).find((x) => same(x.name, c.network || c.name));
@@ -197,7 +196,7 @@ function putLines(project: Project, lines: readonly Cells[], said: (i: number, c
       if (!at[i]) return said(i, "type", project.controllers?.length ? "The controller sits on no LAN yet: a Site LAN's row makes it one" : "There's no controller yet: add it in Controller");
       return put(i, ["network"]);
     }
-    if (!at[i] && !c.name && !c.tag && !c.device) return said(i, "name", "Nothing says what it is: give it a name, a tag or a device");
+    if (!at[i] && !c.name && !c.tag && !c.device) return said(i, "name", "Nothing says what it is: give it a description, a tag or a device");
     const net = c.network ? attempt(i, "network", () => networkNamed(project, c.network!, { protocol: c.protocol })) : undefined;
     if (!at[i]) at[i] = attempt(i, "type", () => (w.kind === "equip" ? newEquipment(project, "", w.is) : w.kind === "set" ? newSet(project, net?.id ?? "") : newDevice(project, net?.id ?? "")));
     // Made on its network and of its type, it needs neither put.

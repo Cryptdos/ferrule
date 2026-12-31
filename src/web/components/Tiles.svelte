@@ -295,7 +295,7 @@
   }
   .tile.active .bar {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .name {
     flex: 1;

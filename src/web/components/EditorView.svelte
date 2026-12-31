@@ -1302,7 +1302,7 @@
   .tool.active {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   button.icon:disabled {
     opacity: 0.35;

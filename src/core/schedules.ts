@@ -15,6 +15,7 @@ import { channelKind, channelLabel, goesTo, pointOnChannel, pointType, signalSai
 import { ioTypeOf } from "./iotype";
 import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
+import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
@@ -678,6 +679,12 @@ export function toCsv<T extends object>(rows: T[], headers: [keyof T, string][],
   };
   const body = rows.map((r) => headers.map(([k]) => esc(r[k])).join(sep));
   return [...(opts.header === false ? [] : [headers.map(([, h]) => esc(h)).join(sep)]), ...body].join("\n") + "\n";
+}
+
+/** The same table as an Excel workbook's sheet (v0.9 E845): its words as they're written, its counts and lengths numbers. */
+export function toSheet<T extends object>(name: string, rows: T[], headers: [keyof T, string][]): XSheet {
+  const cell = (v: unknown) => (typeof v === "number" ? v : String(v ?? ""));
+  return { name, rows: [headers.map(([, h]) => h), ...rows.map((r) => headers.map(([k]) => cell(r[k])))] };
 }
 
 // ---------------------------------------------------------------------------

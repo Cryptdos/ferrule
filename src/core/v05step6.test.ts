@@ -32,8 +32,8 @@ describe("step 6a: a supply's tag", () => {
     expect(conductorsOf(p, more.id).map((d) => d.tag)).toEqual([4, 5]);
     expect(() => updateDistribution(p, l!.id, { tag: -1 })).toThrow("whole number");
     updateDistribution(p, n!.id, { tag: 1 });
-    expect(checkProject(p).filter((f) => /same tag/.test(f.message)).map((f) => [f.level, f.message])).toEqual([
-      ["error", "Supplies L and N have the same tag, 1: every wire on either would be numbered 1"],
+    expect(checkProject(p).filter((f) => /same wire number/.test(f.message)).map((f) => [f.level, f.message])).toEqual([
+      ["error", "Supplies L and N have the same wire number, 1: every wire on either would be numbered 1"],
     ]);
   });
 

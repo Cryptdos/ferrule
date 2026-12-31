@@ -5,8 +5,7 @@
  */
 import type { GridRow } from "./grid";
 import { EARTH_DIST, ROLE_NAMES, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Project, type Supply, type SupplySystem } from "./model";
-import { OpError, addSupply, addSwitchedLine, conductorsOf, deleteSupply, deleteSwitchedLine, distParamKeys, setSwitchedFrom, supplyTree, switchableFrom, updateDistribution, updateSupply } from "./ops";
-import { nextName } from "./devices";
+import { OpError, conductorsOf, deleteSupply, deleteSwitchedLine, distParamKeys, setSwitchedFrom, supplyTree, switchableFrom, updateDistribution, updateSupply } from "./ops";
 import { runs } from "./modules";
 import { panBusbars, panName } from "./pan";
 import { circuitOf } from "./sim";
@@ -161,95 +160,6 @@ export function setSupplyCell(project: Project, id: string, col: SCol, typed: st
     default:
       throw new OpError("That's read from the drawing");
   }
-}
-
-/** What a paste of Supplies' rows did: the first conductor of each supply it made, what's here already and left as it is, and what couldn't go in. */
-export interface SuppliesPasted {
-  made: string[];
-  here: string[];
-  left: string[];
-}
-/**
- * Lines that are more rows, a spreadsheet's or another project's (E812), each its cells by column: **a new supply for each
- * name,** with its system and voltage, **each conductor by its role** (in their order where a line says none) and **each
- * switched line under the one it's *from*,** with their names, numbers, colours and sizes. A line with no supply's name is the
- * one above's. The Earth's is built in, and passed over. One that's here already is left as it is; `copies`, whole supplies
- * of this project's own pasted again, each a copy under the next name free.
- */
-export function pasteSupplies(project: Project, lines: Partial<Record<SCol, string>>[], copies = false): SuppliesPasted {
-  const out: SuppliesPasted = { made: [], here: [], left: [] };
-  const said = (l: Partial<Record<SCol, string>>) => l.role?.trim().toLowerCase() ?? "";
-  const from = (l: Partial<Record<SCol, string>>) => /^(?:switched\s+)?from\s+(.+)$/i.exec(l.role?.trim() ?? "")?.[1]?.trim();
-  const by = new Map<string, Partial<Record<SCol, string>>[]>();
-  let above = "";
-  for (const l of lines) {
-    if (!Object.values(l).some((v) => v?.trim())) continue;
-    const name = l.supply?.trim() || above;
-    above = name;
-    if (name && !(name.toLowerCase() === "earth" && (said(l) === "earth" || !l.voltage))) by.set(name, [...(by.get(name) ?? []), l]);
-  }
-  for (const [name, ls] of by) {
-    const own = ls.filter((l) => !from(l));
-    const there = project.supplies.find((s) => s.name === name);
-    if (there && !(copies && own.length >= conductorsOf(project, there.id).length)) {
-      out.here.push(name);
-      continue;
-    }
-    const say = (l: Partial<Record<SCol, string>>, why: string) => void out.left.push(`${l.name?.trim() || name}: ${why}`);
-    const first = ls.find((l) => l.system?.trim());
-    const system = first && readSystem(first.system!);
-    if (first && !system) say(first, `${first.system!.trim()} isn't a system`);
-    const volts = ls.map((l) => l.voltage?.trim()).find(Boolean);
-    if (volts && readVolts(volts) === undefined) say(ls[0]!, `${volts} isn't a voltage`);
-    const s = addSupply(project, { name: there ? nextName(name, project.supplies.map((x) => x.name)) : name, voltage: readVolts(volts ?? "") ?? 0, system: system ?? "1ph" });
-    const its = conductorsOf(project, s.id);
-    out.made.push(its[0]!.id);
-    // Each by its role, or the next with none given to it; then every one its name at once, so two can change places.
-    const took = new Map<Distribution, Partial<Record<SCol, string>>>();
-    const roleOf = (d: Distribution) => [ROLE_NAMES[d.role].toLowerCase(), roleLetter(d.role).toLowerCase()];
-    for (const l of own) {
-      const d = its.find((x) => !took.has(x) && roleOf(x).includes(said(l))) ?? (said(l) ? undefined : its.find((x) => !took.has(x)));
-      if (d) took.set(d, l);
-      else say(l, said(l) ? `${l.role!.trim()} isn't one of a ${systemOf(s.system).label} supply's` : "it has no more conductors");
-    }
-    const names = its.map((d) => took.get(d)?.name?.trim() || d.name);
-    its.forEach((d, i) => (d.name = names.indexOf(names[i]!) === i ? names[i]! : roleLetter(d.role)));
-    const put = (d: Distribution, l: Partial<Record<SCol, string>>, cols: readonly SCol[]) => {
-      for (const c of cols) {
-        if (!l[c]?.trim()) continue;
-        try {
-          setSupplyCell(project, d.id, c, l[c]!);
-        } catch (e) {
-          if (!(e instanceof OpError)) throw e;
-          say(l, e.message);
-        }
-      }
-    };
-    for (const [d, l] of took) put(d, l, ["tag", "byName", "byTerminal", "colour", "size"]);
-    // A switched line under its own, whichever order they come in.
-    let waits = ls.filter((l) => from(l));
-    for (let n = -1; waits.length && waits.length !== n; ) {
-      n = waits.length;
-      waits = waits.filter((l) => {
-        const line = switchableFrom(project, s.id).find((x) => x.name.toLowerCase() === from(l)!.toLowerCase());
-        if (!line) return true;
-        put(addSwitchedLine(project, line.id), l, ["name", "tag", "byName", "byTerminal", "colour", "size"]);
-        return false;
-      });
-    }
-    for (const l of waits) say(l, `there's no ${from(l)} for it to be switched from`);
-  }
-  return out;
-}
-/** What it did, said: how many came in, what's here already, and the first of what couldn't go in. */
-export function suppliesPastedSaid(project: Project, r: SuppliesPasted): string {
-  const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : (l[0] ?? ""));
-  const names = r.made.map((id) => project.supplies.find((s) => s.id === project.distributions.find((d) => d.id === id)?.supply)?.name ?? "");
-  return [
-    r.made.length ? `${and(names)} added` : "",
-    r.here.length ? `${and(r.here)} ${r.here.length === 1 ? "is" : "are"} here already, left as ${r.here.length === 1 ? "it is" : "they are"}` : "",
-    r.left.length ? `${r.left[0]}${r.left.length > 1 ? `, and ${r.left.length - 1} more left out` : ""}` : "",
-  ].filter(Boolean).join(". ");
 }
 
 /**

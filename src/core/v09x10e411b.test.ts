@@ -38,7 +38,7 @@ describe("v0.9 E411: the Terminals schedule, each number's block and connection"
   test("its columns, the table's and the CSV's", () => {
     expect(TERMINAL_COLS.map(([, h]) => h)).toEqual(["Strip", "Terminal", "Block", "Connection", "Sheet-col", "Wire", "Internal", "External"]);
     const dlg = src("../web/components/SchedulesDialog.svelte");
-    expect(dlg).toContain("toCsv(terms, TERMINAL_COLS)");
+    expect(dlg).toContain('table("terminals", terms, TERMINAL_COLS)');
     // The grid's columns, read only, since v0.9 E424: the same as the CSV's.
     expect(dlg).toContain('<SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]}');
   });

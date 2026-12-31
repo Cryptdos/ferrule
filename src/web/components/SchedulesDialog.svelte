@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, terminalBlockSchedule, plantPointsSchedule, pointsSchedule, terminalRows, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, terminalBlockSchedule, plantPointsSchedule, pointsSchedule, terminalRows, TERMINAL_COLS, toCsv, toSheet, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
   import { zipFiles } from "../../core/zip";
   import { putOnStrips } from "../../core/renumber";
   import MarkerExportAs from "./MarkerExportAs.svelte";
@@ -19,7 +19,8 @@
   import { colourCode } from "../../core/wirecolours";
   import { deviceLabels, LABEL_COLS } from "../../core/devicelabels";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
-  import { testHead, testSheetCsv, testSheets, testSheetsHtml } from "../../core/testsheets";
+  import { testHead, testSheetCsv, testSheetXlsx, testSheets, testSheetsHtml } from "../../core/testsheets";
+  import { writeXlsx } from "../../core/xlsx";
 
   /** The tab is the caller's (v0.6 E45): Design's *Points schedule* opens it on Points. */
   let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
@@ -116,27 +117,54 @@
   /** The systems in the order they're in on Equipment. */
   const bySystem = (c: string, t: string) => (c === "system" ? (t ? ((editor.project.systems ?? []).indexOf(t) + 1 || 9998) : 9999) : undefined);
 
-  function download(name: string, text: string) {
+  function download(name: string, data: string | Uint8Array) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: typeof data === "string" ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
   const base = $derived(editor.project.project.drawingNo || editor.fileName || editor.project.id);
+  /** The table that goes out of the schedule that's open, as a CSV or a workbook (v0.9 E845): its file's name, its rows and its columns. The markers' and blocks' have an *Export* of their own. */
+  type Out = { name: string; rows: Record<string, unknown>[]; cols: [string, string][] };
+  const table = <T extends object>(name: string, rows: T[], cols: readonly (readonly [keyof T, string])[]): Out => ({ name, rows: rows as Record<string, unknown>[], cols: cols as unknown as [string, string][] });
+  const out = $derived.by((): Out | undefined => {
+    switch (tab) {
+      case "sheets":
+        return table("sheets", sheetCsvRows(editor.project), SHEET_CSV as never);
+      case "terminals":
+        return table("terminals", terms, TERMINAL_COLS);
+      case "cables":
+        return table("cables", cableCsvRows(cables), CABLE_COLS);
+      case "points":
+        return table("points schedule", points, POINTS_COLS);
+      case "io":
+        return table("IO schedule", io, IO_COLS);
+      case "plant":
+        return table("plant points", plantPts, PLANT_COLS);
+      case "network":
+        return table("network", networkCsvRows(netSched), NET_COLS as never);
+      case "bom":
+        return table("bill of materials", bom, [["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Quantity"], ["unit", "Unit"], ["tags", "Tags"]]);
+      case "cut":
+        return table("cut list", cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), [["section", "Section"], ["length", "Length, mm"], ["count", "Quantity"], ["pieces", "Pieces"]]);
+      case "labels":
+        return table("device labels", labels, LABEL_COLS);
+    }
+  });
 
   /**
    * Its list (v0.9 E332, the Supplies window's model; eleven tabs before, wrapping onto two rows): each schedule with its
    * count and a plain line (R54's P11), in four groups as drafted. The picked one is the page: its head says what it is.
    */
-  type Sched = { key: SchedulesTab; name: string; line: string; says: string; count?: number };
+  type Sched = { key: SchedulesTab; name: string; line: string; says: string; count?: number; /** What's typed in it (v0.9 E850): a pencil by its name; the rest are read from the drawing. */ typed?: string };
   const SCHEDULES = $derived<{ group: string; rows: Sched[] }[]>([
     // The set itself (v0.9 E824), and the one that's typed: titles pasted here are sheets.
-    { group: "Drawing", rows: [{ key: "sheets", name: "Sheets", line: "the set: a row a sheet, typed or pasted", says: "The set, a row a sheet in its order: its title, its type and its panel boundary, and what's on it", count: sheetCount(editor.project) }] },
+    { group: "Drawing", rows: [{ key: "sheets", name: "Sheets", line: "the set: a row a sheet, typed or pasted", says: "The set, a row a sheet in its order: its title, its type and its panel boundary, and what's on it", count: sheetCount(editor.project), typed: "Typed here" }] },
     {
       group: "Wiring",
       rows: [
-        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length },
+        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length, typed: "Its Strip is typed here" },
         { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, as they're marked or assumed, one row a cable with its cores under it, and the cables named on wires", count: cables.length + named.length },
         { key: "markers", name: "Wire markers", line: "a marker each end of each wire and core", says: "Wire and core markers, one at each end of each panel wire and field core, for a marker supplier", count: wires.length },
       ],
@@ -187,6 +215,12 @@
   }
 </script>
 
+{#snippet ways(t: Out)}
+  <!-- Beside its CSV, an Excel workbook (v0.9 E845): a terminal +V opened from a CSV is read as a formula. -->
+  <button onclick={() => download(`${base} ${t.name}.csv`, toCsv(t.rows, t.cols))}>Download CSV</button>
+  <button title="An Excel workbook: every value as it's written, +24V no formula and 1-31 no date" onclick={() => download(`${base} ${t.name}.xlsx`, writeXlsx([toSheet(t.name[0]!.toUpperCase() + t.name.slice(1), t.rows, t.cols)]))}>Excel</button>
+{/snippet}
+
 <!-- As wide as the Supplies window (v0.9 E332): its list takes 280 px of it. -->
 <Modal title="Schedules" {onclose} width={1320}>
 <div class="sview" class:shut>
@@ -204,7 +238,7 @@
         <div class="ghead">{g.group}</div>
         {#each g.rows as r (r.key)}
           <button class="pt-srow" class:picked={now.key === r.key} onclick={() => pickTab(r.key)} title={r.says}>
-            <span class="sname">{r.name}</span>
+            <span class="sname">{r.name}{#if r.typed}<span class="typed" title={r.typed} aria-label={r.typed}><Icon name="edit" size={11} /></span>{/if}</span>
             <span class="n">{r.count ?? ""}</span>
             <span class="pt-ssub">{r.line}</span>
           </button>
@@ -221,15 +255,7 @@
       <span class="sub">{now.says}</span>
     </div>
     <span class="grow"></span>
-    {#if tab === "terminals"}
-      <button
-        onclick={() =>
-          download(
-            `${base} terminals.csv`,
-            toCsv(terms, TERMINAL_COLS),
-          )}>Download CSV</button
-      >
-    {:else if tab === "markers"}
+    {#if tab === "markers"}
       <label class="check"><input type="checkbox" bind:checked={grouped} /> Group duplicates</label>
       <!-- Two ways out (v0.9 E412, V29), its own since v0.9 E482: its two tables at once, or its table set up each time. -->
       <button title="The wire markers and their counts by wire size, for ordering: two CSV files in one download" onclick={() => exportMarkers("wire")}>Export</button>
@@ -239,33 +265,9 @@
     {:else if tab === "termmarkers"}
       <button title="The terminal markers in fitted order and their counts by pitch, for ordering: two CSV files in one download" onclick={() => exportMarkers("terminal")}>Export</button>
       <button class:active={exportAs} title="The terminal markers, their columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
-    {:else if tab === "points"}
-      <button onclick={() => download(`${base} points schedule.csv`, toCsv(points, POINTS_COLS))}>Download CSV</button>
-    {:else if tab === "io"}
-      <button onclick={() => download(`${base} IO schedule.csv`, toCsv(io, IO_COLS))}>Download CSV</button>
-    {:else if tab === "plant"}
-      <button onclick={() => download(`${base} plant points.csv`, toCsv(plantPts, PLANT_COLS))}>Download CSV</button>
     {:else if tab === "tests"}
       <button onclick={printTests} title="The set, A4 landscape, in a new tab to print or save as PDF">Print test sheets</button>
-    {:else if tab === "sheets"}
-      <button onclick={() => download(`${base} sheets.csv`, toCsv(sheetCsvRows(editor.project), SHEET_CSV as never))}>Download CSV</button>
-    {:else if tab === "network"}
-      <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
-    {:else if tab === "labels"}
-      <button onclick={() => download(`${base} device labels.csv`, toCsv(labels, LABEL_COLS))}>Download CSV</button>
-    {:else if tab === "cut"}
-      <button onclick={() => download(`${base} cut list.csv`, toCsv(cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), [["section", "Section"], ["length", "Length, mm"], ["count", "Quantity"], ["pieces", "Pieces"]]))}>Download CSV</button>
-    {:else if tab === "bom"}
-      <button
-        onclick={() =>
-          download(
-            `${base} bill of materials.csv`,
-            toCsv(bom, [["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Quantity"], ["unit", "Unit"], ["tags", "Tags"]]),
-          )}>Download CSV</button
-      >
-    {:else}
-      <button onclick={() => download(`${base} cables.csv`, toCsv(cableCsvRows(cables), CABLE_COLS))}>Download CSV</button>
-    {/if}
+    {:else if out}{@render ways(out)}{/if}
   </div>
   <!-- More than its head's line says, where there's more to say (Points' is all in its head, v0.9 E332). -->
   {#if tab !== "points"}<p class="hint">
@@ -329,11 +331,11 @@
     <div class="boxed">
       <ShortGrid
         readonly
-        groups={[{ key: "t", rows: tests.map((s) => ({ id: s.key, cells: { title: { text: s.title, strong: true }, about: { text: s.about }, rows: { text: String(s.rows.length) }, csv: { text: "", act: { text: "Download CSV", title: "Its rows, for a spreadsheet" } } } })) }]}
-        cols={[{ key: "title", label: "Sheet", w: 170 }, { key: "about", label: "A row for", w: 340 }, { key: "rows", label: "Rows", w: 70 }, { key: "csv", label: "", w: 130 }]}
+        groups={[{ key: "t", rows: tests.map((s) => ({ id: s.key, cells: { title: { text: s.title, strong: true }, about: { text: s.about }, rows: { text: String(s.rows.length) }, csv: { text: "", act: { text: "Download CSV", title: "Its rows, for a spreadsheet" } }, xlsx: { text: "", act: { text: "Excel", title: "Its rows, as an Excel workbook" } } } })) }]}
+        cols={[{ key: "title", label: "Sheet", w: 170 }, { key: "about", label: "A row for", w: 340 }, { key: "rows", label: "Rows", w: 70 }, { key: "csv", label: "", w: 130 }, { key: "xlsx", label: "", w: 70 }]}
         label="Test sheets"
         store="tests"
-        onact={(row) => { const s = tests.find((x) => x.key === row.id); if (s) download(`${base} test sheet ${s.title.toLowerCase()}.csv`, testSheetCsv(editor.project, s)); }} />
+        onact={(row, c) => { const s = tests.find((x) => x.key === row.id); if (s) download(`${base} test sheet ${s.title.toLowerCase()}.${c}`, c === "xlsx" ? writeXlsx([testSheetXlsx(editor.project, s)]) : testSheetCsv(editor.project, s)); }} />
     </div>
   {:else if tab === "network"}
     <SchedGrid cols={NET_COLS} parts={[{ key: "n", rows: networkCsvRows(netSched) }]} label="Network" empty="No networks yet." flash={(s) => editor.flash(s)} freeze="network" repeats={["network", "protocol"]} />
@@ -364,7 +366,7 @@
       <div class="tabs second">
         <h3>Patch leads and bus cables</h3>
         <span class="grow"></span>
-        <button onclick={() => download(`${base} named cables.csv`, toCsv(namedCableCsvRows(named), NAMED_CABLE_COLS))}>Download CSV</button>
+        {@render ways(table("named cables", namedCableCsvRows(named), NAMED_CABLE_COLS))}
       </div>
       <SchedGrid
         cols={[["core", "Core"], ["from", "From"], ["to", "To"], ["wire", "Wire"], ["size", "Size (mm²)"]]}
@@ -438,6 +440,12 @@
   }
   .sname {
     font-weight: 600;
+  }
+  .typed {
+    display: inline-block;
+    margin-left: 6px;
+    color: var(--text-3);
+    vertical-align: -1px;
   }
   .pt-srow .n {
     font-size: 12px;

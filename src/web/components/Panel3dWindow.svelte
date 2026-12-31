@@ -261,7 +261,7 @@
   .bar > button.active {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .seg {
     display: inline-flex;
@@ -278,7 +278,7 @@
   .seg button.active {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .walls {
     display: flex;

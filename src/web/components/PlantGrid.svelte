@@ -17,7 +17,7 @@
   import { heldByDevice, heldCol, deletePlant, updatePlant } from "../../core/ops";
   import { terminalsWithoutId } from "../../core/terminals";
   import { isLead, type PlantItem } from "../../core/model";
-  import { addDesignPlant, addDesignPoint, commsPoint, protocolOf, deleteDesignPoint, duplicateAsTagged, placePlant, setPlantDesign } from "../../core/design";
+  import { addDesignPlant, addDesignPoint, commsPoint, protocolOf, deleteDesignPoint, duplicateAsTagged, placePlant } from "../../core/design";
   import { tagForm } from "../../core/tagform";
   import { nextTagFree } from "../../core/tagnext";
   import { PLANT_MARKS, plantLabel } from "../../core/model";
@@ -32,7 +32,7 @@
   import { aType } from "../../core/points";
   import { suitsKind } from "../../core/devices";
   import { ioWord, isBlankPoint, pointsSaid, pointsStand } from "../../core/devicepoints";
-  import { reviewSheet, SHEET_COLS, takeSheet, type SheetLine, type SheetRow } from "../../core/gridsheet";
+  import { addPlantLines, reviewSheet, SHEET_COLS, tagsFromAbove, takeSheet, type SheetLine, type SheetRow } from "../../core/gridsheet";
   import { deviceLibrary } from "../devices.svelte";
   import type { RvRow } from "./ReviewTable.svelte";
   import { gridFootKeys } from "../keys";
@@ -429,7 +429,7 @@
           if (!mine && first(x.row) && POINTS.includes(x.col as PCol)) continue;
           fillCell(p, { ...prow(x.row), ...(mine ? { point: mine } : {}) }, x.col as PCol, x.value);
         }
-        made = addLines(p, past, keys, prow(at.shown[at.shown.length - 1]!)?.plant).length;
+        made = addPlantLines(p, past, keys, prow(at.shown[at.shown.length - 1]!)?.plant).length;
       })
     )
       editor.flash(`${at.cut ? "Moved" : "Pasted"} into ${ok.length} cell${ok.length === 1 ? "" : "s"}${made ? `, ${made} plant added` : ""}${kept ? `. ${kept} left as their device has them` : ""}${said}`);
@@ -451,34 +451,6 @@
   /** The columns as they're shown, and from one on: the grid's own order. */
   const columnsNow = (): PCol[] => (grid?.columns() ?? cols) as PCol[];
   const POINTS: PCol[] = ["type", "signal", "terminals", "channel", "network"];
-  /** Lines put in as new plant: a line whose tag is the line above's (or already here) is another point on it. */
-  function addLines(p: typeof editor.project, lines: string[][], keys: PCol[], above?: string): string[] {
-    // Lines of points alone, no tag among their columns, are more points on the plant they run on from.
-    const onto = above && !keys.some((k) => k === "tag" || k === "description" || k === "system") ? p.plant.find((x) => x.id === above) : undefined;
-    const made: string[] = [];
-    // Their devices last: a device given to plant with its points in matches them, and adds none that weren't pasted.
-    const devices = new Map<string, string>();
-    let last = p.plant.filter((x) => !x.module && !x.equipment).pop()?.id;
-    for (const line of lines) {
-      const v = Object.fromEntries(keys.map((k, i) => [k, (line[i] ?? "").trim()])) as Partial<Record<PCol, string>>;
-      if (!Object.values(v).some(Boolean)) continue;
-      let it = v.tag ? p.plant.find((x) => !x.module && x.tag === tagForm(v.tag!)) : onto;
-      if (!it) {
-        it = addDesignPlant(p, "", last);
-        made.push(it.id);
-        last = it.id;
-        for (const k of ["tag", "system", "description", "mark", "power"] as PCol[]) if (v[k]) fillCell(p, { id: "", plant: it.id, first: true }, k, v[k]!);
-        // *Panel* in its *System* is what plant in the panel says there, as the import reads it.
-        if (v.system === "Panel") setPlantDesign(p, it.id, { inPanel: true });
-      }
-      if (v.device) devices.set(it.id, v.device);
-      if (!v.point && !POINTS.some((k) => v[k])) continue;
-      const name = it.points?.find((q) => q.name === v.point)?.name ?? addDesignPoint(p, it.id, v.point ? { name: v.point } : {}).name;
-      for (const k of POINTS) if (v[k]) setCell(p, { id: "", plant: it.id, point: name, first: false }, k, v[k]!);
-    }
-    for (const [id, d] of devices) setCell(p, { id: "", plant: id, first: true }, "device", d);
-    return made;
-  }
   function pickMade(ids: string[]) {
     void tick().then(() => grid?.pickRows(editor.project.plant.filter((p) => ids.includes(p.id)).flatMap(rowsOfPlant).map((r) => r.id)));
   }
@@ -503,11 +475,12 @@
     // From a spreadsheet, tags already here: what would change is shown first.
     if (t >= 0 && rows.some((l) => here.has(tagForm(l[t] ?? "")))) {
       const raw = rows.map((l, i): SheetLine => ({ line: i + 1, cells: Object.fromEntries(keys.map((k, n) => [k, (l[n] ?? "").trim()])) }));
+      tagsFromAbove(raw);
       if (raw.length) paste = { raw, where: "the plant" };
       return;
     }
     let made: string[] = [];
-    if (!many((p) => void (made = addLines(p, rows, keys)))) return;
+    if (!many((p) => void (made = addPlantLines(p, rows, keys)))) return;
     editor.flash(`${made.length} plant added${said}`);
     pickMade(made);
   }

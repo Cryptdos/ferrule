@@ -1282,7 +1282,7 @@
   .tabs button.on,
   .zoom button.on {
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
     background: var(--picked);
   }
   /* The 3D tab's ▾ (v0.9 E544), small beside it as the tabs are. */

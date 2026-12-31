@@ -95,7 +95,7 @@
   }
   button.on {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
     border-color: var(--accent);
   }
   .cols {

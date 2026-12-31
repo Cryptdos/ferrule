@@ -708,7 +708,7 @@
   }
   .pill.on {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .pill.lit {
     background: var(--lit-bg);

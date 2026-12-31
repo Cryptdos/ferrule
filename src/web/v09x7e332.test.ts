@@ -20,7 +20,8 @@ describe("E332: a list and a page, as the Supplies window", () => {
     expect(s).toContain('<span class="pt-tile"><Icon name="schedules" size={18} /></span>');
     expect(s).toContain('<span class="sub">{now.says}</span>');
     const head = s.slice(s.indexOf('<div class="phead">'), s.indexOf('<p class="hint">'));
-    expect(head).toContain(">Download CSV</button");
+    expect(head).toContain("{@render ways(out)}");
+    expect(s).toContain(">Download CSV</button>");
     expect(head).toContain(">Print test sheets</button>");
   });
   test("the list folds away by the browser's icon; a » Schedules tab brings it back; remembered on this machine", () => {
