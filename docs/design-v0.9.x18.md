@@ -1,0 +1,141 @@
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E870, seven PRs)
+
+*Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **PRs 1 to 4 were started at 18:03 the same day** ("feel free to start"); 5 to 7 wait till he's been through the board: what he says of it goes on its entries, and this plan is put right to match.*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. **The list's sections** *The systems check's points, ruled 31 Dec 2026* (E843 to E861) and *The board of 31 Dec 2026* (E862 to E870), with E781 and E840 before them. **Ruled** is the user's word, by its time; **as on the board** means as the board does it; **as drafted** he's seen it written and left it. Where the list and this plan disagree, the list wins and the plan is corrected.
+3. **The board's code,** in the notes folder as `logic-board\`: a patch against `ae161116` (0.9.181's last commit before its merge), the same as commits, and a README saying which file holds what, and what's the board's own. Ported entry by entry into Ferrule's own files with their tests; never applied or copied in.
+4. **His words on what the logic is for,** in the notes folder's `design-as-is-v0.9.180.md`, §6. On or off only; nothing to set up; an accelerator.
+5. `docs/functional-specification.md`: the statements each entry changes.
+6. **Met here, not built:** E584 (KS-01's X21, a review and a concept first) and E586 (paused, v0.10's).
+
+## 2. Ground rules
+
+### How the PRs go
+
+- **Seven PRs,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
+- **The first makes the rest quicker** (E851): GitHub's checks are the wait in every build, so what cuts them goes first.
+- **The version** goes on from `0.9.181`: PR 1 is `0.9.182`, the build `v0.9.188`.
+
+### Rules, and entries turned round
+
+- **No rule in `docs/rules.md` is turned round.** R40 takes the new names: *Logic*, *This sheet*, *To look at*, *All*, *Right*, *Wrong*, *Never on while…*, *Always on while…*, *Straight through*, *Contents*, *Symbols*, *Level* and *On end* (a link arrow's *Text*), *Every sheet…*, *Sheet after this one*. *Expectations…*, *Interlocks* and *Should be* go.
+- **R31 is what settles E854:** nothing moves by itself; Check says so.
+- **R32 stands:** the logic is read from the circuit Simulate is built on, not from Simulate running. Nothing it reads is written back.
+- **R39:** Check's new findings are the ones E854, E864 and E865 ask for.
+- **Earlier entries turned round,** each said in its own line in the list: v0.9 E340 for whole numbers (E843); v0.9 E812 for a supply that's here already (E853); v0.8 E334's click that only copies (E840); v0.8 E35 in part, an arrow with no label (E860); v0.9 E810 and E60, *Expectations* as a grid and as tabs (E863); v0.6 E19 in part, that nothing proves an interlock (E865).
+
+### The file
+
+**The format doesn't move** (140), so a project saved in 0.9.181 opens. What's new can be missing: the project's `logic` (what's been said of its lines, and each *never*), a link arrow's `ptext`, and parts by the names *Contents* and E781's eight. The expectations and interlocks a file has are read in as *Never on while…* (E865), and aren't written again.
+
+**No library is added.**
+
+## 2a. Where the entries meet
+
+- **E843, E856 and E853 are how rows come in.** E856 gives a pasted line its tag by *Import*'s own rule, read in one place; E843 is read wherever terminals are typed, pasted or imported; both are tried on the one list.
+- **E853 × E857:** a supply copied in its own grid and pasted there is another supply, with the next free numbers (E857). One that comes from anywhere else is matched by its name and reviewed (E853). In another project one that isn't there keeps its numbers.
+- **E845 × E850 × E858:** all in Schedules' or on the sheets; *Sheets* is typed there (v0.9 E824), printed by *Contents* (E858) and seen as pictures (E869). One function says what the set's sheets are.
+- **E852 × E855:** *Project details* is renamed in and moved to the property list in the one build: the words first.
+- **E849 × E855:** the property list's foot, and three more windows that have it.
+- **E840 × E781:** one window. The box is over the characters and the fields; *Symbols* has none, as nothing there is copied.
+- **E854, E858, E860, E861 and E859 all redraw CP-02,** so they're one PR, the interlock last, and its sheets are looked at once. Its arrows are given room.
+- **E859 × E862 to E865:** the back-feed taken out of CP-02 is KS-01's case, and what the reader, a *never* and Check are tested on.
+- **E860 × E862:** both read what a wire comes to, through terminals. What a thing's called on a block and on an arrow is the same: its tag and its point.
+- **E862 is read once** for the window, Check, the test sheet and Claude's tools (E863 to E867, E870).
+- **E863 × E868 × E869:** a thing pressed in a window beside the sheet is shown there, never picked: one way to do it.
+
+## 3. The order of work
+
+| PR | Version | Entries | Moves on a print |
+|---|---|---|---|
+| 1. The checks | 0.9.182 | Step 0, E851 | None |
+| 2. Rows and words | 0.9.183 | E843, E844, E845, E846, E847, E848, E849, E850, E852, E853, E856, E857 | None (KS-01's plant with whole numbers typed is to read as it was, E843) |
+| 3. Property lists, characters and symbols | 0.9.184 | E855, E840, E781 | KS-01's new case (E781) |
+| 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859). **CP-01:** its cover, every sheet with an arrow. **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow. **KS-01:** its arrows, and the new cases |
+| 5. The logic | 0.9.186 | E862, E863, E864, E865 | KS-01's new cases |
+| 6. What hangs off it | 0.9.187 | E866, E867, E870 | None |
+| 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869 | None |
+
+Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
+
+**PRs 1 to 4 have nothing of the board's windows in them** (E858, E860 and E861 were tried on it, and ruled from their pictures), so they can go ahead of what he says of the logic, the supplies and the sheets.
+
+## 4. Each PR
+
+### PR 1: the checks
+
+**Step 0:** `CLAUDE.md` names this plan, and its *Where the code is* the logic's files as they come; the list and this plan come in from the folder; the rules are read; `bun run bun:check`.
+
+**E851.** Each example built once a run and handed to each test as a copy of its own, in two halves at once, in `ci.yml`, `publish.yml` and here. *Held to:* the same tests by name, before and after; a test that spoils its copy, and the next one's still whole; the publish job the same.
+
+### PR 2: rows and words
+
+1. **E852, E846, E847, E848, E849:** words, each a line or two, with every place that says them (the README, `docs/mcp.md`, the hints' tests).
+2. **E844:** the two Solarized themes' *picked*, held to a contrast by a test, as the palette's others are.
+3. **E843:** a whole number typed as a terminal is its box's number: `termsText` and what reads it, *Terminals* in a point's panel, the grid, *Import*, Claude's tools. A plant's file as it is stays so till it's typed again.
+4. **E856,** then **E853 and E857** in `supplygrid.ts`: a supply from elsewhere reviewed by *Import*'s own review table; one copied here given the next free numbers.
+5. **E845 and E850:** Schedules' *Excel* button, by E767's writer, and the mark on those that are typed.
+
+### PR 3: property lists, characters and symbols
+
+1. **E855:** *Project details*, *Settings*, Panel's *Rules of thumb*. Every row the forms have, a test counting them; each with its words at the foot, as E821's test asks.
+2. **E840:** the box, its *Copy*, the last few built under it.
+3. **E781:** the tab, eight symbols drawn as the standard's shapes, nothing to anything else: no terminal, no tag, out of Check, Simulate, the schedules, the bill and *To draw*. In the DXF as lines.
+
+### PR 4: the drawing
+
+1. **E854:** Check, then the examples' codes slid.
+2. **E858:** *Contents*, then on the covers of CP-01, CP-02 and DB-01.
+3. **E860,** then **E861.** The examples' scripts lose their typed arrow labels; CP-02's arrows are moved to where their words are clear, or set *On end*.
+4. **E859:** CP-02's sheet 8, then the circuit as it was on KS-01, with its *What to check*.
+
+### PR 5: the logic
+
+1. **E862, the reader,** in two or three commits: what a wire comes to and what closes it; series, parallel and bridges; what's said of each. Its tests hold every example's lines against Simulate, state by state, as the board's checker did.
+2. **E864 and E865, what's said:** the project's `logic`, read and written with the file; followed when a point's renamed, let go with its part; Check's four findings, from CK-149 on; a file's expectations and interlocks read in.
+3. **E863, the window,** with *Expectations*, the two tabs and Controller's one gone, and every test of them rewritten to what took its place or dropped, each looked at for what it was holding.
+
+### PR 6: what hangs off it
+
+1. **E866:** the window in Simulate; the Simulation panel's tab and the inputs' boxes gone; a *never* that comes true still said.
+2. **E867:** the *Functions* test sheet.
+3. **E870:** `read_logic` and `set_never`; `docs/mcp.md` put right.
+
+### PR 7: supplies drawn, sheets placed
+
+1. **E868:** the picture, the whole panel's, the grid's widths and two-line headings.
+2. **E869:** every sheet as a picture, and the sheet list's `+` and `▾`.
+
+## 4a. What was checked before the build
+
+- **Every pointer in E843 to E870** is where it says, on 0.9.181.
+- **The board's logic against Simulate:** 200 random states of each of the five examples, 62,800 answers, none different. The examples' eight expectations and interlocks all hold in their wiring.
+- **Its speed:** CP-02 25 to 39 ms, 279 sheets about 0.4 s.
+- **The board's windows:** 735 random actions, no errors; each opened in both themes.
+- **Link arrows:** on the examples, 150 linked, each on one terminal at its other end; named through a boundary terminal, they say what CP-01's typed labels said (*THERMAL WHEEL FAULT*: `AHU-01-TW FAULT`).
+- **Heat pump 2's interlock,** on a copy: 24 combinations, both relays in on 4 before and none after; each relay's spare pole used; Check the same.
+- **What the tests' run is made of:** the kitchen sink built 359 times over. Built once, in two halves, the same tests took about six minutes here.
+- **Supplies pasted with their name on the first line only** already come in right; *Equipment*'s paste is the only one that doesn't carry it down (E856).
+
+## 5. What's built as drafted, for the user to look at first
+
+1. **E867, the *Functions* test sheet:** written from the wiring, a row for each way each thing comes on. Today it has a row for each expectation, so CP-02's is empty.
+2. **E863 and E866, what goes with *Expectations*:** the *Interlocks* and *Expectations* tabs of a point's panel, a channel's, the Simulation panel's tab, and the green or red box round an input.
+3. **E865, a project's expectations and interlocks** come in as *Never on while…*, and *Should be on when* as *Always on while…*.
+4. **E870, Claude's tools** can read the logic and ask a *never*; none can mark a line *Right*.
+5. **E856:** a pasted line with no tag and nothing above it is plant with no tag yet.
+6. **E858, *Contents*:** its columns, and a double-click on a row.
+7. **E860:** a rail by its supply; a wire that goes to more than one, the nearest and *+1*.
+
+## 6. Changed during build
+
+- **PR 1, step 0:** `bun run bun:check`: fixed at Bun 1.5.0, the newest (18 Dec 2026). The rules were read; this build turns none round (§2).
+- **PR 1, started before the board's been gone through:** his word (31 Dec 2026, 18:03), "feel free to start", for PRs 1 to 4. PRs 5 to 7 wait for what he says of the board.
+- **PR 1, E851, one run rather than two halves:** Bun's own `--parallel`, a worker to each processor, does what two halves by hand would, and shares the files out as each worker's free. Held to GitHub's last run before it by name: 4,971 tests in 831 files, none missing and none new, all passing; 83 minutes there, under three here.
+
+## 7. What follows
+
+- **E584,** a design review and a concept on a board. **E586** and v0.8's round two, with *Verify*: v0.10's.
