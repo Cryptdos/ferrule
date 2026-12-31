@@ -10,6 +10,8 @@ import { DRAWN_ONLY, POINT_ROLES, PORT_KINDS, clone, type IoPoint, type PinInfo,
 import { OpError, addPin, deletePin, movePin, takeOffPin, updatePin, updatePlant } from "./ops";
 import { deleteTerminals, nameTerminal, showAs } from "./moduleports";
 import { takeKept } from "./plantgrid";
+import { nameOrNumber, numberOnPoint } from "./pointterms";
+import { isWholeNumber } from "./terminals";
 import { ROLE_WORDS, commonNamed, commonRole, placeInList, roleMisfit, roleOfWord, withRoles } from "./points";
 
 /** The stand-in's id. */
@@ -130,11 +132,12 @@ export function pointTerm(p: Project, id: string, point: string, name = ""): str
   const it = standItem(p, id);
   const n = name.trim();
   const q = it.points?.find((x) => x.name === point);
+  const number = q && !it.module && isWholeNumber(n) ? numberOnPoint(p, id, point, n) : undefined;
   const idOf = (t: string) => it.pins?.[t]?.id?.trim() || t;
   const picked = n ? (it.points ?? []).flatMap((x) => (x === q ? [] : x.pins.filter((t) => theirs(idOf(t), x.name) === n)))[0] : undefined;
   const free = n ? it.terminals.find((t) => !(it.points ?? []).some((x) => x.pins.includes(t)) && idOf(t).toLowerCase() === n.toLowerCase()) : undefined;
-  const share = picked ?? (n && q && !free ? commonNamed(p, it, q, n) : undefined);
-  let key = free ?? share;
+  const share = number ? (number === "shared" ? n : undefined) : (picked ?? (n && q && !free ? commonNamed(p, it, q, n) : undefined));
+  let key = number ? n : (free ?? share);
   if (!key) {
     key = newTerm(p, id);
     if (n) updatePin(p, id, key, { id: n });
@@ -179,10 +182,12 @@ export function setTerm(p: Project, key: string, c: TermCol, value: string, id =
       updatePin(p, id, key, { number: v });
       return v;
     }
-    case "name":
+    case "name": {
       if (it.module) return nameTerminal(p, id, key, v);
-      updatePin(p, id, key, { id: v });
+      const now = nameOrNumber(p, id, key, v);
+      if (now !== key) return now;
       break;
+    }
     case "group":
       updatePin(p, id, key, { group: v });
       break;

@@ -15,7 +15,7 @@ import type { DeviceEntry } from "./devices";
 import { networkLayout, type NetLine } from "./netsheet";
 import { OpError, deletePlant, heldByDevice, heldCol, useLibraryDevice } from "./ops";
 import { POWER_SIGNALS, SIGNALS } from "./iotype";
-import { PLANT_COLS, actualOf, cellOf, gridPlant, rowsOfPlant, setCell, type PCol, type PRow } from "./plantgrid";
+import { PLANT_COLS, actualOf, cellOf, gridPlant, rowsOfPlant, setCell, takeKept, type PCol, type PRow } from "./plantgrid";
 import type { RawRow, RowKind } from "./review";
 import { tagForm } from "./tagform";
 import type { XSheet } from "./xlsx";
@@ -272,6 +272,8 @@ export function reviewSheet(project: Project, raw: readonly SheetLine[], opts: {
   const after = clone(project);
   const wrong = new Map<number, Partial<Record<PCol, { says: string; meant?: string }>>>();
   putLines(after, good.map((l) => ({ cells: l.cells, ...(renamed.has(l.cells.tag!) ? { from: renamed.get(l.cells.tag!)!.tag } : {}) })), opts.library, (i, c, says) => wrong.set(i, { ...(wrong.get(i) ?? {}), [c]: { says } }));
+  // As it's taken: what one row waited on another for is right once they're all in (two points' numbers changed over, E843).
+  takeKept(after);
   const firstSeen = new Set<string>();
   const shownAt = new Set<string>();
   good.forEach((l, i) => {

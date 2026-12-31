@@ -7,7 +7,8 @@
    * (Design) and a module's (Controller), so a point is set up one way.
    */
   import { DRAWN_ONLY, POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
-  import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
+  import { addPointPin, movePin, takeOffPin, tickPointPin, updatePoint } from "../../core/ops";
+  import { nameOrNumber } from "../../core/pointterms";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
   import { ROLE_WORDS, commonsOffered, formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
   import { pointVoltage } from "../../core/voltage";
@@ -90,7 +91,7 @@
   }
   /**
    * Named in place (v0.9 E530, as drafted): a click on its name types over it; Enter or a click away keeps it, Esc leaves
-   * it. The same value as its Id box in the terminals table (`updatePin`'s id), so the two agree.
+   * it. The same as its *Name* in the terminals table: a whole number is its number (`nameOrNumber`, v0.9 E843).
    */
   let naming: string | null = $state(null);
   /**
@@ -121,7 +122,7 @@
     if (naming !== t) return;
     naming = null;
     symbols = false;
-    if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));
+    if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => void nameOrNumber(p, item.id, t, v));
   }
   function nameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: string) {
     if (e.key === "Enter") {

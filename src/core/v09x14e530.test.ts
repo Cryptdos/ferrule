@@ -30,7 +30,8 @@ describe("v0.9 E530: a terminal named in place in the point's card", () => {
     expect(card).toContain('<button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>');
     // Its ids offered by context since v0.9 E611, as buttons beside its box (v0.9 E801).
     expect(card).toContain('<input class="tname" bind:this={nameBox} value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}\'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />');
-    expect(card).toContain('if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));');
+    // A whole number typed is its number, as its *Name* takes one in the terminals table (v0.9 E843).
+    expect(card).toContain('if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => void nameOrNumber(p, item.id, t, v));');
     // Esc taken: what's round it doesn't close on it too.
     expect(card).toMatch(/e\.key === "Escape"\) \{[^}]*e\.preventDefault\(\);\s*naming = null;/);
   });

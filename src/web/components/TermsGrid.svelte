@@ -171,10 +171,18 @@
     const k = add();
     if (k) void tick().then(() => grid?.editAt(k, "name"));
   }
-  /** Terminals set one after another, each found by where it is: a number set moves the key it's kept under. */
+  /**
+   * Terminals set one after another, each found by where it is: a number set moves the key it's kept under, and one that had
+   * that number has the key it left (v0.9 E843), so numbers pasted over each other's all land.
+   */
   function setAll(p: Project, sets: { key: string; col: string; value: string }[]) {
-    const now = new Map<string, string>();
-    for (const s of [...sets].sort((a, b) => Number(a.col === "role") - Number(b.col === "role"))) now.set(s.key, put(p, now.get(s.key) ?? s.key, s.col as Col, s.value));
+    const now = new Map(sets.map((s) => [s.key, s.key]));
+    for (const s of [...sets].sort((a, b) => Number(a.col === "role") - Number(b.col === "role"))) {
+      const from = now.get(s.key)!;
+      const to = put(p, from, s.col as Col, s.value);
+      for (const [k, at] of now) if (at === to && to !== from) now.set(k, from);
+      now.set(s.key, to);
+    }
   }
   /** Cells pasted land as any grid's do (`landing`); past the last row, and whole rows from another's, a terminal more each. */
   function onpaste(_text: string, at: PasteAt) {

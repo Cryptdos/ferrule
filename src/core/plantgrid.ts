@@ -19,7 +19,7 @@ import { pointVoltage } from "./voltage";
 import { suitsKind, type ProjectDevice } from "./devices";
 import { aOrAn, portNamed, commonNamed, commonRole, commonsOffered, isPowerForm, ROLE_WORDS, roleMisfit, roleOfWord, termsText } from "./points";
 import { kindsFor, putOnNetwork } from "./network";
-import { setPointTerms } from "./pointterms";
+import { numberTaken, readTerms, setPointTerms } from "./pointterms";
 import { channelFor, channelText } from "./channeltext";
 import { onTag, ownWords, saidFront, wordsOf } from "./owntag";
 import { tagForm } from "./tagform";
@@ -391,7 +391,9 @@ export function why(project: Project, p: PlantItem, q: IoPoint | undefined, c: P
           return { says: `${ROLE_WORDS[role]} doesn't suit ${aOrAn(io)}`, ...(meant ? { meant: toks.map((x) => (x === tok ? `${tok.slice(0, eq)}=${ROLE_WORDS[meant]}` : x)).join(" ") } : {}) };
         }
       }
-      return undefined;
+      // A number that's another point's own terminal (v0.9 E843).
+      const taken = numberTaken(p, q.name, readTerms(t));
+      return taken ? { says: taken } : undefined;
     }
     case "channel": {
       if (!q) return { says: "a channel needs a point" };
@@ -506,17 +508,7 @@ export function setCell(project: Project, r: PRow, c: PCol, value: string): void
       return;
     case "terminals":
       if (!q) return;
-      setPointTerms(
-        project,
-        p.id,
-        q.name,
-        v.split(/[\s,]+/).filter(Boolean).map((tok) => {
-          const eq = tok.indexOf("=");
-          const role = eq < 0 ? undefined : roleOfWord(tok.slice(eq + 1));
-          return { id: eq < 0 ? tok : tok.slice(0, eq), ...(role ? { role } : {}) };
-        }),
-        true,
-      );
+      setPointTerms(project, p.id, q.name, readTerms(v), true);
       return;
     case "channel": {
       if (!q) return;

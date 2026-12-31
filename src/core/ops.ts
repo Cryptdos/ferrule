@@ -2197,7 +2197,7 @@ export function takeOffPin(project: Project, plantId: string, pin: string): void
 /** A key with no number: a port's, its name after a `~` (v0.6 E48), or a terminal's with none yet, `~#1` (v0.8 E31). */
 export const isUnnumbered = (pin: string) => pin.startsWith("~");
 /** A key for a terminal with no number (v0.8 E31): `~#1`, `~#2`…, the first not in use. */
-function freeBlankKey(item: PlantItem): string {
+export function freeBlankKey(item: PlantItem): string {
   for (let i = 1; ; i++) if (!item.terminals.includes(`~#${i}`)) return `~#${i}`;
 }
 const isPort = (item: PlantItem, key: string) => !!item.pins?.[key]?.shownAs;
