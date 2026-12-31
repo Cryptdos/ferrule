@@ -198,6 +198,18 @@ Calls: none that stop the build.
 - **A channel's row on Controller** has no pane under it, so its words are on its name's hover.
 - **A fault that sweep found, put right (E440, in v0.9.172 too):** with two or more things picked on a panel, Properties stayed on the first one picked, so nothing could be set on them all. *Rotation* was in the list twice, which the list can't draw.
 
+### PR 5
+
+- **E822, how it was done:** every name in the source no longer read since v0.9.172 was found by a scan, then what it did was looked for in what replaced it, before it was taken out. What was unread in v0.9.172 already is left (54 names, and the network drawing before the Draft): it isn't this QA's.
+- **Two things had been lost with Design's lists, and are back:**
+  - **A module's terminals** (E395): its list on Controller gave only how many. It says again how they stand with its device's, in amber where they differ or a point has none.
+  - **Network equipment gone to** from its view on a sheet, from Panel or from Check (E676): it went to Equipment, whose grid hasn't got it, and nothing was picked. It's picked in Network.
+- **A module kept as a device lost its ports once its file was opened again** (E751, in v0.9.172 too): its Ethernet and USB sockets came back as terminals, its serial ports and commons unmarked, so one added from it had none. They're read as a plant's are. Found as E395's line said *not as its device's* of one just kept.
+- **To draw's one line never deletes a point** (E292's rule, for the one line there is now): one it leaves out keeps what's set on it, with no terminals. It deleted it, as in v0.9.172.
+- **A set-up step's *Clear*** (E132) went with the steps, by E705; what the file kept of it goes too. A cell emptied is still to set, by its dot.
+- **A system's *Delete its plant too*** (E310) went by E723, as drafted: a system's ✕ leaves its plant with none, and plant is deleted by its rows.
+- **Every key was read through `keys.ts` already,** put back in PR 1; the rows for the lists and fly-outs that have gone are out of it.
+
 ## 7. What follows
 
 - **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.
