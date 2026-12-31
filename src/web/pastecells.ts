@@ -43,13 +43,21 @@ export interface Landing<C extends string> {
   keys: C[];
 }
 
+/** A column by its name, and the others it goes by. */
+export interface Named<C extends string = string> {
+  key: C;
+  label: string;
+  also?: string[];
+}
+
 /**
- * Lines whose first is the columns' names: each column goes by its name, in any order. Two names or more, as one could be a
- * cell's own words; or one alone, over the column it's pasted at.
+ * Lines whose first is the columns' names: each column goes by its name, or another it answers to (`also`, E852), in any
+ * order. Two names or more, as one could be a cell's own words; or one alone, over the column it's pasted at.
  */
-export function headed<C extends string>(lines: string[][], cols: readonly { key: C; label: string }[], at?: string): { keys: C[]; rest: string[][] } | undefined {
+export function headed<C extends string>(lines: string[][], cols: readonly Named<C>[], at?: string): { keys: C[]; rest: string[][] } | undefined {
   if (lines.length < 2) return undefined;
-  const names = lines[0]!.map((t) => (t.trim() ? cols.find((c) => c.label.toLowerCase() === t.trim().toLowerCase())?.key : undefined));
+  const named = (t: string) => (t ? (cols.find((c) => c.label.toLowerCase() === t) ?? cols.find((c) => c.also?.some((x) => x.toLowerCase() === t)))?.key : undefined);
+  const names = lines[0]!.map((t) => named(t.trim().toLowerCase()));
   const n = names.filter(Boolean).length;
   if (n < 2 && !(n === 1 && lines[0]!.length === 1 && names[0] === at)) return undefined;
   const keep = names.map((k, i) => (k ? i : -1)).filter((i) => i >= 0);
@@ -60,7 +68,7 @@ export function headed<C extends string>(lines: string[][], cols: readonly { key
  * A paste read for the grid it's pasted in: `cols` every column it has, `shown` those it shows, from left to right. `at`: the
  * column it's pasted at, whether that's on the empty row, and whether the grid's one that takes more rows at all.
  */
-export function readPaste<C extends string>(text: string, grid: string, cols: readonly { key: C; label: string }[], shown: readonly C[], at: { col: string; empty: boolean; grows: boolean }, copied: Copied | undefined): Reading<C> {
+export function readPaste<C extends string>(text: string, grid: string, cols: readonly Named<C>[], shown: readonly C[], at: { col: string; empty: boolean; grows: boolean }, copied: Copied | undefined): Reading<C> {
   const all = cellLines(text, !!copied);
   const mine = copied?.grid === grid;
   const lines = copied?.heads ? all.slice(1) : all;

@@ -95,8 +95,8 @@ export type Layout = { kind: "grid"; lines: SheetLine[]; examples: number; not: 
 export function layoutOf(rows: readonly string[][]): Layout {
   const net = networkLayout(rows);
   if (net) return { kind: "network", ...net };
-  // *What kind* was a column of its own till E797: read with *Signal*.
-  const label = new Map<string, SheetKey>([...PLANT_COLS.map((c) => [c.label.toLowerCase(), c.key] as const), ["what kind", "kind"]]);
+  // *What kind* was a column of its own till E797: read with *Signal*. A column goes by its other names too (E852).
+  const label = new Map<string, SheetKey>([...PLANT_COLS.flatMap((c) => [...(c.also ?? []), c.label].map((l) => [l.toLowerCase(), c.key] as const)), ["what kind", "kind"]]);
   for (let i = 0; i < Math.min(10, rows.length); i++) {
     const heads = rows[i]!.map((h) => h.trim());
     const said = heads.filter(Boolean);

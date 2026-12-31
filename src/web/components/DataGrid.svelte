@@ -17,7 +17,7 @@
    */
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, gridFootKeys, type KeyRow } from "../keys";
-  import { landing, linesOf, readPaste, type PasteAt } from "../pastecells";
+  import { landing, linesOf, readPaste, type Named, type PasteAt } from "../pastecells";
   import { MANY, SPARE, lineTops, linesDrawn } from "../gridsight";
   import type { GCell, GChoices, GCol, GGroup, GPick, GRow } from "../gridtypes";
   import { asCell } from "../../core/plantgrid";
@@ -148,7 +148,7 @@
     /** A paste that sets cells and adds rows too is one undo: its owner's way of making its two changes one. */
     together?: (fn: () => void) => void;
     /** Every column it can have, those hidden too: what a paste's headings are found among. Unset, those it's given. */
-    every?: { key: string; label: string }[];
+    every?: Named[];
     /** Its owner moves whole rows cut and pasted on one itself (Equipment: a plant with its points). */
     cutrows?: boolean;
     /** A cell committed: the id of the row to pick after (a rename moves it), or none. */

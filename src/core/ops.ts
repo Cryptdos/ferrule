@@ -5741,10 +5741,10 @@ export function updateDistribution(project: Project, id: string, patch: { name?:
   return d;
 }
 
-/** A supply's tag: a whole number, 0 or more. */
+/** A supply's wire number: a whole number, 0 or more. */
 function supplyTag(v: unknown): number {
   const n = typeof v === "string" ? Number(v.trim()) : v;
-  if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 999) throw new OpError("A supply's tag is a whole number, 0 or more");
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 999) throw new OpError("A supply's wire number is a whole number, 0 or more");
   return n;
 }
 

@@ -82,7 +82,7 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
       expect(made.every((e) => !e.tag && !e.params.locked)).toBe(true);
       renumber(r.p);
       expect([r.k.tag, /^R\d+-\d+/.test(k.tag)]).toEqual(["KX", true]);
-      expect(checkProject(r.p).filter((f) => /isn't driven|two lamps|same tag/.test(f.message))).toEqual([]);
+      expect(checkProject(r.p).filter((f) => /isn't driven|two lamps|same wire number/.test(f.message))).toEqual([]);
     });
 
   test("a contact copied without its coil is blank, R?, and Check says it isn't driven; a contactor's main contacts are said too", () => {

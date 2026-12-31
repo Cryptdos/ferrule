@@ -29,10 +29,10 @@ import { tidiedOnce } from "./tidying";
 export type PCol = "mark" | "power" | "system" | "tag" | "description" | "point" | "type" | "signal" | "terminals" | "channel" | "device" | "network" | "drawn";
 /** The grid's columns (18:38), with *System* first where it isn't grouped by. */
 /** `device`: what its device sets where it has one (E765), a shade lighter in the grid; its channel and its network are yours. */
-export const PLANT_COLS: { key: PCol; label: string; w: number; least?: number; device?: true }[] = [
+export const PLANT_COLS: { key: PCol; label: string; w: number; least?: number; device?: true; also?: string[] }[] = [
   { key: "system", label: "System", w: 150 },
   { key: "tag", label: "Tag", w: 150 },
-  { key: "description", label: "Description", w: 240 },
+  { key: "description", label: "Description", w: 240, also: ["Name"] },
   { key: "mark", label: "Mark", w: 90 },
   { key: "power", label: "Power", w: 110 },
   { key: "point", label: "Point", w: 110, device: true },

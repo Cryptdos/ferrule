@@ -26,11 +26,14 @@ import { addNetSet, orderedSets, removeNetSet, setBlockAt, setGroups, setSetTags
 import { tagForm } from "./tagform";
 
 export type NCol = "network" | "type" | "name" | "tag" | "count" | "device" | "plug" | "wired" | "protocol" | "ul" | "up" | "ifs" | "used" | "uplinks" | "ret" | "drawn";
-/** The table's columns, and the sheet's. `read`: worked out by Ferrule, never set. `rare`: in *Columns*, not shown to start. */
-export const NET_COLS: { key: NCol; label: string; w: number; least?: number; device?: true; read?: true; rare?: true }[] = [
+/**
+ * The table's columns, and the sheet's. `read`: worked out by Ferrule, never set. `rare`: in *Columns*, not shown to start.
+ * `also`: other names a pasted column or a file's goes by. *Description* was *Name* till v0.9 E852: it's the plant's, as in Equipment.
+ */
+export const NET_COLS: { key: NCol; label: string; w: number; least?: number; device?: true; read?: true; rare?: true; also?: string[] }[] = [
   { key: "network", label: "Network", w: 130, least: 96 },
   { key: "type", label: "Type", w: 100, least: 96 },
-  { key: "name", label: "Name", w: 200, least: 110 },
+  { key: "name", label: "Description", w: 200, least: 110, also: ["Name"] },
   { key: "tag", label: "Tag", w: 160, least: 90 },
   { key: "count", label: "How many", w: 82 },
   { key: "device", label: "Device", w: 170, least: 110 },
