@@ -27,3 +27,17 @@ describe("v0.9 E818: To draw", () => {
     expect(css).toContain("thead th.fzend {");
   });
 });
+
+describe("a row picked from outside a grid", () => {
+  const grid = web("DataGrid.svelte");
+  test("is found among the lines as they are now, its group just opened or a filter let go", () => {
+    // Found again from where the lines were, the pick landed on the empty row, or on none: a device gone to in a folded kind.
+    for (const fn of ["pickRow(id: string, sameCol = false)", "pickRows(ids: string[])"]) {
+      const body = grid.split(`export function ${fn} {`)[1]!.split("\n  }\n")[0]!;
+      expect(body).toContain("ofLinesNow();");
+      expect(body.indexOf("openOver(")).toBeLessThan(body.indexOf("ofLinesNow();"));
+      expect(body.indexOf("ofLinesNow();")).toBeLessThan(body.search(/pick\(i,|more = rs;/));
+    }
+    expect(grid).toContain("const ofLinesNow = () => void (lastIds = nav.map(lineId));");
+  });
+});

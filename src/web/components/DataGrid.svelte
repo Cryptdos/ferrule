@@ -886,12 +886,19 @@
     const c = cols.findIndex((x) => x.key === col);
     if (i >= 0 && c >= 0 && !(at?.i === i && at.c === c && !anchor && !more.length)) pick(i, c);
   }
+  /**
+   * What's picked next is of the lines as they are now: a group just opened over a row, or a filter just let go, has moved
+   * them, so a pick isn't to be found again from where the old lines were (it landed on the empty row, or on none).
+   */
+  const ofLinesNow = () => void (lastIds = nav.map(lineId));
   /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
   export function pickRow(id: string, sameCol = false) {
     unhide([id]);
     openOver([id]);
     const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
-    if (i >= 0) pick(i, sameCol ? (at?.c ?? 0) : 0);
+    if (i < 0) return;
+    ofLinesNow();
+    pick(i, sameCol ? (at?.c ?? 0) : 0);
   }
   /**
    * Rows picked by their ids from outside the grid (Parts' *Like these*, v0.9 E473): each row whole, rows next to each
@@ -910,6 +917,7 @@
     });
     const end = rs.pop();
     if (!end) return;
+    ofLinesNow();
     more = rs;
     anchor = { i: end.i0, c: 0 };
     at = { i: end.i1, c: cols.length - 1 };
