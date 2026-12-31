@@ -49,6 +49,8 @@ export interface Link {
   closed: (s: SimState) => boolean;
   /** Always closed: a plain join (a plant view to its device's pin, a busbar, a distribution), not a switch. */
   fixed?: true;
+  /** Commons joined inside a module or a plant: one point, whichever of their terminals it's got to by. */
+  inside?: true;
 }
 
 interface Load {
@@ -592,9 +594,9 @@ export function compile(project: Project): Circuit {
   // A module's commons linked inside it (v0.4.x M6) are one node, as are a device's plant commons (v0.6 E14).
   for (const item of project.plant) {
     const commons = plantCommons(item);
-    for (let i = 1; i < commons.length; i++) links.push({ a: pinNode(item.id, commons[0]!), b: pinNode(item.id, commons[i]!), el: item.id, src: item.id, closed: () => true, fixed: true });
+    for (let i = 1; i < commons.length; i++) links.push({ a: pinNode(item.id, commons[0]!), b: pinNode(item.id, commons[i]!), el: item.id, src: item.id, closed: () => true, fixed: true, inside: true });
     for (const list of item.module?.commons ?? []) {
-      for (let i = 1; i < list.length; i++) links.push({ a: pinNode(item.id, list[0]!), b: pinNode(item.id, list[i]!), el: item.id, src: item.id, closed: () => true, fixed: true });
+      for (let i = 1; i < list.length; i++) links.push({ a: pinNode(item.id, list[0]!), b: pinNode(item.id, list[i]!), el: item.id, src: item.id, closed: () => true, fixed: true, inside: true });
     }
   }
   // Busbars and distributions join their wires electrically (each wire still has its own number).
@@ -794,6 +796,8 @@ interface FlowEdge {
   load?: true;
   /** A closed openable terminal (v0.8 E80): its two sides one conductor, no hop between them. */
   zero?: true;
+  /** Commons joined inside a module or a plant (v0.9 E889): no hop between them either, each a terminal still. */
+  inside?: true;
 }
 
 /**
@@ -838,14 +842,20 @@ export function ownLive(c: Circuit, s: SimState): Set<string> {
   return out;
 }
 
-/** What carries current: `own` takes in the dry inputs' own loops, their contacts made, for drawing it (E801). */
+/**
+ * What carries current, from the panel's supplies; or `own`, the dry inputs' own loops, their contacts made, by themselves,
+ * for drawing it (E801). Apart, as each is a source of its own: counted with the panel's, a loop whose Common is on the
+ * panel's 0 V was drawn running out of its Common, towards the panel's return (v0.9 E889).
+ */
 export function currentFlow(c: Circuit, s: SimState, own = false): { edges: FlowEdge[]; dist: Map<string, number>; lines: { el: string; phases: string[] }[] } {
+  const loops = own ? ownLoops(c, s).flatMap((x) => (x.on ? [x.loop] : [])) : [];
+  if (own && !loops.length) return { edges: [], dist: new Map(), lines: [] };
   const uf = new UnionFind();
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
-  const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el, ...(c.openable?.has(l.el) ? { zero: true as const } : {}) }));
+  const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el, ...(c.openable?.has(l.el) ? { zero: true as const } : {}), ...(l.inside ? { inside: true as const } : {}) }));
   const liveNow = new Set(s.live);
-  for (const l of c.loads) {
+  for (const l of own ? [] : c.loads) {
     // A dry input's loop is its own voltage, not one of the panel's supplies' (`ownLoops`).
     if (l.kind === "dry") continue;
     if (l.kind === "lamp") {
@@ -862,7 +872,7 @@ export function currentFlow(c: Circuit, s: SimState, own = false): { edges: Flow
     all.push({ a: l.a, b: l.b, el: l.el, load: true });
     for (const m of l.more ?? []) if (liveNow.has(m)) all.push({ a: m, b: l.b, el: l.el, load: true });
   }
-  const live = [...liveSupplies(c, s, uf), ...(own ? ownLoops(c, s).flatMap((x) => (x.on ? [x.loop] : [])) : [])];
+  const live = own ? loops : liveSupplies(c, s, uf);
   for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
   // A supply with no return (three phases, no Neutral): its phases against each other (v0.8 E81).
   for (const x of live) if (!x.ret.length) for (let i = 1; i < x.phases.length; i++) all.push({ a: x.phases[i - 1]!, b: x.phases[i]!, el: x.el, virtual: true });
@@ -931,8 +941,8 @@ export function currentFlow(c: Circuit, s: SimState, own = false): { edges: Flow
     if (e.virtual) continue;
     for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
       const list = near.get(v);
-      if (list) list.push([w, e.zero ? 0 : 1]);
-      else near.set(v, [[w, e.zero ? 0 : 1]]);
+      if (list) list.push([w, e.zero || e.inside ? 0 : 1]);
+      else near.set(v, [[w, e.zero || e.inside ? 0 : 1]]);
     }
   }
   const spread = (from: Map<string, number>, adj: Map<string, [string, number][]>, stop?: Set<string>) => {
@@ -960,8 +970,8 @@ export function currentFlow(c: Circuit, s: SimState, own = false): { edges: Flow
     if (e.virtual || e.load) continue;
     for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
       const list = back.get(v);
-      if (list) list.push([w, e.zero ? 0 : 1]);
-      else back.set(v, [[w, e.zero ? 0 : 1]]);
+      if (list) list.push([w, e.zero || e.inside ? 0 : 1]);
+      else back.set(v, [[w, e.zero || e.inside ? 0 : 1]]);
     }
   }
   const phases = new Set(live.flatMap((x) => x.phases));
