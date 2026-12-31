@@ -2,10 +2,12 @@
   import { netOf, updateNetwork, wiredOn } from "../../core/network";
   import { blockListing, setUplinks, siteFrom, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
+  import { markOffers } from "../../core/cables";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
   import { blockWays, fromIncomer, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
   import {
+    addElement,
     deleteElements,
     deleteSegments,
     linkContact,
@@ -591,6 +593,23 @@
             socketsOf(g).forEach((x) => { const first = sd.groups[g] ?? sd.view; add({ id: `group:@${x.pin}`, category: c, label: x.id || x.pin, value: sd.groups[`@${x.pin}`] ?? first, editor: { kind: "select", options: facing(first, first) }, indent: true, why: `The side ${x.id || "it"} faces, by itself`, ...(sd.groups[`@${x.pin}`] ? { from: "here" } : {}) }); });
       }
     }
+    // Its cores with no *Cable* across them, as the schedule takes them, each a mark away from being one (v0.9 E687); on the piece they're on.
+    if (item && !editor.simulating)
+      for (const o of markOffers(proj, editor.page, item).filter((x) => x.views.includes(el.id))) {
+        const them = o.cores === 1 ? "it" : "them";
+        const why = `All of ${plantLabel(item)}'s ${o.what} on this sheet`;
+        add({
+          id: `mark:${o.key}`,
+          category: c,
+          label: o.what.replace(/^./, (m) => m.toUpperCase()),
+          value: o.at ? `Mark ${them} as a cable` : "Marked by hand",
+          editor: o.at ? { kind: "link", to: `mark:${o.key}`, act: true } : { kind: "read" },
+          hint: `${o.cores} with no mark`,
+          why: o.at
+            ? `${why}. Schedules only takes ${them} to be one cable, and gives no size, until a Cable is drawn across ${them}: this puts one there, its type and size to give`
+            : `${why}. They don't run side by side far enough for one mark across them all: put a Cable, from the parts, across those that share one`,
+        });
+      }
     if (item?.module) {
       // A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85).
       const other = elsewhereByView(proj, el, channelItems(item, el, (t) => terminalLabel(item, t)));
@@ -936,6 +955,14 @@
     if (!el) return;
     const pageId = editor.pageId;
     const eid = el.id;
+    // The mark offered across its cores (v0.9 E687): put there and picked, so its type and size are typed next.
+    if (to.startsWith("mark:")) {
+      const at = plantItem ? markOffers(editor.project, editor.page, plantItem).find((o) => `mark:${o.key}` === to)?.at : undefined;
+      if (!at) return;
+      let id = "";
+      if (editor.apply((p) => void (id = addElement(p, pageId, "screen", at.pos, { rot: at.rot, params: { span: at.span } }).id))) editor.selection = [id];
+      return;
+    }
     switch (to) {
       case "takeDevice":
         return editor.apply((p) => takeDevice(p, pageId, eid));

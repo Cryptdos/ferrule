@@ -168,8 +168,9 @@ describe("v0.9 E611: a power point's voltage", () => {
   });
 
   test("every example's power point has its voltage, its device's where it says; two modules' roles put right", () => {
-    for (const build of [buildCp01, buildDb01, buildCp02, buildBms01, buildKs01]) {
-      const { project } = build(null);
+    // Each built once: with the kitchen sink built twice over, this ran past a test's 30 s on a slow machine.
+    const [cp02, bms, ks] = [buildCp02(null).project, buildBms01(null).project, buildKs01(null).project];
+    for (const project of [buildCp01(null).project, buildDb01(null).project, cp02, bms, ks]) {
       for (const it of project.plant)
         for (const q of it.points ?? []) {
           if (!VOLTAGE_FORMS.has(q.form)) continue;
@@ -178,14 +179,11 @@ describe("v0.9 E611: a power point's voltage", () => {
         }
     }
     // CP-02's power supply module takes 24 V AC: Line and Neutral; BMS-01's takes 24 V DC: +V and 0V.
-    const cp02 = buildCp02(null).project;
     const a = cp02.plant.find((x) => x.module && x.points?.some((q) => q.form === "supply-in"))!;
     expect(Object.values(a.points!.find((q) => q.form === "supply-in")!.roles!).sort()).toEqual(["earth", "line", "neutral"]);
-    const bms = buildBms01(null).project;
     const b = bms.plant.find((x) => x.module && x.points?.some((q) => q.form === "supply-in"))!;
     expect(Object.values(b.points!.find((q) => q.form === "supply-in")!.roles!).sort()).toEqual(["+v", "0v"]);
     // KS-01's three-phase points with no device: 400 V AC.
-    const ks = buildKs01(null).project;
     const tied = ks.plant.find((x) => x.description === "TIED")!;
     expect(tied.points![0]!.signal).toBe("400 V AC");
   });

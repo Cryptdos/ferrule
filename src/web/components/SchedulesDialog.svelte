@@ -132,7 +132,7 @@
       group: "Wiring",
       rows: [
         { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length },
-        { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, one row a cable with its cores under it, and the cables named on wires and screens", count: cables.length + named.length },
+        { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, as they're marked or assumed, one row a cable with its cores under it, and the cables named on wires", count: cables.length + named.length },
         { key: "markers", name: "Wire markers", line: "a marker each end of each wire and core", says: "Wire and core markers, one at each end of each panel wire and field core, for a marker supplier", count: wires.length },
       ],
     },
@@ -269,7 +269,7 @@
     {:else if tab === "termmarkers"}
       Each terminal strip's markers, in the order they're fitted, and the strip's name on its end brackets where it shows it. <em>Export</em> gives two plain tables, the terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind) and their counts by pitch, for ordering; <em>Export as…</em> the terminal markers, set up each time. Press Renumber first.
     {:else if tab === "cables"}
-      One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
+      A cable marked on the drawing (<em>Cable</em>, drawn across its cores) is listed as it's marked, whichever plant its cores are of, each core at its own size or the mark's. Cores with no mark are only <strong>assumed</strong> to share a cable, a plant's low-voltage ones and its extra-low ones, and are given no size: pick the plant on its sheet and <em>Mark them as a cable</em>. Press Renumber first.
     {:else if tab === "tests"}
       Made from the project, printed and filled in by hand: nothing written on them is kept here. Each has the same head ({testHead(editor.project).map((h) => `${h.label} ${h.value || "–"}`).join(" · ")}) and ends with Pass / Fail, Value and Remarks, left empty. Rows are in the order they're worked through.
     {:else if tab === "network"}
@@ -341,14 +341,14 @@
   {:else if tab === "bom"}
     <SchedGrid cols={[["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Qty"], ["unit", "Unit"], ["tags", "Tags"]]} parts={[{ key: "b", rows: bom }]} label="Bill of materials" empty="Nothing laid out on the panel yet." flash={(s) => editor.flash(s)} />
   {:else}
-    <!-- A cable a heading (its plant, its cable and its cores' count), its cores its rows under it, folding as it did. -->
+    <!-- A cable a heading (its plant, its cable, its cores' count and whether a mark says so, v0.9 E687), its cores its rows under it, folding as it did. -->
     <SchedGrid
       cols={[["core", "Core"], ["plantTerminal", "Plant terminal"], ["panelEnd", "Panel end"], ["wire", "Wire"], ["size", "Size (mm²)"]]}
-      parts={cables.map((c, i) => ({ key: `c${i}`, head: { label: `${c.plant} · ${c.cable}`, sub: `${c.description ? `${c.description} · ` : ""}${c.cores.length} core${c.cores.length === 1 ? "" : "s"}` }, rows: c.cores }))}
+      parts={cables.map((c, i) => ({ key: `c${i}`, head: { label: `${c.plant} · ${c.cable}`, sub: `${c.description ? `${c.description} · ` : ""}${c.cores.length} core${c.cores.length === 1 ? "" : "s"} · ${c.assumed ? "assumed" : `marked at ${c.where}`}` }, rows: c.cores }))}
       label="Cables"
       empty="No field plant wired yet."
       flash={(s) => editor.flash(s)} />
-    <!-- Cables named on wires and screens (v0.6 E48): patch leads and bus cables. -->
+    <!-- Cables named on wires, and marks across no field plant's core (v0.6 E48): patch leads and bus cables. -->
     {#if named.length}
       <div class="tabs second">
         <h3>Patch leads and bus cables</h3>

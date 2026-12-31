@@ -87,6 +87,7 @@
     onsetmany: setManyOwn,
     replaceable,
     menuItems,
+    emptyItems,
     ondeleterows,
     custom,
     ordered = false,
@@ -205,6 +206,8 @@
     oncelldrop?: (row: GRow, col: string, e: DragEvent) => void;
     /** Its owner's items on its right-click menu (v0.9 E528: the Table's and Parts' *Fix tag* and *Unfix*), for what's picked. */
     menuItems?: (pick: GPick) => MenuItem[];
+    /** The empty row's right-click (v0.9 E823): what else can be put in there. */
+    emptyItems?: () => MenuItem[];
   } = $props();
 
   /** What doesn't apply to its row is never set, whatever its owner says of its column. */
@@ -1376,7 +1379,7 @@
    * picked under a first one ending in a figure (v0.9 E504). A read-only grid's: *Copy*, *Sort* and *Filter*. A cell not
    * picked is picked by the right-click first, as a spreadsheet's.
    */
-  let menuAt: { x: number; y: number; i: number; c: number; on: "cell" | "row" | "col" } | null = $state(null);
+  let menuAt: { x: number; y: number; i: number; c: number; on: "cell" | "row" | "col" | "empty" } | null = $state(null);
   /** On a row's number, the whole row's; on a column's head, the column's: each picked first where it isn't. */
   function onRowMenu(e: MouseEvent, i: number) {
     e.preventDefault();
@@ -1437,6 +1440,14 @@
     if (edit) commit(edit.value);
     if (!inRange(i, c) && !deadAt(i, c)) pick(i, c);
     menuAt = { x: e.clientX, y: e.clientY, i, c, on: "cell" };
+    box?.focus({ preventScroll: true });
+  }
+  function onEmptyMenu(e: MouseEvent, i: number, c: number) {
+    if (!emptyItems || readonly) return;
+    e.preventDefault();
+    if (edit) commit(edit.value);
+    pick(i, c);
+    menuAt = { x: e.clientX, y: e.clientY, i, c, on: "empty" };
     box?.focus({ preventScroll: true });
   }
   /** A cell that can be cleared: one typed in, or a drop-down with an empty or *none* choice. */
@@ -1539,6 +1550,7 @@
   const menuList = $derived.by((): MenuItem[] => {
     if (!menuAt) return [];
     if (menuAt.on === "col") return colMenu(menuAt.c);
+    if (menuAt.on === "empty") return emptyItems?.() ?? [];
     const whole = menuAt.on === "row";
     const l = nav[menuAt.i];
     const c = cols[menuAt.c];
@@ -2020,10 +2032,10 @@
             {:else}
               <!-- The empty row at a group's foot (v0.9 E419): what it takes, by column; never copied. -->
               <tr class="empty">
-                <td class="n">{#if onadd}<button type="button" class="addrow" title="A new row at the foot" aria-label="A new row" onclick={onadd}>+</button>{/if}</td>
+                <td class="n" oncontextmenu={(e) => onEmptyMenu(e, l.i, 0)}>{#if onadd}<button type="button" class="addrow" title="A new row at the foot" aria-label="A new row" onclick={onadd}>+</button>{/if}</td>
                 {#each cols as c, ci (c.key)}
                   {@const isAt = !!at && at.i === l.i && at.c === ci}
-                  <td class="cell {c.key}" class:dev={c.device} class:fz={ci < frozen} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} data-i={l.i} data-c={ci} onpointerenter={() => enter(l.i, ci)} class:at={isAt} class:first={ci === 0 && !l.g.empty?.ghost} class:ro={!canEdit(l, c.key)} onpointerdown={(e) => down(e, l.i, ci)} ondblclick={() => void startEdit()}>
+                  <td class="cell {c.key}" class:dev={c.device} class:fz={ci < frozen} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} data-i={l.i} data-c={ci} onpointerenter={() => enter(l.i, ci)} oncontextmenu={(e) => onEmptyMenu(e, l.i, ci)} class:at={isAt} class:first={ci === 0 && !l.g.empty?.ghost} class:ro={!canEdit(l, c.key)} onpointerdown={(e) => down(e, l.i, ci)} ondblclick={() => void startEdit()}>
                     {#if edit && edit.i === l.i && edit.c === ci}
                       <input class="ed" bind:this={input} value={edit.value} placeholder={l.g.empty?.cols[c.key] ?? ""} oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true, hi: strictFirst(nav[edit.i], cols[edit.c]!.key, e.currentTarget.value) ? 0 : -1 })} onkeydown={onInputKey} onblur={() => edit && edit.i === l.i && edit.c === ci && commit(edit.value)} aria-label={l.g.empty?.cols[c.key] ?? c.label} />
                       {@render dropList()}

@@ -138,4 +138,4 @@ The format moves once. It holds what these need: a leg's own size and cable and 
 
 ## 14. Not in it
 
-Formulas, merged cells and columns of your own; placing the IO on the modules' sheets (R17 stands); a plant started from a template; the *Symbols* tab (E781, to rule); wire numbers from a source (E586, paused).
+Formulas, merged cells and columns of your own; placing the IO on the modules' sheets (R17 stands); the *Symbols* tab (E781, to rule); wire numbers from a source (E586, paused).

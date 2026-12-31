@@ -15,6 +15,7 @@
   import GridShell from "./GridShell.svelte";
   import PlantGrid from "./PlantGrid.svelte";
   import PatternsWindow from "./PatternsWindow.svelte";
+  import PlantTemplates from "./PlantTemplates.svelte";
   import SystemsWindow from "./SystemsWindow.svelte";
   import RowPanel from "./RowPanel.svelte";
 
@@ -104,6 +105,8 @@
   let patterns: { plant: string } | null = $state(null);
   /** The systems' window, open at one of them. */
   let systems: { at: string } | null = $state(null);
+  /** The plant templates' window (v0.9 E823): what's asked of it. */
+  let templates: { save?: string[]; after?: string } | null = $state(null);
   let ask = $state(0);
 </script>
 
@@ -113,11 +116,12 @@
     <ColumnsMenu cols={PLANT_COLS} hidden={hidden.keys} always="tag" shown={gridOf?.columns() ?? []} frozen={gridOf?.frozenTo() ?? ""} onhide={hidden.set} onfreeze={(k) => gridOf?.freezeTo(k)} />
   {/snippet}
   {#snippet grid()}
-    <PlantGrid bind:this={gridOf} {editor} plant={field} {shown} {dots} cols={ALL.filter((c) => !hidden.keys.includes(c))} onhidden={unhide} onat={(c) => ((col = c), moves++)} onsetup={setUp} onrows={(r) => (rowsPicked = r)} ondetails={() => (panel = !panel)} onhide={(c) => hidden.set(c, true)} onpattern={(id) => (patterns = { plant: id })} onsystems={(at) => (systems = { at })} />
+    <PlantGrid bind:this={gridOf} {editor} plant={field} {shown} {dots} cols={ALL.filter((c) => !hidden.keys.includes(c))} onhidden={unhide} onat={(c) => ((col = c), moves++)} onsetup={setUp} onrows={(r) => (rowsPicked = r)} ondetails={() => (panel = !panel)} onhide={(c) => hidden.set(c, true)} onpattern={(id) => (patterns = { plant: id })} onsystems={(at) => (systems = { at })} ontemplates={(t) => (templates = t)} />
   {/snippet}
   {#snippet side()}
     <RowPanel {editor} rows={rowsPicked} {col} {moves} {ask} order={inOrder} {dots} onclose={() => (panel = false)} onrows={(ids) => gridOf?.removePoint(ids[0]!)} onat={(id, c) => gridOf?.pickCell(id, c)} onpattern={(id) => (patterns = { plant: id })} onsystems={(at) => (systems = { at })} />
   {/snippet}
 </GridShell>
 {#if patterns}{#key patterns.plant}<PatternsWindow {editor} plant={patterns.plant} onclose={() => (patterns = null)} />{/key}{/if}
+{#if templates}{#key templates}<PlantTemplates {editor} ask={templates} onmade={(ids) => gridOf?.nameThem(ids)} onclose={() => (templates = null)} />{/key}{/if}
 {#if systems}{#key systems}<SystemsWindow {editor} at={systems.at} onclose={() => (systems = null)} />{/key}{/if}

@@ -173,8 +173,8 @@ describe("v0.9 E249: an output's contact is wired both sides", () => {
 
 describe("v0.9 E249: on the examples", () => {
   test("nothing new said of CP-01, BMS-01 or CP-02, whose UPS fault has its second wire", () => {
-    for (const b of [buildCp01, buildCp02, buildBms01]) expect(half(b(null).project).filter((m) => !/has no reference/.test(m))).toEqual([]);
     const { project: p } = buildCp02(null);
+    for (const q of [buildCp01(null).project, p, buildBms01(null).project]) expect(half(q).filter((m) => !/has no reference/.test(m))).toEqual([]);
     const ups = p.plant.find((x) => x.tag === "UPS-01")!;
     expect(wiringOf(p, ups, ups.points!.find((q) => q.name === "Fault")!).kind).toBe("direct");
   });

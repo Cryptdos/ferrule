@@ -171,7 +171,9 @@ describe("v0.7 step 5: E33, wire sizes", () => {
   test("size is a column on the markers and cables schedules", () => {
     const { p, cct, a } = circuit();
     updateDistribution(p, cct.params.dist as string, { size: "1.0" });
-    expect(wireMarkers(p).filter((m) => m.wire === p.conductors.find((c) => c.id === a.conductor)!.number).every((m) => m.size === "1.0")).toBe(true);
+    const mine = wireMarkers(p).filter((m) => m.wire === p.conductors.find((c) => c.id === a.conductor)!.number);
+    // The panel's wires; the supply coming in is a field core, its size its own to be given (v0.9 E687), never the panel's.
+    expect([...new Set(mine.map((m) => `${m.what === "wire" ? "wire" : "core"} ${m.size}`))].sort()).toEqual(["core ", "wire 1.0"]);
     expect(cableSchedule(p)).toEqual([]);
     // A wire given a cable is listed with its size.
     setConductorCable(p, a.conductor, "2-core screened");
