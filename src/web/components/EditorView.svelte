@@ -4,7 +4,7 @@
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { PANEL_VIEWS, type PanelView } from "../../core/panelview";
   import { arrangeAsNet,
     deleteClouds,
@@ -65,7 +65,7 @@
   import type { Shot } from "../../core/shots";
   import Panel3dWindow, { VIEW3D_KEYS } from "./Panel3dWindow.svelte";
   import TerminalsWindow from "./TerminalsWindow.svelte";
-  import { packPictures } from "../scene3d";
+  import { forget3d, packPictures, ready3d } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
   import ChecksDialog from "./ChecksDialog.svelte";
@@ -148,6 +148,8 @@
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
   watchUpdates();
+  // What the 3D view keeps while it's shut goes with the project (v0.9 E883), once its window, if it's open, has let go of it.
+  onDestroy(() => queueMicrotask(forget3d));
   type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
@@ -1094,7 +1096,7 @@
 {/if}
 <!-- *3D…* (v0.9 E18, E129): on the panel's canvas, and in Simulate. -->
 {#snippet button3d()}
-  <button class:active={!!open.view3d} onclick={toggle3d} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
+  <button class:active={!!open.view3d} onpointerenter={() => void ready3d().catch(() => {})} onclick={toggle3d} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
 {/snippet}
 
 {#snippet windowBody(name: string)}

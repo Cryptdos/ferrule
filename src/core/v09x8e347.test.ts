@@ -19,6 +19,6 @@ describe("v0.9 E347: the enclosure light's light stays in the scene", () => {
   test("every shader is built once, as the view opens, hidden parts shown for the compile and put back", () => {
     const s = scene();
     expect(s).toMatch(/this\.warm\(\);\s*this\.show\(this\.states\);/);
-    expect(s).toMatch(/private warm\(\): void \{[\s\S]*?this\.renderer\.compile\(this\.scene, this\.camera\);\s*for \(const o of hid\) o\.visible = false;/);
+    expect(s).toMatch(/private warm\(\): void \{[\s\S]*?this\.renderer\.compile\(few, this\.camera, this\.scene\);\s*for \(const o of hid\) o\.visible = false;/);
   });
 });

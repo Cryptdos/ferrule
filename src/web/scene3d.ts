@@ -6,6 +6,7 @@
 import { platePoints } from "../core/plateshape";
 import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
+import type { RoomEnvironment as RoomOf } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
 import { GLAND_PLATE, glandOutline } from "../core/forshow";
@@ -13,13 +14,13 @@ import { PAINT, SHEET, backOf, panel3d, type Block3d, type BlockKind, type Frame
 import { bounds, type Mat, type Range, type Solid } from "../core/solids";
 import { ovalOutline } from "../core/models3d";
 import type { PartState } from "../core/states3d";
+import { addBox, addSheet, addSolid, gather, type Floats, type Gather, type Triangulate, type V } from "./gather3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
 const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
 /** The door's swing open, degrees. */
 const OPEN = 100;
 
-type V = [number, number, number];
 /** Where it's looked from, and at: kept while the view's moved into a tile and out of it. */
 export interface Look {
   from: [number, number, number];
@@ -111,129 +112,31 @@ export const wallLook = (v: number): { opacity: number; transparent: boolean; de
 /** The last view closed, and when: one opened straight after it (moved into a tile, or out) looks from where it did. */
 let last: { look: Look; view: SetView | null; at: number } | null = null;
 const live = new Set<PanelScene>();
+/** The window's scene, shut and kept for its next opening (v0.9 E883): one, and none once its project's shut. */
+let resting: PanelScene | null = null;
+/** three.js and the drawings' lettering, asked for once: as *3D…* is pointed at, or as the view opens (v0.9 E883). */
+let library: Promise<{ THREE: typeof T3; Controls: typeof Orbit; Room: typeof RoomOf }> | null = null;
+export const ready3d = (): NonNullable<typeof library> =>
+  (library ??= (async () => {
+    // Its plates' words are in the drawings' lettering.
+    await document.fonts.load('10px "osifont"').catch(() => {});
+    const [THREE, controls, room] = await Promise.all([import("three"), import("three/examples/jsm/controls/OrbitControls.js"), import("three/examples/jsm/environments/RoomEnvironment.js")]);
+    return { THREE, Controls: controls.OrbitControls, Room: room.RoomEnvironment };
+  })().catch((e: unknown) => {
+    library = null;
+    throw e;
+  }));
+/** The project's shut: what was kept for the 3D view goes with it. */
+export function forget3d(): void {
+  resting?.dispose();
+  resting = null;
+}
 const HANDOVER_MS = 1500;
+/** How much of a part's seen while a rail's framed and it isn't on it (v0.9 E403). */
+const FAINT = 0.07;
+/** A solid that's one shape in one place. */
+type Plain = Extract<Solid, { t: "box" | "turned" | "prism" }>;
 
-/** Triangles and the edges drawn over them, as they're gathered: positions, normals and colours, three figures a corner. */
-interface Gather {
-  pos: number[];
-  nor: number[];
-  col: number[];
-  edge: number[];
-}
-const gather = (): Gather => ({ pos: [], nor: [], col: [], edge: [] });
-
-/** One triangle facing `n`, its corners turned about if they go round the other way. */
-function tri(g: Gather, a: V, b: V, c: V, na: V, nb: V, nc: V, col: V): void {
-  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const facing = (uy * vz - uz * vy) * (na[0] + nb[0] + nc[0]) + (uz * vx - ux * vz) * (na[1] + nb[1] + nc[1]) + (ux * vy - uy * vx) * (na[2] + nb[2] + nc[2]);
-  if (facing < 0) {
-    g.pos.push(...a, ...c, ...b);
-    g.nor.push(...na, ...nc, ...nb);
-  } else {
-    g.pos.push(...a, ...b, ...c);
-    g.nor.push(...na, ...nb, ...nc);
-  }
-  g.col.push(...col, ...col, ...col);
-}
-const quad = (g: Gather, a: V, b: V, c: V, d: V, n: V, col: V) => {
-  tri(g, a, b, c, n, n, n, col);
-  tri(g, a, c, d, n, n, n, col);
-};
-/** A solid's own axes, (across, across, along), as x, y and z. */
-const axes = (axis: "x" | "y" | "z" | undefined, p: number, q: number, along: number): V => (axis === "x" ? [along, p, q] : axis === "y" ? [p, along, q] : [p, q, along]);
-
-function addBox(g: Gather, x: Range, y: Range, z: Range, col: V): void {
-  const c = (i: number, j: number, k: number): V => [x[i]!, y[j]!, z[k]!];
-  quad(g, c(0, 0, 1), c(1, 0, 1), c(1, 1, 1), c(0, 1, 1), [0, 0, 1], col);
-  quad(g, c(0, 0, 0), c(1, 0, 0), c(1, 1, 0), c(0, 1, 0), [0, 0, -1], col);
-  quad(g, c(0, 0, 0), c(1, 0, 0), c(1, 0, 1), c(0, 0, 1), [0, -1, 0], col);
-  quad(g, c(0, 1, 0), c(1, 1, 0), c(1, 1, 1), c(0, 1, 1), [0, 1, 0], col);
-  quad(g, c(0, 0, 0), c(0, 1, 0), c(0, 1, 1), c(0, 0, 1), [-1, 0, 0], col);
-  quad(g, c(1, 0, 0), c(1, 1, 0), c(1, 1, 1), c(1, 0, 1), [1, 0, 0], col);
-  for (const k of [0, 1]) {
-    g.edge.push(...c(0, 0, k), ...c(1, 0, k), ...c(1, 0, k), ...c(1, 1, k), ...c(1, 1, k), ...c(0, 1, k), ...c(0, 1, k), ...c(0, 0, k));
-  }
-  for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) g.edge.push(...c(i, j, 0), ...c(i, j, 1));
-}
-function addTurned(g: Gather, s: Extract<Solid, { t: "turned" }>, col: V): void {
-  const most = Math.max(...s.prof.map((p) => p[0]));
-  const n = s.sides ?? Math.min(64, Math.max(16, Math.round(most * 3)));
-  // A few sides are flats (a nut), more are one round.
-  const flat = n <= 12;
-  let area = 0;
-  s.prof.forEach((p, i) => {
-    const q = s.prof[(i + 1) % s.prof.length]!;
-    area += p[0] * q[1] - q[0] * p[1];
-  });
-  const way = area < 0 ? -1 : 1;
-  const at = (r: number, along: number, a: number): V => axes(s.axis, s.at[0] + r * Math.cos(a), s.at[1] + r * Math.sin(a), along);
-  const nor = (nr: number, na: number, a: number): V => axes(s.axis, nr * Math.cos(a), nr * Math.sin(a), na);
-  for (let i = 0; i + 1 < s.prof.length; i++) {
-    const [r0, z0] = s.prof[i]!;
-    const [r1, z1] = s.prof[i + 1]!;
-    const len = Math.hypot(r1 - r0, z1 - z0);
-    if (len < 1e-6 || (r0 < 1e-6 && r1 < 1e-6)) continue;
-    const [nr, na] = [(way * (z1 - z0)) / len, (-way * (r1 - r0)) / len];
-    for (let k = 0; k < n; k++) {
-      const a0 = (k / n) * Math.PI * 2;
-      const a1 = ((k + 1) / n) * Math.PI * 2;
-      const [m0, m1] = flat ? [(a0 + a1) / 2, (a0 + a1) / 2] : [a0, a1];
-      const [p, q, u, v] = [at(r0, z0, a0), at(r0, z0, a1), at(r1, z1, a1), at(r1, z1, a0)];
-      if (r0 > 1e-6) tri(g, p, q, u, nor(nr, na, m0), nor(nr, na, m1), nor(nr, na, m1), col);
-      if (r1 > 1e-6) tri(g, p, u, v, nor(nr, na, m0), nor(nr, na, m1), nor(nr, na, m0), col);
-      if (flat && Math.abs(nr) > 0.5) g.edge.push(...p, ...v);
-    }
-    // Its rims, where its outline turns a corner.
-    const next = s.prof[i + 2];
-    if (next && r1 > 1e-6) {
-      const l2 = Math.hypot(next[0] - r1, next[1] - z1) || 1;
-      if (((r1 - r0) * (next[0] - r1) + (z1 - z0) * (next[1] - z1)) / (len * l2) < 0.5) for (let k = 0; k < n; k++) g.edge.push(...at(r1, z1, (k / n) * Math.PI * 2), ...at(r1, z1, ((k + 1) / n) * Math.PI * 2));
-    }
-  }
-}
-function addPrism(THREE: typeof T3, g: Gather, s: Extract<Solid, { t: "prism" }>, col: V): void {
-  const pts = s.pts;
-  let area = 0;
-  pts.forEach((p, i) => {
-    const q = pts[(i + 1) % pts.length]!;
-    area += p[0] * q[1] - q[0] * p[1];
-  });
-  const way = area < 0 ? -1 : 1;
-  const at = (i: number, k: 0 | 1): V => axes(s.axis, pts[i]![0], pts[i]![1], s.h[k]);
-  for (const f of THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(...p)), []))
-    for (const k of [0, 1] as const) {
-      const n = axes(s.axis, 0, 0, k === (s.h[1] >= s.h[0] ? 1 : 0) ? 1 : -1);
-      tri(g, at(f[0]!, k), at(f[1]!, k), at(f[2]!, k), n, n, n, col);
-    }
-  pts.forEach((p, i) => {
-    const j = (i + 1) % pts.length;
-    const q = pts[j]!;
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    quad(g, at(i, 0), at(j, 0), at(j, 1), at(i, 1), axes(s.axis, (way * (q[1] - p[1])) / l, (-way * (q[0] - p[0])) / l, 0), col);
-    g.edge.push(...at(i, 0), ...at(j, 0), ...at(i, 1), ...at(j, 1), ...at(i, 0), ...at(i, 1));
-  });
-}
-
-/** A sheet with holes cut through it (v0.9 E192): `outline` and each hole in its two ways across, `h` its thickness along `axis`. */
-function addSheet(THREE: typeof T3, g: Gather, outline: [number, number][], holes: [number, number][][], h: Range, axis: "x" | "y" | "z", col: V): void {
-  const on = (ps: [number, number][]) => ps.map((p) => new THREE.Vector2(...p));
-  const all = [outline, ...holes].flat();
-  const at = (p: [number, number], k: 0 | 1): V => axes(axis, p[0], p[1], h[k]);
-  for (const f of THREE.ShapeUtils.triangulateShape(on(outline), holes.map(on)))
-    for (const k of [0, 1] as const) {
-      const n = axes(axis, 0, 0, k ? 1 : -1);
-      tri(g, at(all[f[0]!]!, k), at(all[f[1]!]!, k), at(all[f[2]!]!, k), n, n, n, col);
-    }
-  for (const loop of [outline, ...holes])
-    loop.forEach((p, i) => {
-      const q = loop[(i + 1) % loop.length]!;
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      quad(g, at(p, 0), at(q, 0), at(q, 1), at(p, 1), axes(axis, (q[1] - p[1]) / l, (p[0] - q[0]) / l, 0), col);
-      g.edge.push(...at(p, 0), ...at(q, 0), ...at(p, 1), ...at(q, 1));
-      if (loop.length <= 4) g.edge.push(...at(p, 0), ...at(p, 1));
-    });
-}
 const corners = (a: Range, b: Range): [number, number][] => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]];
 /** A hole's outline (v0.9 E192): round, square, or oval with its ends round (v0.9 E279). */
 const holeOutline = (q: Hole3d): [number, number][] =>
@@ -285,6 +188,16 @@ export class PanelScene {
   private pivots: { on: T3.Group; hinge: "left" | "right" }[] = [];
   private wallMats: T3.Material[] = [];
   private names = new Map<T3.Object3D, string>();
+  /**
+   * What parts that are alike share (v0.9 E883): their shapes and their words, by what each is made from, and a material of
+   * each sort. A part's own is only what's lit or coloured by itself. `drop` leaves what's shared; `sweep` lets go of what no
+   * part has any more.
+   */
+  private shared = new Map<string, { geo: T3.BufferGeometry; edge?: T3.BufferGeometry; mat?: T3.Material }>();
+  private sorts = new Map<string, T3.Material>();
+  /** A shared material as a part that's faint has it. */
+  private faints = new Map<T3.Material, T3.Material>();
+  private inks = new Map<string, V>();
   /** Each part as drawn, by its id, with what it was drawn from: one that hasn't changed is kept. */
   private parts = new Map<string, { sig: string; on: T3.Object3D; live: LivePart }>();
   private sun: T3.DirectionalLight;
@@ -320,17 +233,21 @@ export class PanelScene {
   /** Which set view it's in (v0.9 E155), until it's turned, moved or zoomed by hand. */
   private view: SetView | null = "three-quarter";
 
-  /** `aside`: one made to take pictures with, which the view on screen never takes its look from. */
+  /**
+   * The view's scene: the one kept from when it was last shut (v0.9 E883), or a new one. `aside`: one made to take pictures
+   * with, which the view on screen never takes its look from.
+   */
   static async load(host: HTMLElement, aside = false): Promise<PanelScene> {
-    // Its plates' words are in the drawings' lettering.
-    await document.fonts.load('10px "osifont"').catch(() => {});
-    const THREE = await import("three");
-    const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
-    const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
-    const s = new PanelScene(host, THREE, OrbitControls, aside);
+    const { THREE, Controls, Room } = await ready3d();
+    const kept = aside ? null : resting;
+    if (kept) {
+      resting = null;
+      if (kept.wake(host)) return kept;
+    }
+    const s = new PanelScene(host, THREE, Controls, aside);
     // A plain room for metals and gloss to take the light of.
     const pm = new THREE.PMREMGenerator(s.renderer);
-    const room = new RoomEnvironment();
+    const room = new Room();
     s.env = pm.fromScene(room, 0.04);
     room.dispose();
     s.scene.environment = s.env.texture;
@@ -370,14 +287,57 @@ export class PanelScene {
     // Drawn when something's changed, not all the time.
     this.controls.addEventListener("change", () => (this.dirty = true));
     this.controls.addEventListener("start", () => (this.view = null));
-    const loop = () => {
-      this.frame = requestAnimationFrame(loop);
-      this.controls.update();
-      if (!this.dirty) return;
-      this.dirty = false;
-      this.renderer.render(this.scene, this.camera);
-    };
-    loop();
+    this.loop();
+  }
+  private loop = (): void => {
+    this.frame = requestAnimationFrame(this.loop);
+    this.controls.update();
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  /**
+   * The window's shut: the scene's kept as it is for its next opening (v0.9 E883), nothing drawn meanwhile, and its rail let
+   * go of. Only one is: with another on the screen or kept, it goes, as one made aside does.
+   */
+  rest(): void {
+    if (this.aside || resting || live.size > 1) return this.dispose();
+    last = this.left();
+    live.delete(this);
+    cancelAnimationFrame(this.frame);
+    this.ro.disconnect();
+    this.onhover = () => {};
+    this.onpick = () => {};
+    this.mark(null);
+    this.pointer(null);
+    this.focus(null);
+    this.renderer.domElement.remove();
+    resting = this;
+  }
+  /** Where it's looked from as it's left, for one opened straight after it: not a rail's framing, which is let go of. */
+  private left(): typeof last {
+    return this.keep ? null : { look: this.look(), view: this.view, at: performance.now() };
+  }
+  /** Opened again, in this box: looking from its start, or from where it was where it's only been moved. False where the graphics card has dropped it meanwhile. */
+  private wake(host: HTMLElement): boolean {
+    if (this.renderer.getContext().isContextLost()) {
+      this.dispose();
+      last = null;
+      return false;
+    }
+    const handed = last && performance.now() - last.at < HANDOVER_MS ? last : null;
+    this.from = handed?.look ?? null;
+    this.view = handed ? handed.view : "three-quarter";
+    // Its first model as it opens is what it's looked at by, and parts that haven't changed are kept.
+    this.model = null;
+    live.add(this);
+    this.host = host;
+    host.appendChild(this.renderer.domElement);
+    this.ro.observe(host);
+    this.size();
+    this.loop();
+    return true;
   }
 
   private size(): void {
@@ -481,21 +441,69 @@ export class PanelScene {
   }
 
   private rgb(c: string): V {
-    const k = new this.THREE.Color(c);
-    return [k.r, k.g, k.b];
+    let v = this.inks.get(c);
+    if (!v) {
+      const k = new this.THREE.Color(c);
+      this.inks.set(c, (v = [k.r, k.g, k.b]));
+    }
+    return v;
+  }
+  /** three.js's own way of cutting a shape into triangles. */
+  private cut: Triangulate = (outline, holes) => {
+    const { THREE } = this;
+    const on = (ps: [number, number][]) => ps.map((p) => new THREE.Vector2(...p));
+    return THREE.ShapeUtils.triangulateShape(on(outline), holes.map(on));
+  };
+  /** Marked shared: never a part's to let go of, nor to change. */
+  private common<T extends T3.Material>(m: T): T {
+    m.userData.shared = true;
+    return m;
+  }
+  private geoOf(g: Gather): T3.BufferGeometry {
+    const { THREE } = this;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(g.pos.all(), 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(g.nor.all(), 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(g.col.all(), 3));
+    return geo;
+  }
+  private edgeOf(e: Floats): T3.BufferGeometry {
+    const { THREE } = this;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(e.all(), 3));
+    return geo;
+  }
+  /** The thin line of an edge, by how dark it is. */
+  private edgeMat(opacity: number): T3.Material {
+    const key = `edge ${opacity}`;
+    let m = this.sorts.get(key);
+    if (!m) this.sorts.set(key, (m = this.common(new this.THREE.LineBasicMaterial({ color: 0x1c2024, transparent: true, opacity }))));
+    return m;
   }
   /** A mesh of what's been gathered, its edges drawn thin over it. */
   private mesh(g: Gather, mat: T3.Material, edges = 0.35): T3.Mesh {
     const { THREE } = this;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(g.nor, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(g.col, 3));
-    const mesh = new THREE.Mesh(geo, mat);
-    if (g.edge.length && edges) {
-      const eg = new THREE.BufferGeometry();
-      eg.setAttribute("position", new THREE.Float32BufferAttribute(g.edge, 3));
-      mesh.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1c2024, transparent: true, opacity: edges })));
+    const mesh = new THREE.Mesh(this.geoOf(g), mat);
+    if (g.edge.n && edges) mesh.add(new THREE.LineSegments(this.edgeOf(g.edge), this.edgeMat(edges)));
+    return mesh;
+  }
+  /** The same, its shape shared by every part made from the same solids (v0.9 E883): worked out for the first of them. */
+  private alike(solids: readonly Plain[], mat: T3.Material, edges: number, white = false): T3.Mesh {
+    const { THREE } = this;
+    const key = JSON.stringify(white ? solids.map(({ c: _c, on: _on, ...q }) => q) : solids);
+    let one = this.shared.get(key);
+    if (!one) {
+      const g = gather();
+      for (const q of solids) addSolid(this.cut, g, q, white ? [1, 1, 1] : this.rgb(q.c));
+      one = { geo: this.geoOf(g), ...(g.edge.n ? { edge: this.edgeOf(g.edge) } : {}) };
+      this.shared.set(key, one);
+    }
+    const mesh = new THREE.Mesh(one.geo, mat);
+    mesh.userData.shared = key;
+    if (one.edge && edges) {
+      const lines = new THREE.LineSegments(one.edge, this.edgeMat(edges));
+      lines.userData.shared = key;
+      mesh.add(lines);
     }
     return mesh;
   }
@@ -503,18 +511,18 @@ export class PanelScene {
     const { opacity, ...look } = MATERIAL[m];
     return new this.THREE.MeshStandardMaterial({ vertexColors: true, side: this.THREE.DoubleSide, ...look, ...(opacity !== undefined ? { transparent: true, opacity, depthWrite: false } : {}) });
   }
+  /** The one of its sort every part that doesn't change by itself is made in. */
+  private sort(m: Mat): T3.Material {
+    let one = this.sorts.get(m);
+    if (!one) this.sorts.set(m, (one = this.common(this.material(m))));
+    return one;
+  }
 
   /** A model's solids into `to` (v0.9 E154): what never changes merged, a mesh a material; what lights, shows or moves by itself, noted in `live`. */
   private build(solids: readonly Solid[], to: T3.Group, live: LivePart): void {
     const { THREE } = this;
-    const still = new Map<Mat, Gather>();
+    const still = new Map<Mat, Plain[]>();
     const words = new Map<string, { z: number; when?: string; back?: true; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
-    const put = (s: Exclude<Solid, { t: "text" | "paths" | "group" }>, g: Gather) => {
-      const col = s.glow || s.shows ? ([1, 1, 1] as V) : this.rgb(s.c);
-      if (s.t === "box") addBox(g, s.x, s.y, s.z, col);
-      else if (s.t === "turned") addTurned(g, s, col);
-      else addPrism(THREE, g, s, col);
-    };
     for (const s of solids) {
       if (s.t === "group") {
         const pivot = new THREE.Group();
@@ -535,8 +543,6 @@ export class PanelScene {
         w.list.push(s);
         words.set(key, w);
       } else if (s.glow || s.shows || s.when) {
-        const g = gather();
-        put(s, g);
         const mat = this.material(s.m ?? "plastic");
         if (s.glow || s.shows) {
           mat.vertexColors = false;
@@ -545,10 +551,10 @@ export class PanelScene {
           // Only what really gives light glows (v0.9 E348); what only changes colour doesn't.
           live.glow.push({ key: (s.glow ?? s.shows)!, mat, off, on: new THREE.Color(s.on ?? s.c), light: !!s.glow });
         }
-        const mesh = this.mesh(g, mat, s.when ? 0 : 0.35);
+        const mesh = this.alike([s], mat, s.when ? 0 : 0.35, !!(s.glow || s.shows));
         // A lamp's lens: a soft glow round it while it's lit and the room's dimmed (v0.9 E275).
         if (s.glow === "lamp") {
-          mesh.geometry.computeBoundingSphere();
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
           const b = mesh.geometry.boundingSphere!;
           // In front of its lens and its bezel, so neither hides it; wide enough to spill onto the door round it.
           const halo = this.halo(s.on ?? s.c, b.radius * 5);
@@ -564,12 +570,12 @@ export class PanelScene {
         to.add(mesh);
       } else {
         const m = s.m ?? "plastic";
-        const g = still.get(m) ?? gather();
-        put(s, g);
-        still.set(m, g);
+        const list = still.get(m);
+        if (list) list.push(s);
+        else still.set(m, [s]);
       }
     }
-    for (const [m, g] of still) to.add(this.mesh(g, this.material(m), m === "clear" ? 0.2 : 0.35));
+    for (const [m, list] of still) to.add(this.alike(list, this.sort(m), m === "clear" ? 0.2 : 0.35));
     for (const w of words.values()) {
       const plane = this.words(w.list, w.z, w.back === true);
       if (!plane) continue;
@@ -587,6 +593,10 @@ export class PanelScene {
    */
   private words(list: Extract<Solid, { t: "text" | "paths" }>[], z: number, back = false): T3.Mesh | null {
     const { THREE } = this;
+    // The same words on a part like it are the one picture (v0.9 E883).
+    const key = `words ${z} ${back} ${JSON.stringify(list)}`;
+    const had = this.shared.get(key);
+    if (had) return this.worded(key, had.geo, had.mat!);
     const font = (mm: number) => `${mm}px osifont, "Segoe UI", sans-serif`;
     const cv = document.createElement("canvas");
     const cx = cv.getContext("2d");
@@ -647,8 +657,14 @@ export class PanelScene {
     geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, nz, 0, 0, nz, 0, 0, nz, 0, 0, nz], 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(back ? [1, 1, 0, 1, 0, 0, 1, 0] : [0, 1, 1, 1, 1, 0, 0, 0], 2));
     geo.setIndex(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
+    const mat = this.common(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
+    this.shared.set(key, { geo, mat });
+    return this.worded(key, geo, mat);
+  }
+  private worded(key: string, geo: T3.BufferGeometry, mat: T3.Material): T3.Mesh {
+    const mesh = new this.THREE.Mesh(geo, mat);
     mesh.userData.words = true;
+    mesh.userData.shared = key;
     return mesh;
   }
 
@@ -671,7 +687,7 @@ export class PanelScene {
       const mesh = this.mesh(g, mat, b.guessed ? 0 : 0.5);
       if (b.guessed) {
         const eg = new THREE.BufferGeometry();
-        eg.setAttribute("position", new THREE.Float32BufferAttribute(g.edge, 3));
+        eg.setAttribute("position", new THREE.BufferAttribute(g.edge.all(), 3));
         const e = new THREE.LineSegments(eg, new THREE.LineDashedMaterial({ color: 0x333333, dashSize: 4, gapSize: 3 }));
         e.computeLineDistances();
         mesh.add(e);
@@ -743,7 +759,7 @@ export class PanelScene {
       const holes = on ? m.holes.filter((q) => q.on === on) : [];
       if (!holes.length) return addBox(g, x, y, z, col);
       const [p, q, h] = axis === "x" ? [y, z, x] : axis === "y" ? [x, z, y] : [x, y, z];
-      addSheet(THREE, g, corners(p, q), holes.map(holeOutline), h, axis, col);
+      addSheet(this.cut, g, corners(p, q), holes.map(holeOutline), h, axis, col);
     };
     const wall = (boxes: [Range, Range, Range][], to: T3.Object3D, dashed = false, on?: string, axis: "x" | "y" | "z" = "z") => {
       const g = gather();
@@ -753,7 +769,7 @@ export class PanelScene {
       const mesh = this.mesh(g, mat, dashed ? 0 : 0.5);
       if (dashed) {
         const eg = new THREE.BufferGeometry();
-        eg.setAttribute("position", new THREE.Float32BufferAttribute(g.edge, 3));
+        eg.setAttribute("position", new THREE.BufferAttribute(g.edge.all(), 3));
         const e = new THREE.LineSegments(eg, new THREE.LineDashedMaterial({ color: 0x6b7280, dashSize: 4, gapSize: 3 }));
         e.computeLineDistances();
         mesh.add(e);
@@ -779,7 +795,7 @@ export class PanelScene {
     if (m.door) wall([[[0, rim], [0, m.h], [m.d - T, m.d - 0.2]], [[m.w - rim, m.w], [0, m.h], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [0, rim], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [m.h - rim, m.h], [m.d - T, m.d - 0.2]]], root, !m.depthSet);
     const still = gather();
     // Each backplate with its corners cut off (v0.9 E260).
-    for (const [i, pr] of m.plates.entries()) addSheet(THREE, still, platePoints(pr.x, pr.y, pr.w, pr.h), m.holes.filter((q) => q.on === `plate:${i}`).map(holeOutline), [m.off - T, m.off], "z", this.rgb("#e6e8ea"));
+    for (const [i, pr] of m.plates.entries()) addSheet(this.cut, still, platePoints(pr.x, pr.y, pr.w, pr.h), m.holes.filter((q) => q.on === `plate:${i}`).map(holeOutline), [m.off - T, m.off], "z", this.rgb("#e6e8ea"));
     const plates = this.mesh(still, this.material("metal"), 0.5);
     plates.receiveShadow = true;
     (plates.material as T3.MeshStandardMaterial).metalness = 0.25;
@@ -796,7 +812,10 @@ export class PanelScene {
       const on = new THREE.Group();
       this.build(m.canopy, on, { glow: [], when: [], moves: [] });
       for (const o of on.children as T3.Mesh[]) {
-        const mat = o.material as T3.Material;
+        // Its own, as the slider sets it: the sort's is every other part's too.
+        const mat = (o.material as T3.Material).clone();
+        mat.userData = {};
+        o.material = mat;
         Object.assign(mat, wallLook(this.walls));
         this.wallMats.push(mat);
         o.castShadow = this.walls >= 1;
@@ -811,7 +830,7 @@ export class PanelScene {
       const g = gather();
       for (const q of gp) {
         const inside = ([x, z]: [number, number]) => x > q.x + 4 && x < q.x + q.w - 4 && z > q.z + 4 && z < q.z + q.d - 4;
-        addSheet(THREE, g, glandOutline(q), m.holes.filter((o) => o.on === side).map(holeOutline).filter((o) => o.every(inside)), h, "y", this.rgb("#d3d7d9"));
+        addSheet(this.cut, g, glandOutline(q), m.holes.filter((o) => o.on === side).map(holeOutline).filter((o) => o.every(inside)), h, "y", this.rgb("#d3d7d9"));
       }
       const mat = this.material("metal");
       mat.metalness = 0.25;
@@ -851,6 +870,7 @@ export class PanelScene {
     }
     for (const b of m.blocks.filter((x) => x.door && !this.parts.has(x.id))) draw(b, root);
     for (const p of before.values()) this.drop(p.on);
+    this.sweep();
     this.swing(this.open);
     const big = Math.max(m.w, m.h, m.d);
     // Near enough to look at one lamp, far enough apart that two faces 1 mm from each other are told apart.
@@ -879,13 +899,19 @@ export class PanelScene {
   private warm(): void {
     if (!this.root) return;
     const hid: T3.Object3D[] = [];
+    const one = new Map<T3.Material, T3.Object3D>();
     this.root.traverse((o) => {
       if (!o.visible) {
         hid.push(o);
         o.visible = true;
       }
+      const m = (o as T3.Mesh).material as T3.Material | undefined;
+      if (m && !one.has(m)) one.set(m, o);
     });
-    this.renderer.compile(this.scene, this.camera);
+    // One part of each material is enough (v0.9 E883), under the scene's own lights.
+    const few = new this.THREE.Group();
+    few.children = [...one.values()];
+    this.renderer.compile(few, this.camera, this.scene);
     for (const o of hid) o.visible = false;
   }
 
@@ -1012,22 +1038,40 @@ export class PanelScene {
       const dim = !!this.keep && !this.keep.has(id) && !this.keep.has(id.split("#")[0]!);
       p.on.traverse((o) => {
         const x = o as T3.Mesh;
-        for (const m of Array.isArray(x.material) ? x.material : x.material ? [x.material] : []) {
-          const was = m.userData.was as { opacity: number; transparent: boolean; depthWrite: boolean } | undefined;
-          if (dim) {
-            if (!was) m.userData.was = { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
-            m.opacity = Math.min((m.userData.was as { opacity: number }).opacity, 0.07);
-            m.transparent = true;
-            m.depthWrite = false;
-          } else if (was) {
-            Object.assign(m, was);
-            delete m.userData.was;
-          }
-          m.needsUpdate = true;
+        const now = x.material as T3.Material | undefined;
+        if (!now) return;
+        // A shared one is changed for its faint twin and back, as other parts have it too; a part's own is made faint itself.
+        const own = (x.userData.own as T3.Material | undefined) ?? now;
+        if (own.userData.shared) {
+          x.material = dim ? this.faintOf(own) : own;
+          if (dim) x.userData.own = own;
+          else delete x.userData.own;
+          return;
         }
+        const was = own.userData.was as { opacity: number; transparent: boolean; depthWrite: boolean } | undefined;
+        if (dim) {
+          if (!was) own.userData.was = { opacity: own.opacity, transparent: own.transparent, depthWrite: own.depthWrite };
+          own.opacity = Math.min((own.userData.was as { opacity: number }).opacity, FAINT);
+          own.transparent = true;
+          own.depthWrite = false;
+        } else if (was) {
+          Object.assign(own, was);
+          delete own.userData.was;
+        }
+        own.needsUpdate = true;
       });
     }
     this.redraw();
+  }
+  private faintOf(m: T3.Material): T3.Material {
+    let one = this.faints.get(m);
+    if (!one) {
+      one = m.clone();
+      one.userData = {};
+      Object.assign(this.common(one), { opacity: Math.min(m.opacity, FAINT), transparent: true, depthWrite: false });
+      this.faints.set(m, one);
+    }
+    return one;
   }
   /** A box drawn round a piece picked (v0.9 E403), in the enclosure's mm, seen through what's in front; null, none. */
   mark(box: Box3mm | null): void {
@@ -1099,16 +1143,33 @@ export class PanelScene {
     this.onhover(hit ? (this.names.get(hit.object) ?? "") : "", hit ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
   };
 
-  /** A thing's memory on the graphics card, given back. */
+  /** A thing's memory on the graphics card, given back: its own, never what other parts share. */
   private drop(o: T3.Object3D): void {
     o.traverse((c) => {
       const x = c as T3.Mesh;
-      x.geometry?.dispose();
-      for (const m of Array.isArray(x.material) ? x.material : x.material ? [x.material] : []) {
-        (m as T3.MeshStandardMaterial).map?.dispose();
-        m.dispose();
-      }
+      if (!x.userData.shared) x.geometry?.dispose();
+      const m = x.material as T3.MeshStandardMaterial | undefined;
+      if (!m || m.userData.shared) return;
+      m.map?.dispose();
+      m.dispose();
     });
+  }
+  /** What's shared that no part has any more, given back; all of it with none on the scene (v0.9 E883). */
+  private sweep(): void {
+    const has = new Set<string>();
+    this.root?.traverse((o) => void (o.userData.shared && has.add(o.userData.shared as string)));
+    for (const [key, one] of this.shared) {
+      if (has.has(key)) continue;
+      one.geo.dispose();
+      one.edge?.dispose();
+      if (one.mat) {
+        (one.mat as T3.MeshStandardMaterial).map?.dispose();
+        this.faints.get(one.mat)?.dispose();
+        this.faints.delete(one.mat);
+        one.mat.dispose();
+      }
+      this.shared.delete(key);
+    }
   }
   /** What's drawn of the panel, off the scene, its memory with it. */
   private clear(): void {
@@ -1123,7 +1184,7 @@ export class PanelScene {
   }
 
   dispose(): void {
-    if (!this.aside) last = { look: this.look(), view: this.view, at: performance.now() };
+    if (!this.aside && this !== resting) last = this.left();
     live.delete(this);
     cancelAnimationFrame(this.frame);
     this.ro.disconnect();
@@ -1132,6 +1193,9 @@ export class PanelScene {
     this.renderer.domElement.removeEventListener("pointerup", this.up);
     for (const p of this.parts.values()) this.drop(p.on);
     this.clear();
+    this.sweep();
+    for (const m of [...this.sorts.values(), ...this.faints.values()]) m.dispose();
+    this.haloTex?.dispose();
     this.env?.dispose();
     this.sun.dispose();
     // Its controls let go of the page's keys by the page their picture's on: out of it by now, the window shut, they never
