@@ -21,10 +21,10 @@
  * No analogue values or power flow: a socket outlet is a load (v0.8 E111), and so is a motor, which is plant (v0.9 E216).
  */
 import { withDevice } from "./drives";
-import type { Condition, Element, Expectation, Project } from "./model";
+import type { Condition, Element, Expectation, PlantItem, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, linePins, throughPins, plantCommons, pointName, pointRef, signalPins } from "./points";
-import { outputLimit, viewsOf } from "./modules";
+import { outputLimit, pointsAsUsed, viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { hasIsolator, socketBuilt, socketLines, socketNeutral } from "./sockets";
 import { contactMade, masterOf } from "./xref";
@@ -68,6 +68,8 @@ interface Load {
   lineNames?: string[];
   /** A power in/out's load (v0.8 E174): off while its point backs its wires up, by its supply's `when`. */
   backup?: string;
+  /** A dry input's own loop (E801): the power inputs what reads it runs from, any of them live; none known, it's taken as powered. */
+  wetBy?: string[];
 }
 
 /** Timer functions the simulator knows (symbols.ts TIMER_FUNCTIONS). */
@@ -467,6 +469,14 @@ export function compile(project: Project): Circuit {
       }
     }
   }
+  // What an item runs from: its own power inputs, or for a module with none, those of the controller it's in.
+  const supplied = (p: PlantItem) => (p.points ?? []).filter((q) => q.form === "supply-in").map((q) => pointRef(p.id, q.name));
+  const powersOf = (item: PlantItem): string[] => {
+    const own = supplied(item);
+    if (own.length || !item.module) return own;
+    const mates = new Set((project.controllers ?? []).find((x) => x.slots.some((q) => q.module === item.id))?.slots.map((q) => q.module));
+    return project.plant.filter((p) => mates.has(p.id)).flatMap(supplied);
+  };
   // Plant points (controller.md §6), once per device, on its own pins.
   for (const item of project.plant) {
     const pn = (t: string) => pinNode(item.id, t);
@@ -474,7 +484,8 @@ export function compile(project: Project): Circuit {
     // Its plant commons (v0.6 E14): the return of its digital points that have no Return of their own.
     const commons = plantCommons(item);
     const common = commons[0] ? pn(commons[0]) : undefined;
-    for (const pt of item.points ?? []) {
+    // A universal channel is what the point on it makes it (E746): a sensor's is read as an analogue one, not a contact.
+    for (const pt of pointsAsUsed(project, item)) {
       const key = pointRef(item.id, pt.name);
       const said = pointName(project, item, pt, views);
       names.set(key, said);
@@ -518,7 +529,7 @@ export function compile(project: Project): Circuit {
           const lines = pt.pins.filter((t) => pt.roles?.[t] === "line");
           const l = powerLoad(key, "plant", (lines.length ? lines : sig ? [sig] : []).map(pn), back, lines.map((t) => terminalLabel(item, t)));
           if (l) loads.push(l);
-        } else if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
+        } else if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back, ...(pt.form === "dry-in" ? { wetBy: powersOf(item) } : {}) });
         states.set(key, powerIns.length ? (s) => !!s.energised[key] && powerIns.some((r) => !!s.energised[r]) : (s) => !!s.energised[key]);
         continue;
       }
@@ -793,14 +804,36 @@ export function unsupplied(c: Circuit): boolean {
   return c.loads.length > 0 && !c.supplies.some((x) => !x.primary);
 }
 
-export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number>; lines: { el: string; phases: string[] }[] } {
+/**
+ * The dry inputs' own loops (E801, his question of 30 Dec 2026, 20:19): what reads a volt-free contact puts a small voltage
+ * out of its Input and takes it back at its Common. Each as a source of its own while what it's in is powered: drawn, and
+ * never one of the panel's supplies, so it's no short where the contact joins the two, no load, and no wire's feed.
+ */
+function ownLoops(c: Circuit, s: SimState): { on: boolean; loop: Supply }[] {
+  return c.loads.flatMap((l) => (l.kind === "dry" && (!l.wetBy?.length || l.wetBy.some((id) => !!s.energised[id])) ? [{ on: !!s.energised[l.el], loop: { el: l.el, phases: [l.a], ret: [l.b] } }] : []));
+}
+
+/** What the dry inputs' own loops make live, both sides of each, its contact made or not (E801). */
+export function ownLive(c: Circuit, s: SimState): Set<string> {
+  const out = new Set<string>();
+  const loops = ownLoops(c, s);
+  if (!loops.length) return out;
+  const uf = new UnionFind();
+  for (const l of c.links) if (l.closed(s)) uf.union(l.a, l.b);
+  const roots = new Set(loops.flatMap((x) => [...x.loop.phases, ...x.loop.ret]).map((v) => uf.find(v)));
+  for (const l of [...c.links, ...c.loads]) for (const v of [l.a, l.b]) if (roots.has(uf.find(v))) out.add(v);
+  return out;
+}
+
+/** What carries current: `own` takes in the dry inputs' own loops, their contacts made, for drawing it (E801). */
+export function currentFlow(c: Circuit, s: SimState, own = false): { edges: FlowEdge[]; dist: Map<string, number>; lines: { el: string; phases: string[] }[] } {
   const uf = new UnionFind();
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
   const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el, ...(c.openable?.has(l.el) ? { zero: true as const } : {}) }));
   const liveNow = new Set(s.live);
   for (const l of c.loads) {
-    // A dry input's loop is the plant's own voltage, not the panel's current.
+    // A dry input's loop is its own voltage, not one of the panel's supplies' (`ownLoops`).
     if (l.kind === "dry") continue;
     if (l.kind === "lamp") {
       if (!s.lamps[l.el]) continue;
@@ -816,7 +849,7 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
     all.push({ a: l.a, b: l.b, el: l.el, load: true });
     for (const m of l.more ?? []) if (liveNow.has(m)) all.push({ a: m, b: l.b, el: l.el, load: true });
   }
-  const live = liveSupplies(c, s, uf);
+  const live = [...liveSupplies(c, s, uf), ...(own ? ownLoops(c, s).flatMap((x) => (x.on ? [x.loop] : [])) : [])];
   for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
   // A supply with no return (three phases, no Neutral): its phases against each other (v0.8 E81).
   for (const x of live) if (!x.ret.length) for (let i = 1; i < x.phases.length; i++) all.push({ a: x.phases[i - 1]!, b: x.phases[i]!, el: x.el, virtual: true });

@@ -24,7 +24,7 @@ describe("v0.9 E527: a window folds to its bar when it goes to a part on the dra
     expect(src("ChecksDialog.svelte")).toContain("editor.goToAll(f.ids);\n          // Folded to its bar, not closed");
     expect(src("ChecksDialog.svelte")).toContain("<Modal bind:this={win} title=\"Check\"");
     expect(src("DevicesWindow.svelte")).toContain("const goTo = (id: string) => (editor.goTo(id), win?.fold());");
-    expect(src("ExpectationsDialog.svelte")).toContain("onclick={() => at && (editor.goTo(at.el.id), win?.fold())}");
+    expect(src("ExpectationsDialog.svelte")).toContain("if (id) (editor.goTo(id), win?.fold());");
     // Place detail's *Show* is *Place views and details*' *Show ↗* since v0.9 E535.
     expect(src("PlaceViewsDialog.svelte")).toContain("editor.goTo(r.shown ? r.shown.it.id : r.id);\n    win?.fold();");
   });

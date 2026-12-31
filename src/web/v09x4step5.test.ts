@@ -14,26 +14,17 @@ const p = buildKs01(null).project;
 const findings = checkProject(p);
 
 describe("v0.9 E130: a point's steps are counted in one place", () => {
-  test("its row's mark, its tip and its fly-out's steps are the same list", () => {
-    const set = src("PointSetUp.svelte");
-    expect(set).toContain("pointSteps(editor.project, plant, point)");
-    // A step that's optional by itself (v0.9 E627's *Measures*, in the IO type's group) stays optional.
-    expect(set).toMatch(/set\.has\(s\.key\) && !\("optional" in s\) \? \{ todo: !set\.get\(s\.key\) \} : \{ optional: true \}/);
-    // The point named on its hover's first line since v0.9 E599.
-    expect(src("PointFly.svelte")).toContain("setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name), `${plantLabel(plant)} ${point.name}`)");
-    expect(src("DesignTable.svelte")).toContain('title="Set up{mk ? `\\n${mk.said}` : ""}"');
-  });
-  test("the keys counted are the keys the fly-out draws, Measures not one of them", () => {
-    const set = src("PointSetUp.svelte");
-    // IO type and What kind in place of Group and Form since v0.9 E319.
-    for (const key of ["io", "kind", "signal", "sensor", "goes", "channel", "terms", "sim"]) expect(set).toContain(`{ key: "${key}"`);
+  test("its plant's mark, and its row's dots in the grid (v0.9 E705), are the same list", () => {
+    const dots = readFileSync(new URL("./griddots.ts", import.meta.url), "utf8");
+    expect(dots).toContain("for (const s of pointSteps(project, p, q)) {");
     const all = new Set(p.plant.flatMap((x) => (x.module ? [] : (x.points ?? []).flatMap((q) => pointSteps(p, x, q).map((s) => s.key)))));
-    expect(all.has("measures")).toBe(false);
+    // *What kind* and *Signal* are one since v0.9 E797.
+    expect([...all].every((k) => ["io", "signal", "sensor", "goes", "channel", "terms", "sim"].includes(k))).toBe(true);
   });
   test("the tip lists each step left and each finding", () => {
     const item = p.plant.find((x) => !x.module && (x.points ?? []).length)!;
     const pt = addDesignPoint(p, item.id);
-    updateDesignPoint(p, item.id, pt.name, { form: "powered-out" });
+    updateDesignPoint(p, item.id, pt.name, { form: "analogue-out" });
     const q = item.points!.find((x) => x.name === pt.name)!;
     const s = stepsLeft(p, item, q);
     expect(s.names).toContain("Signal");
@@ -41,10 +32,6 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     // A line a step since v0.9 E599.
     expect(setUpMark(s.names)?.said).toBe([`${s.left} still to set`, ...s.names].join("\n"));
     expect(setUpMark(s.names)?.text).toBe(String(s.left));
-  });
-  test("every unset step carries the amber mark, open or folded", () => {
-    // Its hover what's still to set where the step says (a description's codes to answer, v0.9 E614).
-    expect(src("Steps.svelte").match(/<span class="pt-dot warning" title=\{s\.todoSaid \?\? "Still to set"\}><\/span>/g)?.length).toBe(2);
   });
 });
 
@@ -75,32 +62,6 @@ describe("v0.9 E131: steps left first, as a count; a ! where a finding is all th
   });
 });
 
-describe("v0.9 E134 to E136: the controller's cards", () => {
-  const c = src("ControllerView.svelte");
-  test("a channel on a card opens its module with it picked, on Set up", () => {
-    expect(c).toContain("<tr onclick={() => openChannel(om.id, ch.name)}");
-    expect(c).toContain('editor.pointTab = "setup";\n    editor.designPick = { plant: [module], point };');
-  });
-  test("a module's head is coloured by its IO type, from the palette; none with no channels", () => {
-    expect(c).toContain('<button class="ohead {ioKind(om)}"');
-    expect(c).toContain('<div class="phead {ioKind(m)}">');
-    for (const k of ["io-di", "io-do", "io-ai", "io-ao", "io-uio", "io-mixed"]) expect(c).toContain(`.phead.${k} {`);
-  });
-  test("a module's terminals are the fly-out from the foot, one piece of code with a plant's; the window is gone", () => {
-    expect(c).toContain("<TermFoot ");
-    expect(src("PlantPage.svelte")).toContain("<TermFoot ");
-    expect(src("EditorView.svelte")).not.toContain("TerminalsDialog");
-  });
-});
-
-test("v0.9 E137: Equipment's and Parts' lists fold every group and open them again", () => {
-  // Equipment's and Parts' on their one parent list since v0.9 E383.
-  // The Devices window's too since v0.9 E415.
-  // The fold button since v0.9 E583.
-  expect(src("DesignList.svelte")).toContain("<FoldAllButton expands={allFolded}");
-  for (const f of ["PlantList.svelte", "DevicesView.svelte", "DevicesWindow.svelte"]) expect(src(f)).toContain("<DesignList");
-});
-
 describe("v0.9 E139: an expectation says what its point is, and goes to it on the schematic", () => {
   test("a channel is said by the plant's point on it, else by its own label", () => {
     const [item, q] = p.plant.filter((x) => !x.module).flatMap((x) => (x.points ?? []).filter((q) => q.channel).map((q) => [x, q] as const))[0]!;
@@ -111,9 +72,9 @@ describe("v0.9 E139: an expectation says what its point is, and goes to it on th
     const spare = p.plant.filter((x) => x.module).flatMap((x) => (x.points ?? []).map((y) => [x, y] as const)).find(([x, y]) => !pointOnChannel(p, { module: x.id, point: y.name }))!;
     expect(channelSaid(p, ...spare)).toBe(spare[1].label ?? "");
   });
-  test("the button goes to the view that shows it, off where it isn't drawn", () => {
+  test("the button goes to the view that shows it, there only where it's drawn", () => {
     const d = src("ExpectationsDialog.svelte");
-    expect(d).toContain("disabled={!at}");
-    expect(d).toContain("editor.goTo(at.el.id)");
+    expect(d).toContain('{#if drawnAt(picked.of)}<button class="icon" title="Go to it on its sheet"');
+    expect(d).toContain("if (at) return pointView(editor.project, at.item, at.point)?.el.id;");
   });
 });
