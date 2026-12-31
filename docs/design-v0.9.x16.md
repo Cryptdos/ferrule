@@ -1,4 +1,4 @@
-# v0.9's seventeenth build: Design in rows and columns, the QA of 0.9.172 (E680 to E824, seven PRs, one build)
+# v0.9's seventeenth build: Design in rows and columns, the QA of 0.9.172 (E680 to E824, eight PRs, one build)
 
 *Written 30 Dec 2026, 22:5x, on the user's word that evening: sweep, validate and verify what's going in, write it up, and build it in the same session (22:45 to 22:49). The entries were ruled through the day on a design board, Ferrule's own code run out of band, each one built there, tried by him and corrected before the next. This build brings that code into Ferrule with its tests and its specification, then builds what was left for after it.*
 
@@ -20,13 +20,13 @@
 
 ### How the PRs go
 
-- **Seven PRs.** The first is the board's code, whole; the rest are small, as any build's. The last two were added on 31 Dec 2026, before the release: PR 6 for faults found testing the build, PR 7 for E824, asked for that morning (08:26).
+- **Eight PRs.** The first is the board's code, whole; the rest are small, as any build's. The last three were added on 31 Dec 2026, before the release: PRs 6 and 8 for faults found testing the build, PR 7 for E824, asked for that morning (08:26).
 - **Two of `CLAUDE.md`'s rules are turned round for the first PR alone,** on his word (30 Dec 2026, 22:49):
   - *A board's code is read, never brought in.* This board was Ferrule's own source with its changes in it, so its source comes in as Ferrule's. What was the board's own never does: its shell, its stand-in for the server, its projects, its build file.
   - *Each entry is a commit of its own.* Its later rounds rewrote its earlier ones, so its entries can't be taken apart: the PR's commits go **by area**, each with its tests. A fault is traced through the board's own history, kept in the folder. The trade, said to him at 22:52: one area can't be taken out on its own afterwards; it's put right in the next build.
 - **From PR 2 on** an entry is a commit of its own again, named for it, with its tests, its specification and its KS-01 case.
 - PRs are merged with a **merge commit**. The whole test run is done once before each PR goes up.
-- **The version** goes on from `0.9.172`: PR 1 is `0.9.173`, the build `v0.9.179`.
+- **The version** goes on from `0.9.172`: PR 1 is `0.9.173`, the build `v0.9.180`.
 - **An entry another took in** has no code of its own: it's ticked with its PR, its line saying which took it in.
 
 ### Rules
@@ -70,6 +70,7 @@
 | 5. What nothing uses goes | 0.9.177 | E822 | None |
 | 6. Rows from one project to another | 0.9.178 | E815 and E812 put right, with E714 and E654 | None |
 | 7. The set as a schedule | 0.9.179 | E824 | None |
+| 8. A long grid as quick as a short one | 0.9.180 | E705 and E735 put right | None |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -253,6 +254,24 @@ Calls: none that stop the build.
 - **Not built, for you to pick:** what a sheet's *meant* for, a plant or a module typed against it before it's drawn, for *To draw* to follow; and the set printed as a list on the cover sheet, as there's no table for it among *Tables*. The schedule imported from a file or another project is in v0.11's notes, on his word (08:33).
 - **One undo for a paste that sets cells and adds rows** (E815), in this and in Supplies, Devices, Expectations and the revisions: it was two.
 - **The *Network* schedule's line** still spoke of the address fields that went with R58 (E678). It doesn't now.
+
+### PR 8
+
+*Found 31 Dec 2026, timing the grids against v0.9.172's for the as-is review. The release waited for it, as it had for PR 6.*
+
+- **What was wrong:** Equipment has every row open as it starts, and every cell of every row was on the page. Timed here, in the built app, a cell typed and Enter pressed, till it's painted:
+
+  | Rows in Equipment | v0.9.172 (its *Grid*, all open) | PR 7 | PR 8 |
+  |---|---|---|---|
+  | 112 (CP-02) | 0.07 s | 0.14 s | 0.08 s |
+  | 560 | 0.23 s | 0.57 s | 0.11 s |
+  | 2,350 | 1.3 s | 3.2 s | 0.3 s |
+  | 4,065 (the FCU test set) | 2.4 s | 12.9 s | 0.25 s |
+
+  Opening it on the FCU set took 12 s, and takes 0.4 s. Schedules, *To draw*, Parts, Network's grid and the Table are the same grid, and gain by it: the points schedule at 2,200 rows opened in 2.8 s, and does in 0.15 s.
+- **How it was checked:** the same picks, drags, scrolls, sorts, fills, copies, pastes and words, by a seed, in PR 7's build and this one on the same projects, Equipment's grid and a strip of 130 terminals: the same cell picked, the same copied, the same kept, after every one, and the same picture part way down. Then every grid's cells copied and pasted back on themselves, and its rows taken to another project, as for PR 6.
+- **A hundred lines** and not more: at two hundred it's already half the time. CP-02's and the kitchen sink's Equipment are over it, so QA has it in front of it.
+- **Still slow, not this build's, for you to pick:** pasting all 4,065 at once takes 12 to 15 s, each plant's views, power and tags being tidied after every cell set (`updatePlant`, as in v0.9.172). Five hundred take under a second.
 
 ## 7. What follows
 

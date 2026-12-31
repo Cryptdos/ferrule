@@ -18,6 +18,7 @@
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, gridFootKeys, type KeyRow } from "../keys";
   import { landing, linesOf, readPaste, type PasteAt } from "../pastecells";
+  import { MANY, SPARE, lineTops, linesDrawn } from "../gridsight";
   import type { GCell, GChoices, GCol, GGroup, GPick, GRow } from "../gridtypes";
   import { asCell } from "../../core/plantgrid";
   import type { HeldFields } from "../../core/valuefields";
@@ -626,6 +627,44 @@
    */
   let boxW = $state(0);
   let boxH = $state(0);
+  /**
+   * With a lot of lines, only those in sight are drawn (`gridsight.ts`): what's above them and below is one bare line, as
+   * tall as they'd be. The one the cursor's on always is, so a word being typed stays as it's scrolled out of sight.
+   */
+  let seenTop = $state(0);
+  /** How tall a line of each kind is, off those drawn. */
+  let tall = $state.raw({ head: 27, row: 27, empty: 27 });
+  type Drawn = Line | { kind: "gap"; key: string; h: number };
+  const tops = $derived(lines.length > MANY ? lineTops(lines, (l) => tall[l.kind]) : null);
+  const drawn = $derived.by((): Drawn[] => {
+    if (!tops) return lines;
+    const out: Drawn[] = [];
+    let past = 0;
+    const gap = (to: number, key: string) => void (to > past && out.push({ kind: "gap", key, h: tops[to]! - tops[past]! }));
+    linesDrawn(tops, seenTop, seenTop + boxH, at ? lines.indexOf(nav[at.i]!) : -1).forEach(([a, b], k) => {
+      gap(a, `gap:${k}`);
+      out.push(...lines.slice(a, b + 1));
+      past = b + 1;
+    });
+    gap(lines.length, "gap:end");
+    return out;
+  });
+  /** Scrolled, or its lines changed under it: those now in sight are drawn before it's painted. */
+  function seen() {
+    if (box && Math.abs(box.scrollTop - seenTop) > SPARE / 2) seenTop = box.scrollTop;
+  }
+  $effect(() => {
+    if (!tops || !box) return;
+    void drawn;
+    untrack(seen);
+    const of = (kind: string) => {
+      const them = [...box!.querySelectorAll<HTMLElement>(`tr.${kind}`)].slice(0, 12);
+      return them.length ? them.reduce((n, x) => n + x.getBoundingClientRect().height, 0) / them.length : undefined;
+    };
+    const was = untrack(() => tall);
+    const now = { head: of("ghead") ?? was.head, row: of("row") ?? was.row, empty: of("empty") ?? was.empty };
+    if (Math.max(Math.abs(now.head - was.head), Math.abs(now.row - was.row), Math.abs(now.empty - was.empty)) > 0.05) tall = now;
+  });
   /** The mark's column: wider where it's named (v0.9 E473). */
   const markW = $derived(markHead ? 44 : 28);
   /** Each column as wide as what's in it (below). */
@@ -1976,7 +2015,7 @@
     {/if}
     {#if frozen}<div class="split" class:under style:left="{numW + cols.slice(0, frozen).reduce((a, c) => a + widthOf(c), 0) - 1}px" style:height="{boxH}px" aria-hidden="true"></div>{/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
-    <div class="scroll" bind:this={box} bind:clientWidth={boxW} bind:clientHeight={boxH} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} class:under onscroll={(e) => (under = e.currentTarget.scrollLeft > 0)} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
+    <div class="scroll" bind:this={box} bind:clientWidth={boxW} bind:clientHeight={boxH} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} class:under onscroll={(e) => ((under = e.currentTarget.scrollLeft > 0), seen())} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <!-- Narrower than its box, its heads and its lines run on to the edge, so nothing's left bare beside it. -->
       <table style:width="{Math.max(numW + shownTotal + markW, boxW)}px">
         <colgroup>
@@ -2005,8 +2044,10 @@
           </tr>
         </thead>
         <tbody>
-          {#each lines as l (l.kind === "head" ? `h:${l.g.key}` : l.kind === "row" ? `r:${l.r.id}` : `e:${l.g.key}`)}
-            {#if l.kind === "head"}
+          {#each drawn as l (l.kind === "gap" ? l.key : l.kind === "head" ? `h:${l.g.key}` : l.kind === "row" ? `r:${l.r.id}` : `e:${l.g.key}`)}
+            {#if l.kind === "gap"}
+              <tr class="gap" aria-hidden="true"><td colspan={cols.length + 2} style:height="{l.h}px"></td></tr>
+            {:else if l.kind === "head"}
               <tr class="ghead" title={l.g.head!.title} onclick={() => foldHead(l.g.key)}>
                 <td colspan={cols.length + 2}>
                   <span class="fold">{l.g.folded ? "▸" : "▾"}</span>
@@ -2295,6 +2336,11 @@
     color: var(--text-2);
     padding: 5px 8px;
     border-bottom: 1px solid var(--line);
+  }
+  /* The lines out of sight, where there are a lot of them. */
+  tr.gap > td {
+    padding: 0;
+    border: 0;
   }
   td {
     padding: 0 8px;

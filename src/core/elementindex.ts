@@ -11,7 +11,7 @@
  * with every change, so a settled project is never changed in place and what
  * was worked out from it stays true; an operation runs on a copy, never settled.
  */
-import type { Element, Page, Project } from "./model";
+import type { Element, Page, PlantItem, Project } from "./model";
 
 type Memo = Map<unknown, Map<string, unknown>>;
 let indexed: { project: Project; byId: Map<string, { el: Element; page: Page }>; memo: Memo } | null = null;
@@ -37,6 +37,15 @@ export function projectMemo<T>(project: Project, key: unknown, name: string, fn:
   const v = fn();
   m.set(name, v);
   return v;
+}
+
+/**
+ * A thing in one of a project's lists by its id: from a map kept while the project can't change, as above; in the middle of
+ * an operation, looked for. A grid of some thousands of plant asks for each many times over (v0.9 E705).
+ */
+export function plantById(project: Project, id: string): PlantItem | undefined {
+  if (!settled.has(project) && indexed?.project !== project) return project.plant.find((p) => p.id === id);
+  return projectMemo(project, project, "plantById", () => new Map(project.plant.map((p) => [p.id, p]))).get(id);
 }
 
 export function withElementIndex<T>(project: Project, fn: () => T): T {

@@ -29,6 +29,7 @@ One component for every table in Ferrule. Whoever owns it gives it columns, rows
 - **A drop-down** says a few words beside each choice, has its colours' swatches (E784), and ends with its own way on (*New device…*, *Systems…*).
 - **Its foot** says how many rows are shown and picked, and the keys that do something now.
 - **A short grid** (`ShortGrid.svelte`) stands inside a page or a panel, as tall as its rows, with no frame.
+- **A long one** draws the rows in sight and a few each side of them (`gridsight.ts`), so some thousands are as quick as a hundred. Nothing about it shows.
 
 ## 3. The property list (E705, 11:29 to 11:49; `PropGrid.svelte`)
 
