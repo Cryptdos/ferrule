@@ -292,7 +292,7 @@ export class PanelScene {
   /** The room's light on (v0.9 E275), or dimmed while Simulate runs so what's lit can be seen. Not kept with the project. */
   private roomOn = true;
   private haloTex: T3.Texture | null = null;
-  private env: T3.Texture | null = null;
+  private env: T3.WebGLRenderTarget | null = null;
   private dirty = true;
   /** What Simulate has each part doing (v0.9 E154), by its id, and what each was last drawn as; null, all at rest. */
   private states: ReadonlyMap<string, PartState> | null = null;
@@ -330,8 +330,10 @@ export class PanelScene {
     const s = new PanelScene(host, THREE, OrbitControls, aside);
     // A plain room for metals and gloss to take the light of.
     const pm = new THREE.PMREMGenerator(s.renderer);
-    s.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    s.scene.environment = s.env;
+    const room = new RoomEnvironment();
+    s.env = pm.fromScene(room, 0.04);
+    room.dispose();
+    s.scene.environment = s.env.texture;
     s.scene.environmentIntensity = s.roomOn ? ROOM.env : ROOM.env * ROOM_DIM;
     pm.dispose();
     return s;
@@ -1131,8 +1133,15 @@ export class PanelScene {
     for (const p of this.parts.values()) this.drop(p.on);
     this.clear();
     this.env?.dispose();
+    this.sun.dispose();
+    // Its controls let go of the page's keys by the page their picture's on: out of it by now, the window shut, they never
+    // did, and the page held on to every panel it had shown (v0.9 E842).
+    if (!this.renderer.domElement.isConnected) document.body.appendChild(this.renderer.domElement);
     this.controls.dispose();
     this.renderer.dispose();
+    // The graphics memory it had, given back now (v0.9 E842): left to the browser, each opening of the window kept its own,
+    // some 150 MB of it, until the page was closed.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }
