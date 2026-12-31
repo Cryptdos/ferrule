@@ -4459,7 +4459,12 @@ export function viewLayout(el: Element) {
   // rows spread across what's left with equal gaps between their groups, the first and last
   // as far from the ends as each other (E9); within a group the pitch stays 3 (v0.6 E1).
   const span = num(el, "span", 0, 0, 150);
-  if (span > R - L) {
+  if (span > R - L && !runs.some((r) => across(r.side))) {
+    // Nothing along its top or bottom to spread (its terminals down its sides, or a module with none yet): the box alone
+    // grows, away from the side it starts at.
+    if (view === "right") L = R - span;
+    else R = L + span;
+  } else if (span > R - L) {
     const size = module ? DETAIL : PLANT.group;
     const spread = (aL: number, aR: number) => {
       for (const s of ["top", "bottom"] as const) {

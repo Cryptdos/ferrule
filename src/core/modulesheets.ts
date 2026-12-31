@@ -269,6 +269,7 @@ export function usualStart(project: Project): number {
 /** The sheets made, from sheet `at` on, each with its modules side by side along its top, spread across `wide` hundredths of it and centred. */
 export function placeModuleSheets(project: Project, rows: readonly ModuleSheet[], at: number, boundary: number | null, wide = WIDE): Page[] {
   const made: Page[] = [];
+  const placed: Element[] = [];
   const sheets = Math.max(-1, ...rows.map((r) => r.sheet ?? -1)) + 1;
   for (let n = 0; n < sheets; n++) {
     const mine = rows.filter((r) => r.sheet === n);
@@ -299,8 +300,11 @@ export function placeModuleSheets(project: Project, rows: readonly ModuleSheet[]
       x += bodies[i]!.w + BESIDE;
     });
     setBoundary(project, page.id, boundary);
+    placed.push(...els);
     made.push(page);
   }
+  // Each as tall as the tallest, once they're all there (E752): one placed before it grew up from its foot, past the sheet's top.
+  for (const el of placed) el.pos = [el.pos[0], Math.round(TOP - localGeometry(el, "").body.y)];
   return made;
 }
 
