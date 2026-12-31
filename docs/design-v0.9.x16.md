@@ -241,6 +241,7 @@ Calls: none that stop the build.
   - Whole rows cut where rows have no order of their own (Supplies, Devices, Parts) are copied, and it says so.
   - `Delete` clears a cell whose list is only offered (a size, a colour), as typing it empty does.
 - **A device doesn't go by its row:** a row has its name, kind, maker and part number, and the message says the rest hasn't come. The library is what brings one whole, as you said (31 Dec 2026, 08:32).
+- **`Ctrl+Z` in a library device's points or terminals** (E719) took back the drawing's last change, out of sight behind the window. It's the project's undo on a project's device alone now; and a device's interfaces, which had none, have it (E817).
 - **A test that failed one run in twenty** (E477's, since v0.9.145): it picked two wires as they came, and one off an incoming supply is a field core always.
 
 ## 7. What follows

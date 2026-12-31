@@ -27,6 +27,7 @@
     point,
     store,
     tall = false,
+    undoes = true,
   }: {
     editor: Editor;
     /** The project the item's in: the editor's, or a device's stand-in. */
@@ -38,6 +39,8 @@
     store: string;
     /** As tall as what holds it: a window's, not a few rows in another list. */
     tall?: boolean;
+    /** Its changes are the project's, to undo; a library device's aren't. */
+    undoes?: boolean;
   } = $props();
 
   const id = $derived(item.id);
@@ -215,8 +218,8 @@
     onmove={of || lock ? undefined : (rs, dir) => void run((p) => moveTerms(p, rs.map((r) => r.id), dir, id))}
     onpaste={lock ? undefined : onpaste}
     flash={(s) => editor.flash(s)}
-    undo={() => editor.undo()}
-    redo={() => editor.redo()}
+    undo={undoes ? () => editor.undo() : undefined}
+    redo={undoes ? () => editor.redo() : undefined}
   />
 </div>
 

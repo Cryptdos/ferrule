@@ -34,6 +34,8 @@
     onset: (held: Held, renamed?: { from: string; to: string }) => void;
   } = $props();
 
+  /** The project's own, so a change to it is the project's to undo; the library's has none, and `Ctrl+Z` leaves the drawing alone. */
+  const mine = $derived("id" in dev && !!editor.project.devices?.some((d) => d.id === dev.id));
   const p = $derived(standProject(editor.project, dev));
   const it = $derived(standItem(p));
   const points = $derived(it.points ?? []);
@@ -147,13 +149,13 @@
   }
 
   /** Its points from the plant that's it, for a device made before it had any. */
-  const offer = $derived(part === "points" && !points.length && "id" in dev && editor.project.devices?.some((d) => d.id === dev.id) ? pointsFromPlant(editor.project, dev as ProjectDevice) : undefined);
+  const offer = $derived(part === "points" && !points.length && mine ? pointsFromPlant(editor.project, dev as ProjectDevice) : undefined);
 </script>
 
 <!-- The page's keys stay the page's: what's pressed in a grid is the grid's. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#if part === "terminals"}
-  <TermsGrid {editor} project={p} item={it} run={(fn) => run(fn)} store="device.terminals" />
+  <TermsGrid {editor} project={p} item={it} run={(fn) => run(fn)} store="device.terminals" undoes={mine} />
 {:else}
 <div class="embed" style:height="{54 + points.length * 26}px" onkeydown={(e) => e.key !== "Escape" && e.stopPropagation()}>
     <DataGrid
@@ -176,8 +178,8 @@
       onmove={(rows, dir) => void run((x) => movePoints(x, rows.map((r) => r.id), dir))}
       {onpaste}
       flash={(s) => editor.flash(s)}
-      undo={() => editor.undo()}
-      redo={() => editor.redo()}
+      undo={mine ? () => editor.undo() : undefined}
+      redo={mine ? () => editor.redo() : undefined}
     />
 </div>
 {/if}

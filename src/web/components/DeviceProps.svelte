@@ -999,7 +999,7 @@
     {@render usedBlock?.()}
   {:else if r.id === "ports" && dev}
     <!-- Network equipment's interfaces (v0.9 E669): held here, taken by equipment given it. -->
-    <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} upstream={deviceKind(dev) === "converter"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} />
+    <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} upstream={deviceKind(dev) === "converter"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} undo={lib ? undefined : () => editor.undo()} redo={lib ? undefined : () => editor.redo()} />
   {:else if (r.id === "points" || r.id === "terminals") && dev}
     <div class="flush"><DevicePoints {editor} {dev} part={r.id} onset={setPoints} /></div>
   {:else if r.id === "drive:made" && dev}
