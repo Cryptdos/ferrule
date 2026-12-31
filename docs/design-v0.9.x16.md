@@ -175,6 +175,14 @@ Calls: none that stop the build.
   - The 3D window's keys stay on the bar at the foot when it's shut with `Esc` and the pointer over it (as in v0.9.172).
   - **The whole test run is an hour and more, most of it building the kitchen sink** (8 to 14 seconds, in 359 of the 806 files). Built once a run and handed out as copies, the same tests take under four minutes: tried here, outside the repo. It'd bring a PR's checks down from an hour to about ten minutes.
 
+### PR 2
+
+- **E687, a core is followed on to its other sheet,** through a pair of link ends, so a mark on either sheet is its mark: a cable's marked once, where it reads best.
+- **A mark goes by the plant's sheet:** it's offered for the cores on that sheet, on the piece they're on, clear of any mark there by 2 units, as far as it can be from their ends. Where no straight line crosses them all (a level run and an upright one) the line says so, and offers none.
+- **An earth left off its low-voltage cores' mark** is a cable of its own in the schedule, not put with the extra-low ones: *an earth's run on its own* is the case in the entry's words.
+- **A field core's markers** have its cable's size, or none: they had the panel wire's.
+- **KS-01's sheet 46** has the fan's Fault wired to a relay, its two cores with no mark, and its note moved right to make room.
+
 ## 7. What follows
 
 - **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.

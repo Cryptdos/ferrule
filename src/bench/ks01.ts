@@ -3316,18 +3316,20 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     parts.cable = add("screen", at(hv, "L"), 58, { params: { span: at(hv, "E") - at(hv, "L"), cable: "SWA", size: "4" } });
     setWires(p, page.id, [wires.cableEarth!.id], { size: "2.5" });
     // One multicore for two plants: their four cores under one mark, its label set across.
-    const [c24, c0] = [rail(V24!.id, 40, 12, 52), rail(V0!.id, 40, 42, 52)];
+    const [c24, c0] = [rail(V24!.id, 40, 12, 70), rail(V0!.id, 40, 42, 70)];
     const dampers = ["Fire damper 1", "Fire damper 2"].map((what) => addPlant(p, "", what, ["1", "2"], { prefix: "B", points: [{ name: "Shut", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] }));
     const dv = dampers.map((c, i) => placePlantView(p, page.id, c.id, [44 + i * 14, 66]));
-    dv.forEach((v) => {
-      const [a, b] = [strip(at(v, "1")), strip(at(v, "2"))];
-      const shut = add("coil", at(v, "2") + 7, 30);
-      w([c24, String(at(v, "1") - 40)], [a, "1"]);
-      w([a, "2"], [v, "1"]);
-      w([v, "2"], [b, "2"]);
+    /** A contact read by a relay: 24 V out to it by one terminal, back by the next. */
+    const toRelay = (v: Element, out: string, back: string) => {
+      const [a, b] = [strip(at(v, out)), strip(at(v, back))];
+      const shut = add("coil", at(v, back) + 7, 30);
+      w([c24, String(at(v, out) - 40)], [a, "1"]);
+      w([a, "2"], [v, out]);
+      w([v, back], [b, "2"]);
       w([b, "1"], [shut, "A1"]);
       w([shut, "A2"], [c0, String(shut.pos[0] - 40)]);
-    });
+    };
+    dv.forEach((v) => toRelay(v, "1", "2"));
     parts.multicore = add("screen", at(dv[0]!, "1"), 58, { params: { span: at(dv[1]!, "2") - at(dv[0]!, "1"), cable: "LSZH", size: "0.75", across: true } });
     // Two lamps' returns on 0 V: the second put a unit along from straight, by hand.
     for (const [i, label] of ["STRAIGHT", "BESIDE"].entries()) {
@@ -3348,14 +3350,20 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     plant.pieces = fan;
     parts.pieceRun = placePlantView(p, page.id, fan.id, [80, 66], undefined, ["Run"]);
     parts.pieceRest = placePlantView(p, page.id, fan.id, [98, 66], undefined, ["Fault", "Enable"]);
-    parts.siteBox = placeSite(p, page.id, siteLan.id, [118, 62]);
-    note(100, 10, [
+    // Its fault's two cores have no mark: only assumed to share a cable, and a mark is offered (v0.9 E687).
+    toRelay(parts.pieceRest, "3", "4");
+    parts.siteBox = placeSite(p, page.id, siteLan.id, [122, 62]);
+    note(113, 10, [
       "CABLES (v0.9 E687): the frost heater's",
       "three cores marked SWA 3C 4mm², its",
       "earth 2.5mm² of its own; one LSZH 4C",
       "0.75mm² for two dampers, its label",
       "across. A slash on each core, a line",
       "joining them, nothing electrical.",
+      "Schedules has each as it's marked. The",
+      "fan's Fault has no mark, so its cable's",
+      "only assumed: pick it, and Properties",
+      "offers one, Mark them as a cable.",
       "BESIDE (v0.9 E750): its return lands a",
       "unit along; Reset route puts it back.",
       "PIECES (v0.9 E743): the fan's Run on its",

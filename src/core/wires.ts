@@ -358,11 +358,14 @@ export function cableCrossings(page: Page, el: Element): { seg: Segment; x: numb
   }
   return out.sort((a, b) => a.x - b.x);
 }
-/** The cores a mark counts: an earth joined to a cable's screen is the screen, not a core (E687). */
-export function cableCores(project: Project, page: Page, el: Element): number {
+/** Is a leg an earth joined to a cable's screen: the screen itself, not a core (E687). */
+export function isDrain(project: Pick<Project, "plant">, page: Page, seg: Segment): boolean {
   const scr = (id: string) => page.elements.find((e) => e.id === id)?.symbol === "screen";
-  return cableCrossings(page, el).filter(({ seg }) => !(isEarthWire(project, page, seg) && ownLegs(project, page, seg).some((s) => scr(s.from[0]) || scr(s.to[0])))).length;
+  return isEarthWire(project, page, seg) && ownLegs(project, page, seg).some((s) => scr(s.from[0]) || scr(s.to[0]));
 }
+/** The cores a mark is across, in order along it, and how many. */
+export const cableCoresOf = (project: Pick<Project, "plant">, page: Page, el: Element): Segment[] => cableCrossings(page, el).filter(({ seg }) => !isDrain(project, page, seg)).map((c) => c.seg);
+export const cableCores = (project: Pick<Project, "plant">, page: Page, el: Element): number => cableCoresOf(project, page, el).length;
 /** The *Cable* mark a leg goes through, if any. */
 export function markOf(project: Project, page: Page, seg: Segment): Element | undefined {
   const marks = projectMemo(project, page, "cableMarks", () => {
