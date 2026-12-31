@@ -55,6 +55,7 @@
     onhide,
     onpattern,
     onsystems,
+    ontemplates,
     onhidden,
   }: {
     editor: Editor;
@@ -77,6 +78,8 @@
     onpattern?: (plantId: string) => void;
     /** The systems' window, opened at one. */
     onsystems?: (at: string) => void;
+    /** The plant templates' window (v0.9 E823): to save plant as one, or to put one's in after a plant. */
+    ontemplates?: (ask: { save?: string[]; after?: string }) => void;
     /** Asked for from outside the grid, and a quick filter's hiding it. */
     onhidden?: (item: PlantItem) => void;
   } = $props();
@@ -165,6 +168,11 @@
   export const columns = () => grid?.columns() ?? [];
   export const freezeTo = (c: string) => grid?.freezeTo(c);
   export const frozenTo = () => grid?.frozenTo() ?? "";
+  /** Plant just put in, its first one's tag ready to type. */
+  export function nameThem(ids: string[]) {
+    const first = editor.project.plant.find((p) => ids.includes(p.id));
+    if (first) void tick().then(() => grid?.editAt(rowsOfPlant(first)[0]!.id, "tag"));
+  }
   /** A cell picked from the panel: its row's, in that column. */
   export const pickCell = (id: string, c: PCol) => grid?.pickCell(id, c);
   const SIDE = new Set<PCol>(["point", "type", "signal", "terminals", "channel"]);
@@ -317,6 +325,11 @@
     const copied = editor.project.plant.filter((p) => ids.includes(p.id) && !p.descByTag && wordsOf(editor.project, p, p.description));
     const one = ids.length === 1 ? plantOf(ids[0]!) : undefined;
     const at = one ? viewsOf(editor.project, one.id)[0] : undefined;
+    // Plant kept as a template, or one's put in after these (v0.9 E823).
+    const templates = [
+      { label: `Save ${ids.length === 1 ? "it" : `the ${ids.length}`} as a template…`, title: "Its points, its device and its settings kept in the library, for any project", run: () => ontemplates?.({ save: ids, after: ids[ids.length - 1]! }) },
+      { label: "From a template…", title: "Plant kept in the library, put in after this, tags to give", run: () => ontemplates?.({ after: ids[ids.length - 1]! }) },
+    ];
     const more = [
       ...(copied.length ? [{ label: copied.length === 1 ? "Say its own tag" : `Say their own tags (${copied.length})`, title: "In each description copied from another plant, the other's tag becomes its own. One undo", run: () => editor.apply((p) => { for (const c of copied) { const it = p.plant.find((x) => x.id === c.id)!; updatePlant(p, it.id, { description: ownWords(p, it, it.description) }); } }) }] : []),
       { label: "Go to it on the drawing", run: () => at && editor.goTo(at.el.id), off: !at, title: !one ? "Several plant are picked: pick one to go to it" : at ? `Sheet ${at.page.number}` : "Not drawn yet: place it first" },
@@ -326,9 +339,10 @@
       // Whole rows have the grid's own *Delete row*, with its key.
       ...(pick.cols.length === cols.length ? [] : [{ label: `Delete ${ids.length === 1 && rows.length === 1 ? "its row" : `${rows.length} rows`}`, title: "A plant with every row picked goes, else the points picked. One undo", run: () => grid?.dropRows(rows.map((r) => r.id)) }]),
     ];
-    if (!can.length) return more;
+    if (!can.length) return [...more, ...templates];
     return [
       ...more,
+      ...templates,
       {
         label: "Follow their patterns again",
         title: `The manual descriptions picked (${can.length}) inferred from their patterns again, the plants that teach left as they are. One undo`,
@@ -693,6 +707,7 @@
   redo={() => editor.redo()}
   {onsetmany}
   {menuItems}
+  emptyItems={() => [{ label: "From a template…", title: "Plant kept in the library, put in at the foot, tags to give", run: () => ontemplates?.({}) }]}
 >
 </DataGrid>
 {#if paste}

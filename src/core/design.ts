@@ -1089,13 +1089,15 @@ export function designTemplateOf(project: Project, ids: string[], name: string):
 
 /**
  * Insert a Design template into a system: `copies` copies, the first with
- * the template's own tags, each next moved on by `step`. Nothing links
- * back to the template.
+ * the template's own tags, each next moved on by `step`; or, `untagged`, one
+ * with every tag left to give (v0.9 E823: the grid's). Nothing links back to
+ * the template, nor to where it was saved from: what a plant in it was
+ * plugged into there isn't here.
  */
 export function insertDesignTemplate(
   project: Project,
   t: DesignTemplate,
-  opts: { system?: string; copies?: number; step?: number; after?: string } = {},
+  opts: { system?: string; copies?: number; step?: number; after?: string; untagged?: boolean } = {},
 ): { plant: PlantItem[]; untagged: number } {
   if (!t.plant.length) throw new OpError("That template has no rows");
   if (opts.system && !(project.systems ?? []).includes(opts.system)) throw new OpError(`No system "${opts.system}"`);
@@ -1104,7 +1106,12 @@ export function insertDesignTemplate(
     project.devices ??= [];
     project.devices.push(clone(d));
   }
-  return copyRows(project, t.plant, { copies: opts.copies ?? 1, step: opts.step ?? 1, first: 0, system: opts.system ?? "", after: opts.after });
+  const rows = t.plant.map((p) => {
+    const it = plain(p);
+    if (it.pluggedInto && !project.plant.some((x) => x.id === it.pluggedInto)) delete it.pluggedInto;
+    return it;
+  });
+  return copyRows(project, rows, { copies: opts.copies ?? 1, step: opts.step ?? 1, first: 0, system: opts.system ?? "", after: opts.after, ...(opts.untagged ? { copies: 1, at: "blank" as const, tags: [rows.map(() => "")] } : {}) });
 }
 
 /** What a template's rows need from the controller: its DI, DO, AI, AO, row by row and in all. */

@@ -62,6 +62,6 @@ describe("v0.9 E629: manual and following again", () => {
     const grid = web("PlantGrid.svelte");
     expect(grid).toContain('label: "Follow their patterns again",');
     expect(grid).toContain("followAgainAll(p, can.map((x) => x.id))");
-    expect(grid).toContain("  {menuItems}\n>");
+    expect(grid).toContain("  {menuItems}\n");
   });
 });

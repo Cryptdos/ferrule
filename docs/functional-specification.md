@@ -332,10 +332,10 @@ Design is a spreadsheet with help (v0.9 E705, E715, ruled 30 Dec 2026): what the
 
 ### Design templates
 
-- **DE-31** **Plant saved as a template and made from one is not in this build's grid** (v0.9 E823, the next PR's): the list's *New plant* had it (v0.8 E348). What a library holds under `library/design` stays, and Claude's tools read and write it.
-- **DE-32** ~~*Save as template…* saves the picked plant under a name.~~ *Withdrawn (v0.9 E705, until E823 brings it back in the grid).*
-- **DE-33** ~~A template picked is made at once in the system *New plant* was opened in.~~ *Withdrawn (v0.9 E705, until E823).*
-- **DE-34** A tag already taken in the project is left empty, and a toast says how many.
+- **DE-31** **Plant is kept as a template from the grid** (v0.9 E823; the list's *New plant* had it, v0.8 E348): on the plant picked in Equipment, the right-click's ***Save as a template…*** (*Save the 3 as a template…*) opens **Plant templates**, saying how many plant and points it keeps and asking a name, the first one's description to start from. One of that name already is replaced, *Replace* on the button. What's kept is the plant's points, its device and its settings, with no system and no channel.
+- **DE-32** ***From a template…***, on any row's right-click and on the empty row's, opens **Plant templates**: the library's, a grid (WN-41) of each one's name, how many plant it holds and what they are, its points counted, and ***Put in***. A name's changed in its cell; one deleted (*Delete* on its row, or the right-click) is asked about first, as it's a file, out of the library for every project, with no undo (R15).
+- **DE-33** **What it makes goes in after the row,** at the foot from the empty one, in the template's order, one undo: its plant in no system, each tag left to give, the first one's open to type, its devices brought with it where the project hasn't them. Its descriptions say which is which, and follow its tag's pattern once it has one.
+- **DE-34** Claude's tools keep the template's own tags, the first copy's as they are and each next counted on; one already taken in the project is left empty, and they say how many.
 - **DE-35** Inserted rows are ordinary plant: nothing links back to the template.
 - **DE-36** Design templates are kept in `library/design`, so every project lists them. They're a separate list from Draft's templates: neither shows the other's.
 

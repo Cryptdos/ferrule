@@ -755,6 +755,9 @@ export interface DesignLibraryEntry {
   /** The rows' tags, and what they need from the controller in all. */
   plant: string[];
   total: Counts;
+  /** What each row is, by its description, else its tag; and how many points they have between them (v0.9 E823). */
+  what: string[];
+  points: number;
 }
 
 /**
@@ -767,7 +770,7 @@ export class DesignLibrary extends TemplateFolder<DesignTemplate, DesignLibraryE
     super(dir, DESIGN_EXT, "ferrule-design-template");
   }
   protected entry(file: string, t: DesignTemplate): DesignLibraryEntry {
-    return { file, name: t.name, plant: t.plant.map((p) => p.tag), total: templateCounts(t).total };
+    return { file, name: t.name, plant: t.plant.map((p) => p.tag), total: templateCounts(t).total, what: t.plant.map((p) => p.description || p.tag), points: t.plant.reduce((n, p) => n + (p.points?.length ?? 0), 0) };
   }
   protected missing(file: string): string {
     return `No Design template "${file}"`;
