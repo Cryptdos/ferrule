@@ -183,6 +183,7 @@ Calls: none that stop the build.
 - **A field core's markers** have its cable's size, or none: they had the panel wire's.
 - **KS-01's sheet 46** has the fan's Fault wired to a relay, its two cores with no mark, and its note moved right to make room.
 - **E694 is for every box,** the set-up's steps it was found on having gone: one rule on the window, ahead of a box's own. Made to fail first in Ferrule itself: a cell typed in lost the keyboard as another window came to the front, and what was typed on coming back went to another cell; a property's box was changed as it went.
+- **Two tests build each example once** (E611's, E249's). E611's built the kitchen sink twice, and took 31 of a test's 30 seconds on a slow machine of GitHub's, so this PR's first check failed on it. Nothing in Ferrule was wrong.
 - **E823, one window does both:** *Plant templates* keeps the plant picked and puts one's in, the library listed either way. *Delete* there is asked about in the window, as a template is a file with no undo. The empty row has a right-click of its own, with *From a template…* alone.
 
 ## 7. What follows
