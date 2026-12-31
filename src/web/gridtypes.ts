@@ -71,7 +71,11 @@ export interface GRow {
   indent?: boolean;
   /** What the rows after it are on (a network, E792): shaded across. */
   band?: boolean;
+  /** What it's one of several rows of, by id: a supply's conductors, a plant's points. With one picked, the rest are tinted (E885). */
+  of?: string;
 }
+/** What the row picked shares with others in sight (E885): nothing where it's the only one of its. */
+export const kinOf = (rows: readonly GRow[], picked: GRow | undefined): string | undefined => (picked?.of && rows.some((r) => r.of === picked.of && r.id !== picked.id) ? picked.of : undefined);
 /** A group under its heading (or none, not grouped), and the empty row at its foot. */
 export interface GGroup {
   key: string;

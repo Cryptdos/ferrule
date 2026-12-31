@@ -56,7 +56,7 @@
   const groups = $derived<GGroup[]>([
     {
       key: "all",
-      rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, cells: cellsOf(r) }))],
+      rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, of: r.supply.id, cells: cellsOf(r) }))],
       empty: { hint: "", cols: { supply: "Its name" }, ghost: { supply: "<supply>" } },
     },
   ]);

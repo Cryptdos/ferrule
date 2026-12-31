@@ -149,7 +149,7 @@
       };
     }
     const w = PLANT_COLS.filter((c) => cells[c.key]!.wrong).length;
-    return { id: r.id, n, cells, ...(w ? { mark: { level: "warning" as const, n: w, title: `${w} value${w === 1 ? "" : "s"} kept as typed: Check counts ${w === 1 ? "it" : "them"}` } } : {}) };
+    return { id: r.id, n, cells, of: r.plant, ...(w ? { mark: { level: "warning" as const, n: w, title: `${w} value${w === 1 ? "" : "s"} kept as typed: Check counts ${w === 1 ? "it" : "them"}` } } : {}) };
   }
   const gridGroups: GGroup[] = $derived.by(() => {
     let n = 0;
