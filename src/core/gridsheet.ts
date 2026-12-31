@@ -15,7 +15,7 @@ import type { DeviceEntry } from "./devices";
 import { networkLayout, type NetLine } from "./netsheet";
 import { OpError, deletePlant, heldByDevice, heldCol, useLibraryDevice } from "./ops";
 import { POWER_SIGNALS, SIGNALS } from "./iotype";
-import { PLANT_COLS, actualOf, cellOf, gridPlant, rowsOfPlant, setCell, takeKept, type PCol, type PRow } from "./plantgrid";
+import { PLANT_COLS, actualOf, cellOf, fillCell, gridPlant, rowsOfPlant, setCell, takeKept, type PCol, type PRow } from "./plantgrid";
 import type { RawRow, RowKind } from "./review";
 import { tagForm } from "./tagform";
 import type { XSheet } from "./xlsx";
@@ -108,24 +108,69 @@ export function layoutOf(rows: readonly string[][]): Layout {
   return { kind: "other" };
 }
 type SheetKey = PCol | "kind";
+type Cells = Partial<Record<PCol, string>>;
+/**
+ * A line with a point and no tag is another point on the plant above, as a list often says a tag once (v0.9 E340): its tag
+ * filled in, wherever rows come in, from a sheet or pasted (v0.9 E856). Says how many were.
+ */
+export function tagsFromAbove(lines: readonly { cells: Cells }[]): number {
+  let above = "";
+  let n = 0;
+  for (const { cells } of lines) {
+    if (!cells.tag && cells.point && above) (cells.tag = above), n++;
+    above = cells.tag ?? above;
+  }
+  return n;
+}
+/**
+ * Lines pasted into Equipment put in as new plant: a line whose tag's the line above's, or here already, is another point on
+ * it, as is one with a point and no tag (`tagsFromAbove`); nothing above that has one, on the plant with none it follows.
+ * `above`, the plant they run on from, past the grid's last row: lines of points alone, with no tag among their columns, are
+ * more points on it. Returns the plant made.
+ */
+export function addPlantLines(project: Project, lines: readonly (readonly string[])[], keys: readonly PCol[], above?: string): string[] {
+  const read = lines.map((l) => ({ cells: Object.fromEntries(keys.map((k, i) => [k, (l[i] ?? "").trim()])) as Cells })).filter((r) => Object.values(r.cells).some(Boolean));
+  tagsFromAbove(read);
+  const plant = (id: string | undefined) => (id ? project.plant.find((x) => x.id === id) : undefined);
+  const onto = keys.some((k) => k === "tag" || k === "description" || k === "system") ? undefined : plant(above);
+  const made: string[] = [];
+  // Their devices last: a device given to plant with its points in matches them, and adds none that weren't pasted.
+  const devices = new Map<string, string>();
+  let last = project.plant.filter((x) => !x.module && !x.equipment).pop()?.id;
+  let before = plant(above);
+  for (const { cells: v } of read) {
+    let it = v.tag ? project.plant.find((x) => !x.module && x.tag === tagForm(v.tag!)) : (onto ?? (v.point ? before : undefined));
+    if (!it) {
+      it = addDesignPlant(project, "", last);
+      made.push(it.id);
+      last = it.id;
+      for (const k of ["tag", ...PLANT_SIDE] as PCol[]) if (v[k]) fillCell(project, { id: "", plant: it.id, first: true }, k, v[k]!);
+      // *Panel* in its *System* is what plant in the panel says there, as the import reads it.
+      if (v.system === "Panel") setPlantDesign(project, it.id, { inPanel: true });
+    }
+    before = it;
+    if (v.device) devices.set(it.id, v.device);
+    if (!v.point && !POINT_SIDE.some((k) => v[k])) continue;
+    const name = it.points?.find((q) => q.name === v.point)?.name ?? addDesignPoint(project, it.id, v.point ? { name: v.point } : {}).name;
+    for (const k of POINT_SIDE) if (v[k]) setCell(project, { id: "", plant: it.id, point: name, first: false }, k, v[k]!);
+  }
+  for (const [id, d] of devices) setCell(project, { id: "", plant: id, first: true }, "device", d);
+  return made;
+}
 /** An older sheet's two columns as the one is: its kind, unless that's which way a power point's power goes. */
 const bothSaid = (kind: string, signal: string) => (/power (in|out)put/i.test(kind) ? `${signal} ${/in/i.test(kind) ? "in" : "out"}`.trim() : kind || signal);
-/** Rows in the grid's columns: an example's (#) left out; one with no tag but a point, another point on the plant above. */
+/** Rows in the grid's columns: an example's (#) left out. */
 function linesOf(rows: readonly string[][], keys: readonly (SheetKey | undefined)[], from: number): { lines: SheetLine[]; examples: number; carried: number } {
   const lines: SheetLine[] = [];
   let examples = 0;
-  let carried = 0;
-  let above = "";
   rows.forEach((r, i) => {
     const { kind = "", ...read } = Object.fromEntries(keys.flatMap((k, n) => (k && k !== "drawn" ? [[k, (r[n] ?? "").trim()]] : []))) as Partial<Record<SheetKey, string>>;
     const cells: Partial<Record<PCol, string>> = kind ? { ...read, signal: bothSaid(kind, read.signal ?? "") } : read;
     if (!Object.values(cells).some(Boolean)) return;
     if (cells.tag?.startsWith("#") && !EXCEL_LOST.test(cells.tag)) return void examples++;
-    if (!cells.tag && cells.point && above) (cells.tag = above), carried++;
-    above = cells.tag ?? above;
     lines.push({ line: from + i, cells });
   });
-  return { lines, examples, carried };
+  return { lines, examples, carried: tagsFromAbove(lines) };
 }
 /** A list laid out its own way, once matched (E423): the grid's own columns and words already. */
 export const linesOfMatched = (rows: readonly RawRow[]): SheetLine[] => rows.map(({ line, cells }) => ({ line, cells: Object.fromEntries(Object.entries(cells).filter(([, v]) => v)) }));
