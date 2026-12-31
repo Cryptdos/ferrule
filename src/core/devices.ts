@@ -72,6 +72,32 @@ export function parseChannelCaps(v: unknown): ChannelCapsSet | undefined {
 }
 const FORM_SET = new Set<string>(POINT_FORMS.map((f) => f.value));
 
+/**
+ * What's known of each terminal, as read from a file or the library: its id and its group, a serial port, a plant common,
+ * and a socket it's shown as. A plant's, a module's and a kept module's are read the same way (v0.9 E751).
+ */
+export function readPins(v: unknown, has: (terminal: string) => boolean = () => true): Record<string, PinInfo> | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const out: Record<string, PinInfo> = {};
+  for (const [k, p] of Object.entries(v as Record<string, unknown>)) {
+    if (!has(k) || typeof p !== "object" || p === null) continue;
+    const q = p as Record<string, unknown>;
+    const id = typeof q.id === "string" ? q.id : "";
+    const group = typeof q.group === "string" ? q.group : "";
+    const shownAs = PORT_KINDS.find((x) => x.value === q.shownAs)?.value;
+    if (!id && !group && q.common !== true && !shownAs) continue;
+    out[k] = {
+      ...(id ? { id } : {}),
+      ...(group ? { group } : {}),
+      ...(group && q.port === true ? { port: true as const } : {}),
+      ...(q.common === true ? { common: true as const } : {}),
+      ...(shownAs ? { shownAs } : {}),
+      ...(shownAs === "fibre" && (q.connector === "sc" || q.connector === "lc") ? { connector: q.connector } : {}),
+    };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const o = v as Record<string, unknown>;
@@ -80,17 +106,8 @@ export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
   const terminals = strs(o.terminals);
   const out: ModuleTemplate = { type: o.type as ModuleType, terminals };
   if (typeof o.channels === "number" && o.channels >= 1) out.channels = Math.min(64, Math.floor(o.channels));
-  if (typeof o.pins === "object" && o.pins !== null) {
-    const pins: Record<string, PinInfo> = {};
-    for (const [k, p] of Object.entries(o.pins as Record<string, unknown>)) {
-      if (!terminals.includes(k) || typeof p !== "object" || p === null) continue;
-      const q = p as Record<string, unknown>;
-      const id = typeof q.id === "string" ? q.id : "";
-      const group = typeof q.group === "string" ? q.group : "";
-      if (id || group) pins[k] = { ...(id ? { id } : {}), ...(group ? { group } : {}) };
-    }
-    if (Object.keys(pins).length) out.pins = pins;
-  }
+  const pins = readPins(o.pins, (k) => terminals.includes(k));
+  if (pins) out.pins = pins;
   if (Array.isArray(o.points)) {
     const points = o.points
       .filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && typeof (p as Record<string, unknown>).name === "string")

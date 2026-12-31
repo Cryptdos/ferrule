@@ -12,7 +12,7 @@ import { isEquipmentKind, netPortsOf } from "./equipment";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
-import { parseProjectDevices } from "./devices";
+import { parseProjectDevices, readPins } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { tidyPower } from "./modules";
@@ -723,25 +723,8 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
     // A point may have no pins yet (design-v0.4 §2); names are unique on a device.
     .filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i);
   if (list.length) out.points = list;
-  if (isObj(pins)) {
-    const m: Record<string, PinInfo> = {};
-    for (const [k, v] of Object.entries(pins)) {
-      if (!isObj(v)) continue;
-      const id = strOr(v.id);
-      const group = strOr(v.group);
-      const shownAs = PORT_KINDS.find((x) => x.value === v.shownAs)?.value;
-      if (id || group || v.common === true || shownAs)
-        m[k] = {
-          ...(id ? { id } : {}),
-          ...(group ? { group } : {}),
-          ...(group && v.port === true ? { port: true as const } : {}),
-          ...(v.common === true ? { common: true as const } : {}),
-          ...(shownAs ? { shownAs } : {}),
-          ...(shownAs === "fibre" && (v.connector === "sc" || v.connector === "lc") ? { connector: v.connector } : {}),
-        };
-    }
-    if (Object.keys(m).length) out.pins = m;
-  }
+  const read = readPins(pins);
+  if (read) out.pins = read;
   return out;
 }
 
