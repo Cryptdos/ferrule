@@ -158,6 +158,7 @@
         <div class="menu" role="menu">
           <button role="menuitem" onclick={() => add()}>Sheet</button>
           <button role="menuitem" onclick={() => add("layout")} title="For notes, a revision list or a legend, and views and details of the panel: nothing is drafted on it">Layout sheet</button>
+          <button role="menuitem" onclick={() => ((addMenu = false), editor.showSchedule("sheets"))} title="Every sheet a row: type a set's titles, or paste them from a spreadsheet, and put them in order">Sheets schedule…</button>
         </div>
       {/if}
     </div>

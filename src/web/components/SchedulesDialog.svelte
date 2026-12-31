@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** *markers* is *Wire markers*; *termmarkers* *Terminal markers*, a schedule of its own since v0.9 E482; *termblocks* *Terminal blocks* (v0.9 E564). */
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "termblocks" | "termmarkers" | "network" | "tests";
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "termblocks" | "termmarkers" | "network" | "tests" | "sheets";
 </script>
 
 <script lang="ts">
@@ -13,6 +13,9 @@
   import Icon from "./Icon.svelte";
   import ShortGrid from "./ShortGrid.svelte";
   import SchedGrid from "./SchedGrid.svelte";
+  import SheetsGrid from "./SheetsGrid.svelte";
+  import { sheetCount } from "../../core/panel";
+  import { SHEET_CSV, sheetCsvRows } from "../../core/sheetlist";
   import { colourCode } from "../../core/wirecolours";
   import { deviceLabels, LABEL_COLS } from "../../core/devicelabels";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
@@ -128,6 +131,8 @@
    */
   type Sched = { key: SchedulesTab; name: string; line: string; says: string; count?: number };
   const SCHEDULES = $derived<{ group: string; rows: Sched[] }[]>([
+    // The set itself (v0.9 E824), and the one that's typed: titles pasted here are sheets.
+    { group: "Drawing", rows: [{ key: "sheets", name: "Sheets", line: "the set: a row a sheet, typed or pasted", says: "The set, a row a sheet in its order: its title, its type and its panel boundary, and what's on it", count: sheetCount(editor.project) }] },
     {
       group: "Wiring",
       rows: [
@@ -242,6 +247,8 @@
       <button onclick={() => download(`${base} plant points.csv`, toCsv(plantPts, PLANT_COLS))}>Download CSV</button>
     {:else if tab === "tests"}
       <button onclick={printTests} title="The set, A4 landscape, in a new tab to print or save as PDF">Print test sheets</button>
+    {:else if tab === "sheets"}
+      <button onclick={() => download(`${base} sheets.csv`, toCsv(sheetCsvRows(editor.project), SHEET_CSV as never))}>Download CSV</button>
     {:else if tab === "network"}
       <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
     {:else if tab === "labels"}
@@ -272,8 +279,10 @@
       A cable marked on the drawing (<em>Cable</em>, drawn across its cores) is listed as it's marked, whichever plant its cores are of, each core at its own size or the mark's. Cores with no mark are only <strong>assumed</strong> to share a cable, a plant's low-voltage ones and its extra-low ones, and are given no size: pick the plant on its sheet and <em>Mark them as a cable</em>. Press Renumber first.
     {:else if tab === "tests"}
       Made from the project, printed and filled in by hand: nothing written on them is kept here. Each has the same head ({testHead(editor.project).map((h) => `${h.label} ${h.value || "–"}`).join(" · ")}) and ends with Pass / Fail, Value and Remarks, left empty. Rows are in the order they're worked through.
+    {:else if tab === "sheets"}
+      Type a title in the empty row for another sheet, or paste a whole set's from a spreadsheet. Drag a row by its number to move it: the sheets are numbered by their order, and <em>Renumber</em> brings the tags on them along.
     {:else if tab === "network"}
-      Every device on each network, its port's owner first, with its port and the address fields its protocol has, as typed in Design's Network view.
+      Every device on each network, its port's owner first, with its interface.
     {:else if tab === "labels"}
       Printed on tape by a label printer: one a device, on the trunking above it, still there when the device is changed; with no trunking, on the backplate above it, or inside the door above a door device. Terminal strips have their markers. In the order they're fitted.
     {:else if tab === "bom"}
@@ -286,7 +295,9 @@
   </p>{/if}
   <!-- Each schedule as the grid, read only (v0.9 E424): its rows and columns as its table had them, cells picked by a
        click and a drag, Shift and Ctrl as a spreadsheet's, Ctrl+C copying them with their column heads. -->
-  {#if tab === "terminals"}
+  {#if tab === "sheets"}
+    <SheetsGrid {editor} />
+  {:else if tab === "terminals"}
     <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
     <SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]} label="Terminals" empty="No terminals yet." flash={(s) => editor.flash(s)} freeze="terminal" idOf={(_, i) => termRows[i]!.id} go={{ col: "terminal", says: "Go to it on its sheet", run: (id) => editor.goTo(id) }} edit={terminalEdit} />
   {:else if tab === "markers"}

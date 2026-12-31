@@ -394,6 +394,10 @@
 
   /** The tab Schedules opens on: Bill of materials in Layout, Terminals elsewhere, Points from Design (v0.6 E45). */
   let schedulesTab: SchedulesTab = $state("terminals");
+  $effect(() => {
+    const asked = editor.scheduleAsked;
+    if (asked) untrack(() => ((schedulesTab = asked as SchedulesTab), (editor.scheduleAsked = "")));
+  });
   /** Schedules, from any bar: opened on the tab that's the bench's (Design's its Points, v0.6 E45), or shut again. */
   function toggleSchedules() {
     if (!open.schedules && !editor.windowTile("schedules")) schedulesTab = editor.mode === "ga" ? "bom" : editor.mode === "design" ? "points" : "terminals";

@@ -5,14 +5,15 @@ import { readFileSync } from "node:fs";
 const s = readFileSync(new URL("./components/SchedulesDialog.svelte", import.meta.url), "utf8");
 
 describe("E332: a list and a page, as the Supplies window", () => {
-  test("no tab bar; a list in four groups, each schedule with its count and a plain line", () => {
+  test("no tab bar; a list in five groups, each schedule with its count and a plain line", () => {
     expect(s).not.toContain('<button class:active={tab === "terminals"}');
     const groups = [...s.matchAll(/group: "([A-Za-z]+)"/g)].map((m) => m[1]);
-    expect(groups).toEqual(["Wiring", "Points", "Panel", "Testing"]);
+    // The set itself first, since v0.9 E824.
+    expect(groups).toEqual(["Drawing", "Wiring", "Points", "Panel", "Testing"]);
     const rows = [...s.matchAll(/\{ key: "([a-z]+)", name: "([^"]+)", line: "/g)].map((m) => m[2]);
     // Markers two schedules since v0.9 E482: Wire markers where it was, Terminal markers after Device labels; Terminal
     // blocks beside them since v0.9 E564, for procurement.
-    expect(rows).toEqual(["Terminals", "Cables", "Wire markers", "Points", "IO points", "Plant points", "Network", "Bill of materials", "Cut list", "Device labels", "Terminal blocks", "Terminal markers", "Test sheets"]);
+    expect(rows).toEqual(["Sheets", "Terminals", "Cables", "Wire markers", "Points", "IO points", "Plant points", "Network", "Bill of materials", "Cut list", "Device labels", "Terminal blocks", "Terminal markers", "Test sheets"]);
     expect(s).toContain('<span class="pt-ssub">{r.line}</span>');
   });
   test("the picked one is the page: a tile, its name and count, what it is, its download at the head's right", () => {

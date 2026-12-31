@@ -244,6 +244,16 @@ Calls: none that stop the build.
 - **`Ctrl+Z` in a library device's points or terminals** (E719) took back the drawing's last change, out of sight behind the window. It's the project's undo on a project's device alone now; and a device's interfaces, which had none, have it (E817).
 - **A test that failed one run in twenty** (E477's, since v0.9.145): it picked two wires as they came, and one off an incoming supply is a field core always.
 
+### PR 7
+
+- **E824,** asked for at 08:26 on 31 Dec 2026, after PR 5 had merged and before the release: *not sure if I'm too late for this*. A schedule and not a view of Design's, on his word (08:28). Its details are as drafted, for the QA.
+- **Nothing in the file is new:** a sheet's title, type, boundary and place were all there. So a set laid out here opens in the same Ferrule as any other.
+- **A new project's one sheet,** *Sheet 1* with nothing on it, is the first of a set pasted on the empty row, so 35 titles are 35 sheets, not 36. A title typed on its own adds one, as it says.
+- **No column of numbers:** the grid's own down the side are the sheets', filtered or not. The CSV has them.
+- **Not built, for you to pick:** what a sheet's *meant* for, a plant or a module typed against it before it's drawn, for *To draw* to follow; and the set printed as a list on the cover sheet, as there's no table for it among *Tables*. The schedule imported from a file or another project is in v0.11's notes, on his word (08:33).
+- **One undo for a paste that sets cells and adds rows** (E815), in this and in Supplies, Devices, Expectations and the revisions: it was two.
+- **The *Network* schedule's line** still spoke of the address fields that went with R58 (E678). It doesn't now.
+
 ## 7. What follows
 
 - **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.
