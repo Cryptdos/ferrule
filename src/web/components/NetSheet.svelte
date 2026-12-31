@@ -8,6 +8,7 @@
    */
   import { tick, untrack } from "svelte";
   import { networkSideChecks } from "../../core/addresses";
+  import { plantById } from "../../core/elementindex";
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { deviceOfItem } from "../../core/equipment";
   import { protocolsFor } from "../../core/network";
@@ -74,7 +75,7 @@
   const rows = $derived(netRows(project));
   const byId = $derived(new Map(rows.map((r) => [r.id, r])));
   const rowOf = (g: GRow) => byId.get(g.id);
-  const plantOf = (id: string | undefined) => project.plant.find((p) => p.id === id);
+  const plantOf = (id: string | undefined) => plantById(project, id);
   const netOf = (r: NRow) => project.networks?.find((n) => n.id === r.net);
   const setOf = (r: NRow) => netOf(r)?.sets?.find((s) => s.id === r.set);
 

@@ -9,17 +9,19 @@ import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
 import { type PanelView, inView } from "../core/panelview";
-import { OpError, ensurePanel } from "../core/ops";
+import { OpError, ensurePanel, titleModuleViews } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { syncDetailFrames, syncDoorDevices } from "../core/ga";
 import { syncStripNumbers } from "../core/strips";
+import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, type Finding } from "../core/checks";
-import { api, ConflictError } from "./api";
+import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
+import { Steps } from "./steps";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
@@ -28,6 +30,8 @@ export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string;
 
 const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
+/** How long after a save that failed it's tried again (v0.9 E831). */
+const SAVE_AGAIN_MS = 4000;
 /** How long editing has to pause before Check is worked out again (v0.6 E31). */
 const CHECK_DELAY_MS = 700;
 /** How long a toast that goes by itself shows (v0.8 E240): its time bar runs down over it. */
@@ -338,8 +342,8 @@ export class Editor {
    */
   linking: { from: string; address: string } | null = $state(null);
 
-  private undoStack: string[] = [];
-  private redoStack: string[] = [];
+  private undoStack = new Steps();
+  private redoStack = new Steps();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saving: Promise<void> | null = null;
   canUndo = $state(false);
@@ -575,6 +579,8 @@ export class Editor {
     const draft: Project = JSON.parse(before);
     try {
       fn(draft);
+      // What was typed in Equipment and kept, right now that this is done (v0.9 E826).
+      takeKept(draft);
       // A network's blocks as wide as what they say, their cores as their port's (E771); the site's, a socket an uplink.
       const moved = syncSetBlocks(draft);
       // Keep every wire on the current page attached and routed.
@@ -587,6 +593,7 @@ export class Editor {
       // Door devices at their devices' sizes (v0.8 E189).
       syncDoorDevices(draft);
       syncDetailFrames(draft);
+      titleModuleViews(draft);
     } catch (e) {
       // Refused or failed: the copy is dropped and the project is as it was.
       if (e instanceof OpError) {
@@ -606,7 +613,7 @@ export class Editor {
     if (!merging) this.undoStack.push(before);
     this.lastMerge = merge;
     if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
-    this.redoStack = [];
+    this.redoStack = new Steps();
     this.syncHistoryFlags();
     this.scheduleSave();
     this.edited();
@@ -929,18 +936,24 @@ export class Editor {
     this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_DELAY_MS);
   }
 
+  /** A save has failed, and none has gone in since. */
+  private failed = false;
   async saveNow(): Promise<void> {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     if (this.saving) await this.saving;
-    this.saveState = "saving";
+    // One tried again says so only once it's in (v0.9 E831): it stood at *Save failed* until something else was edited.
+    const again = this.saveState === "error";
+    if (!again) this.saveState = "saving";
     const project = this.project;
     this.saving = api
       .save(project, this.version, this.projectJson())
       .then((v) => {
         this.version = v;
         this.savedAt = Date.now();
-        if (this.saveState === "saving") this.saveState = "saved";
+        if (this.saveState === "saving" || (again && this.saveState === "error")) this.saveState = "saved";
+        if (this.failed) this.flash("Saved");
+        this.failed = false;
       })
       .catch(async (e: Error) => {
         if (e instanceof ConflictError) {
@@ -949,8 +962,13 @@ export class Editor {
           );
           return;
         }
-        this.saveState = "error";
-        this.flash(`Save failed: ${e.message}`);
+        // Said once, then tried again by itself until it's in: Ferrule started again, or whatever held its file let go.
+        if (!this.failed) this.flash(e instanceof NotRunningError ? "Not saved: Ferrule isn't running. Start it again, with this left open, and it's saved" : `Save failed: ${e.message}`, undefined, { tone: "error" });
+        this.failed = true;
+        if (this.saveState !== "pending") {
+          this.saveState = "error";
+          this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_AGAIN_MS);
+        }
       })
       .finally(() => {
         this.saving = null;
@@ -974,8 +992,8 @@ export class Editor {
         this.remoteSeen = v;
         return;
       }
-      // Unsaved local edits will meet the conflict when they save.
-      if (this.saveState === "pending") return;
+      // Unsaved local edits will meet the conflict when they save, those a save failed on too.
+      if (this.saveState === "pending" || this.saveState === "error") return;
       void this.reloadFromServer("Updated with changes made elsewhere.");
     });
   }
@@ -1013,8 +1031,8 @@ export class Editor {
       if (!project.pages.some((p) => p.id === this.pageId)) this.pageId = project.pages[0]!.id;
       const ids = new Set(this.page.elements.map((e) => e.id).concat(this.page.segments.map((s) => s.id)));
       this.selection = this.selection.filter((id) => ids.has(id));
-      this.undoStack = [];
-      this.redoStack = [];
+      this.undoStack = new Steps();
+      this.redoStack = new Steps();
       this.syncHistoryFlags();
       this.saveState = "saved";
       this.flash(message);

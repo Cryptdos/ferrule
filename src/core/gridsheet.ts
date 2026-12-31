@@ -7,6 +7,7 @@
  * taken never disagree: each row new, a change (each cell with what it was), the same, or with a problem said at its cell.
  * **An empty cell leaves what's there.** What a plant's device sets is its device's: what the sheet says of it isn't taken.
  */
+import { tidiedOnce } from "./tidying";
 import { addDesignPlant, addDesignPoint, deleteDesignPoint, setPlantDesign } from "./design";
 import { parseCsv } from "./csv";
 import { PLANT_MARKS, PROTOCOLS, clone, type PlantItem, type Project } from "./model";
@@ -170,7 +171,10 @@ function tidy(cells: Partial<Record<PCol, string>>): Partial<Record<PCol, string
 const shapeOf = (rows: Partial<Record<PCol, string>>[]) => rows.map((r) => [r.description, r.point, r.type].join("\u0001")).sort().join("\u0002");
 
 /** The lines put into a project, by the grid's own cells: new plant, new points, and what's said of those there. */
-function putLines(project: Project, lines: readonly { cells: Partial<Record<PCol, string>>; from?: string }[], library: readonly DeviceEntry[] = [], said?: (i: number, c: PCol, why: string) => void): void {
+const putLines = (project: Project, lines: readonly PutLine[], library: readonly DeviceEntry[] = [], said?: Said): void => tidiedOnce(project, () => putEach(project, lines, library, said));
+type PutLine = { cells: Partial<Record<PCol, string>>; from?: string };
+type Said = (i: number, c: PCol, why: string) => void;
+function putEach(project: Project, lines: readonly PutLine[], library: readonly DeviceEntry[], said?: Said): void {
   const devices = new Map<string, { name: string; i: number }>();
   // A plant's own cells are on every row of it: the first that says something else is taken, the rest don't put it back.
   const told = new Set<string>();

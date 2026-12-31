@@ -55,7 +55,7 @@
     {#if n.have.UIO}<span class="kv"><TypeBadge type="UIO" /> <span class="num" class:low={low("UIO")} title={hint("UIO") ?? "Universal channels left after covering any shortfall"}>{n.spare.UIO}</span></span>{/if}
     {#if wanted !== undefined && shares.size}<span class="pct"> · <span class="num" class:low={[...shares.values()].some((x) => x.below)}>{least} %</span>, {wanted} % wanted</span>{/if}
   {:else}
-    <span class="hint">No controller yet: these are the channels the panel needs.</span>
+    <span class="hint">{editor.project.controllers?.length ? "No channels yet" : "No controller yet"}: these are the channels the panel needs.</span>
   {/if}
   <span class="grow"></span>
   {#if comms}

@@ -235,7 +235,7 @@
         {#each groups as g (g.key)}
           <button class="cat" aria-expanded={!isShut(g.key)} onclick={() => toggle(g.key)}>
             <span class="tw">{isShut(g.key) ? "▸" : "▾"}</span>{g.key}
-            <span class="n">{#if g.toAdd}<b>{g.toAdd} to add</b> · {/if}{g.rows.length}</span>
+            <span class="n">{#if g.toAdd}<b>{g.toAdd} to add</b>{" · "}{/if}{g.rows.length}</span>
           </button>
           {#if !isShut(g.key)}
             {#each g.rows as r (r.key)}

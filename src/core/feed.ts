@@ -13,8 +13,9 @@
  * feed. Nothing here reads a wire number, so the order is always the drawing,
  * then the feed, then the number.
  */
+import { projectMemo } from "./elementindex";
 import type { Element, Page, Project } from "./model";
-import { compile, currentFlow, type Circuit, type SimState } from "./sim";
+import { circuitOf, currentFlow, type Circuit, type SimState } from "./sim";
 import { terminalPoint } from "./symbols";
 import { isFieldWire } from "./wires";
 import { colourCode } from "./wirecolours";
@@ -101,7 +102,7 @@ export function suppliedNodes(c: Circuit): Set<string> {
 export function feeds(project: Project): Map<string, Feed> {
   const out = new Map<string, Feed>();
   if (!project.conductors.length) return out;
-  const c = compile(project);
+  const c = circuitOf(project);
   const dist = closedCounts(c);
   const where = new Map<string, { el: Element; page: Page }>();
   for (const page of project.pages) for (const el of page.elements) where.set(el.id, { el, page });
@@ -209,16 +210,12 @@ export function feedSideColours(project: Project): Map<string, string> {
   return colours;
 }
 const lastColours: { sig: string; colours: Map<string, string> }[] = [];
-/** The plant's points and pins and the supplies' conductors, as text, kept by identity of the plant list. */
-const plantSigs = new WeakMap<object, string>();
-function plantSig(project: Project): string {
-  let s = plantSigs.get(project.plant);
-  if (s === undefined) {
-    s = JSON.stringify([project.plant.map((p) => [p.id, p.points, p.pins, p.terminals]), project.distributions.map((d) => [d.id, d.colour, d.supply])]);
-    plantSigs.set(project.plant, s);
-  }
-  return s;
-}
+/**
+ * The plant's points and pins and the supplies' conductors, as text: kept while the project can't change, never in the middle
+ * of an operation (v0.9 E828), where a point changed after it was first asked for left the colours as they'd been before.
+ */
+const plantSig = (project: Project): string =>
+  projectMemo(project, project, "plantSig", () => JSON.stringify([project.plant.map((p) => [p.id, p.points, p.pins, p.terminals]), project.distributions.map((d) => [d.id, d.colour, d.supply])]));
 
 function feedSideColoursOf(project: Project): Map<string, string> {
   const out = new Map<string, string>();
@@ -234,25 +231,24 @@ function feedSideColoursOf(project: Project): Map<string, string> {
   const panelColours = new Map<string, Set<string>>();
   const condOf = new Map<string, string>();
   for (const c of project.conductors) for (const [id, t] of c.terminals) condOf.set(`${id}:${t}`, c.id);
+  // The colours on each terminal, too.
+  const at = new Map<string, Set<string>>();
+  const add = (to: Map<string, Set<string>>, key: string, code: string) => void (to.get(key)?.add(code) ?? to.set(key, new Set([code])));
   for (const page of project.pages)
     for (const sg of page.segments) {
       if (!sg.colour || isFieldWire(page, sg)) continue;
-      const set = panelColours.get(sg.conductor);
-      if (set) set.add(colourCode(sg.colour));
-      else panelColours.set(sg.conductor, new Set([colourCode(sg.colour)]));
+      const code = colourCode(sg.colour);
+      add(panelColours, sg.conductor, code);
+      for (const [el, t] of [sg.from, sg.to]) add(at, `${el}:${t}`, code);
     }
   for (const [cond, f] of all) {
     // The legs on the feed part's supply side, where they have a colour; else the colour of the wire they're on.
     const touching = new Set<string>();
     const conds = new Set<string>();
     for (const key of f.from ?? []) {
-      const i = key.indexOf(":");
-      const [el, t] = [key.slice(0, i), key.slice(i + 1)];
       const c = condOf.get(key);
       if (c) conds.add(c);
-      for (const page of project.pages)
-        for (const sg of page.segments)
-          if (((sg.from[0] === el && sg.from[1] === t) || (sg.to[0] === el && sg.to[1] === t)) && sg.colour && !isFieldWire(page, sg)) touching.add(colourCode(sg.colour));
+      for (const code of at.get(key) ?? []) touching.add(code);
     }
     let colours = touching;
     if (!colours.size) {

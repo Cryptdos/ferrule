@@ -5,6 +5,7 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
+import { tidiedLater } from "./tidying";
 import { channelRuns, giveChannelRoles, inPieces, isDigitalOut, moduleType, moduleTypeName, pointsLeft, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
 import { onTag } from "./owntag";
 import { isLead } from "./model";
@@ -353,6 +354,7 @@ export function channelsKept(module: PlantItem): void {
  * and after edits that can orphan them.
  */
 export function tidyDesign(project: Project): void {
+  if (tidiedLater(project, "design", () => tidyDesign(project))) return;
   const systems = project.systems ?? [];
   for (const it of project.plant) if (it.system && !systems.includes(it.system)) systems.push(it.system);
   if (systems.length) project.systems = systems;

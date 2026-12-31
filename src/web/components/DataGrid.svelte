@@ -2023,6 +2023,8 @@
       </Modal>
     {/if}
     {#if frozen}<div class="split" class:under style:left="{numW + cols.slice(0, frozen).reduce((a, c) => a + widthOf(c), 0) - 1}px" style:height="{boxH}px" aria-hidden="true"></div>{/if}
+    <!-- Where the keys go: a ring round the whole grid, over what's in it, whose heads and picked rows hid all but its right and foot (v0.9 E838). -->
+    <div class="ring" style:height="{boxH}px" aria-hidden="true"></div>
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
     <div class="scroll" bind:this={box} bind:clientWidth={boxW} bind:clientHeight={boxH} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} class:under onscroll={(e) => ((under = e.currentTarget.scrollLeft > 0), seen())} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <!-- Narrower than its box, its heads and its lines run on to the edge, so nothing's left bare beside it. -->
@@ -2151,7 +2153,7 @@
                     {/if}
                   </td>
                 {/each}
-                <td class="mark">{#if l.r.mark?.dot}<span class="cdot" class:err={l.r.mark.level === "error"} role="img" title="" aria-label={l.r.mark.level === "error" ? "Check finds an error" : "Something to do"} use:dotSays={{ said: l.r.mark.title, level: l.r.mark.level }}></span>{:else if l.r.mark}<span class="pt-dot {l.r.mark.level}" title={l.r.mark.title}>{l.r.mark.n}</span>{/if}</td>
+                <td class="dotc">{#if l.r.mark?.dot}<span class="cdot" class:err={l.r.mark.level === "error"} role="img" title="" aria-label={l.r.mark.level === "error" ? "Check finds an error" : "Something to do"} use:dotSays={{ said: l.r.mark.title, level: l.r.mark.level }}></span>{:else if l.r.mark}<span class="pt-dot {l.r.mark.level}" title={l.r.mark.title}>{l.r.mark.n}</span>{/if}</td>
               </tr>
             {:else}
               <!-- The empty row at a group's foot (v0.9 E419): what it takes, by column; never copied. -->
@@ -2322,8 +2324,17 @@
     overflow: auto;
     outline: none;
   }
-  .scroll:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--accent);
+  .ring {
+    display: none;
+    position: absolute;
+    inset: 0 0 auto;
+    border: 1px solid var(--accent);
+    pointer-events: none;
+    /* Over the frozen columns' heads, and under what drops from a cell. */
+    z-index: 12;
+  }
+  .ring:has(+ .scroll:focus-visible) {
+    display: block;
   }
   table {
     table-layout: fixed;
@@ -2751,7 +2762,7 @@
     padding-left: 22px;
   }
   .row.band:not(.here) td.cell:not(.at, .inrange),
-  .row.band:not(.here) td.mark {
+  .row.band:not(.here) td.dotc {
     background-color: var(--raised);
   }
   .ghead td {
@@ -2983,13 +2994,13 @@
     color: var(--text-3);
     font-size: 11px;
   }
-  td.mark {
+  td.dotc {
     text-align: center;
     padding: 0;
     overflow: visible;
   }
   /* The little dot (v0.9 E468's, on Parts' rows since E473): a warning amber, an error red. */
-  .mark .cdot {
+  .dotc .cdot {
     position: relative;
     top: 0;
     right: 0;
@@ -3000,7 +3011,7 @@
     background: var(--warn);
     vertical-align: middle;
   }
-  .mark .cdot.err {
+  .dotc .cdot.err {
     background: var(--error);
   }
   /* A drop-down cell's ▾ (v0.9 E473): at its right, faint till its row's hovered. */
@@ -3026,7 +3037,7 @@
     color: var(--text-2);
   }
   /* Check's mark on its row (R36), the shared `pt-dot` (v0.9 E382): its size here. */
-  .mark .pt-dot {
+  .dotc .pt-dot {
     display: inline-block;
     min-width: 15px;
     height: 15px;
@@ -3050,14 +3061,17 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  /* One line: what's picked and shown whole, its keys cut short where there's no room for both. */
+  /* One line: what's picked and shown whole, and of its keys those there's room for, each whole or not there. */
   .foot .keys {
     flex: 1 1 0;
     min-width: 0;
+    height: 1.35em;
     display: flex;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 4px 16px;
     overflow: hidden;
     white-space: nowrap;
+    line-height: 1.35em;
   }
   .foot .count {
     flex: none;

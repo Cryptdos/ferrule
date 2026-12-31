@@ -9,6 +9,7 @@
    */
   import { tick, untrack, type Snippet } from "svelte";
   import { addController, deleteController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
+  import { plantById } from "../../core/elementindex";
   import { signalSaid, allocate, channelKind, channelTypes, noChannelReason, pointKey, pointType, unallocated } from "../../core/design";
   import { wontTake, type Carried, type DropPlan } from "../../core/dropplan";
   import type { GridOption, GridRow } from "../../core/grid";
@@ -59,7 +60,7 @@
   });
   const proposed = (id: string) => (s.on ? s.byChannel.get(id) : undefined);
   const saidOf = (l: { plant: string; point: string }) => {
-    const p = editor.project.plant.find((x) => x.id === l.plant);
+    const p = plantById(editor.project, l.plant);
     const q = p?.points?.find((x) => x.name === l.point);
     return [`${p ? plantLabel(p) : "?"} ${l.point}`, q && signalSaid(editor.project, p!, q)].filter(Boolean).join(" · ");
   };
@@ -215,7 +216,7 @@
     // One of each kind is asked for: forty sensors alike are asked once.
     const kinds = new Map<string, IoPoint>();
     for (const c of drag.lot) {
-      const q = editor.project.plant.find((p) => p.id === c.plant)?.points?.find((x) => x.name === c.point);
+      const q = plantById(editor.project, c.plant)?.points?.find((x) => x.name === c.point);
       if (q) kinds.set(`${q.form}|${q.signal}|${q.sensor}`, q);
     }
     for (const c of controllers) for (const m of modulesOf(editor.project, c)) for (const q of chans(m)) if ([...kinds.values()].some((k) => !wontTake(editor.project, m, q, k))) out.add(chKey(m.id, q.name));
@@ -227,7 +228,7 @@
   $effect(() => {
     const pick = editor.designPick;
     untrack(() => {
-      const it = pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0]) : undefined;
+      const it = pick.plant.length === 1 ? plantById(editor.project, pick.plant[0]) : undefined;
       const q = it?.points?.find((x) => x.name === pick.point);
       const id = !it ? "" : it.module ? (q && channelTypes(it, q).length ? chKey(it.id, q.name) : `module|${it.id}`) : q?.channel ? chKey(q.channel.module, q.channel.point) : q ? ptKey({ plant: it, point: q }) : "";
       if (!id || sel.has(id)) return;
@@ -242,14 +243,14 @@
   const picked = $derived(sel.size === 1 ? [...sel][0]! : "");
   const chanPicked = $derived.by(() => {
     const [kind, m, ...n] = picked.split("|");
-    const module = kind === "channel" ? editor.project.plant.find((p) => p.id === m) : undefined;
+    const module = kind === "channel" ? plantById(editor.project, m) : undefined;
     const channel = module?.points?.find((q) => q.name === n.join("|"));
     return module && channel ? { module, channel, on: onAt.get(picked) } : undefined;
   });
   const ptPicked = $derived.by((): At | undefined => {
     if (chanPicked?.on) return chanPicked.on;
     const [kind, a, ...n] = picked.split("|");
-    const plant = kind === "pt" ? editor.project.plant.find((p) => p.id === a) : undefined;
+    const plant = kind === "pt" ? plantById(editor.project, a) : undefined;
     const point = plant?.points?.find((q) => q.name === n.join("|"));
     return plant && point ? { plant, point } : undefined;
   });
@@ -273,7 +274,7 @@
   let termsFor = $state("");
   $effect(() => {
     const id = editor.terminalsAsk;
-    if (id && editor.project.plant.find((p) => p.id === id)?.module) ((termsFor = id), (editor.terminalsAsk = ""));
+    if (id && plantById(editor.project, id)?.module) ((termsFor = id), (editor.terminalsAsk = ""));
   });
 
   /** A channel's line: the point on it, its signal after; its ▾ those still to allocate that it takes. */
@@ -316,7 +317,7 @@
     pickTo(id);
   }
   function takeOff() {
-    const them = carriedNow().filter((c) => editor.project.plant.find((p) => p.id === c.plant)?.points?.find((q) => q.name === c.point)?.channel);
+    const them = carriedNow().filter((c) => plantById(editor.project, c.plant)?.points?.find((q) => q.name === c.point)?.channel);
     if (!them.length) return editor.flash("Nothing's on a channel there");
     if (editor.apply((p) => them.forEach((c) => allocate(p, c.plant, c.point, null)))) editor.flash(`${them.length === 1 ? "It's" : `${them.length} points are`} off ${them.length === 1 ? "its channel" : "their channels"}`);
   }
@@ -362,7 +363,7 @@
    */
   const slotsOf = (c: Controller) =>
     c.slots.flatMap((sl, i) => {
-      const m = sl.module ? editor.project.plant.find((p) => p.id === sl.module) : undefined;
+      const m = sl.module ? plantById(editor.project, sl.module) : undefined;
       return quick.length && !(m && chans(m).some((q) => passes(chKey(m.id, q.name)))) ? [] : [i];
     });
   /** A module's head and edge in what it is (ruled 30 Dec 2026, 12:50): its IO type's colour, each in turn where it's of more than one. */
@@ -428,7 +429,7 @@
                   <div class="pt" class:picked={sel.has(k)} class:stuck={!!why} data-key={k} role="button" tabindex="-1" title={why ? `No channel takes it now: ${why}` : `${u.plant.description || plantLabel(u.plant)}. Drag it onto a channel; Ctrl or Shift picks several`}
                     onpointerdown={(e) => down(e, k)} onclick={() => clicked(k)} onkeydown={(e) => e.key === "Enter" && pickTo(k)}>
                     <TypeBadge type={pointType(u.point.form)!} /><span class="tag">{plantLabel(u.plant)}</span><span class="pn">{u.point.name}</span>
-                    {#if s.on}{@const at = s.byPoint.get(pointKey(u.plant.id, u.point.name))}{@const mod = at?.channel && editor.project.plant.find((p) => p.id === at.channel!.module)}
+                    {#if s.on}{@const at = s.byPoint.get(pointKey(u.plant.id, u.point.name))}{@const mod = at?.channel && plantById(editor.project, at.channel!.module)}
                       {#if mod}<span class="sig to">{nameOf(mod)} {at!.channel!.point}</span>
                       {:else if at}<span class="sig bad" title={at.why}>no room</span>
                       {:else}<button class="sig back" title={s.off.has(u.plant.inPanel ? "\u0000panel" : (u.plant.system ?? "")) ? "Its system's left out: tick it at the right" : "Left out: press to have it placed again"} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), s.putBack([pointKey(u.plant.id, u.point.name)]))}>left out</button>{/if}
@@ -549,7 +550,7 @@
     {:else}{@const p = editor.project.plant.find((x) => x.id === drag.lot[0]!.plant)}<strong>{drag.lot.length === 1 && p ? `${plantLabel(p)} ${drag.lot[0]!.point}` : `${drag.lot.length} points`}</strong>{#if drag.plan}<span>{drag.plan.says}</span>{/if}{/if}
   </div>
 {/if}
-{#if termsFor}{@const m = editor.project.plant.find((p) => p.id === termsFor)}{#if m}<Modal title="{nameOf(m)}: its terminals" store="moduleTerms" width={1020} onclose={() => (termsFor = "")}><ModuleTerminals {editor} id={termsFor} /></Modal>{/if}{/if}
+{#if termsFor}{@const m = plantById(editor.project, termsFor)}{#if m}<Modal title="{nameOf(m)}: its terminals" store="moduleTerms" width={1020} onclose={() => (termsFor = "")}><ModuleTerminals {editor} id={termsFor} /></Modal>{/if}{/if}
 {#if patterns}{#key patterns.plant}<PatternsWindow {editor} plant={patterns.plant} onclose={() => (patterns = null)} />{/key}{/if}
 {#if editor.open.placeSheets}<PlaceSheets {editor} onclose={() => (editor.open.placeSheets = false)} />{/if}
 {#if systemsAt}{#key systemsAt}<SystemsWindow {editor} at={systemsAt.at} onclose={() => (systemsAt = null)} />{/key}{/if}

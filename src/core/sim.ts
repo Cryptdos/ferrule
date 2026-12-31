@@ -25,6 +25,7 @@ import type { Condition, Element, Expectation, PlantItem, Project } from "./mode
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, linePins, throughPins, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { outputLimit, pointsAsUsed, viewsOf } from "./modules";
+import { projectMemo } from "./elementindex";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { hasIsolator, socketBuilt, socketLines, socketNeutral } from "./sockets";
 import { contactMade, masterOf } from "./xref";
@@ -204,9 +205,21 @@ function parseDelay(text: unknown): number {
   return unit === "ms" ? n / 1000 : unit === "m" || unit === "min" ? n * 60 : n;
 }
 
+/**
+ * The circuit to read things from, never to run or change: worked out once while the project can't change (v0.9 E825), as
+ * Check, the schedules and the strips each read it several times over.
+ */
+export const circuitOf = (project: Project): Circuit => projectMemo(project, project, "circuit", () => compile(project));
+
 export function compile(project: Project): Circuit {
   const node = new Map<string, string>();
-  for (const c of project.conductors) for (const [id, t] of c.terminals) node.set(`${id}:${t}`, c.id);
+  /** Each part's terminals that are on a conductor. */
+  const joinedAt = new Map<string, { t: string; c: string }[]>();
+  for (const c of project.conductors)
+    for (const [id, t] of c.terminals) {
+      node.set(`${id}:${t}`, c.id);
+      joinedAt.get(id)?.push({ t, c: c.id }) ?? joinedAt.set(id, [{ t, c: c.id }]);
+    }
   // An openable terminal's two sides are parted (v0.8 E80): each piece its wires make with the terminal's
   // bridge left out is a node of its own, joined by a link that opens. A conductor that isn't parted keeps
   // its id as its node, so a project without one compiles as it always has; the drawing, its numbers and
@@ -304,7 +317,7 @@ export function compile(project: Project): Circuit {
       switch (el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol === "coil" && isTimerCoil(el) ? "timer-coil" : el.symbol) {
         case "busbar":
         case "rail": {
-          const conds = [...new Set(project.conductors.flatMap((c) => c.terminals.filter(([id]) => id === el.id).map(([id, t]) => node.get(`${id}:${t}`) ?? c.id)))];
+          const conds = [...new Set((joinedAt.get(el.id) ?? []).map(({ t, c }) => node.get(`${el.id}:${t}`) ?? c))];
           conds.forEach((c) => railNodes.add(c));
           // One node per distribution is enough: the rest are joined to it.
           const d = project.distributions.find((x) => x.id === el.params.dist);

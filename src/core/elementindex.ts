@@ -39,25 +39,32 @@ export function projectMemo<T>(project: Project, key: unknown, name: string, fn:
   return v;
 }
 
+/** Whether what's worked out from a project is kept just now: the editor's own, or one an index is in force for. */
+export const worksKept = (project: Project): boolean => settled.has(project) || indexed?.project === project;
+
 /**
  * A thing in one of a project's lists by its id: from a map kept while the project can't change, as above; in the middle of
  * an operation, looked for. A grid of some thousands of plant asks for each many times over (v0.9 E705).
  */
-export function plantById(project: Project, id: string): PlantItem | undefined {
-  if (!settled.has(project) && indexed?.project !== project) return project.plant.find((p) => p.id === id);
+export function plantById(project: Project, id: string | undefined): PlantItem | undefined {
+  if (!id) return undefined;
+  if (!worksKept(project)) return project.plant.find((p) => p.id === id);
   return projectMemo(project, project, "plantById", () => new Map(project.plant.map((p) => [p.id, p]))).get(id);
+}
+
+/** Every part and its sheet, by its id; an id on two, the first's, as a search finds it. */
+function indexOf(project: Project): Map<string, { el: Element; page: Page }> {
+  const byId = new Map<string, { el: Element; page: Page }>();
+  for (const page of project.pages) for (const el of page.elements) if (!byId.has(el.id)) byId.set(el.id, { el, page });
+  return byId;
 }
 
 export function withElementIndex<T>(project: Project, fn: () => T): T {
   if (indexed?.project === project) return fn();
   const was = indexed;
   const kept = settled.get(project);
-  let byId = kept?.byId;
-  if (!byId) {
-    byId = new Map<string, { el: Element; page: Page }>();
-    for (const page of project.pages) for (const el of page.elements) byId.set(el.id, { el, page });
-    if (kept) kept.byId = byId;
-  }
+  const byId = kept?.byId ?? indexOf(project);
+  if (kept) kept.byId = byId;
   indexed = { project, byId, memo: kept?.memo ?? new Map() };
   try {
     return fn();
@@ -66,9 +73,11 @@ export function withElementIndex<T>(project: Project, fn: () => T): T {
   }
 }
 
-/** A part and its sheet, by its id: from the index while one is in force, else by searching the sheets. */
+/** A part and its sheet, by its id: from the index while one is in force or for the editor's own, else by searching the sheets. */
 export function locatedById(project: Project, id: string): { el: Element; page: Page } | null {
   if (indexed?.project === project) return indexed.byId.get(id) ?? null;
+  const kept = settled.get(project);
+  if (kept) return (kept.byId ??= indexOf(project)).get(id) ?? null;
   for (const page of project.pages) {
     const el = page.elements.find((e) => e.id === id);
     if (el) return { el, page };

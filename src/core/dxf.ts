@@ -26,7 +26,114 @@ export type DxfEntity =
   | { t: "solid"; layer: DxfLayer; pts: [number, number][] }
   /** A filled disc (a dot): a closed polyline of two half circles as wide as the radius. */
   | { t: "disc"; layer: DxfLayer; c: [number, number]; r: number }
-  | { t: "text"; layer: DxfLayer; at: [number, number]; height: number; text: string; rotation: number; align: "left" | "center" | "right"; valign?: "baseline" | "middle" };
+  | { t: "text"; layer: DxfLayer; at: [number, number]; height: number; text: string; rotation: number; align: "left" | "center" | "right"; valign?: "baseline" | "middle"; /** Squeezed to fit where it goes, as it prints (v0.9 E841): how wide its letters are of their own width. */ squeeze?: number };
+
+/** A box on the sheet, millimetres, y up: what a detail's frame cuts what's in it to. */
+export interface DxfBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+type P = [number, number];
+
+/** The part of a line that's in a box, or nothing. */
+function lineIn(a: P, b: P, box: DxfBox): [P, P] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const d: P = [b[0] - a[0], b[1] - a[1]];
+  for (const [p, q] of [[-d[0], a[0] - box.x0], [d[0], box.x1 - a[0]], [-d[1], a[1] - box.y0], [d[1], box.y1 - a[1]]] as P[]) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+  }
+  if (t0 >= t1) return null;
+  const at = (t: number): P => (t === 0 ? a : t === 1 ? b : [a[0] + d[0] * t, a[1] + d[1] * t]);
+  return [at(t0), at(t1)];
+}
+
+/** A line of points cut to a box: the runs of it that are inside. */
+function runsIn(pts: P[], box: DxfBox): P[][] {
+  const out: P[][] = [];
+  let run: P[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const q = lineIn(pts[i - 1]!, pts[i]!, box);
+    if (!q) continue;
+    const last = run.at(-1);
+    if (!last || Math.hypot(last[0] - q[0][0], last[1] - q[0][1]) > 1e-9) {
+      if (run.length > 1) out.push(run);
+      run = [q[0]];
+    }
+    run.push(q[1]);
+  }
+  if (run.length > 1) out.push(run);
+  return out;
+}
+
+/** A filled shape cut to a box, a side of the box at a time. */
+function shapeIn(pts: P[], box: DxfBox): P[] {
+  let out = pts;
+  for (const [axis, at, over] of [[0, box.x0, 1], [0, box.x1, -1], [1, box.y0, 1], [1, box.y1, -1]] as const) {
+    const ins = (p: P) => (p[axis] - at) * over >= 0;
+    const next: P[] = [];
+    out.forEach((b, i) => {
+      const a = out[(i + out.length - 1) % out.length]!;
+      if (ins(a) !== ins(b)) {
+        const t = (at - a[axis]) / (b[axis] - a[axis]);
+        next.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+      if (ins(b)) next.push(b);
+    });
+    out = next;
+  }
+  return out;
+}
+
+/** Filled, from its first corner: a triangle or a quadrilateral as it is, anything bigger as triangles. */
+export function fanned(pts: P[], layer: DxfLayer): DxfEntity[] {
+  if (pts.length < 3) return [];
+  if (pts.length <= 4) return [{ t: "solid", layer, pts }];
+  return pts.slice(1, -1).map((p, k): DxfEntity => ({ t: "solid", layer, pts: [pts[0]!, p, pts[k + 2]!] }));
+}
+
+/**
+ * What of a thing is inside a box (v0.9 E841). DXF has nothing that cuts what's drawn, so a detail's frame cuts it here, as
+ * it prints: the whole door was drawn over its sheet at the detail's size. Text is kept or left whole, by its middle, where
+ * that's read (`sheetEntities`).
+ */
+export function dxfWithin(e: DxfEntity, box: DxfBox): DxfEntity[] {
+  const round = (c: P, r: number, from = 0, to = 360): P[] => {
+    const n = Math.max(2, Math.ceil(Math.abs(to - from) / 5));
+    return Array.from({ length: n + 1 }, (_, i) => { const a = ((from + ((to - from) * i) / n) * Math.PI) / 180; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; });
+  };
+  const cut = (pts: P[], dash?: boolean) => runsIn(pts, box).map((q): DxfEntity => ({ t: "poly", layer: e.layer, pts: q, ...(dash ? { dash } : {}) }));
+  const span = (pts: P[]) => ({ x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) });
+  const pts: P[] = e.t === "line" ? [e.a, e.b] : e.t === "poly" || e.t === "solid" ? e.pts : e.t === "text" ? [e.at] : [[e.c[0] - e.r, e.c[1] - e.r], [e.c[0] + e.r, e.c[1] + e.r]];
+  if (!pts.length) return [];
+  const s = span(pts);
+  if (s.x0 >= box.x0 && s.x1 <= box.x1 && s.y0 >= box.y0 && s.y1 <= box.y1) return [e];
+  if (s.x1 < box.x0 || s.x0 > box.x1 || s.y1 < box.y0 || s.y0 > box.y1) return [];
+  switch (e.t) {
+    case "text":
+      return [e];
+    case "line": {
+      const q = lineIn(e.a, e.b, box);
+      return q ? [{ ...e, a: q[0], b: q[1] }] : [];
+    }
+    case "poly":
+      return cut(e.closed ? [...e.pts, e.pts[0]!] : e.pts, e.dash);
+    case "circle":
+      return cut(round(e.c, e.r), e.dash);
+    case "arc":
+      return cut(round(e.c, e.r, e.start, e.end < e.start ? e.end + 360 : e.end), e.dash);
+    case "solid":
+      return fanned(shapeIn(e.pts, box), e.layer);
+    case "disc":
+      return fanned(shapeIn(round(e.c, e.r).slice(1), box), e.layer);
+  }
+}
 
 const n = (v: number) => (Math.abs(v) < 1e-9 ? "0" : String(Math.round(v * 10000) / 10000));
 
@@ -209,6 +316,7 @@ export function writeDxf(entities: DxfEntity[], w: number, h: number): string {
         g(30, 0);
         g(40, e.height);
         g(1, dxfText(e.text));
+        if (e.squeeze) g(41, e.squeeze);
         if (e.rotation) g(50, e.rotation);
         g(7, DXF_STYLE);
         const h = e.align === "center" ? 1 : e.align === "right" ? 2 : 0;

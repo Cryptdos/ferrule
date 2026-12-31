@@ -52,6 +52,8 @@ export interface FolderListing {
 }
 
 export class ConflictError extends Error {}
+/** Ferrule itself isn't answering: it's been closed, or the computer has only just woken. */
+export class NotRunningError extends Error {}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -157,6 +159,8 @@ export const api = {
       method: "PUT",
       headers: { "content-type": "application/json", ...(version ? { "if-match": version } : {}) },
       body: json ?? JSON.stringify(project),
+    }).catch((e: Error) => {
+      throw new NotRunningError(e.message);
     });
     const body = await res.json().catch(() => ({}));
     if (res.status === 409) throw new ConflictError(body.error ?? "Changed elsewhere");

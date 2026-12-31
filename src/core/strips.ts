@@ -16,7 +16,7 @@ import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, st
 import { conductorBand } from "./supplies";
 import { bodyOf, profileOf } from "./termmodels3d";
 import { blockWords } from "./termnames";
-import { locatedById } from "./elementindex";
+import { locatedById, projectMemo } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -409,11 +409,23 @@ export interface PlacedStrip {
   upright: boolean;
 }
 
-/** Every strip on every rail, or on one layout's, with its pieces as built and its box. */
+/**
+ * Every strip on every rail, or on one layout's, with its pieces as built and its box. Worked out once for a project that
+ * won't change (v0.9 E839): the panel asked again at every step of a zoom. What's given is the caller's to read, not change.
+ */
 export function placedStrips(project: Project, page?: Page): PlacedStrip[] {
+  if (!page) return projectMemo(project, project, "placedStrips", () => stripsOn(project, project.pages));
+  // One of the project's own surfaces, or that one shown at another scale; one as it would be, its parts moved, isn't kept.
+  const own = project.pages.find((p) => p === page || (p.id === page.id && p.gaItems === page.gaItems));
+  if (!own) return stripsOn(project, [page]);
+  const laid = projectMemo(project, own, "placedStrips", () => stripsOn(project, [own]));
+  return own === page ? laid : laid.map((ps) => ({ ...ps, page }));
+}
+
+function stripsOn(project: Project, pages: Page[]): PlacedStrip[] {
   const out: PlacedStrip[] = [];
-  const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
-  for (const pg of page ? [page] : project.pages)
+  const els = projectMemo(project, project, "drawnParts", () => new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const)))));
+  for (const pg of pages)
     for (const rail of pg.gaItems ?? []) {
       if (rail.kind !== "rail" || !rail.strips?.length) continue;
       const upright = rail.upright === true;

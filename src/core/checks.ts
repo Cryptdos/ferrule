@@ -16,7 +16,7 @@ import { overCut } from "./plateshape";
 import { PLATE_HOLE_MM, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
-import { compile, pinNode, type Circuit } from "./sim";
+import { circuitOf, pinNode, type Circuit } from "./sim";
 import { contactShorts, shortSaid } from "./shorts";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
@@ -470,7 +470,7 @@ function checkAll(project: Project): Finding[] {
         out.push({ level: "info", message: `${sheetName(page)}: ${displayTag(el, project) || "a socket"}'s earth now enters from the top, beside L and N: check its wire, which was routed by hand`, pageId: page.id, ids: [el.id] });
   // What supplies give and loads take (v0.4.x M11), and distributions nothing supplies (F2).
   if (project.pages.some((pg) => pg.segments.length)) {
-    const circuit = compile(project);
+    const circuit = circuitOf(project);
     out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit), ...rcdChecks(project, circuit));
     // A supply shorted to its return through contacts alone (v0.9 E293), closed at rest or once something makes.
     out.push(...contactShortChecks(project, circuit));
@@ -690,7 +690,7 @@ function pointChecks(project: Project): Finding[] {
     if (away) out.push({ level: "warning", message: `${describeExpectation(project, e, list)}: ${away} isn't on any sheet`, ids: [], expectation: e.id });
   }
   if (!project.plant.some((it) => it.points?.length)) return out;
-  const c = compile(project);
+  const c = circuitOf(project);
   // Everything joined by wire, regardless of switches: conductors, busbars, distributions, views to their device.
   const parent = new Map<string, string>();
   const find = (x: string): string => {
@@ -704,17 +704,13 @@ function pointChecks(project: Project): Finding[] {
     const b = find(l.b);
     if (a !== b) parent.set(a, b);
   }
-  const wired = new Set(project.conductors.filter((cd) => cd.terminals.length > 1).map((cd) => cd.id));
-  const pinWired = (plant: string, pin: string) =>
-    project.pages.some((pg) =>
-      pg.elements.some(
-        (el) =>
-          el.symbol === "plant-view" &&
-          el.params.plant === plant &&
-          project.conductors.some((cd) => wired.has(cd.id) && cd.terminals.some(([id, t]) => id === el.id && t === pin)),
-      ),
-    );
-  const viewIds = (plant: string) => project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === plant).map((e) => e.id));
+  const viewsBy = new Map<string, string[]>();
+  for (const pg of project.pages) for (const e of pg.elements) if (e.symbol === "plant-view") viewsBy.get(String(e.params.plant))?.push(e.id) ?? viewsBy.set(String(e.params.plant), [e.id]);
+  const viewIds = (plant: string) => viewsBy.get(plant) ?? [];
+  // Each part's terminals a wire comes to.
+  const wired = new Set<string>();
+  for (const cd of project.conductors) if (cd.terminals.length > 1) for (const [id, t] of cd.terminals) wired.add(`${id}\u0000${t}`);
+  const pinWired = (plant: string, pin: string) => viewIds(plant).some((id) => wired.has(`${id}\u0000${pin}`));
   // Live: every source's phase, through plain joins, with what it is, to say it.
   const live = new Map<string, string>();
   for (const s of c.supplies) for (const ph of s.phases) if (!live.has(find(ph))) live.set(find(ph), s.el);
@@ -1660,7 +1656,7 @@ const listed = (names: string[]): string => (names.length < 2 ? (names[0] ?? "no
 function outputChecks(project: Project): Finding[] {
   const limited = project.plant.some((it) => it.module && (it.points ?? []).some((pt) => !!outputLimit(project, it, pt)?.maxA || !!outputLimit(project, it, pt)?.type));
   if (!limited) return [];
-  const L = supplyLoads(project, compile(project));
+  const L = supplyLoads(project, circuitOf(project));
   const out: Finding[] = [];
   const at = (id: string) => {
     const m = /^plant:([^:]+):(.+)$/.exec(id);
@@ -1804,7 +1800,7 @@ function analogueChecks(project: Project): Finding[] {
   }
   const analogue = pairs.filter((x) => x.pt.form === "analogue-in" || x.pt.form === "analogue-out");
   if (!analogue.length) return out;
-  const c = compile(project);
+  const c = circuitOf(project);
   const fed = suppliedNodes(c);
   const join = new Map<string, string>();
   const find = (x: string): string => {

@@ -93,6 +93,11 @@
   function rename(p: ProjectSummary) {
     asking = { id: p.id, kind: "rename", value: p.name };
   }
+  /** Its box has the keyboard, its name picked to type over (v0.9 E833): it had to be clicked in first. */
+  function ready(box: HTMLInputElement) {
+    box.focus();
+    box.select();
+  }
   async function answer(e: SubmitEvent) {
     e.preventDefault();
     const a = asking;
@@ -166,7 +171,12 @@
     if (menuOf && !(e.target as HTMLElement).closest(".more")) menuOf = null;
   }}
   onkeydown={(e) => {
-    if (e.key === "Escape") menuOf = null;
+    if (e.key !== "Escape") return;
+    // Its windows too, as the editor's are, wherever the keyboard is (v0.9 E833): they'd to be clicked in first.
+    if (menuOf) menuOf = null;
+    else if (browsing) browsing = false;
+    else if (showDeleted) showDeleted = false;
+    else backupsOf = null;
   }}
 />
 <div class="picker">
@@ -247,7 +257,7 @@
           </div>
           {#if asking?.id === p.id}
             <form class="ask" onsubmit={answer}>
-              <input bind:value={asking.value} aria-label={asking.kind === "duplicate" ? "The copy's file name" : "The new file name"} />
+              <input bind:value={asking.value} use:ready onkeydown={(e) => e.key === "Escape" && (asking = null)} aria-label={asking.kind === "duplicate" ? "The copy's file name" : "The new file name"} />
               <button type="submit" class="primary">{asking.kind === "duplicate" ? "Make the copy" : "Rename"}</button>
               <button type="button" onclick={() => (asking = null)}>Cancel</button>
             </form>

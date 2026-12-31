@@ -12,7 +12,7 @@
  */
 import type { IoPoint, PlantItem, Project } from "./model";
 import { contactPins, plantCommons, pointName, signalPins } from "./points";
-import { compile, isOpenableTerminal, pinNode, type Circuit } from "./sim";
+import { circuitOf, isOpenableTerminal, pinNode, type Circuit } from "./sim";
 import { pointRef } from "./points";
 import { terminalNames } from "./symbols";
 
@@ -21,7 +21,7 @@ export class Joins {
   readonly c: Circuit;
   private readonly near = new Map<string, { to: string; el: string; fixed: boolean }[]>();
   constructor(readonly project: Project) {
-    this.c = compile(project);
+    this.c = circuitOf(project);
     // A knife or fused terminal opens in Simulate, and is a terminal all the same: the wire goes straight through it (E782).
     const through = new Set(project.pages.flatMap((pg) => pg.elements.filter(isOpenableTerminal).map((e) => e.id)));
     for (const l of this.c.links)

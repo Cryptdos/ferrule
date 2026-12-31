@@ -11,6 +11,7 @@
    */
   import { ownWords, wordsOf } from "../../core/owntag";
   import { plantById } from "../../core/elementindex";
+  import { tidiedOnce } from "../../core/tidying";
   import { tick, untrack } from "svelte";
   import type { Dots } from "../griddots";
   import { heldByDevice, heldCol, deletePlant, updatePlant } from "../../core/ops";
@@ -356,10 +357,12 @@
   }
   /** Several cells set at once, each its own value (a replace, a fill, a clear: v0.9 E509, E504, E528): one undo. */
   function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
-    editor.apply((p) => {
+    many((p) => {
       for (const x of sets) fillCell(p, prow(x.row), x.col as PCol, x.value);
     });
   }
+  /** An edit of many cells: the project tidied once after them all, not at each. */
+  const many = (work: (p: typeof editor.project) => void): boolean => editor.apply((p) => tidiedOnce(p, () => work(p)));
   function onempty(gg: GGroup, c: string, value: string): string | void {
     const g = groups.find((x) => x.key === gg.key);
     if (!g) return;
@@ -407,7 +410,7 @@
     const tagOf = (row: GRow) => plantOf(prow(row).plant)?.tag ?? "";
     const said = countOn(tags, new Set([...tags.map((x) => tagOf(x.row)), ...gone.filter((x) => x.col === "tag").map((x) => tagOf(x.row))]));
     if (
-      editor.apply((p) => {
+      many((p) => {
         // What was cut goes first, so a channel or a tag is free for where it's moved to.
         for (const x of gone) setCell(p, { ...prow(x.row) }, x.col as PCol, x.value);
         for (const x of tags) if (tagOf(x.row)) updatePlant(p, prow(x.row).plant, { tag: "" });
@@ -504,7 +507,7 @@
       return;
     }
     let made: string[] = [];
-    if (!editor.apply((p) => void (made = addLines(p, rows, keys)))) return;
+    if (!many((p) => void (made = addLines(p, rows, keys)))) return;
     editor.flash(`${made.length} plant added${said}`);
     pickMade(made);
   }
@@ -574,7 +577,7 @@
   /** Set in one of several cells picked, a value goes to them all: one undo. */
   function oncommitmany(rows: GRow[], c: string, value: string) {
     const rs = rows.map((r) => prow(r)).filter(Boolean);
-    editor.apply((p) => rs.forEach((r) => setCell(p, { ...r }, c as PCol, value)));
+    many((p) => rs.forEach((r) => setCell(p, { ...r }, c as PCol, value)));
   }
   /** A device made from the plant as it's set up, given to every one picked, and opened in Devices. */
   function newDevice(row: GRow) {

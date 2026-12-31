@@ -523,7 +523,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   page.title = "Cover sheet";
   // The rows it printed before v0.8 E38, kept as rows added by hand.
   add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
-  addElement(p, page.id, "text", [6, 40], {
+  // Under the table's last row, its note and all: the supplies it lists have grown since (v0.9 E834).
+  addElement(p, page.id, "text", [6, 54], {
     params: { width: 66 },
     label: [
       "## Rails",

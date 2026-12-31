@@ -21,7 +21,7 @@ import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList, type Taken } from "./devices";
 import { linePins } from "./points";
 import { socketTakes } from "./sockets";
-import { compile, pinNode, type Circuit } from "./sim";
+import { circuitOf, pinNode, type Circuit } from "./sim";
 import { UnionFind } from "./unionfind";
 
 /** "24 V DC", "24VDC", "230 V AC", "24vac" → a supply type; anything else → undefined. */
@@ -135,7 +135,7 @@ interface Reach {
  * join made, loads cutting the circuit. A load is reached by a supply when
  * either of its ends shares a component with one of the supply's phases.
  */
-function reach(project: Project, c = compile(project)): Reach {
+function reach(project: Project, c = circuitOf(project)): Reach {
   const uf = new UnionFind();
   for (const l of c.links) uf.union(l.a, l.b);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
@@ -242,13 +242,8 @@ const feeds = (o: On) => roleFeeds(o.dist.role);
 const returnRole = (s: Supply): ConductorRole | undefined => systemOf(s.system).roles.find((r) => !roleFeeds(r));
 const givesOfSupply = (s: Supply): SupplyType => ({ v: s.voltage, ac: systemOf(s.system).ac });
 
-/**
- * The supply conductors each end of each load reaches, every switch closed
- * (v0.6 E30): by the circuit's components with every link made. Where that's more than one (a supply, a line
- * or a neutral switched onto another, v0.9 E153, E161), the nearest first, so what's said names the rails a load is on and not those behind a switch.
- */
-function onEnds(project: Project, r: Reach): (node: string) => On[] {
-  const wires = conductorsOnWires(project);
+/** The supply conductors on each part of the circuit joined by any path, every switch closed. */
+function byRootOf(wires: Map<string, On[]>, r: Reach): Map<string, On[]> {
   const byRoot = new Map<string, On[]>();
   for (const [cond, list] of wires) {
     const root = r.uf.find(cond);
@@ -256,6 +251,17 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
     for (const o of list) if (!have.some((x) => x.dist.id === o.dist.id)) have.push(o);
     byRoot.set(root, have);
   }
+  return byRoot;
+}
+
+/**
+ * The supply conductors each end of each load reaches, every switch closed
+ * (v0.6 E30): by the circuit's components with every link made. Where that's more than one (a supply, a line
+ * or a neutral switched onto another, v0.9 E153, E161), the nearest first, so what's said names the rails a load is on and not those behind a switch.
+ */
+function onEnds(project: Project, r: Reach): (node: string) => On[] {
+  const wires = conductorsOnWires(project);
+  const byRoot = byRootOf(wires, r);
   let next: Map<string, string[]> | undefined;
   const kept = new Map<string, On[]>();
   const nearest = (node: string, all: On[]): On[] => {
@@ -305,14 +311,14 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
  * in the band of its plant's power input (v0.9 E257): a drive's motor cable
  * is at the voltage the drive's fed with, and what it feeds in its turn too.
  */
-export function conductorBand(project: Project, c = compile(project)): (conductor: string) => "lv" | "elv" {
+export function conductorBand(project: Project, c = circuitOf(project)): (conductor: string) => "lv" | "elv" {
   const r = reach(project, c);
-  const at = onEnds(project, r);
+  // Whichever it reaches, near or behind a switch: a band asks no more.
+  const lvRoots = new Set([...byRootOf(conductorsOnWires(project), r)].filter(([, on]) => on.some((o) => voltageBand(o.supply) === "lv")).map(([root]) => root));
   const lvSources = r.supplies.filter((s) => s.gives && !s.picked && voltageBand({ voltage: s.gives.v, system: s.gives.ac ? "1ph" : "dc" }) === "lv");
   const lv = (node: string): boolean => {
-    if (at(node).some((o) => voltageBand(o.supply) === "lv")) return true;
     const root = r.uf.find(node);
-    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root));
+    return lvRoots.has(root) || lvSources.some((s) => s.phases.has(root) || s.rets.has(root));
   };
   let unsaid = r.supplies.filter((s) => !s.gives && !s.picked).flatMap((s) => {
     const m = /^plant:([^:]+):(.+)$/.exec(s.el);
@@ -336,7 +342,7 @@ export function conductorBand(project: Project, c = compile(project)): (conducto
  * something else (*K3 takes 24 V AC; it's fed from G1, 24 V DC*), and one
  * line counting the loads that don't say. Loads no supply reaches are F2's.
  */
-export function supplyChecks(project: Project, c = compile(project)): SupplyFinding[] {
+export function supplyChecks(project: Project, c = circuitOf(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   const r = reach(project, c);
   const at = onEnds(project, r);
@@ -625,7 +631,7 @@ function fieldLinksIn(project: Project, conds: Set<string>, condOf: Map<string, 
  * anything (v0.8 E55). Where its supply's Incoming supply is drawn, that's said with it (E802): a block or rail on a
  * supply isn't joined to where it comes in by its name, as an isolator may go between, but by a wire.
  */
-export function distributionChecks(project: Project, c = compile(project)): SupplyFinding[] {
+export function distributionChecks(project: Project, c = circuitOf(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   const r = reach(project, c);
   const fed = new Set(r.supplies.flatMap((s) => [...s.phases, ...s.rets]));
@@ -734,7 +740,7 @@ export function shortestWay(c: Circuit, from: string[], to: Set<string>, ok: (l:
  * between a block or rail on it and one on its line (or its supply's Incoming
  * supply's arrow), every switch closed. By switched line id.
  */
-export function switchings(project: Project, c = compile(project)): Map<string, Switching> {
+export function switchings(project: Project, c = circuitOf(project)): Map<string, Switching> {
   const out = new Map<string, Switching>();
   const lines = project.distributions.filter((d) => d.from);
   if (!lines.length) return out;
@@ -758,7 +764,7 @@ export function switchings(project: Project, c = compile(project)): Map<string, 
  * Switched lines against the drawing (E49): one drawn that nothing on the
  * drawing switches from its line (CK-63), every switch closed.
  */
-export function switchedLineChecks(project: Project, c = compile(project)): SupplyFinding[] {
+export function switchedLineChecks(project: Project, c = circuitOf(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   for (const [id, s] of switchings(project, c)) {
     const d = project.distributions.find((x) => x.id === id)!;
@@ -786,7 +792,7 @@ function rcdCalled(project: Project, el: Element): string {
  * with every switch closed, and doesn't with that one taken out: so it's followed through a terminal, an isolator or a
  * contactor. A load with no neutral (a motor on three lines, a transformer between two) isn't asked.
  */
-export function rcdChecks(project: Project, c = compile(project)): SupplyFinding[] {
+export function rcdChecks(project: Project, c = circuitOf(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   const rcds = project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "isolator" && e.params.function === "rcd"));
   if (!rcds.length) return out;

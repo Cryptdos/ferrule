@@ -19,7 +19,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, type Segment, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
@@ -284,7 +284,9 @@ export function parseProject(input: unknown): Project {
   // the change: dropped as it's read, and the conductors worked out again (numbers kept).
   let dropped = false;
   for (const pg of project.pages) {
-    const gone = new Set(pg.elements.flatMap((el) => wiresOffPart(pg, el).map((x) => x.id)));
+    const on = new Map<string, Segment[]>();
+    for (const x of pg.segments) for (const id of new Set([x.from[0], x.to[0]])) on.get(id)?.push(x) ?? on.set(id, [x]);
+    const gone = new Set(pg.elements.flatMap((el) => wiresOffPart(pg, el, on.get(el.id) ?? []).map((x) => x.id)));
     if (!gone.size) continue;
     pg.segments = pg.segments.filter((x) => !gone.has(x.id));
     dropped = true;
@@ -795,6 +797,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(typeof e.device === "string" && e.device ? { device: e.device } : {}),
     };
   });
+  const byId = new Map(elements.map((e) => [e.id, e]));
   const segments = arr(pg.segments)
     .filter(isObj)
     .map((s, j) => {
@@ -804,7 +807,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         throw new ProjectFormatError(`Wire ${j + 1} on page ${i + 1} is malformed`);
       }
       // A field wire's *Auto* is none (v0.8 E47, E92): an *Auto* colour it has is dropped as it's read; one set by hand is kept. Field as isFieldWire has it (the one test, `fieldEnd`).
-      const end = (r: string[]) => fieldEnd(elements.find((e) => e.id === r[0]), r[1]!);
+      const end = (r: string[]) => fieldEnd(byId.get(r[0]!), r[1]!);
       const isField = typeof s.field === "boolean" ? s.field : end(s.from as string[]) || end(s.to as string[]);
       return {
         id: s.id,

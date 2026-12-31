@@ -1369,8 +1369,9 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   const frameC = addGaItem(p, details.id, { kind: "frame", detail: detC.id, x: sp.x + 5 + frameB.w + 10, y: sp.y + 5, w: 1, h: 1, zoom: 1 / 1.5 });
   const row2 = sp.y + 5 + Math.max(frameB.h, frameC.h) + CAPTION_MM + 5;
   const frameA = addGaItem(p, details.id, { kind: "frame", detail: detA.id, x: sp.x + 5, y: row2, w: 1, h: 1, zoom: 0.5 });
-  const frameD = addGaItem(p, details.id, { kind: "frame", detail: detD.id, x: sp.x + 5 + frameA.w + 10, y: row2, w: 1, h: 1, zoom: 0.5 });
-  addElement(p, details.id, "text", [Math.ceil((frameD.x + frameD.w - sp.x) / UNIT_MM) + 3, Math.round((row2 - sp.y) / UNIT_MM)], {
+  const frameD = addGaItem(p, details.id, { kind: "frame", detail: detD.id, x: sp.x + 5 + frameA.w + 12, y: row2, w: 1, h: 1, zoom: 0.5 });
+  // Clear of D's caption, which is wider than its frame (v0.9 E834).
+  addElement(p, details.id, "text", [Math.ceil((frameD.x + frameD.w - sp.x) / UNIT_MM) + 7, Math.round((row2 - sp.y) / UNIT_MM)], {
     params: { width: 36 },
     label: [
       "WHAT TO CHECK",

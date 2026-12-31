@@ -530,7 +530,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
-    margin: 8px 0 0;
+    margin: 8px 10px 0;
     font-size: 11px;
     color: var(--text-2);
   }

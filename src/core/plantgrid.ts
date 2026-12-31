@@ -24,6 +24,7 @@ import { channelFor, channelText } from "./channeltext";
 import { onTag, ownWords, saidFront, wordsOf } from "./owntag";
 import { tagForm } from "./tagform";
 import { plantById } from "./elementindex";
+import { tidiedOnce } from "./tidying";
 
 export type PCol = "mark" | "power" | "system" | "tag" | "description" | "point" | "type" | "signal" | "terminals" | "channel" | "device" | "network" | "drawn";
 /** The grid's columns (18:38), with *System* first where it isn't grouped by. */
@@ -445,7 +446,7 @@ export function setCell(project: Project, r: PRow, c: PCol, value: string): void
   const bad = why(project, p, q, c, v);
   if (bad) {
     // The meant word itself typed is taken as it (a case or a dash apart).
-    if (bad.meant && c !== "terminals" && bad.meant.toLowerCase().replace(/[\s\-–]/g, "") === v.toLowerCase().replace(/[\s\-–]/g, "")) return setCell(project, r, c, bad.meant);
+    if (sameWord(bad.meant, c, v)) return setCell(project, r, c, bad.meant!);
     keep(p, q, c, v);
     return;
   }
@@ -537,6 +538,50 @@ export function setCell(project: Project, r: PRow, c: PCol, value: string): void
     }
   }
 }
+
+/** Words alike but for their capitals, spaces and dashes. */
+const plain = (t: string) => t.toLowerCase().replace(/[\s\-–]/g, "");
+const sameWord = (meant: string | undefined, c: PCol, typed: string) => !!meant && c !== "terminals" && plain(meant) === plain(typed);
+
+/** What a point's kept values wait on first: its type, then what's read by it. */
+const KEPT_IN_TURN: PCol[] = ["type", "signal", "terminals", "channel", "network"];
+/**
+ * **What was typed and kept is taken once it's right** (E826): the device its row names added to the project, the network
+ * or the module made, the channel or the tag come free, the type its signal needs picked. After every change and in its
+ * undo, so rows can come before what they name; what still isn't right stays kept, and says why.
+ */
+export function takeKept(project: Project): void {
+  // Not in the project at all, most kept names are: one look, not one a row.
+  const names = { device: named(project.devices), network: named(project.networks) };
+  const once = (): boolean => {
+    let took = false;
+    const take = (p: PlantItem, q: IoPoint | undefined, c: PCol) => {
+      const typed = (q ? q.typed : p.typed)?.[c];
+      if (typed === undefined || ((c === "device" || c === "network") && !names[c].has(plain(typed)))) return;
+      const bad = why(project, p, q, c, typed);
+      if (bad && !sameWord(bad.meant, c, typed)) return;
+      try {
+        setCell(project, { id: "", plant: p.id, ...(q ? { point: q.name } : {}), first: true }, c, typed);
+      } catch (e) {
+        // One that can't be, as it stands, is left as it was typed: never a reason to refuse the change just made.
+        if (!(e instanceof OpError)) throw e;
+        return;
+      }
+      took = true;
+    };
+    for (const p of project.plant) {
+      if (p.module) continue;
+      if (p.typed) for (const c of Object.keys(p.typed)) take(p, undefined, c as PCol);
+      for (const q of p.points ? [...p.points] : []) if (q.typed) for (const c of KEPT_IN_TURN) take(p, q, c);
+    }
+    return took;
+  };
+  // A tag taken frees the one it was, which another may be waiting on.
+  tidiedOnce(project, () => {
+    for (let n = 0; n < 4 && once(); n++);
+  });
+}
+const named = (list: { name: string }[] | undefined) => new Set((list ?? []).map((x) => plain(x.name)));
 
 /** The grid's empty row (E705): any of its cells filled in is a new plant, in its group's system. Returns the new row's id. */
 export function addFromEmpty(project: Project, g: Pick<PGroup, "system" | "rows">, c: PCol, value: string): string | undefined {

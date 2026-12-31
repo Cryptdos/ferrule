@@ -10,7 +10,7 @@
  * be closed at once: a relay's normally open and normally closed contacts in one path never are, nor a selector's
  * contacts of two positions.
  */
-import { type Circuit, type Link, type SimState, compile, initialState, isOpenableTerminal } from "./sim";
+import { type Circuit, type Link, type SimState, circuitOf, initialState, isOpenableTerminal } from "./sim";
 import { conductorsOnWires } from "./supplies";
 import { displayTag } from "./tags";
 import { isProtective } from "./symbols";
@@ -33,7 +33,7 @@ type Works = { src: string; values: (string | number)[]; rest: string | number }
 /** How far a search may go before it gives up on one supply: a short is a few switches long, not a maze. */
 const MAX_STEPS = 20000;
 
-export function contactShorts(project: Project, c: Circuit = compile(project)): ContactShort[] {
+export function contactShorts(project: Project, c: Circuit = circuitOf(project)): ContactShort[] {
   const s0 = initialState(c);
   const byId = new Map<string, Element>(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const sheetOf = new Map<string, number>(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg.number] as const)));

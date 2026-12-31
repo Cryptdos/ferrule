@@ -16,6 +16,7 @@
  *
  * Kept to itself (it reads the model only), so whatever needs it can read it.
  */
+import { projectMemo } from "./elementindex";
 import type { ProjectDevice } from "./devices";
 import type { ConductorRole, Element, GaItem, Page, Project } from "./model";
 
@@ -647,8 +648,10 @@ export function barSaid(s: PanSpec, hole: number): string {
  * The way each drawn part is on (v0.9 E153), by its element: its name, and its hole in the neutral and earth bars. Read
  * from its *Pan way* (v0.9 E277), where it stands in Panel following it; as wide as the lines it's on, or its seat.
  */
-export function panWays(project: Project): Map<string, { way: number; name: string; hole: number; asm: GaItem }> {
-  const out = new Map<string, { way: number; name: string; hole: number; asm: GaItem }>();
+export const panWays = (project: Project): ReadonlyMap<string, PanWayOf> => projectMemo(project, project, "panWays", () => waysOf(project));
+type PanWayOf = { way: number; name: string; hole: number; asm: GaItem };
+function waysOf(project: Project): Map<string, PanWayOf> {
+  const out = new Map<string, PanWayOf>();
   const seated = new Map(panSeats(project).flatMap(({ seat, els }) => els.map((e) => [e.id, seat] as const)));
   for (const pg of project.pages)
     for (const e of pg.elements) {

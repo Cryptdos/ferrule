@@ -20,7 +20,8 @@ import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } fr
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
-import { locatedById } from "./elementindex";
+import { locatedById, plantById, withElementIndex } from "./elementindex";
+import { tidiedLater } from "./tidying";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
@@ -1238,7 +1239,25 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
 /** Sheets first, then the panel's surfaces (v0.9 E1), each in their order; numbered by place. */
 function renumberPages(project: Project): void {
   project.pages = [...project.pages.filter((p) => !p.surface), ...project.pages.filter((p) => p.surface)];
-  project.pages.forEach((p, i) => (p.number = i + 1));
+  let moved = false;
+  project.pages.forEach((p, i) => {
+    if (p.number && p.number !== i + 1) moved = true;
+    p.number = i + 1;
+  });
+  if (moved) titleModuleViews(project);
+}
+/**
+ * Each module view's title, kept on it: *A16-7 (17-7) · Module 3 · UIO-16 · part of A15-21, …*. Brought up to date after
+ * every change (v0.9 E830), as it says what's kept elsewhere: where its other views are, its place on the rail, its
+ * controller and its device's part. A sheet put in, a view moved, a spare slot added or a part number typed left it as it was.
+ */
+export function titleModuleViews(project: Project): void {
+  const modules = new Set(project.plant.filter((p) => p.module).map((p) => p.id));
+  if (!modules.size) return;
+  const views = project.pages.flatMap((page) => page.elements.filter((el) => el.symbol === "plant-view" && modules.has(String(el.params.plant))));
+  if (!views.length) return;
+  const titles = withElementIndex(project, () => views.map((el) => moduleTitle(project, el)));
+  views.forEach((el, i) => el.params.ptitle !== titles[i] && (el.params.ptitle = titles[i]!));
 }
 
 /** Add a blank sheet after `afterId` (or at the end of the sheets: after a surface, the last sheet, v0.9 E1). */
@@ -1267,6 +1286,10 @@ export function deletePage(project: Project, pageId: string): void {
     }
   }
   detachDims(project, new Set((gone.gaItems ?? []).map((it) => it.id)));
+  // What was tied to a part on it, a contact to its coil, a link end to its other, is tied to nothing (v0.9 E829), as where
+  // the part's deleted itself: it stayed tied to one that isn't there, so it couldn't be joined up again or tagged.
+  const parts = new Set(gone.elements.map((e) => e.id));
+  for (const pg of project.pages) for (const el of pg.elements) if (el.links.some((l) => parts.has(l))) el.links = el.links.filter((l) => !parts.has(l));
   // A surface gone (v0.9 E1): its views go with it, from every layout sheet.
   if (gone.surface) for (const p of project.pages) if (p.gaItems?.some((it) => it.surface === pageId)) p.gaItems = p.gaItems.filter((it) => it.surface !== pageId);
   renumberPages(project);
@@ -1275,6 +1298,8 @@ export function deletePage(project: Project, pageId: string): void {
   refreshConductors(project);
   // A layout sheet gone with views on it: each surface's labels follow its first view now (v0.9 E534).
   syncSurfaceScales(project);
+  // A picture only it had goes with it.
+  pruneAssets(project);
 }
 
 export function renamePage(project: Project, pageId: string, title: string): void {
@@ -2604,9 +2629,14 @@ export function takeGoneOff(project: Project, pageId: string, id: string): void 
 }
 
 export function syncPlantViews(project: Project): void {
+  if (tidiedLater(project, "views", () => syncPlantViews(project))) return;
+  const plantOf = new Map(project.plant.map((p) => [p.id, p]));
+  const drawn = new Set<string>();
   // What has gone from a plant or a module since, and what's back (v0.9 E232), before its runs are worked out.
   for (const page of project.pages) for (const el of page.elements) {
-    const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+    if (el.symbol !== "plant-view") continue;
+    drawn.add(String(el.params.plant));
+    const item = plantOf.get(String(el.params.plant));
     if (item) keepGone(project, page, el, item);
   }
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
@@ -2618,13 +2648,15 @@ export function syncPlantViews(project: Project): void {
   for (const item of project.plant) {
     if (item.module) continue;
     tidyPower(item);
+    // Plant on no sheet has no view to say anything of: with thousands set at once, all of them were gone through each time.
+    if (!drawn.has(item.id)) continue;
     sections.set(item.id, viewSections(project, item));
     if (inPieces(project, item)) pieces.set(item.id, viewTerminals(project, item));
   }
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
-      const item = project.plant.find((p) => p.id === el.params.plant);
+      const item = plantOf.get(String(el.params.plant));
       const terms = item?.terminals ?? [];
       // A plant view shows its sections (v0.8 E88, E112); a module view its run of channels (v0.8 E94).
       if (item && !item.module && !powerTerminals(item) && !viewPoints(el)) delete el.params.shows;
@@ -5455,7 +5487,7 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
     return k ? [k] : null;
   }
   if (kind === "plant") {
-    const it = project.plant.find((x) => x.id === id);
+    const it = plantById(project, id);
     return it ? [it.module ? "module" : it.equipment ? "netEquipment" : "plant"] : null;
   }
   if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;

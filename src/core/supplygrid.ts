@@ -9,7 +9,7 @@ import { OpError, addSupply, addSwitchedLine, conductorsOf, deleteSupply, delete
 import { nextName } from "./devices";
 import { runs } from "./modules";
 import { panBusbars, panName } from "./pan";
-import { compile } from "./sim";
+import { circuitOf } from "./sim";
 import { switchings } from "./supplies";
 import { throughs } from "./feeds";
 import { displayTag } from "./tags";
@@ -270,7 +270,7 @@ export function deleteSupplyRows(project: Project, ids: readonly string[]): { su
 /** What a conductor's fed through, read from the drawing (E49, v0.9 E396): what switches a switched line, what a supply's own comes through. */
 export function fedThrough(project: Project): Map<string, { text: string; warn?: string }> {
   const out = new Map<string, { text: string; warn?: string }>();
-  const circuit = compile(project);
+  const circuit = circuitOf(project);
   const [switching, through, pans] = [switchings(project, circuit), throughs(project, circuit), panBusbars(project)];
   const names = (ids: readonly string[]) => ids.map((x) => switchName(project, x)).join(", then ");
   for (const d of project.distributions) {
