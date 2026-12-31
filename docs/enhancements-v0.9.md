@@ -3134,6 +3134,7 @@
 
 ## Looked at and left as they are
 
+- **A power point on plant whose *Power* is *By others*** (31 Dec 2026, 22:44, on a fan set *By others* with a 230 V input on it): it isn't greyed or refused, and Check says nothing of it. Plant powered by others can still take a supply from the panel for its controls, or give it one. *Your words (22:48):* we'll leave it. because restricting elements like this may artificially block access to creating something that we don't know may exist.
 - **An earth block's *Colour* and *Flash cover*** (26 Dec 2026, 22:54, on 0.9.153): both stay offered, free for the bill (E562, ruled 23:18). *Your words (22:54):* for an earth block, colour is still selectable? / Flash cover on an earth block?
 - **A fused block's flash cover** (26 Dec 2026, 23:14, on a maker's model of a two-level fused block, E561): stays offered, counted in the bill, drawn as set. *Your words:* so visually it might come out a little wierd our end, but restricting it would effect the BOM.
 - **How numbers are written** (25 Dec 2026, 18:10 to 18:37, on 0.9.145): written without the hyphen (`1075`, `R112`), a project setting for the form, and numbering in sequence were looked at. The sheet-column form stays as it is for parts, terminals and wires. *Your words (18:37):* our system is robust, and our idea is to support the most robust and trouble-free system; there's no need for alternatives.
