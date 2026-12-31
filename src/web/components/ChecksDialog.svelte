@@ -88,7 +88,8 @@
   /**
    * Sorted (v0.8 E212, E242): what's been found since the window was last open at the top, under *New*; below it, by
    * kind in seven groups, each headed with its counts and folding away; within a group, in sheet order. A finding
-   * under *New* isn't listed again in its group, though its group's count counts it; closing the window puts it there.
+   * under *New* isn't listed again in its group, nor counted there (30 Dec 2026, 11:54: its count had you looking for one
+   * more under it), and a group with nothing else has no heading; closing the window puts it there.
    */
   const sheetOf = (f: Finding) => {
     const n = f.pageId ? editor.project.pages.find((p) => p.id === f.pageId)?.number : undefined;
@@ -114,8 +115,8 @@
       const subs = only
         ? [{ key: "", name: "", list: listed }]
         : side.map((x) => ({ key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, list: listed.filter((f) => keyOf(f) === x.key) })).filter((x) => x.list.length);
-      return { key: `level:${level}`, level, name, every, subs };
-    }).filter((l) => l.every.length),
+      return { key: `level:${level}`, level, name, listed, subs };
+    }).filter((l) => l.listed.length),
   );
   // Closing the window is the acknowledgement (v0.8 E242): what was under *New* goes to its groups.
   onDestroy(() => editor.checksClosed());
@@ -179,6 +180,7 @@
         title="Show it"
         aria-label="Show it"
         onclick={() => {
+          editor.expectationPick = f.expectation!;
           editor.open.expectations = true;
           onclose();
         }}>↗</button
@@ -206,7 +208,7 @@
           onclose();
         }}>↗</button
       >
-    {:else if f.design && (inDesign || !f.ids.length)}
+    {:else if f.design && ((inDesign && !f.onSheet) || !f.ids.length)}
       <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
       <button
@@ -312,7 +314,7 @@
       <!-- Severity first (v0.9 E518): Errors, Warnings and Info, each by kind or by sheet within it. -->
       {#each levels as l (l.key)}
         <h4 class="group {l.level}">
-          <button class="fold" aria-expanded={!open.folded(l.key)} onclick={() => open.toggle(l.key)}>{open.folded(l.key) ? "▸" : "▾"} {l.name} <span class="gn">· {l.every.length}</span></button>
+          <button class="fold" aria-expanded={!open.folded(l.key)} onclick={() => open.toggle(l.key)}>{open.folded(l.key) ? "▸" : "▾"} {l.name} <span class="gn">· {l.listed.length}</span></button>
         </h4>
         {#if !open.folded(l.key)}
           {#each l.subs as sub (sub.key)}

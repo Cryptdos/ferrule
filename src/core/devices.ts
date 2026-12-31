@@ -5,9 +5,11 @@
  */
 
 import { parsePan, type PanSpec } from "./pan";
-import type { IoPoint, ModuleType, NetPort, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
+import { parseDevicePoints, pointsSaid } from "./devicepoints";
+import type { IoPoint, ModuleType, NetPort, OutputType, PinInfo, PinRole, PlantMark, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, netPortsOf, signalFamily } from "./model";
+import { PLANT_MARKS, isDigitalVoltage, sortDigital, DRIVEN_SIGNALS, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_SIGNALS, clone, isOutputType, netPortsOf } from "./model";
+import { analogueSignal } from "./iotype";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
 import { mmFigure, type FieldValues, type ValueFields } from "./valuefields";
@@ -46,15 +48,16 @@ export interface ChannelCapsSet {
   by?: Record<string, ChannelCaps>;
 }
 /** Everything ticked: what a channel with nothing set takes. */
-export const everyCap = (): ChannelCaps => ({ di: true, do: true, ai: [...READ_NAMED], ao: [...DRIVEN_NAMED], loop: true });
-/** The signals an analogue input reads by exciting a passive sensor (E341): a resistance, a potentiometer (v0.9 E61). */
-export const PASSIVE_SIGNALS = READ_SIGNALS.filter((s) => signalFamily(s) === "passive");
+export const everyCap = (): ChannelCaps => ({ di: true, do: true, ai: [...READ_SIGNALS], ao: [...DRIVEN_SIGNALS], loop: true });
 
 function parseCaps(v: unknown): ChannelCaps | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const o = v as Record<string, unknown>;
-  const list = (x: unknown, from: string[]) => (Array.isArray(x) ? from.filter((s) => x.includes(s)) : []);
-  return { di: o.di === true, do: o.do === true, ai: list(o.ai, READ_NAMED), ao: list(o.ao, DRIVEN_NAMED), loop: o.loop === true };
+  const list = (x: unknown, from: string[], driven: boolean) => {
+    const has = new Set((Array.isArray(x) ? x : []).map((v) => (from.includes(String(v)) ? String(v) : analogueSignal(String(v), driven))));
+    return from.filter((v) => has.has(v));
+  };
+  return { di: o.di === true, do: o.do === true, ai: list(o.ai, READ_SIGNALS, false), ao: list(o.ao, DRIVEN_SIGNALS, true), loop: o.loop === true };
 }
 
 /** A device's channel capabilities as read from a file or the library: all of them, and any channel apart. */
@@ -111,7 +114,7 @@ export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
 /**
  * A plant device's terminal (v0.8 E267), a row as a plant's Terminals window has: its number (a whole number; none on
  * a port), what's read at it (its id: L, N, COM), its group, and how it's shown (a port's symbol). A plant given the
- * device takes them, in order. A device carries no points: they're the plant's, for Simulate.
+ * device takes them, with its points (E719).
  */
 export interface DeviceTerminal {
   n: string;
@@ -139,6 +142,13 @@ export function parseDeviceTerminals(v: unknown): DeviceTerminal[] | undefined {
 const withTerminals = (v: unknown): { terminals?: DeviceTerminal[] } => {
   const t = parseDeviceTerminals(v);
   return t ? { terminals: t } : {};
+};
+/** Its points and its mark (E719), its points' terminals those it has. */
+const withPoints = (o: Record<string, unknown>): { points?: IoPoint[]; mark?: PlantMark; markText?: string; hideNumbers?: boolean } => {
+  const p = parseDevicePoints(o.points, parseDeviceTerminals(o.terminals) ?? []);
+  const mark = PLANT_MARKS.find((m) => m.value === o.mark)?.value;
+  const letters = mark === "other" && typeof o.markText === "string" ? o.markText.trim() : "";
+  return { ...(p ? { points: p } : {}), ...(mark ? { mark } : {}), ...(letters ? { markText: letters } : {}), ...(o.hideNumbers === true ? { hideNumbers: true } : {}) };
 };
 
 /** "door" (all door devices) from before "suits" listed schematic parts: now any part. */
@@ -217,6 +227,12 @@ export interface DeviceEntry {
   module?: ModuleTemplate;
   /** A plant device's terminals (v0.8 E267), a row each, in order. */
   terminals?: DeviceTerminal[];
+  /** Its points (E719), and what's drawn in its box: as on a project's device. */
+  points?: IoPoint[];
+  mark?: PlantMark;
+  markText?: string;
+  hideNumbers?: boolean;
+  has?: DeviceHas;
   /** Its expected draw, VA (v0.4.x M12). */
   va?: number;
   /** What it takes (v0.5 A38): a voltage, and AC, DC or either. */
@@ -434,6 +450,14 @@ export function takesList(t: Takes | undefined): Taken[] {
 export const givesOf = (g: Gives | undefined): SupplyType | undefined => (g && g.ac !== undefined ? { v: g.v, ac: g.ac } : undefined);
 
 /** A device a project uses: a copy of the library entry's details (or the project's own). */
+export interface DeviceHas {
+  /** Mounted in the panel; false, out in the field. */
+  panel?: boolean;
+  /** Powered: none is passive, as a thermistor is. */
+  /** *others* is worked out, never kept: it takes power, and every plant that's it is powered by others. */
+  power?: "none" | "takes" | "gives" | "others";
+  net?: boolean;
+}
 export interface ProjectDevice {
   id: string;
   /** Its serial (v0.8 E114), shared with its library twin: how the two are matched. */
@@ -449,6 +473,18 @@ export interface ProjectDevice {
   module?: ModuleTemplate;
   /** A plant device's terminals (v0.8 E267), a row each, in order: a plant given it takes them. */
   terminals?: DeviceTerminal[];
+  /** Its points (E719): what the product has, each with its IO type, signal and terminals' roles. A plant given it takes them. */
+  points?: IoPoint[];
+  /** What's drawn in its box (a fan, a T in a circle), taken by a plant with none of its own. */
+  mark?: PlantMark;
+  markText?: string;
+  /** *Hide terminal numbers* (E721): on every plant that's it, but one with its own answer. */
+  hideNumbers?: boolean;
+  /**
+   * What a plant device is, ticked first: in the panel, powered, on a network. Each opens the settings that follow from it;
+   * not said, it's read from what's set and from the plant that's it (`deviceHas`).
+   */
+  has?: DeviceHas;
   /** Its expected draw, VA (v0.4.x M12). */
   va?: number;
   /** What it takes, gives, its rating and efficiency, its poles (v0.5 A38, A70). */
@@ -733,6 +769,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.va) ? { va: o.va as number } : {}),
     ...(parseTakes(t) ? { takes: parseTakes(t)! } : {}),
     ...(g && typeof g === "object" && pos(g.v) ? { gives: { v: g.v as number, ...(typeof g.ac === "boolean" ? { ac: g.ac } : {}) } } : {}),
+    ...(parseHas(o.has) ? { has: parseHas(o.has)! } : {}),
     ...(pos(o.ratingVa) ? { ratingVa: o.ratingVa as number } : {}),
     ...(pos(o.efficiency) && (o.efficiency as number) <= 1 ? { efficiency: o.efficiency as number } : {}),
     ...(pos(o.poles) ? { poles: Math.min(24, Math.floor(o.poles as number)) } : {}),
@@ -838,6 +875,7 @@ export function parseDeviceEntry(v: unknown, id?: string): DeviceEntry {
     files: Array.isArray(o.files) ? o.files.map(parseDeviceFile).filter((f): f is DeviceFile => !!f) : [],
     ...withModule(o.module),
     ...withTerminals(o.terminals),
+    ...withPoints(o),
     ...electrics(o),
   };
 }
@@ -868,6 +906,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
       d: typeof o.d === "number" && o.d > 0 ? mm(o.d, 0) : 0,
       ...withModule(o.module),
       ...withTerminals(o.terminals),
+      ...withPoints(o),
       ...electrics(o),
     });
   }
@@ -876,7 +915,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
 
 /** The project's copy of a library entry. */
 export function projectCopy(e: DeviceEntry): ProjectDevice {
-  return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...withTerminals(e.terminals), ...electrics(e as unknown as Record<string, unknown>) };
+  return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...withTerminals(e.terminals), ...withPoints(e as unknown as Record<string, unknown>), ...electrics(e as unknown as Record<string, unknown>) };
 }
 
 /**
@@ -1000,6 +1039,11 @@ const FIELD_LABEL: Record<string, string> = {
   comms: "Network",
   module: "Module's terminals",
   terminals: "Terminals",
+  points: "Points",
+  mark: "Mark",
+  markText: "Mark's letters",
+  hideNumbers: "Hide terminal numbers",
+  has: "What it is",
 };
 const ORDER = Object.keys(FIELD_LABEL);
 type Fields = Record<string, unknown>;
@@ -1021,6 +1065,12 @@ export function fieldText(k: string, d: object): string {
   if (k === "terminals") {
     const t = v as DeviceTerminal[];
     return `${t.length} terminal${t.length === 1 ? "" : "s"}: ${t.map((x) => [x.n, x.id].filter(Boolean).join(" ") || x.shownAs).join(", ")}`;
+  }
+  if (k === "points") return pointsSaid(v as IoPoint[]);
+  if (k === "mark") return PLANT_MARKS.find((m) => m.value === v)?.label ?? String(v);
+  if (k === "has") {
+    const h = v as DeviceHas;
+    return [h.power === "none" ? "Passive" : h.power === "gives" ? "Powered, gives power" : h.power ? "Powered" : "", h.panel ? "in the panel" : h.panel === false ? "in the field" : "", h.net ? "on a network" : ""].filter(Boolean).join(", ") || "–";
   }
   if (k === "comms") {
     const c = v as DeviceComms;
@@ -1135,6 +1185,39 @@ export function givingEfficiency(d: { efficiency?: number }, kind: string): numb
 /** How a giving device's draw reads where its figure would be typed (v0.9 E516): *what it gives ÷ 85%*. */
 export const givingDraw = (d: { efficiency?: number }, kind: string): string => `what it gives ÷ ${Math.round(givingEfficiency(d, kind) * 100)}%`;
 
+function parseHas(v: unknown): DeviceHas | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const out: DeviceHas = {
+    ...(typeof o.panel === "boolean" ? { panel: o.panel } : {}),
+    ...(o.power === "none" || o.power === "takes" || o.power === "gives" ? { power: o.power } : {}),
+    ...(typeof o.net === "boolean" ? { net: o.net } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+/** A plant device's ticks, each what's said, else what its settings say, else what the plant that's it is; `from` says which. */
+export function deviceHas(d: Partial<ProjectDevice>, users: { inPanel?: boolean; connects?: string; powered: boolean; others?: boolean }[] = []): Required<DeviceHas> & { from: Partial<Record<keyof DeviceHas, string>> } {
+  const from: Partial<Record<keyof DeviceHas, string>> = {};
+  const pick = <K extends keyof DeviceHas>(k: K, set: DeviceHas[K], used: DeviceHas[K], none: NonNullable<DeviceHas[K]>): NonNullable<DeviceHas[K]> => {
+    const own = d.has?.[k];
+    if (own !== undefined) return own as NonNullable<DeviceHas[K]>;
+    if (set !== undefined) from[k] = "what's set on it";
+    else if (used !== undefined) from[k] = "its plant";
+    return (set ?? used ?? none) as NonNullable<DeviceHas[K]>;
+  };
+  const any = users.length > 0;
+  const c = d.comms;
+  const has = (f: string) => !!d.points?.some((q) => q.form === f);
+  const power = pick("power", d.gives || has("supply-out") ? "gives" : d.takes || d.va || has("supply-in") || has("supply-io") ? "takes" : undefined, any ? (users.some((u) => u.powered) ? "takes" : "none") : undefined, "none");
+  return {
+    panel: pick("panel", d.cutout || d.mounting?.length || d.model3d ? true : undefined, any ? users.some((u) => u.inPanel) : undefined, false),
+    // Whose supply it is is its plant's: with every one by others, its voltage and draw are nothing to this panel.
+    power: power === "takes" && any && users.every((u) => u.others) ? "others" : power,
+    net: pick("net", d.unitLoad || c?.ethernet || c?.serial || has("comms") ? true : undefined, any ? users.some((u) => u.connects === "comms" || u.connects === "both") : undefined, false),
+    from,
+  };
+}
+
 /** What Simulate reads, by kind (v0.8 E125): unset, it reads *Not set* in amber. A load's draw, a supply's rating, a rated current. */
 function simulateReads(kind: string, col: DeviceCol): boolean {
   if (col === "va") return ["relay", "timer", "contactor", "lamp", "module", "plant"].includes(kind);
@@ -1153,6 +1236,9 @@ export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: stri
   if (col === "va" && givesPower(d)) return { text: givingDraw(d, kind), unset: false, sort: -1 };
   const v = (d as Record<string, unknown>)[col];
   if (v === undefined || v === null || v === "") {
+    // A passive one draws nothing, so there's nothing to set.
+    if (kind === "plant" && d.has?.power === "others" && col === "va") return { text: "–", unset: false, sort: 0 };
+    if (kind === "plant" && d.has?.power === "none" && col === "va") return { text: "none", unset: false, sort: 0 };
     if (simulateReads(kind, col)) return { text: col === "efficiency" ? "Not set (100%)" : "Not set", unset: true, sort: -1 };
     return { text: "–", unset: false, sort: -1 };
   }

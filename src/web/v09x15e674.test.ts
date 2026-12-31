@@ -8,7 +8,7 @@ const g = readFileSync(new URL("./components/DataGrid.svelte", import.meta.url),
 
 describe("v0.9 E674: Delete clears", () => {
   test("the cells picked that can be emptied, as Clear empties them, one undo; a cell empty already left", () => {
-    expect(g).toContain('if (e.key === "Delete" && !readonly && onsetmany && at) {');
+    expect(g).toContain('if ((e.key === "Delete" || e.key === "Backspace") && !readonly && onsetmany && at) {');
     expect(g).toContain("return to === null || cellText(x.row, x.col) === to ? [] : [{ ...x, value: to }];");
   });
   test("its key beside Clear on the right-click", () => {

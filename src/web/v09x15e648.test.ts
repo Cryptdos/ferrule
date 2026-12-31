@@ -13,7 +13,7 @@ const topo = read("NetTopo.svelte");
 describe("v0.9 E639: the Network view reconcepted, as on the board", () => {
   test("*Concept | Draft* at its top, one to work in and one to check against, kept on this machine", () => {
     expect(view).toContain('const VIEW = "ferrule.network.view";');
-    expect(markup).toContain('<div class="viewsw" role="group" aria-label="The concept or the draft">');
+    expect(markup).toContain('<div class="viewsw" role="group" aria-label="The concept, the draft or the grid">');
     expect(markup.indexOf('onclick={() => setView("concept")}')).toBeLessThan(markup.indexOf('onclick={() => setView("draft")}'));
     // The draft is the drawing the network sheet prints, read only (till v0.9 E666 draws it as the Draft).
     expect(markup).toContain("<Prims prims={diagram.prims}");
@@ -24,7 +24,7 @@ describe("v0.9 E639: the Network view reconcepted, as on the board", () => {
 });
 
 describe("v0.9 E648: no list on the Network view (R49 and R54's P1 turned round for it)", () => {
-  test("no list: the concept the whole width, *To add* over its left and *Grid* beside it", () => {
+  test("no list: the concept the whole width, *To add* over its left and *Compare with the sheets* beside it", () => {
     expect(markup).not.toContain("use:listKeys");
     expect(markup).not.toContain(" Networks · {nets.length}");
     expect(markup).toContain("<NetAddWindow {editor} bind:find bind:width={addW} oninterfaces={(id) => (ifWin = id)} />");
@@ -40,7 +40,7 @@ describe("v0.9 E648: no list on the Network view (R49 and R54's P1 turned round 
     expect(markup).toContain("flagged={cardFlag}");
     expect(topo).toContain('style:padding="{PADY / (zoom || 1)}px {PADX / (zoom || 1)}px"');
     const bar = markup.slice(markup.indexOf('<div class="zoombar"'), markup.indexOf("</div>", markup.indexOf('<div class="zoombar"')));
-    for (const s of ['aria-label="Zoom out">−</button>', '<span class="zpct">{Math.round(tzoom * 100)}%</span>', 'aria-label="Zoom in">+</button>', ">100%</button>", ">Fit</button>"]) expect(bar).toContain(s);
+    for (const s of ['aria-label="Zoom out">−</button>', '<span class="zpct">{Math.round(zoom * 100)}%</span>', 'aria-label="Zoom in">+</button>', ">100%</button>", ">Fit</button>"]) expect(bar).toContain(s);
   });
 });
 
@@ -52,16 +52,15 @@ describe("v0.9 E640: the picture's card has no head (P6 turned round for it); it
   });
 });
 
-describe("v0.9 E649: the network grid a window (v0.9 E420 turned round): no *Diagram | Grid*", () => {
-  test("*Grid* at the concept's top left opens it over the view: 90% of the screen's width, never under 1100 px", () => {
-    expect(markup).toContain('<button onclick={() => (gridWin = true)} title="Every network\'s devices as a grid, a row a device: its changes redraw the concept">Grid</button>');
-    expect(markup).toContain('<Modal title="Network grid" store="network-grid" vw={90} width={1100} onclose={() => (gridWin = false)}>');
-    expect(markup).not.toContain(">Diagram</button>");
+// A window of its own (v0.9 E649) till v0.9 E792: the third of the view's three.
+describe("v0.9 E792: the network's grid is one of its views", () => {
+  test("*Concept | Draft | Grid*: one table in the picture's place, what's picked in it picked in the concept", () => {
+    expect(markup).toContain('<button class:on={view === "grid"} aria-pressed={view === "grid"} onclick={() => setView("grid")}');
+    expect(markup).toContain('<div class="tablebox"><NetSheet {editor} pick={pickRow?.id ?? ""} onpick={pickFromTable}');
+    expect(markup).not.toContain('title="Network grid"');
   });
-  test("its head: find, the chips, Expand all and Collapse all, Duplicate ×n…", () => {
-    const head = markup.slice(markup.indexOf('<div class="gwin">'), markup.indexOf("<NetworkGrid "));
-    // Its Devices table's (v0.9 E655: a table for each kind of thing, a tab each); find in each.
-    for (const s of ['gridTab === "devices" ? "Find a device…"', "From the drawing {gridCounts.drawing}", "Design only {gridCounts.design}", "<FoldAllButton ", ">Duplicate ×n…</button>"]) expect(head).toContain(s);
+  test("Duplicate ×n is on its rows, a device's alone", () => {
+    expect(read("NetSheet.svelte")).toContain("gridFootKeys({ ticks: true, duplicate: true })");
   });
 });
 
@@ -78,7 +77,7 @@ describe("v0.9 E624: the picture moved with a drag, as a sheet is", () => {
     expect(view).toContain("if (e.button !== 0 && e.button !== 1) return;");
     expect(view).toContain("if (!space && e.button === 0 && t.closest(\".menu, .plus, .ulq, .ulwhy, [draggable='true']\")) return;");
     expect(view).toContain("if (space) e.preventDefault();");
-    expect(view).toContain("node.scrollLeft += q.left + (dx * next) / old - e.clientX;");
+    expect(view).toContain("el.scrollLeft += q.left + ((x - was.left) * next) / old - x;");
   });
   test("a click that moves under 4 px still picks; a drag picks nothing as it's let go; its words never picked as text", () => {
     expect(view).toContain("if (!moved && Math.hypot(dx, dy) < 4) return;");

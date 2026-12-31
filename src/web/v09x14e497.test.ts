@@ -9,10 +9,10 @@ const canvas = readFileSync(new URL("./components/Canvas.svelte", import.meta.ur
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
 describe("v0.9 E497: the sheet's right-click menu", () => {
-  test("a part: Properties, Go to device ↗, Rotate, Flip, Copy, Delete, Show in Table, each only where it applies", () => {
-    expect(ids(sheetMenu({ on: "part", hasDevice: true, turns: true, flips: true, inTable: true }))).toEqual(["props", "device", "rotate", "flip", "copy", "delete", "table"]);
+  test("a part: Properties, Go to device ↗, Rotate, Flip, Cut, Copy, Delete, Show in Table, each only where it applies", () => {
+    expect(ids(sheetMenu({ on: "part", hasDevice: true, turns: true, flips: true, inTable: true }))).toEqual(["props", "device", "rotate", "flip", "cut", "copy", "delete", "table"]);
     // A part with no device that doesn't turn or flip: no such items.
-    expect(ids(sheetMenu({ on: "part", inTable: true }))).toEqual(["props", "copy", "delete", "table"]);
+    expect(ids(sheetMenu({ on: "part", inTable: true }))).toEqual(["props", "cut", "copy", "delete", "table"]);
     // A linked link end: its other end.
     expect(ids(sheetMenu({ on: "part", otherEnd: true }))).toContain("otherEnd");
   });
@@ -20,8 +20,8 @@ describe("v0.9 E497: the sheet's right-click menu", () => {
     expect(ids(sheetMenu({ on: "wire" }))).toEqual(["fixNumber"]);
     expect(ids(sheetMenu({ on: "wire", numberFixed: true, otherEnd: true }))).toEqual(["unfixNumber", "otherEnd"]);
   });
-  test("several picked: Copy, Delete, Align's six; the sheet: Paste, Select all, Characters and fields", () => {
-    expect(ids(sheetMenu({ on: "several" }))).toEqual(["copy", "delete", ...ALIGNS.map(([h]) => `align:${h}`)]);
+  test("several picked: Cut, Copy, Delete, Align's six; the sheet: Paste, Select all, Characters and fields", () => {
+    expect(ids(sheetMenu({ on: "several" }))).toEqual(["cut", "copy", "delete", ...ALIGNS.map(([h]) => `align:${h}`)]);
     expect(sheetMenu({ on: "several" }).find((x) => x.id === "align:left")!.head).toBe("Align");
     expect(ids(sheetMenu({ on: "sheet" }))).toEqual(["paste", "all", "chars"]);
   });
@@ -32,7 +32,7 @@ describe("v0.9 E497: the sheet's right-click menu", () => {
     expect(key({ on: "part" }, "delete")).toBe("Del");
     expect(key({ on: "sheet" }, "paste")).toBe("Ctrl+V");
     expect(key({ on: "sheet" }, "all")).toBe("Ctrl+A");
-    for (const id of ["menu-open", "menu-rotate", "menu-copy", "menu-paste", "menu-delete", "menu-all"]) expect(KEYS.some((r) => r.id === id)).toBe(true);
+    for (const id of ["menu-open", "menu-rotate", "menu-cut", "menu-copy", "menu-paste", "menu-delete", "menu-all"]) expect(KEYS.some((r) => r.id === id)).toBe(true);
   });
   test("in Draft and Annotate only; Panel keeps its align and distribute, Simulate none", () => {
     expect(canvas).toContain('if (!editor.onLayout && !page.ga && !sim && !live && (bench === "draft" || bench === "annotate")) openSheetMenu(e, toUnits(e));');

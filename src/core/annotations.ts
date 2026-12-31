@@ -209,9 +209,21 @@ const plainWidth = (s: string, size: number) => runsOf(s).reduce((a, r) => a + t
  * Markdown: a line that starts `-# ` is small text, at the labels' size
  * (`TEXT_MM.tag`, v0.9 E391). Each line of the source is a line on the
  * drawing; long lines wrap to `width`. `size` is the body text size (Note).
+ *
+ * `k` is where the origin is along each line: 0 its left, a half its middle, 1 its right (*Align*). A line, a list's item,
+ * a quote, a table and a code block's box each move as one, their marks and rules with them (E770, 30 Dec 2026, 16:32: a
+ * centred code block's words had moved out of its box); a code block's lines are aligned the same way inside it.
+ * `wide` is the widest of them.
  */
-export function notesLayout(md: string, size: number, width: number): { prims: Prim[]; w: number; h: number } {
+export function notesLayout(md: string, size: number, width: number, k: 0 | 0.5 | 1 = 0): { prims: Prim[]; w: number; h: number; wide: number } {
   const prims: Prim[] = [];
+  let wide = 0;
+  const put = (ps: Prim[], w: number) => {
+    wide = Math.max(wide, w);
+    prims.push(...(k ? ps.map((p) => movePrim(p, -w * k, 0)) : ps));
+  };
+  const runsWide = (l: Run[]) => textWidth(l.map((r) => r.text).join("").replace(/\s+$/, ""), size);
+  const rules: number[] = [];
   const lh = size * 1.45;
   const base = size * (0.5 + CAP_HEIGHT / 2) + size * 0.25;
   let y = 0;
@@ -235,11 +247,14 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
       // As wide as its lines (v0.9 E392): code doesn't wrap, so *Wrap at* doesn't narrow its box.
       const w = Math.max(size * 4, ...code.map((c) => textWidth(c, size) + pad * 2));
       maxW = Math.max(maxW, w);
-      code.forEach((c, k) => {
-        if (c.trim()) prims.push(txt(pad, top + pad + k * lh + base - size * 0.25, c, size));
-      });
       const h = code.length * lh + pad * 2;
-      prims.push({ t: "line", pts: [[0, top], [w, top], [w, top + h], [0, top + h], [0, top]], w: THIN });
+      put(
+        [
+          ...code.flatMap((c, n) => (c.trim() ? [txt(pad + (w - pad * 2 - textWidth(c.trimEnd(), size)) * k, top + pad + n * lh + base - size * 0.25, c, size)] : [])),
+          { t: "line", pts: [[0, top], [w, top], [w, top + h], [0, top + h], [0, top]], w: THIN },
+        ],
+        w,
+      );
       y = top + h + size * 0.4;
       continue;
     }
@@ -261,29 +276,31 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
       const total = colW.reduce((a, b) => a + b, 0);
       maxW = Math.max(maxW, total);
       const top = y + size * 0.2;
+      const tp: Prim[] = [];
       rows.forEach((r, ri) => {
         const ry = top + ri * rowH;
         let x = 0;
         r.forEach((cell, ci) => {
           const bold = ri < header;
-          prims.push(...runPrims(runsOf(cell, bold), x + pad, ry + rowH / 2 + (size * CAP_HEIGHT) / 2, size));
+          tp.push(...runPrims(runsOf(cell, bold), x + pad, ry + rowH / 2 + (size * CAP_HEIGHT) / 2, size));
           x += colW[ci]!;
         });
-        prims.push(hline(0, total, ry, ri === 0 || ri === header ? RULE : THIN));
+        tp.push(hline(0, total, ry, ri === 0 || ri === header ? RULE : THIN));
       });
       const bottom = top + rows.length * rowH;
-      prims.push(hline(0, total, bottom, RULE));
+      tp.push(hline(0, total, bottom, RULE));
       let x = 0;
-      prims.push(vline(0, top, bottom, RULE));
+      tp.push(vline(0, top, bottom, RULE));
       for (const cw of colW) {
         x += cw;
-        prims.push(vline(x, top, bottom, x >= total - 0.01 ? RULE : THIN));
+        tp.push(vline(x, top, bottom, x >= total - 0.01 ? RULE : THIN));
       }
+      put(tp, total);
       y = bottom + size * 0.6;
       continue;
     }
     if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
-      prims.push(hline(0, width, y + lh * 0.45, RULE));
+      rules.push(y + lh * 0.45);
       y += lh;
       continue;
     }
@@ -292,7 +309,7 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
     if (small) {
       const s = (size * TEXT_MM.tag) / TEXT_MM.note;
       for (const l of wrap(runsOf(small[1]!), s, Math.max(size * 4, width))) {
-        prims.push(...runPrims(l, 0, y + s * (0.5 + CAP_HEIGHT / 2) + s * 0.25, s));
+        put(runPrims(l, 0, y + s * (0.5 + CAP_HEIGHT / 2) + s * 0.25, s), (runsWide(l) * s) / size);
         y += s * 1.45;
       }
       continue;
@@ -304,7 +321,7 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
       const s = size * (k === 1 ? 2 : k === 2 ? 1.4 : 1);
       if (y > 0) y += s * 0.3;
       for (const l of wrap(runsOf(h[2]!.replace(/\s+#+\s*$/, ""), true), s, width)) {
-        prims.push(...runPrims(l, 0, y + s * (0.5 + CAP_HEIGHT / 2) + s * 0.25, s));
+        put(runPrims(l, 0, y + s * (0.5 + CAP_HEIGHT / 2) + s * 0.25, s), (runsWide(l) * s) / size);
         y += s * 1.45;
       }
       continue;
@@ -314,11 +331,10 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
     if (quote) {
       const ind = size * 1.2;
       const top = y;
-      for (const l of wrap(runsOf(quote[1]!), size, Math.max(size * 4, width - ind))) {
-        prims.push(...runPrims(l, ind, y + base, size));
-        y += lh;
-      }
-      prims.push(vline(size * 0.35, top + size * 0.15, y - size * 0.15, RULE));
+      const said = wrap(runsOf(quote[1]!), size, Math.max(size * 4, width - ind));
+      const qp = said.flatMap((l, n) => runPrims(l, ind, y + n * lh + base, size));
+      y += said.length * lh;
+      put([...qp, vline(size * 0.35, top + size * 0.15, y - size * 0.15, RULE)], ind + Math.max(...said.map(runsWide)));
       continue;
     }
     const indent = Math.floor((raw.length - raw.trimStart().length) / 2) * size * 1.3;
@@ -330,26 +346,31 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
       const body = task ? task[2]! : bullet ? bullet[1]! : numbered![2]!;
       const wrapped = wrap(runsOf(body), size, Math.max(size * 4, width - hang));
       const mid = y + base - size * CAP_HEIGHT * 0.45;
+      const item: Prim[] = [];
       if (task) {
         // A box, crossed when it's done.
         const b = size * 0.7;
         const x0 = indent + size * 0.15;
-        prims.push({ t: "line", pts: [[x0, mid - b / 2], [x0 + b, mid - b / 2], [x0 + b, mid + b / 2], [x0, mid + b / 2], [x0, mid - b / 2]], w: THIN });
-        if (task[1] !== " ") prims.push({ t: "line", pts: [[x0 + b * 0.2, mid], [x0 + b * 0.42, mid + b * 0.28], [x0 + b * 0.85, mid - b * 0.32]], w: RULE });
-      } else if (bullet) prims.push({ t: "circle", c: [indent + size * 0.45, mid], r: size * 0.13, fill: true });
-      else prims.push(txt(indent, y + base, `${numbered![1]}.`, size));
+        item.push({ t: "line", pts: [[x0, mid - b / 2], [x0 + b, mid - b / 2], [x0 + b, mid + b / 2], [x0, mid + b / 2], [x0, mid - b / 2]], w: THIN });
+        if (task[1] !== " ") item.push({ t: "line", pts: [[x0 + b * 0.2, mid], [x0 + b * 0.42, mid + b * 0.28], [x0 + b * 0.85, mid - b * 0.32]], w: RULE });
+      } else if (bullet) item.push({ t: "circle", c: [indent + size * 0.45, mid], r: size * 0.13, fill: true });
+      else item.push(txt(indent, y + base, `${numbered![1]}.`, size));
       for (const l of wrapped) {
-        prims.push(...runPrims(l, hang, y + base, size));
+        item.push(...runPrims(l, hang, y + base, size));
         y += lh;
       }
+      put(item, hang + Math.max(...wrapped.map(runsWide)));
       continue;
     }
     for (const l of wrap(runsOf(line.trim()), size, Math.max(size * 4, width - indent))) {
-      prims.push(...runPrims(l, indent, y + base, size));
+      put(runPrims(l, indent, y + base, size), indent + runsWide(l));
       y += lh;
     }
   }
-  return { prims, w: maxW, h: Math.max(y, lh) };
+  // A rule is as wide as the text wraps at, or, where it doesn't wrap, as wide as the rest of it.
+  const across = width < 1000 ? width : Math.max(wide, size * 10);
+  for (const at of rules) put([hline(0, across, at, RULE)], across);
+  return { prims, w: maxW, h: Math.max(y, lh), wide };
 }
 
 // ---------------------------------------------------------------------------

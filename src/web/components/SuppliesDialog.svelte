@@ -1,646 +1,233 @@
 <script lang="ts">
   /**
-   * Supplies (v0.6 E29): each one voltage system, its voltage and system set
-   * once, its conductors under it. Blocks and rails pick a conductor. A
-   * switched line (E49) is listed under the line it's switched from, with
-   * what switches it read from the drawing. A list and a page (v0.8 E350): the
-   * built-in Earth and the supplies at the left; the picked one's head, its
-   * *Set up* inline, and its *Conductors* card with fixed columns.
+   * Supplies (v0.6 E29), on the grid (E812, ruled 30 Dec 2026, 21:18): a row a conductor, its supply's name, system and
+   * voltage set on any of its rows; a switched line (E49) under what it's switched from, made with a conductor's (+); a new
+   * supply in the empty row. What feeds each is read from the drawing. The picked one's a property list beside it, several's
+   * what they share.
    */
-  import {
-    addSupply,
-    addSwitchedLine,
-    conductorsOf,
-    deleteSupply,
-    deleteSwitchedLine,
-    distParamKeys,
-    setSwitchedFrom,
-    supplyTree,
-    nextSwitchedFrom,
-    switchableFrom,
-    switchedChain,
-    updateDistribution,
-    updateSupply,
-  } from "../../core/ops";
-  import { EARTH_DIST, ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
-  import { switchings } from "../../core/supplies";
-  import { throughs } from "../../core/feeds";
-  import { panBusbars, panName } from "../../core/pan";
-  import { compile } from "../../core/sim";
-  import { resolveFields } from "../../core/fields";
-  import { displayTag } from "../../core/tags";
-  import ColourSelect from "./ColourSelect.svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { gridMerged } from "../../core/grid";
+  import { SUPPLY_SYSTEMS, VOLTAGES_OFFERED, EARTH_DIST, WIRE_SIZES, roleSwitches } from "../../core/model";
+  import { addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateElement } from "../../core/ops";
+  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, pasteSupplies, readColour, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { coreChoices } from "../../core/wirepage";
   import { changeDistributionColour } from "../colourask";
   import type { Editor } from "../editor.svelte";
+  import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import Modal from "./Modal.svelte";
-  import Icon from "./Icon.svelte";
-  import Swatch from "./Swatch.svelte";
-  import { dismiss } from "../dismiss";
+  import PropGrid from "./PropGrid.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let gridOf: DataGrid | undefined = $state();
 
-  let name = $state("");
-  let voltage = $state("");
-  let system = $state<SupplySystem>("1ph");
-  /** New supply's card (v0.8 E350), and its *Other…* voltage. */
-  let adding = $state(false);
-  let otherV = $state(false);
-  /** The supply picked in the list (its id), or Earth; the first to start. */
-  let picked = $state("");
-  $effect(() => {
-    if (!picked || (picked !== EARTH_DIST && !editor.project.supplies.some((s) => s.id === picked))) picked = editor.project.supplies[0]?.id ?? EARTH_DIST;
-  });
-  const sup = $derived(editor.project.supplies.find((s) => s.id === picked));
-  let setUp = $state(false);
-  let menu = $state(false);
-  /** A supply's lines for its list row (v0.9 E417): its own in its system's order, then those switched from them. */
-  const linesOf = (id: string) => [...conductorsOf(editor.project, id), ...editor.project.distributions.filter((d) => d.supply === id && d.from)];
-  /** Its conductors' next free tags, as New supply says them. */
-  const nextTags = $derived.by(() => {
-    const used = new Set(editor.project.distributions.map((d) => d.tag));
-    const out: number[] = [];
-    let n = 1;
-    while (out.length < 4) {
-      if (!used.has(n)) out.push(n);
-      n++;
+  const rows = $derived(supplyRows(editor.project));
+  const byId = $derived(new Map(rows.map((r) => [r.id, r])));
+  const fed = $derived(fedThrough(editor.project));
+  const TICKS: readonly string[] = ["byName", "byTerminal"];
+  const SUPPLYS: readonly string[] = ["supply", "system", "voltage"];
+
+  function cellsOf(r: SupplyRow): Record<string, GCell> {
+    const out: Record<string, GCell> = {};
+    for (const { key } of SUPPLY_COLS) {
+      if (key === "fed") {
+        const f = fed.get(r.id);
+        out.fed = { text: f?.text ?? "", ...(f?.warn ? { dot: { level: "warning", title: f.warn } } : {}) };
+      } else if (key === "sheets") out.sheets = { text: sheetsSaid(editor.project, r.id) };
+      else out[key] = { text: supplyText(editor.project, r, key), ...(SUPPLYS.includes(key) && !r.first ? { grey: true } : {}) };
+      if (TICKS.includes(key)) out[key]!.tick = out[key]!.text === "Yes";
     }
+    if (r.first) out.supply!.strong = true;
+    if (!r.supply.voltage) Object.assign(out.voltage!, { ghost: "<volts>", ...(r.first ? { dot: { level: "todo", title: "No voltage yet: its rails draw light, and nothing on it can be checked" } } : {}) });
+    if (r.d.colour) out.colour!.swatch = r.d.colour;
+    if (r.d.from) out.role!.depth = r.depth;
+    out.name!.strong = true;
+    // Kept while its name marks its wires (v0.8 E232): it comes back when that's unticked.
+    if (r.d.markWithName) Object.assign(out.tag!, { faint: true, title: "Not printed: its wires are marked with its name. Kept for when Mark with name is unticked" });
+    if (roleSwitches(r.d.role)) out.name!.plus = `A line switched from ${r.d.name}: its own name, number and colour, its supply's voltage`;
     return out;
-  });
-  /** Its head's line (v0.8 E350): its system and roles, voltage and band; three phase its volts to neutral. */
-  const headLine = (s: Supply) => {
-    const three = (s.system === "3ph" || s.system === "3ph-n") && s.voltage > 0;
-    const volts = !s.voltage ? "no voltage yet" : three ? `${s.voltage} V between lines, ${toNeutral(s.voltage)} V to neutral` : `${s.voltage} V`;
-    return [systemLabel(systemOf(s.system)), volts, s.voltage ? bandText(s).replace(/^./, (c) => c.toLowerCase()) : ""].filter(Boolean).join(" · ");
+  }
+  const EARTH: GRow = {
+    id: EARTH_DIST,
+    cells: Object.fromEntries(SUPPLY_COLS.map((c): [string, GCell] => [c.key, { text: ({ supply: "Earth", system: "Built in", role: "Earth", name: "E", colour: "Green-yellow" } as Record<string, string>)[c.key] ?? "", grey: true, ...(c.key === "colour" ? { swatch: "GnYe" } : {}), ...(["fed", "sheets"].includes(c.key) ? {} : { lock: { says: "The panel's one Earth, built in: every earth symbol, terminal and block is on it. There's nothing to set.", acts: [] } }) }])),
   };
+  const groups = $derived<GGroup[]>([
+    {
+      key: "all",
+      rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, cells: cellsOf(r) }))],
+      empty: { hint: "", cols: { supply: "A new supply: type its name, then pick its system and voltage" }, ghost: { supply: "<supply>" } },
+    },
+  ]);
+  const editable = (row: GRow, c: string) => { const r = byId.get(row.id); return !!r && c !== "fed" && c !== "sheets" && (c !== "role" || !!r.d.from); };
+  const colours: GChoices["list"] = coreChoices(undefined).map((o) => ({ text: o.label, ...(o.swatch ? { swatch: o.swatch } : {}) }));
+  function choices(row: GRow, c: string): GChoices | undefined {
+    const r = byId.get(row.id);
+    if (!r) return undefined;
+    switch (c as SCol) {
+      case "system":
+        return { strict: true, list: SUPPLY_SYSTEMS.map((s) => ({ text: s.label })) };
+      case "voltage":
+        return { list: VOLTAGES_OFFERED[r.supply.system].map((v) => ({ text: `${v} V` })) };
+      case "role":
+        return r.d.from ? { strict: true, head: "What it's switched from", list: switchableFrom(editor.project, r.supply.id, r.id).map((x) => ({ text: `from ${x.name}` })) } : undefined;
+      case "colour":
+        return { list: colours };
+      case "size":
+        return { list: WIRE_SIZES.map((text) => ({ text })) };
+      default:
+        return undefined;
+    }
+  }
 
-  /** A system as offered: its name and its conductors' roles. */
-  const systemLabel = (s: (typeof SUPPLY_SYSTEMS)[number]) => `${s.label}: ${s.roles.map((r) => ROLE_NAMES[r]).join(", ")}`;
-
-  function add(e: SubmitEvent) {
-    e.preventDefault();
-    const s = { name, voltage: Number(voltage) || 0, system };
+  /** Cells set, one undo. One conductor's colour asks after the wires that have the old one by hand (v0.6 E4). */
+  function set(sets: { row: GRow; col: string; value: string }[]) {
+    const s = sets.filter((x) => editable(x.row, x.col));
+    if (!s.length) return;
+    if (s.length === 1 && s[0]!.col === "colour") return colourTo(s[0]!.row.id, s[0]!.value);
+    const had = editor.project.distributions.length;
+    if (editor.apply((p) => s.forEach((x) => setSupplyCell(p, x.row.id, x.col as SCol, x.value))) && s.some((x) => x.col === "system")) lost(had);
+  }
+  function colourTo(id: string, value: string) {
+    const to = readColour(value);
+    if (to === undefined) return void editor.flash(notColour(value), undefined, { tone: "warning" });
+    if (to !== (editor.project.distributions.find((d) => d.id === id)?.colour ?? "")) changeDistributionColour(editor, id, to);
+  }
+  /** A system changed to one with fewer conductors: said, as what was on the ones gone is local now. */
+  function lost(had: number) {
+    const n = had - editor.project.distributions.length;
+    if (n > 0) editor.flash(`${n} conductor${n === 1 ? "" : "s"} went with the change: any blocks and rails on ${n === 1 ? "it" : "them"} are local now. Ctrl+Z puts it back`);
+  }
+  /** What a new supply's for: the part it was asked for from has it (E777). */
+  function make(name: string): string | undefined {
+    const give = editor.suppliesAt?.give;
     let id = "";
-    if (editor.apply((p) => void (id = addSupply(p, s).id))) {
-      name = "";
-      voltage = "";
-      otherV = false;
-      adding = false;
-      picked = id;
-    }
+    const ok = editor.apply((p) => {
+      const s = addSupply(p, { name });
+      id = conductorsOf(p, s.id)[0]!.id;
+      if (give && p.pages.some((pg) => pg.id === give.page && pg.elements.some((el) => el.id === give.el))) updateElement(p, give.page, give.el, { params: { supply: s.id } });
+    });
+    if (!ok) return undefined;
+    if (give) editor.flash(`${name.trim()} is made, and it's the one that was picked's supply`);
+    editor.suppliesAt = null;
+    return id;
+  }
+  function remove(rs: GRow[]) {
+    const ids = rs.map((r) => r.id).filter((id) => id !== EARTH_DIST);
+    let did: ReturnType<typeof deleteSupplyRows> | undefined;
+    if (!ids.length || !editor.apply((p) => void (did = deleteSupplyRows(p, ids))) || !did) return;
+    const said = [
+      did.bars ? `${did.bars} block${did.bars === 1 ? "" : "s"} and rail${did.bars === 1 ? "" : "s"} on ${did.supplies + did.lines === 1 ? "it" : "them"} ${did.bars === 1 ? "is" : "are"} local now. Ctrl+Z puts it back` : "",
+      did.kept.length ? `${did.kept.join(", ")} stay${did.kept.length === 1 ? "s" : ""}: a supply's own conductors are its system's. Pick all of its rows to delete the supply` : "",
+    ].filter(Boolean);
+    if (said.length) editor.flash(said.join(". "));
+  }
+  /** A line switched from a conductor (E49), its name ready to type over. */
+  function switched(from: string) {
+    let id = "";
+    if (editor.apply((p) => void (id = addSwitchedLine(p, from).id))) void tick().then(() => gridOf?.editAt(id, "name"));
   }
 
-  /** The blocks and rails on a conductor, on every sheet. */
-  const onConductor = (id: string) => editor.project.pages.flatMap((pg) => pg.elements.filter((e) => distParamKeys(e).some((k) => e.params[k] === id)));
-  /** Sheets with a block or rail on this conductor. */
-  const usedOn = (id: string) => editor.project.pages.filter((pg) => pg.elements.some((e) => distParamKeys(e).some((k) => e.params[k] === id))).map((pg) => pg.number);
-
-  function changeSystem(s: Supply, to: SupplySystem, el: HTMLSelectElement) {
-    const keep = new Set(systemOf(to).roles.map((r) => ROLE_SLOT[r]));
-    const own = conductorsOf(editor.project, s.id).filter((d) => !keep.has(ROLE_SLOT[d.role]));
-    // A conductor that goes takes the lines switched from it (E49).
-    const going = supplyTree(editor.project, s.id)
-      .map((x) => x.d)
-      .filter((d) => own.includes(d) || switchedChain(editor.project, d).some((x) => own.includes(x)));
-    const used = going.reduce((n, d) => n + onConductor(d.id).length, 0);
-    if (used && !confirm(`${going.map((d) => d.name).join(" and ")} go${going.length === 1 ? "es" : ""} with the change: ${used} block${used === 1 ? "" : "s"} and rail${used === 1 ? "" : "s"} on ${going.length === 1 ? "it" : "them"} become local.`)) {
-      el.value = s.system;
-      return;
-    }
-    editor.apply((p) => updateSupply(p, s.id, { system: to }));
+  // --- The picked one ------------------------------------------------------------------------------------
+  let picks: string[] = $state([]);
+  const onpick = (p: GPick) => (picks = [...new Set(p.rows.map((x) => x.row.id))]);
+  const picked = $derived(picks.flatMap((id) => byId.get(id) ?? []));
+  const propRows = $derived(gridMerged(picked.map((r) => supplyProps(editor.project, r, fed.get(r.id)))));
+  function change(id: string, value: string) {
+    if (picked.length === 1 && (id === "colour" || id === "stripe")) return colourTo(picked[0]!.id, supplyPropSets(picked[0]!.d, id, value).value);
+    const had = editor.project.distributions.length;
+    // A supply's own is set once for each supply picked.
+    const each = SUPPLYS.includes(id) ? picked.filter((r, i) => picked.findIndex((x) => x.supply.id === r.supply.id) === i) : picked;
+    if (editor.apply((p) => each.forEach((r) => { const s = supplyPropSets(r.d, id, value); setSupplyCell(p, r.id, s.col, s.value); })) && id === "system") lost(had);
   }
-
-  // What switches each switched line, read from the drawing (E49), and what each line's fed through (v0.9 E396): one
-  // circuit, worked out once a change, read by both.
-  const circuit = $derived(compile(editor.project));
-  const switching = $derived(switchings(editor.project, circuit));
-  const through = $derived(throughs(editor.project, circuit));
-  // Each pan's own lines (v0.9 E396), named from its incomer's *Pan incomer*.
-  const pans = $derived(panBusbars(editor.project));
-  /** A switch as the window names it: its tag and label, or a plant's tag and point. */
-  function switchName(id: string): string {
-    const m = /^plant:([^:]+):(.+)$/.exec(id);
-    if (m) {
-      const it = editor.project.plant.find((x) => x.id === m[1]);
-      return `${it?.tag || "Plant"} ${m[2]}`;
-    }
-    const el = editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
-    if (!el) return id;
-    return [displayTag(el, editor.project), resolveFields(el.label, editor.project).replace(/\s+/g, " ").trim()].filter(Boolean).join(" ");
-  }
-  /** What the window says under a switched line. */
-  function switchedText(d: Distribution): { text: string; warn: boolean; drawn: boolean } {
-    const from = editor.project.distributions.find((x) => x.id === d.from)?.name ?? "its line";
-    const s = switching.get(d.id);
-    if (!s?.drawn) return { text: "On no sheet yet", warn: false, drawn: false };
-    // A neutral fed straight is right: a three-pole isolator leaves a board's (v0.9 E161).
-    if (s.straight && !roleFeeds(d.role)) return { text: `Fed straight from ${from}, not switched`, warn: false, drawn: true };
-    if (!s.reached && !roleFeeds(d.role)) return { text: `Nothing on the drawing joins it to ${from}`, warn: true, drawn: true };
-    if (s.straight) return { text: `Wired straight to ${from}: nothing switches it`, warn: true, drawn: true };
-    if (!s.reached) return { text: `Nothing on the drawing switches it from ${from}`, warn: true, drawn: true };
-    // A pan's own line (v0.9 E396): which pan's, read from its incomer, nothing typed.
-    const pan = pans.get(d.id);
-    if (pan) return { text: `${panName(pan.asm)}'s ${pan.line < 0 ? "neutral" : "busbar"}, switched on by ${s.switches.map(switchName).join(", then ")}`, warn: false, drawn: true };
-    return { text: `Switched by ${s.switches.map(switchName).join(", then ")}, from the drawing`, warn: false, drawn: true };
-  }
-  /** What a supply's own line is fed through (v0.9 E396), the other way round from what a part feeds in Simulate: none off the drawing. */
-  function throughText(d: Distribution): string {
-    const t = through.get(d.id);
-    if (!t) return "";
-    return t.parts.length ? `Through ${t.parts.map(switchName).join(", then ")}` : t.from ? `Straight from ${switchName(t.from)}` : "";
-  }
-  /** A new switched line, from where the next one starts (v0.9 E161: three phase, L1 to N one after another). */
-  function addSwitched(s: Supply) {
-    const from = nextSwitchedFrom(editor.project, s.id);
-    if (from) editor.apply((p) => addSwitchedLine(p, from.id));
-  }
-
-  const bandText = (s: Supply) => {
-    const b = voltageBand(s);
-    return b === "lv" ? "Low voltage: rails drawn heavy" : b === "elv" ? "Extra-low voltage: rails drawn light" : "No voltage yet: rails drawn light";
+  const menuItems = (p: GPick) => {
+    const r = new Set(p.rows.map((x) => x.row.id)).size === 1 ? byId.get(p.rows[0]!.row.id) : undefined;
+    return [
+      { label: r ? `Line switched from ${r.d.name}` : "Line switched from it", off: !r || !roleSwitches(r.d.role), run: () => r && switched(r.id), title: "Fed from it through a switch on the drawing: its own name, number and colour" },
+      { label: r ? `Delete ${r.supply.name}` : "Delete its supply", off: !r, run: () => r && remove(rows.filter((x) => x.supply.id === r.supply.id).map((x) => ({ id: x.id, cells: {} }))), title: "The supply and all its conductors: blocks and rails on them become local" },
+    ];
   };
+
+  /** Opened from a part's Properties (E777): on its supply, or ready to type a new one, which that part then has. */
+  onMount(() => {
+    const at = editor.suppliesAt;
+    void tick().then(() => {
+      const first = rows.find((r) => r.supply.id === at?.id) ?? rows[0];
+      if (at?.add || !rows.length) gridOf?.toEmpty("supply");
+      else if (first) gridOf?.pickCell(first.id, "supply");
+    });
+  });
+  $effect(() => {
+    const at = editor.suppliesAt;
+    untrack(() => {
+      if (at?.id) { const r = rows.find((x) => x.supply.id === at.id); if (r) gridOf?.pickCell(r.id, "supply"); }
+      else if (at?.add) gridOf?.toEmpty("supply");
+    });
+  });
+  const n = $derived(editor.project.supplies.length);
 </script>
 
-<Modal title="Supplies" {onclose} width={1310}>
-  <!-- A list and a page (v0.8 E350, E348's without a fly-out): the supplies at the left, the picked one's page beside it. -->
+<Modal title="Supplies" store="supplies" {onclose} width={1500}>
   <div class="sview">
-    <div class="pt-slist">
-      <div class="pt-lhead"><strong>Supplies</strong><span class="grow"></span><button onclick={() => (adding = !adding)} class:active={adding}>+ New supply</button></div>
-      {#if adding}
-        <!-- New supply (v0.8 E350): a short form, not steps; the rest set inline once it's in the list. -->
-        <form class="newcard" onsubmit={add}>
-          <label>Name <input bind:value={name} placeholder="e.g. Mains or Controls" required /></label>
-          <div class="k">System</div>
-          <div class="chips">{#each SUPPLY_SYSTEMS as sys (sys.value)}<button type="button" class="chip" class:on={system === sys.value} onclick={() => ((system = sys.value), (voltage = ""))}>{sys.label}</button>{/each}</div>
-          <div class="k">Voltage</div>
-          <div class="chips">
-            {#each VOLTAGES_OFFERED[system] as v (v)}<button type="button" class="chip" class:on={voltage === String(v) && !otherV} onclick={() => ((voltage = String(v)), (otherV = false))}>{v} V</button>{/each}
-            <button type="button" class="chip" class:on={otherV} onclick={() => ((otherV = true), (voltage = ""))}>Other…</button>
-            {#if otherV}<span class="volts"><input bind:value={voltage} type="number" min="0" step="any" placeholder="Volts" /> V</span>{/if}
-          </div>
-          <p class="hint">Comes with {systemOf(system).roles.map((r, i) => `${roleLetter(r)} (tag ${nextTags[i]})`).join(", ")}.</p>
-          <div class="row"><button type="button" onclick={() => (adding = false)}>Cancel</button><button class="primary" type="submit" disabled={!name.trim()}>Add</button></div>
-        </form>
-      {/if}
-      <div class="ghead">Built in</div>
-      <button class="pt-srow" class:picked={picked === EARTH_DIST} onclick={() => (picked = EARTH_DIST)}>
-        <span class="sname"><strong>E</strong> Earth <span class="lock" title="Built in: nothing to set up">🔒</span></span>
-        <span class="dots"><Swatch code="GnYe" size={10} /></span>
-        <span class="pt-ssub">no voltage and no load</span>
-      </button>
-      <div class="ghead">Supplies · {editor.project.supplies.length}</div>
-      {#each editor.project.supplies as s (s.id)}
-        <button class="pt-srow" class:picked={picked === s.id} onclick={() => (picked = s.id)}>
-          <span class="sname"><strong>{s.name}</strong></span>
-          <!-- Its lines under its name (v0.9 E417), each its name and number in its colour, so a line is found from the list:
-               its own, then those switched from them; in a grid (v0.9 E464, ruled 16:59, on mock-up 11): each line's
-               colour, name and number in columns that line up from row to row, wrapping a whole line at a time. -->
-          <span class="lines">{#each linesOf(s.id) as d (d.id)}<span class="line" title="{d.name}{d.tag !== undefined ? `, wire number ${d.tag}` : ''}{d.from ? ', switched' : ''}"><Swatch code={d.colour} size={9} /><span class="lname">{d.name}</span>{#if d.tag !== undefined}<span class="num">{d.tag}</span>{/if}</span>{/each}</span>
-          <span class="pt-ssub">{s.voltage ? `${s.voltage} V` : "no voltage yet"} · {systemOf(s.system).label}</span>
-        </button>
-      {:else}
-        <p class="hint pad">No supplies yet. Projects start bare: keep a preferred set in a template or a project you duplicate.</p>
-      {/each}
+    <div class="gridbox">
+      <DataGrid
+        bind:this={gridOf}
+        {groups}
+        cols={SUPPLY_COLS}
+        label="Supplies"
+        store="supplies"
+        freeze="supply"
+        {editable}
+        {choices}
+        onset={set}
+        onpast={(lines) => lines.some((l) => l.supply) && editor.apply((p) => void pasteSupplies(p, lines))}
+        onempty={(_g, c, v) => (c === "supply" && v.trim() ? make(v) : undefined)}
+        onplus={(row) => switched(row.id)}
+        ondeleterows={remove}
+        {menuItems}
+        {onpick}
+        undo={() => editor.undo()}
+        redo={() => editor.redo()}
+        count="{n} suppl{n === 1 ? 'y' : 'ies'} · {rows.length} conductors"
+        flash={(m) => editor.flash(m)} />
     </div>
-
-    <div class="spage">
-      {#if picked === EARTH_DIST}
-        <div class="pt-phead">
-          <span class="pt-tile"><Swatch code="GnYe" size={14} /></span>
-          <div class="pt-ptitle"><strong class="tag">Earth (E)</strong><span class="pt-sub">built in · green-yellow · no voltage and no load</span></div>
-        </div>
-        <p class="banner">ⓘ The panel's one Earth (v0.8 E149): every earth symbol, earth terminal and earth block is on it; a rail on it is an earth rail{usedOn(EARTH_DIST).length ? ` (sheets ${usedOn(EARTH_DIST).join(", ")})` : ""}. There's nothing to set up.</p>
-      {:else if sup}
-        {@const s = sup}
-        <div class="pt-phead">
-          <span class="pt-tile"><Icon name="distribution" /></span>
-          <div class="pt-ptitle">
-            <strong class="tag">{s.name}</strong>
-            <span class="pt-sub">{headLine(s)}</span>
-          </div>
-          <span class="grow"></span>
-          <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its name, system and voltage"><Icon name="setup" /></button>
-          <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
-            <button class="icon" aria-label="More" title="Delete supply" onclick={() => (menu = !menu)}><Icon name="more" /></button>
-            {#if menu}
-              <span class="pt-items" role="menu">
-                <button
-                  role="menuitem"
-                  class="danger"
-                  title="Delete it: blocks and rails on its conductors become local"
-                  onclick={() => {
-                    menu = false;
-                    if (confirm(`Delete ${s.name}? Blocks and rails on its conductors become local.`)) editor.apply((p) => deleteSupply(p, s.id));
-                  }}>Delete supply</button
-                >
-              </span>
-            {/if}
-          </span>
-        </div>
-        {#if setUp}
-          <!-- Its name, system and voltage, inline (v0.8 E350). -->
-          <div class="setup">
-            <label>Name <input value={s.name} onchange={(e) => editor.apply((p) => updateSupply(p, s.id, { name: e.currentTarget.value }))} /></label>
-            <label>System
-              <select value={s.system} onchange={(e) => changeSystem(s, e.currentTarget.value as SupplySystem, e.currentTarget)}>
-                {#each SUPPLY_SYSTEMS as sys (sys.value)}<option value={sys.value}>{systemLabel(sys)}</option>{/each}
-              </select>
-            </label>
-            <label class="volts">Voltage
-              <!-- The usual ones for its system offered, any number still typed (v0.8 E123). -->
-              <span
-                ><input
-                  type="number"
-                  min="0"
-                  step="any"
-                  list="volts-{s.system}"
-                  title="Pick one of the usual voltages for its system, or type any"
-                  value={s.voltage || ""}
-                  onchange={(e) => {
-                    const el = e.currentTarget;
-                    if (!editor.apply((p) => updateSupply(p, s.id, { voltage: Number(el.value) || 0 }))) el.value = String(s.voltage || "");
-                  }}
-                /> V</span
-              >
-            </label>
-          </div>
-        {/if}
-        <div class="pt-card">
-          <div class="pt-chead">
-            <strong>Conductors</strong><span class="dim">{supplyTree(editor.project, s.id).length}</span>
-            <span class="pt-q" title="Each supply is one voltage system. Its conductors are what blocks and rails pick: joined on every sheet, and every wire on one carries its tag (or its name, marked with it), its colour and its size">?</span>
-            <span class="grow"></span>
-            <button title="A line, or a neutral, fed from one of this supply's through a switch on the drawing: its own name, tag and colour, the supply's voltage. On a three phase supply each starts from the next conductor with none, L1 to N: pick another in from" onclick={() => addSwitched(s)}>+ Switched line</button>
-          </div>
-          <table>
-            <colgroup><col class="c-role" /><col class="c-name" /><col class="c-tag" /><col class="c-mark" /><col class="c-term" /><col class="c-colour" /><col class="c-size" /><col class="c-sheets" /><col class="c-del" /></colgroup>
-            <thead>
-              <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th title="Every wire on this conductor is marked with its name in place of its number: on the drawing, the wire list and the markers">Mark with name</th><th title="A wire on this conductor that lands on a terminal takes the terminal's number in place of this one's; one that lands on none keeps it. For a pan assembly's neutral, where each wire has its own hole in the bar">Number by terminal</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size, mm²</th><th>Sheets</th><th></th></tr>
-            </thead>
-            <tbody>
-              {#each supplyTree(editor.project, s.id) as { d, depth } (d.id)}
-                <tr>
-                  {#if d.from}
-                    <td class="role from" style:padding-left={`${0.6 + (depth - 1) * 1.2}em`}>
-                      ↳ from
-                      <select
-                        title="What it's switched from: any line of this supply, a switched one too, or its neutral"
-                        value={d.from}
-                        onchange={(e) => {
-                          const el = e.currentTarget;
-                          if (!editor.apply((p) => setSwitchedFrom(p, d.id, el.value))) el.value = d.from ?? "";
-                        }}
-                      >
-                        {#each switchableFrom(editor.project, s.id, d.id) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}
-                      </select>
-                    </td>
-                  {:else}
-                    <td class="role">{ROLE_NAMES[d.role]}</td>
-                  {/if}
-                  <td class="name"><input value={d.name} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { name: e.currentTarget.value }))} /></td>
-                  <td class="tag">
-                    <!-- Kept, greyed, while its name marks its wires (v0.8 E232): it comes back when the tick is taken off. -->
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      class:unused={d.markWithName}
-                      title={d.markWithName ? "Not printed: its wires are marked with its name. Kept for when Mark with name is unticked" : undefined}
-                      value={d.tag ?? ""}
-                      onchange={(e) => {
-                        const el = e.currentTarget;
-                        if (!editor.apply((p) => updateDistribution(p, d.id, { tag: Number(el.value) }))) el.value = String(d.tag ?? "");
-                      }}
-                    />
-                  </td>
-                  <td class="mark">
-                    <input
-                      type="checkbox"
-                      aria-label="Mark with name"
-                      checked={d.markWithName === true}
-                      onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { markWithName: e.currentTarget.checked }))}
-                    />
-                  </td>
-                  <td class="mark">
-                    <input
-                      type="checkbox"
-                      aria-label="Number by terminal"
-                      checked={d.numberByTerminal === true}
-                      onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { numberByTerminal: e.currentTarget.checked }))}
-                    />
-                  </td>
-                  <td class="colour"><ColourSelect value={d.colour} onchange={(v) => changeDistributionColour(editor, d.id, v)} /></td>
-                  <!-- Its size (v0.7 E33): its wires have it without being told, as they have its colour. -->
-                  <td class="size"><input list="wire-sizes" value={d.size ?? ""} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { size: e.currentTarget.value }))} /></td>
-                  <td class="sheets" title={usedOn(d.id).length ? `On sheets ${usedOn(d.id).join(", ")}` : "On no sheet yet"}>{usedOn(d.id).join(", ") || "–"}</td>
-                  <td class="del">
-                    {#if d.from}
-                      <button
-                        class="x"
-                        title="Delete this switched line: its blocks and rails become local"
-                        onclick={() => {
-                          const n = onConductor(d.id).length;
-                          if (!n || confirm(`Delete ${d.name}? ${n} block${n === 1 ? "" : "s"} and rail${n === 1 ? "" : "s"} on it become local.`)) editor.apply((p) => deleteSwitchedLine(p, d.id));
-                        }}>✕</button
-                      >
-                    {/if}
-                  </td>
-                </tr>
-                {#if d.from}
-                  {@const t = switchedText(d)}
-                  <!-- What switches it, a pill under it (v0.8 E350): green read from the drawing, amber where nothing does (R36). -->
-                  <tr class="by"><td></td><td colspan="8"><span class="pt-pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
-                {:else if throughText(d)}
-                  <!-- What it's fed through (v0.9 E396), green, read from the drawing as what switches a switched line is. -->
-                  <tr class="by"><td></td><td colspan="8"><span class="pt-pill good">{throughText(d)}</span></td></tr>
-                {/if}
-              {/each}
-            </tbody>
-          </table>
-        </div>
+    <div class="side">
+      {#if propRows.length}
+        {#key picks.join()}<PropGrid rows={propRows} plain onchange={change} label={picked.length === 1 ? "The conductor picked" : "The conductors picked"} />{/key}
+      {:else if picks.includes(EARTH_DIST)}
+        <p class="hint">The panel's one Earth: every earth symbol, earth terminal and earth block is on it, and a rail on it is an earth rail. For a separate clean earth, add a conductor on a supply and pick it on its blocks.</p>
       {:else}
-        <p class="hint pad">Pick a supply in the list, or add one with <strong>+ New supply</strong>.</p>
+        <p class="hint">Each supply is one voltage system, and its conductors are what blocks and rails pick. They're joined on every sheet, and each wire on one has its number, colour and size. Type a new supply's name in the empty row.</p>
       {/if}
     </div>
   </div>
-  {#each SUPPLY_SYSTEMS as sys (sys.value)}<datalist id="volts-{sys.value}">{#each VOLTAGES_OFFERED[sys.value] as v (v)}<option value={v}></option>{/each}</datalist>{/each}
-  <datalist id="wire-sizes">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
 </Modal>
 
 <style>
-  /* A supply's lines under its name (v0.9 E417), in a grid (v0.9 E464): columns of one width, so a line's colour, name and
-     number sit under the row above's, as many to a row as fit, a whole line wrapping at a time. */
-  .lines {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    align-items: center;
-    gap: 2px 8px;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .lines .line {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    min-width: 0;
-    white-space: nowrap;
-  }
-  .lines .lname {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .lines .num {
-    flex: none;
-    margin-left: 3px;
-    color: var(--text);
-    font-weight: 600;
-  }
   .sview {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 12px;
-    min-height: 420px;
-  }
-  .ghead {
-    padding: 8px 10px 4px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-2);
-    border-bottom: 1px solid var(--line);
-  }
-  .pt-srow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 8px;
-    width: 100%;
-    padding: 7px 10px 7px 16px;
-    border: none;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-    text-align: left;
-    cursor: pointer;
-  }
-  .dots {
-    display: inline-flex;
-    gap: 3px;
-    align-items: center;
-  }
-  .lock {
-    font-size: 11px;
-  }
-  .newcard {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 8px;
-    padding: 8px;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-  }
-  .newcard label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .k {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    align-items: center;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 2px 10px;
-    font-size: 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
-  }
-  .row {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-  .spage {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-  }
-  .pt-ptitle .tag {
-    font-size: 16px;
-  }
-  .grow {
-    flex: 1;
-  }
-  button.icon {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-  }
-  button.icon.active,
-  .pt-lhead button.active {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--picked);
-  }
-  .menu {
-    position: relative;
-  }
-  .pt-items {
-    position: absolute;
-    right: 0;
-    top: 100%;
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    min-width: 150px;
-    padding: 4px;
-    background: var(--panel);
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: minmax(0, 1fr);
+    height: min(600px, calc(100vh - 220px));
+    min-height: 300px;
     border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 6px 16px var(--shadow);
-  }
-  .setup {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: flex-end;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .setup label {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  /* Room for the list's arrow beside four figures (v0.8 E123). */
-  .volts input {
-    width: 6.5em;
-  }
-  .dim {
-    color: var(--text-3);
-    font-size: 12px;
-  }
-  /* Its columns fixed, each wide enough for what's in it (v0.8 E350). */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    font-size: 13px;
-  }
-  col.c-role {
-    width: 10.5em;
-  }
-  /* The name has its own width, as the tag has (v0.9 E147): with none, the fixed columns left it nothing. */
-  col.c-name {
-    width: 7em;
-  }
-  col.c-tag {
-    width: 5em;
-  }
-  col.c-mark,
-  col.c-term {
-    width: 6.2em;
-  }
-  col.c-colour {
-    width: 19em;
-  }
-  col.c-size {
-    width: 7em;
-  }
-  col.c-sheets {
-    width: 9em;
-  }
-  col.c-del {
-    width: 2.4em;
-  }
-  th {
-    text-align: left;
-    font-weight: 600;
-    font-size: 11px;
-    color: var(--text-3);
-    padding: 5px 6px;
-    border-bottom: 1px solid var(--line);
-  }
-  td {
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--line);
-    vertical-align: middle;
-  }
-  td input:not([type="checkbox"]) {
-    width: 100%;
-    min-width: 0;
-  }
-  td.mark {
-    text-align: center;
-  }
-  td.sheets {
-    font-size: 12px;
-    color: var(--text-2);
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .role {
-    color: var(--text-2);
-    white-space: nowrap;
+  .gridbox {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
-  .role.from select {
-    max-width: 5.5em;
-  }
-  input.unused {
-    color: var(--text-3);
-  }
-  tr.by td {
-    padding-top: 0;
-  }
-  .pt-pill {
-    display: inline-block;
-    border-radius: 10px;
-    padding: 1px 8px;
-    font-size: 12px;
-    background: var(--raised);
-    color: var(--text-2);
-  }
-  .x {
-    border: none;
-    background: none;
-    color: var(--error);
-    cursor: pointer;
+  .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-left: 1px solid var(--line);
   }
   .hint {
-    font-size: 12px;
-    color: var(--text-3);
     margin: 0;
-  }
-  .hint.pad {
     padding: 10px;
-  }
-  .banner {
-    margin: 0;
-    padding: 8px 10px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--text-2);
   }
 </style>

@@ -16,7 +16,8 @@ const step = readFileSync(join(import.meta.dir, "components", "DescFromTag.svelt
 
 describe("v0.9 E600: teach from the description it has, or forget its pattern", () => {
   test("taught instead, where its words aren't what its pattern makes", () => {
-    expect(step).toContain("const canTeach = $derived(!review && !!plant.description && !!shape && (!pattern || (!plant.descByTag && work?.text !== plant.description)));");
+    // A tag with no number too since v0.9 E745: whatever has a key.
+    expect(step).toContain("const canTeach = $derived(!review && !!plant.description && !!key && (!pattern || (!plant.descByTag && work?.text !== plant.description)));");
     expect(step).toContain("{:else if canTeach && pattern && key}");
     expect(step).toContain(">Teach {shapeName(key)} from this description instead →</button>");
   });

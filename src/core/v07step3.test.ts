@@ -56,21 +56,21 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(parseProject(JSON.parse(JSON.stringify(p))).plant[0]!.hideNumbers).toBe(true);
   });
 
-  test("no ids: one row of square boxes, each number at 2.5 mm; a view's rows stay even", () => {
+  test("no ids: one row of boxes, each number at 2.5 mm; a view's rows stay even", () => {
     const { p, pg } = sheet();
     const sw = addPlant(p, "B1", "Pressure switch", ["1", "2", "3"]);
     const v = placePlantView(p, pg, sw.id, [20, 20]);
     expect(viewLayout(v).rowH).toBe(2);
     const n = texts(localGeometry(v, elementTexts(v, p)).prims).find((x) => x.text === "2")!;
     expect([n.size, !!n.vertical]).toEqual([localGeometry(v, "").prims.flatMap((x) => (x.t === "text" && x.role === "term" ? [x.size] : []))[0], false]);
-    // Mixed: L and N with ids, 3 to 5 without: every terminal one square box on the edge (v0.8 E144), the row as deep
-    // as the names beside the boxes need.
+    // Mixed: L and N with ids, 3 to 5 without: every terminal one box just off the edge (v0.8 E144, v0.9 E757), the row
+    // as deep as the names beside the boxes need.
     const fc = addPlant(p, "U1", "Fan controller", ["1", "2", "3", "4", "5"], { pins: { "1": { id: "L" }, "2": { id: "N" } } });
     const fv = placePlantView(p, pg, fc.id, [60, 20]);
     const lay = viewLayout(fv);
     const rects = localGeometry(fv, "").prims.filter((x) => x.t === "poly");
     const heights = rects.map((r) => (r.t === "poly" ? Math.max(...r.pts.map((q) => q[1])) - Math.min(...r.pts.map((q) => q[1])) : 0));
-    expect(heights.filter((h) => Math.abs(h - 2) < 1e-9).length).toBe(5);
+    expect(heights.filter((h) => Math.abs(h - 1.45) < 1e-9).length).toBe(5);
     expect(lay.rowH).toBe(4);
   });
 

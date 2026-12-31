@@ -15,7 +15,7 @@
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
-  let { editor, item, point }: { editor: Editor; item: PlantItem; point: IoPoint } = $props();
+  let { editor, item, point, bare = false }: { editor: Editor; item: PlantItem; point: IoPoint; /** Under a line that's its heading already. */ bare?: boolean } = $props();
 
   /** Its form's roles; a module's digital output's by its kind (v0.9 E61): IN, NO, and NC on a changeover relay only. */
   const offered = $derived(rolesFor(editor.project, item, point));
@@ -97,7 +97,17 @@
    * The ids offered by context (v0.9 E611, ruled 15:03): those that fit its role and the point's voltage, a dropdown on
    * its box, taken by a pick and never filled in by itself; a symbol picker beside it adds to what's typed.
    */
-  const ids = (t: string) => idsOffered(point.roles?.[t], point.form, pointVoltage(editor.project, item, point)?.text ?? point.signal);
+  /** With no role yet, every role the form offers is drawn on, each id saying whose it is. */
+  const ids = (t: string): { id: string; of: PinRole }[] => {
+    const v = pointVoltage(editor.project, item, point)?.text ?? point.signal;
+    const mine = point.roles?.[t];
+    const seen = new Set<string>();
+    return (mine ? [mine] : offered.map((r) => r.role)).flatMap((r) => idsOffered(r, point.form, v).map((id) => ({ id, of: r }))).filter((x) => !seen.has(x.id) && !!seen.add(x.id));
+  };
+  function pickId(e: MouseEvent, t: string, id: string) {
+    e.preventDefault();
+    keepName(t, id);
+  }
   let symbols = $state(false);
   let nameBox: HTMLInputElement | undefined = $state();
   function addSymbol(e: MouseEvent, y: string) {
@@ -197,7 +207,7 @@
   {#if drawn.length}<span class="drawn">{#if own.length}<span class="rule" aria-hidden="true"></span>{/if}{#each drawn as r (r.role)}<button type="button" class="chip dashed" class:on={point.roles?.[t] === r.role} title="{r.does}: not required for Check or Simulate" onclick={() => pickRole(t, r.role)}>{r.label}</button>{/each}</span>{/if}
 {/snippet}
 
-<div class="section">Terminals
+<div class="section" class:bare>{#if !bare}Terminals{/if}
   {#if point.form !== "none"}<button class="q" class:on={!!roleRef} aria-pressed={!!roleRef} title="What each role does, and how to set a point up" onclick={() => (roleRef = roleRef ? "" : "form")}>?</button>{/if}
 </div>
 {#if roleRef && point.form !== "none"}
@@ -235,10 +245,10 @@
         <input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} aria-label="{terminalName(t, point.name)} on {point.name}" />
         <!-- Its name, typed over in place (v0.9 E530): its Id, as the terminals table's box sets it. -->
         {#if naming === t}
-          <input class="tname" bind:this={nameBox} list="ids-{item.id}-{t}" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
-          <datalist id="ids-{item.id}-{t}">{#each ids(t) as x (x)}<option value={x}></option>{/each}</datalist>
+          <input class="tname" bind:this={nameBox} value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+          {#if ids(t).length}<span class="symwrap" data-keep-edit><span class="syms names" role="group" aria-label="Usual names">{#each ids(t) as x (x.id)}<button type="button" title="{ROLE_WORDS[x.of]}: name it {x.id}" onmousedown={(e) => pickId(e, t, x.id)}>{x.id}{#if !point.roles?.[t]} <span class="dim">{ROLE_WORDS[x.of]}</span>{/if}</button>{/each}</span></span>{/if}
           <!-- The symbol picker (v0.9 E611, 15:03): pressed, a symbol goes in where the cursor is. -->
-          <span class="symwrap"><button type="button" class="sym" class:on={symbols} title="A symbol, added to what's typed" aria-label="Symbols" onmousedown={(e) => (e.preventDefault(), (symbols = !symbols))}>⊥</button>
+          <span class="symwrap" data-keep-edit><button type="button" class="sym" class:on={symbols} title="A symbol, added to what's typed" aria-label="Symbols" onmousedown={(e) => (e.preventDefault(), (symbols = !symbols))}>⊥</button>
           {#if symbols}<span class="syms" role="group" aria-label="Symbols">{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}</span>{/if}</span>
         {:else}
           <button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>
@@ -292,6 +302,12 @@
 {/if}
 
 <style>
+  .section.bare {
+    float: right;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
   /* Every terminal, to tick (v0.9 E306): its tick and name, where else it is, and once ticked its role's chips. */
   .ticks {
     display: flex;
@@ -461,6 +477,15 @@
     border-radius: 4px;
     background: var(--panel);
     box-shadow: 0 2px 6px var(--shadow);
+  }
+  .syms.names {
+    left: -6.6em;
+    width: max-content;
+    max-width: 260px;
+    flex-wrap: wrap;
+  }
+  .syms .dim {
+    color: var(--text-3);
   }
   .syms button {
     border: 1px solid var(--line);

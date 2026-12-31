@@ -14,13 +14,17 @@ const pic = (p: Project, n: string) => stripSteps(p, strip(p, n))[0]!.pic;
 describe("v0.9 E492: a block of three or four connections, each connection's number at its end", () => {
   // Two blocks of three connections, two on the field side, since v0.9 E577 (one block of four before).
   test("KS-01's X21: field 1 and 2 over each block, its panel 1 under it, its marker one number (v0.9 E483), no one callout", () => {
+    // Each by where it is, though its supply passes through them all (v0.9 E804): the pack said 3 at every end before.
     const bs = pic(ks, "X21").filter((q) => q.kinds.length);
     expect(bs).toHaveLength(2);
     for (const b of bs) {
-      expect(b.ends).toEqual({ field: ["3", "3"], panel: ["3"] });
-      expect(b.tags).toEqual(["3"]);
+      expect(b.ends!.field).toHaveLength(2);
+      expect(b.ends!.panel).toHaveLength(1);
+      expect(b.tags).toHaveLength(1);
+      expect([...b.ends!.field, ...b.ends!.panel]).toContain(b.tags[0]!);
       expect(b.callout).toBeUndefined();
     }
+    expect(new Set(bs.flatMap((b) => [...b.ends!.field, ...b.ends!.panel])).size).toBe(6);
   });
   test("numbered by terminal, the ring's own numbers at their ends, as its connections hold them", () => {
     const p: Project = JSON.parse(JSON.stringify(ks));

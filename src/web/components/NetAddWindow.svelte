@@ -13,7 +13,7 @@
   import { dropOn, dropRefusal, onlyOnCanvas, topology, type Dragged } from "../../core/nettopo";
   import { deletePlant, updatePlant } from "../../core/ops";
   import { tick, untrack } from "svelte";
-  import { setTags } from "../../core/runs";
+  import { setTags, setWhat } from "../../core/runs";
   import { drag } from "./netdrag.svelte";
   import FoldAllButton from "./FoldAllButton.svelte";
   import Icon from "./Icon.svelte";
@@ -245,7 +245,7 @@
                 </div>
               {:else}
                 <div class="row set" class:placed={!!r.on} role="listitem" draggable="true" ondragstart={(e) => start(e, { kind: "set", id: r.set.id, net: r.net })} ondragend={end} title={r.on ? `A set on ${r.on}: drag it onto another network to move it` : "A set to add: drag it onto a network, or into a box on one"}>
-                  <span class="grip" aria-hidden="true">{r.on ? "✓" : "⠿"}</span><span class="k">{r.set.count} × {r.set.device || "device"}</span><span class="v">{setTags(r.set)}</span>{#if r.on}<span class="o">{r.on}</span>{/if}
+                  <span class="grip" aria-hidden="true">{r.on ? "✓" : "⠿"}</span><span class="k">{r.set.count} × {setWhat(r.set)}</span><span class="v">{setTags(r.set)}</span>{#if r.on}<span class="o">{r.on}</span>{/if}
                 </div>
               {/if}
             {/each}

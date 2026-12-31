@@ -86,7 +86,8 @@ describe("wire numbers", () => {
     const w2 = connect(p, pg, [m.id, "A1"], [t.id, "1"]);
     expect(earthConductors(p).has(w2.conductor)).toBe(true);
     expect(earthWires(p).has(w2.id)).toBe(true);
-    const s = addElement(p, pg, "screen", [60, 20]);
+    // A cable's drain is there where it's ticked *Screened* (v0.9 E687).
+    const s = addElement(p, pg, "screen", [60, 20], { params: { screened: true } });
     const w3 = connect(p, pg, [s.id, "E"], [t.id, "2"]);
     expect(isScreenWire(page, w3)).toBe(true);
   });

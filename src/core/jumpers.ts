@@ -13,13 +13,14 @@
  * - **J4** no earth level picked: the rail joins earths (v0.9 E552: an earth between the blocks picked takes a tooth
  *   out, as any block between does; one picked, at an end or among them, is refused, and its tooth never goes back);
  * - **J5** on a switchable level, its side: before a fuse, on the hinge (panel) side; after a disconnect's knife (V13);
- *   the other side only where every block has a slot there (E399's plug points).
+ *   the other side only where every block has a slot there (E399's plug points). A plain level has no sides, and its
+ *   slots are in line with the slot beside either (E783): feed-throughs and disconnects on one strip are jumpered together.
  *
  * A block can carry several (16:48), on its levels and channels: two on one level's same side and channel can't
  * overlap. A channel is a slot of a side; a side with two has two channels (v0.9 E402).
  */
 import type { RailStrip, StripJumper, TermBlock } from "./model";
-import { blockProfile, blockSetup, blockWidth, stripBlocks, stripBuilt } from "./strips";
+import { blockProfile, blockSetup, blockWidth, jumperSpan, stripBlocks, stripBuilt } from "./strips";
 import type { Project } from "./model";
 import { stackOf } from "./termrules";
 
@@ -61,10 +62,11 @@ export function jumperProblem(project: Project, rs: RailStrip, ids: string[], le
   const at0 = built.findIndex((p) => p.piece?.id === span[0]!.id);
   const at1 = built.findIndex((p) => p.piece?.id === span[span.length - 1]!.id);
   if (built.slice(at0, at1 + 1).some((p) => p.partition)) return "A partition plate stands between them: mains and extra-low voltage aren't jumpered";
-  // J5: its side, and its channel, on every block it bridges.
-  const fn = span[0]!.levels[level]!.fn;
-  if (opts.side && !jumperSide(span[0]!, level)) return "A side is a switchable level's: this level has one place for a jumper";
-  const side = opts.side ?? jumperSide(span[0]!, level);
+  // J5: its side, and its channel, on every block it bridges: the side of the first that switches, a plain one's either.
+  const own = ownSide(span, level);
+  const fn = own?.fn ?? "feed";
+  if (opts.side && !own) return "A side is a switchable level's: this level has one place for a jumper";
+  const side = opts.side ?? own?.side;
   const channel = opts.channel ?? 1;
   const slots = Math.min(...span.map((b) => jumperSlots(project, rs, b, level, side)));
   if (slots < 1) return side ? `No slot ${sideWords(fn, side)} on every block` : "No slot for a jumper on every block";
@@ -72,9 +74,9 @@ export function jumperProblem(project: Project, rs: RailStrip, ids: string[], le
   // Several on a block, on its levels and channels (16:48): two on one level's same side and channel can't overlap.
   const ix = new Set(span.map((b) => b.id));
   for (const [k, j] of (rs.jumpers ?? []).entries()) {
-    if (j.id === opts.except || j.level !== level || (j.channel ?? 1) !== channel) continue;
-    const jside = jumperSideOf(rs, j);
-    if (jside !== side) continue;
+    if (j.id === opts.except || j.level !== level) continue;
+    // Where it lies across the block: a plain level's first channel is its field slot, its second its panel's (E783).
+    if (lies(jumperSideOf(rs, j), j.channel) !== lies(side, channel)) continue;
     const a = bs.findIndex((b) => b.id === j.from);
     const z = bs.findIndex((b) => b.id === j.to);
     const theirs = bs.slice(Math.min(a, z), Math.max(a, z) + 1);
@@ -84,9 +86,18 @@ export function jumperProblem(project: Project, rs: RailStrip, ids: string[], le
   return null;
 }
 
+/** The slot a jumper's in, by its side and its channel: a plain level's first is the one on its field side, its second its panel's. */
+const lies = (side: "field" | "panel" | undefined, channel: 1 | 2 = 1): string => (side ? `${side}${channel}` : channel === 2 ? "panel1" : "field1");
+
+/** The side a run of blocks' jumper starts on: the first of them that switches says it (E783); none where none does. */
+export function ownSide(span: readonly TermBlock[], level: number): { side: "field" | "panel"; fn: string } | undefined {
+  const b = span.find((x) => jumperSide(x, level));
+  return b ? { side: jumperSide(b, level)!, fn: b.levels[level]!.fn } : undefined;
+}
+
 /**
- * A level's jumper slots on a side (E399's plug points, V13): a plain level's in its middle, a switchable level's
- * before its switch (the panel, hinge side) or after it; up to two channels. A block of no common stack (speculative)
+ * A level's jumper slots on a side (E399's plug points, V13): a plain level's in its middle, in line with either side's
+ * (E783), a switchable level's before its switch (the panel, hinge side) or after it; up to two channels. A block of no common stack (speculative)
  * is taken to have one, its figures being estimated.
  */
 export function jumperSlots(project: Project, rs: Pick<RailStrip, "strip">, b: TermBlock, level: number, side: "field" | "panel" | undefined): number {
@@ -95,7 +106,8 @@ export function jumperSlots(project: Project, rs: Pick<RailStrip, "strip">, b: T
   const p = st?.plugs[s.connection]?.[level];
   if (!st) return 1;
   if (!p) return 0;
-  const n = side === "panel" ? (p.before ?? 0) : side === "field" ? (p.after ?? 0) : (p.middle ?? 0);
+  const mid = p.middle ?? 0;
+  const n = side === "panel" ? (p.before ?? mid) : side === "field" ? (p.after ?? mid) : mid;
   return Math.min(2, n);
 }
 
@@ -108,11 +120,15 @@ export const jumperSide = (b: TermBlock, level: number): "field" | "panel" | und
 /** A side of a switchable level in words (V13): *before the fuse*, *after the knife*. */
 export const sideWords = (fn: string, side: "field" | "panel"): string => `${side === "panel" ? "before" : "after"} the ${fn === "fuse" ? "fuse" : "knife"}`;
 
-/** A jumper's side as it stands: its own where it's been moved, else its level's (V13); none on a plain level. */
-export function jumperSideOf(rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "level" | "side">): "field" | "panel" | undefined {
-  const b = stripBlocks(rs).find((x) => x.id === j.from);
-  const own = b ? jumperSide(b, j.level) : undefined;
-  return own ? (j.side ?? own) : undefined;
+/** A jumper's side as it stands: its own where it's been moved, else its blocks' (V13, E783); none over plain levels alone. */
+export function jumperSideOf(rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "to" | "level" | "side">): "field" | "panel" | undefined {
+  const own = ownSide(jumperSpan(rs, j).blocks, j.level);
+  return own ? (j.side ?? own.side) : undefined;
+}
+/** Its side in words, where it has one: *after the knife*. */
+export function jumperSideSaid(rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "to" | "level" | "side">): string {
+  const own = ownSide(jumperSpan(rs, j).blocks, j.level);
+  return own ? sideWords(own.fn, j.side ?? own.side) : "";
 }
 
 /** How many channels a jumper's side has on every block it spans (E399's plug points): two at most. */
@@ -130,9 +146,7 @@ export function jumperChannels(project: Project, rs: RailStrip, j: Pick<StripJum
  */
 export function jumperLabel(project: Project, rs: RailStrip, j: StripJumper): string {
   const k = (rs.jumpers ?? []).indexOf(j);
-  const side = jumperSideOf(rs, j);
-  const fn = stripBlocks(rs).find((b) => b.id === j.from)?.levels[j.level]?.fn ?? "feed";
-  return [`J${k + 1}`, jumperChannels(project, rs, j) > 1 ? `ch ${j.channel ?? 1}` : "", side ? sideWords(fn, side) : ""].filter(Boolean).join(" · ");
+  return [`J${k + 1}`, jumperChannels(project, rs, j) > 1 ? `ch ${j.channel ?? 1}` : "", jumperSideSaid(rs, j)].filter(Boolean).join(" · ");
 }
 
 /** The jumpers on a strip that a block's on, by its id. */

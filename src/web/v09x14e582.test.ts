@@ -19,14 +19,14 @@ describe("v0.9 E582: To draw's list head in two lines", () => {
     expect(view).not.toContain('class="link all"');
   });
   test("every chip on its second line, its three sets apart by a thin line, wrapping where it must", () => {
-    const line = view.slice(view.indexOf('<div class="pt-chips chipline">'), view.indexOf('<div class="split">'));
+    const line = view.slice(view.indexOf('<div class="pt-chips chipline">'), view.indexOf('<div class="split"'));
     expect(line.match(/<span class="chipsep" aria-hidden="true"><\/span>/g)).toHaveLength(2);
     for (const s of ['aria-label="What it has"', 'aria-label="IO types"', ">All {found.length}</button>", ">Left {", ">Drawn {"]) expect(line).toContain(s);
     expect(view).toMatch(/\.chipline \{\s*display: flex;\s*flex-wrap: wrap;/);
     expect(view).toMatch(/\.chipset \{\s*display: contents;/);
   });
   test("across the window, over the list and the plant: not down the list's column", () => {
-    expect(view.indexOf('<div class="pt-lhead find">')).toBeLessThan(view.indexOf('<div class="split">'));
+    expect(view.indexOf('<div class="pt-lhead find">')).toBeLessThan(view.indexOf('<div class="split"'));
   });
   // 10:26 and 10:28, on the first build of it: *Type* and the fold button broke onto two lines tiled narrow, and the chips stood
   // centred under the search.

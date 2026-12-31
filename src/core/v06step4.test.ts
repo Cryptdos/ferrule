@@ -71,12 +71,12 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     const halves = page.segments.filter((s) => s.id !== tee.id);
     expect(halves.filter(onRail).map((s) => labels.get(s.id))).toEqual([{}]);
     // The other half is a 0 V wire, no end on an earth (v0.9 E609; before it the whole conductor counted as earth): it
-    // would print the wire's number, but the terminal it lands on says it (v0.8 E270), and its white is the rail's,
-    // said by the rail (v0.8 E360), so it prints none.
+    // prints the wire's number, its supply's, as the terminal it lands on has a number of its own (v0.9 E804), and its
+    // white is the rail's, said by the rail (v0.8 E360).
     const other = halves.find((s) => !onRail(s))!;
     expect(numberByDefault(page, other, earthWires(p))).toBe(true);
-    expect(impliedByTerminal(p, page).has(other.conductor)).toBe(true);
-    expect(labels.get(other.id)).toEqual({});
+    expect(impliedByTerminal(p, page).has(other.conductor)).toBe(false);
+    expect(labels.get(other.id)).toEqual({ number: "2", supplyNumber: true });
   });
 
   test("the label prints once per sheet with its leg's colour; a leg of another colour prints its own", () => {

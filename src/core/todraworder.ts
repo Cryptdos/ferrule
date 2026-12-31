@@ -4,9 +4,11 @@
  * give; and *Power first*, the order a panel's schematics are commonly laid out in. The list only: nothing is placed
  * differently.
  */
-import { channelTypes, pointType } from "./design";
+import { channelTypes, goesTo, pointType } from "./design";
 import type { IoPoint, PlantItem, Project } from "./model";
+import { goesWith } from "./modules";
 import { isPowerForm } from "./points";
+import { terminalLabel } from "./terminals";
 
 /** A point's or a channel's IO type as its badge reads it: a channel that takes more than one UI or UIO (v0.9 E198). */
 export type IoBadge = "DI" | "DO" | "AI" | "AO" | "UI" | "UIO";
@@ -94,8 +96,9 @@ export function powerFirstKey(item: PlantItem, group: "field" | "panel" | "modul
  * E533's *Sort by*. *Type* (*As listed* renamed) and *Power first* as built; *System*, *Prefix*, *Device* and *IO type*
  * group the plant, the modules, network runs, comms-only plant and equipment after it as *Type* has them.
  */
-export type DrawGrouping = "type" | "system" | "prefix" | "device" | "io" | "power";
+export type DrawGrouping = "type" | "module" | "system" | "prefix" | "device" | "io" | "power";
 export const GROUPINGS: readonly { key: DrawGrouping; label: string; hint: string }[] = [
+  { key: "module", label: "IO module", hint: "Each module, then what goes straight to it in channel order, a point at a time where its plant is on several; then plant for a sheet of its own: with power, comms, a relay or a panel-only point" },
   { key: "type", label: "Type", hint: "Field plant, panel plant, modules, network runs, on the network, equipment" },
   { key: "system", label: "System", hint: "A group a system, as Design's Equipment lists them, No system after; then the modules, runs, network and equipment" },
   { key: "prefix", label: "Prefix", hint: "A group a tag prefix as typed (AHU, FCU, SEF): the kind of equipment; then the modules, runs, network and equipment" },
@@ -147,4 +150,69 @@ export function plantGroups(project: Project, by: "system" | "prefix" | "device"
     groups: [...IO_BADGES.map((t) => ({ key: `io:${t}`, name: t, hint: `plant mostly ${t} points` })), { key: "io|power", name: "Power", hint: "supply points only" }, { key: "io|other", name: "Other plant", hint: "no supply or IO points yet" }],
     keyOf,
   };
+}
+
+// ---------------------------------------------------------------------------
+// By IO module (E744, ruled 30 Dec 2026, 13:38 to 13:43): down a module's channels and across its sheet.
+
+/** Why a plant wants a sheet of its own: what it has that isn't straight to a channel; "" where it's all straight. */
+export function ownSheet(item: PlantItem): string {
+  const pts = item.points ?? [];
+  return [
+    item.power !== "others" && pts.some((q) => isPowerForm(q.form)) ? "power" : "",
+    pts.some((q) => q.form === "comms") ? "comms" : "",
+    pts.some((q) => pointType(q.form) && goesTo(q) === "relay") ? "a relay" : "",
+    pts.some((q) => pointType(q.form) && goesTo(q) === "panel") ? "a panel-only point" : "",
+  ].filter(Boolean).join(", ");
+}
+
+/** What's drawn at one place under a module: a plant's points on it, one after another. */
+export interface ModulePiece {
+  plant: PlantItem;
+  points: IoPoint[];
+  /** The channels they're on, as they come. */
+  channels: string[];
+  /** It's all there is of its plant to draw. */
+  whole: boolean;
+  /** It can't come away from the rest of its plant: the terminal they share, and what it's shared with (*G0 with its Power*). */
+  held?: string;
+}
+
+/** A module's pieces in channel order: each point that goes straight to it, with those next to it of the same plant, and any that share a terminal with it. */
+export function piecesOn(project: Project, module: PlantItem): ModulePiece[] {
+  const on = new Map<string, { plant: PlantItem; point: IoPoint }>();
+  for (const plant of project.plant) if (!plant.module) for (const point of plant.points ?? []) if (point.channel?.module === module.id && goesTo(point) === "channel") on.set(point.channel.point, { plant, point });
+  const out: ModulePiece[] = [];
+  const done = new Set<IoPoint>();
+  let last: ModulePiece | undefined;
+  for (const ch of module.points ?? []) {
+    const x = on.get(ch.name);
+    if (!x || done.has(x.point)) {
+      if (!x) last = undefined;
+      continue;
+    }
+    const mine = goesWith(x.plant, x.point);
+    const here = mine.filter((q) => q.channel?.module === module.id && goesTo(q) === "channel");
+    const away = mine.find((q) => !here.includes(q));
+    if (!last || last.plant !== x.plant) out.push((last = { plant: x.plant, points: [], channels: [], whole: false }));
+    for (const q of here) if (!done.has(q)) (done.add(q), last.points.push(q), last.channels.push(q.channel!.point));
+    if (away) {
+      const t = away.pins.find((p) => mine.some((q) => q !== away && q.pins.includes(p)));
+      last.held = `${t ? terminalLabel(x.plant, t) : "a terminal"} with its ${away.name}`;
+    }
+  }
+  for (const p of out) p.whole = (p.plant.points ?? []).every((q) => !q.pins.length || p.points.includes(q));
+  return out;
+}
+/** Channels as they're said together: *IO4*, *IO12–IO13*, *IO1, IO9*. */
+export function channelsSaid(module: PlantItem, names: string[]): string {
+  const at = names.map((n) => (module.points ?? []).findIndex((q) => q.name === n)).sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const i of at) {
+    const r = runs[runs.length - 1];
+    if (r && r[1] === i - 1) r[1] = i;
+    else runs.push([i, i]);
+  }
+  const n = (i: number) => module.points?.[i]?.name ?? "?";
+  return runs.map(([a, b]) => (a === b ? n(a) : `${n(a)}–${n(b)}`)).join(", ");
 }

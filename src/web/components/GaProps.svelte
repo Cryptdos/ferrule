@@ -722,11 +722,17 @@
     overflow: hidden;
   }
   /* An item's grid (v0.9 E414): as tall as its rows, to most of the window, its foot pane under them. */
+  /* One thing scrolls: the grid's rows (as Props'). */
+  .props:has(> .gagrid) {
+    flex: 0 1 auto;
+    min-height: 180px;
+  }
   .gagrid {
     display: flex;
     flex-direction: column;
     max-height: min(72vh, 720px);
-    min-height: 0;
+    min-height: 120px;
+    flex: 0 1 auto;
     border: 1px solid var(--line);
     border-radius: 3px;
     overflow: hidden;

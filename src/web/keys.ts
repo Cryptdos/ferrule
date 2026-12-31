@@ -118,6 +118,7 @@ export const KEYS = [
   // --- Short keys, as they are ----------------------------------------------------------------------------------
   // On the page's own copy and paste (v0.9 E230), so whichever was copied last is pasted, a picture or parts.
   { id: "copy-paste", bench: ["draft", "annotate", "layout"], on: ["part", "plant", "coil", "rail", "terminal", "text", "layout-item"], key: "Ctrl+C · Ctrl+V", does: "copy what's picked, its wires too, and paste it on the open sheet", mods: ["ctrl"] },
+  { id: "cut", bench: ["draft", "annotate"], on: ["part", "plant", "coil", "rail", "terminal", "text"], key: "Ctrl+X", does: "cut what's picked: pasted on another sheet it's moved there, its wiring as it was (Esc lets go)", mods: ["ctrl"] },
   { id: "shortcut", on: ["sheet"], key: "Ctrl+Z · Ctrl+Y · Ctrl+S", does: "undo, redo, save", mods: ["ctrl"] },
   { id: "redo", on: ["sheet"], key: "Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
   { id: "nudge", on: ["part", "plant", "coil", "rail", "terminal", "layout-item", "layout-strip"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout; a strip along its rail)" },
@@ -176,10 +177,10 @@ export const KEYS = [
   { id: "strip-jumper-off", on: ["strip-table"], key: "Del, a jumper picked", does: "take the jumper off" },
   // The grid (v0.9 E419, 18:45): its keys along its foot, brief; then how cells are picked, as a spreadsheet's (E424).
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
-  { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
+  { id: "grid-copy", on: ["grid"], key: "Ctrl+C, X, V", does: "copy, cut, paste" },
   // Delete empties what's picked (v0.9 E674), as the right-click's *Clear*.
   { id: "grid-clear", on: ["grid"], key: "Delete", does: "clears" },
-  { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  { id: "grid-duplicate", on: ["grid"], key: "Ctrl+Shift+D", does: "Duplicate ×n" },
   // A tick box in a grid's cell (v0.9 E537): Space with it picked, as a box anywhere, or a click on it.
   { id: "grid-tick", on: ["grid"], key: "Space", does: "ticks or unticks" },
   // Find and replace over the whole grid (v0.9 E510): its bar over the grid's top right; in a read-only grid, find.
@@ -195,11 +196,21 @@ export const KEYS = [
   { id: "grid-range", on: ["grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
   { id: "grid-back", on: ["grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
   { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },
+  // As a spreadsheet's (v0.9 E715 and E735).
+  { id: "grid-up", on: ["grid"], key: "Shift+Enter", does: "set it, and up a row", mods: ["shift"] },
+  { id: "grid-row", on: ["grid"], key: "Shift+Space", does: "the whole row", mods: ["shift"] },
+  { id: "grid-column", on: ["grid"], key: "Ctrl+Space", does: "the whole column", mods: ["ctrl"] },
+  { id: "grid-edge", on: ["grid"], key: "Ctrl+arrows · Ctrl+Home · Ctrl+End", does: "to the edge of what's filled, and the grid's ends", mods: ["ctrl"] },
+  { id: "grid-fill", on: ["grid"], key: "Ctrl+D", does: "fill down from the first row picked", mods: ["ctrl"] },
+  { id: "grid-insert", on: ["grid"], key: "Ctrl++ · Ctrl+-", does: "put a row in, and take one out", mods: ["ctrl"] },
+  { id: "grid-move", on: ["grid"], key: "Alt+↑ · Alt+↓", does: "move the row", mods: ["alt"] },
+  { id: "grid-details", on: ["grid"], key: "F4", does: "Details, opened and shut" },
   // A schedule, read only (v0.9 E424): what's picked copied for a spreadsheet, its column heads first.
   { id: "grid-copy-heads", on: ["grid"], key: "Ctrl+C", does: "copy, with the column heads" },
   // The sheet's right-click menu (v0.9 E497): what's under the pointer, each item with its key, so the menu teaches them.
   { id: "menu-open", bench: ["draft", "annotate"], on: ["sheet"], key: "Right-click", does: "a menu for what's under the pointer, each item with its key" },
   { id: "menu-rotate", bench: ["draft", "annotate"], on: ["menu"], key: "R", does: "turn it" },
+  { id: "menu-cut", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+X", does: "cut what's picked, to move it to another sheet" },
   { id: "menu-copy", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+C", does: "copy what's picked" },
   { id: "menu-paste", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+V", does: "paste what was copied" },
   { id: "menu-delete", bench: ["draft", "annotate"], on: ["menu"], key: "Del", does: "delete what's picked" },
@@ -241,6 +252,9 @@ export function held(e: Mods | null | undefined, id: KeyId): boolean {
 
 /** Is Ctrl (or Cmd) down: for the short keys (Ctrl+Z and the rest), read through the table's `shortcut` row. */
 export const ctrlHeld = (e: Mods) => held(e, "shortcut");
+
+/** A key by itself: nothing held but Shift, which a letter may need. A grid's or a list's own letters are read so. */
+export const plainKey = (e: Mods) => !down(e, "ctrl") && !down(e, "alt");
 
 /** The rows that apply on a workbench for what's in hand or under the pointer (E207's box). */
 export function keysFor(bench: Bench, on: KeyContext[]): KeyRow[] {

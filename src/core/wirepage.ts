@@ -4,12 +4,12 @@
  * the grid; several wires as several parts are (E438), what they share a row, *(mixed)* where they differ. Once a stacked
  * form of its own (`Props.svelte`'s wire branch) and, for several, `WiresProps.svelte`'s boxes.
  */
-import { supplyOf, wireSize } from "./conductors";
+import { supplyOf } from "./conductors";
 import type { GridOption, GridRow } from "./grid";
 import { WIRE_SIZES, type Conductor, type Page, type Project, type Segment } from "./model";
 import { autoColourOf } from "./ops";
 import { WIRE_COLOURS, colourName, coreParts, swatchCss } from "./wirecolours";
-import { fromIncomer, isEarthWire, isFieldWire, showsColourByDefault, showsNumberByDefault } from "./wires";
+import { fromIncomer, isDataCable, isEarthWire, isFieldWire, legLabels, legWire, railSays, showsColourByDefault, showsNumberByDefault } from "./wires";
 
 /** *Auto*'s value in a wire's colour list: the colour what it's connected to gives (v0.8 E92). */
 export const AUTO = "~auto";
@@ -53,19 +53,28 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   const earth = isEarthWire(project, page, seg) ? EARTH_NO_NUMBER : undefined;
   const offRead = (shown: string) => (earth ? { editor: { kind: "read" as const }, shown, off: earth } : {});
   if (cond) {
-    add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }), ...offRead(cond.number || "None") });
+    add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }), ...offRead("None") });
     add({ id: "locked", category: c, label: "Lock number", value: cond.locked ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps its number as it is", ...(cond.locked ? { from: "here" } : {}), ...offRead(cond.locked ? "Yes" : "No") });
     if (project.numberingLock && cond.number && !cond.locked) add({ id: "released", category: c, label: "Released from Lock numbering", value: cond.released ? "1" : "0", editor: { kind: "tick" }, why: "Renumber can change it. Kept on it until Lock numbering is turned off", ...offRead(cond.released ? "Yes" : "No") });
   }
   const usual = showsNumberByDefault(project, page, seg.id);
-  add({ id: "showNumber", category: c, label: "Show number", value: (seg.showNumber ?? usual) ? "1" : "0", editor: { kind: "tick" }, why: `${field ? "Field wires don't, usually. " : !usual && seg.showNumber === undefined && !earth ? "Printed once per sheet, on its longest run. " : ""}The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an upright one`, ...(seg.showNumber !== undefined ? { from: "here" } : {}), ...offRead("No") });
+  const rail = railSays(project, page, seg);
+  if (rail.number && !earth) add({ id: "showNumber", category: c, label: "Show number", value: "0", shown: "No", editor: { kind: "read" }, off: "Onto a rail, its number is the rail's", why: "The number printed on this leg, on the side that says what the wire is on the schematic" });
+  else add({ id: "showNumber", category: c, label: "Show number", value: (seg.showNumber ?? usual) ? "1" : "0", editor: { kind: "tick" }, why: `${isDataCable(project, page, seg) ? "A network or USB cable doesn't, usually: its Cable says what it is. " : field ? "Field wires don't, usually. " : !usual && seg.showNumber === undefined && !earth ? "Printed once per sheet, on its longest run. " : ""}The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an upright one`, ...(seg.showNumber !== undefined ? { from: "here" } : {}), ...offRead("No") });
   add({ id: "numberWay", category: c, label: "Number", value: seg.numberWay ?? "auto", editor: { kind: "select", options: [opt("auto", "Auto"), opt("across", "Across"), opt("along", "Along")] }, why: "How its number and colour read beside an upright run: Auto is on its left where there's room, else along the wire; Across and Along stay as set. The colour always reads across, on the right", ...(seg.numberWay ? { from: "here" } : {}) });
   c = "Cable";
+  const wire = legWire(project, page, seg);
   if (cond) {
-    add({ id: "cable", category: c, label: "Cable", value: cond.cable ?? "", editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: "The whole wire's: printed beside its label, and listed in Schedules as a cable", ...(cond.cable ? { from: "here" } : {}) });
-    const sz = wireSize(project, cond);
+    const what = earth ? "This earth wire's own: the wire it meets keeps its own" : "This field core's own, apart from the panel wire at its terminal";
+    const mark = wire.mark ? [wire.mark.params.cable, wire.mark.params.size && `${wire.mark.params.size}mm²`].filter(Boolean).join(" ") : "";
+    if (wire.mark) add({ id: "cable", category: c, label: "Cable", value: "", shown: String(wire.mark.params.cable || "None"), editor: { kind: "read" }, off: "Its cable's mark says it: change it there", why: "" });
+    else add({ id: "cable", category: c, label: "Cable", value: wire.cable, editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: wire.own ? what : "The whole wire's: printed beside its colour, and listed in Schedules as a cable", ...(wire.cable ? { from: "here" } : {}) });
     const fromSupply = supplyOf(project, cond)?.size ?? "";
-    add({ id: "size", category: c, label: "Size", value: cond.size ?? "", editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: fromSupply ? `${fromSupply}, its supply's` : "None: on no supply" }, why: `The whole wire's, set only where it differs from its supply's: it then prints at the end of its label${sz.printed ? ". Its own size: printed after its colour" : ""}`, ...(cond.size ? { from: "here" } : fromSupply ? { from: "its supply" } : {}) });
+    const typed = wire.own ? seg.ownSize ?? (wire.printed ? wire.size : "") : cond.size ?? "";
+    const empty = wire.own ? (wire.size ? `${wire.size}, its cable's` : "None given") : fromSupply ? `${fromSupply}, its supply's` : "None: on no supply";
+    add({ id: "size", category: c, label: "Size", value: typed, editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: empty }, why: wire.own ? `${what}${mark ? `. Set only where it differs from its cable's (${mark})` : ""}` : "The whole wire's, set only where it differs from its supply's: it then prints with its colour", ...(typed ? { from: "here" } : fromSupply && !wire.own ? { from: "its supply" } : {}) });
+    if (wire.printed) add({ id: "showSize", category: c, label: "Show size", value: legLabels(project, page).get(seg.id)?.size ? "1" : "0", editor: { kind: "tick" }, why: "This leg prints its wire's size, beside its colour. To start, one leg a sheet does", ...(seg.showSize !== undefined ? { from: "here" } : {}) });
+    else add({ id: "showSize", category: c, label: "Show size", value: "0", shown: "No", editor: { kind: "read" }, off: wire.own ? (wire.size ? "Its cable's mark says it" : "It has no size: given one, it prints") : fromSupply ? "Its size is its supply's: given one of its own, it prints" : "It has no size: given one, it prints", why: "The size printed on this leg, beside its colour" });
   }
   // Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire's *Auto* is
   // none; one set by hand prints (v0.8 E90).
@@ -77,7 +86,9 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   // Greyed where it doesn't apply as the wire's set (v0.9 E606): its why on its hover and in the pane.
   if (noStripe) add({ id: "stripe", category: c, label: "Stripe", value: "", shown: "No stripe", editor: { kind: "read" }, why: "Blue with a white stripe is Bu and Wh, printed Bu/Wh", off: noStripe });
   else add({ id: "stripe", category: c, label: "Stripe", value: parts.stripe, editor: { kind: "colour", options: stripeChoices() }, why: "Blue with a white stripe is Bu and Wh, printed Bu/Wh", ...(parts.stripe ? { from: "here" } : {}) });
-  if (seg.colour && (!field || seg.colourSet)) {
+  const noColour = field && !seg.colourSet && !earth ? "A field core's colour is the installer's: given one, it prints" : rail.colour ? "Onto a rail, its colour is the rail's: given one of its own, it prints" : !seg.colour ? "It has no colour: given one, it prints" : "";
+  if (noColour) add({ id: "showColour", category: c, label: "Show colour", value: "0", shown: "No", editor: { kind: "read" }, off: noColour, why: "This leg's colour, printed on the other side of the wire from its number" });
+  else {
     const usualColour = showsColourByDefault(project, page, seg);
     add({ id: "showColour", category: c, label: "Show colour", value: (seg.showColour ?? usualColour) ? "1" : "0", editor: { kind: "tick" }, why: "This leg's colour, printed on the other side of the wire from its number", ...(seg.showColour !== undefined ? { from: "here" } : {}) });
   }
@@ -103,9 +114,9 @@ export function wiresRows(project: Project, page: Page, segs: Segment[]): GridRo
   const autos = same(segs.map((s) => autoColourOf(project, page.id, s.id)));
   const allAuto = auto.alike && auto.v === true;
   // In one wire's groups and order (mock-up 04): *Cable*, *Size* and *Core colour* under *Cable*, then *Kind*.
-  const cable = same(wires.map((c: Conductor) => c.cable ?? ""));
+  const cable = same(segs.map((s) => legWire(project, page, s).cable));
   out.push({ id: "cable", category: "Cable", label: "Cable", value: cable.v ?? "", ...mixed(cable.alike), editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: "Each one's whole wire: printed beside its label, and listed in Schedules as a cable" });
-  const size = same(wires.map((c) => c.size ?? ""));
+  const size = same(segs.map((s) => { const w = legWire(project, page, s); return w.printed ? w.size : ""; }));
   const fromSupply = same(wires.map((c) => supplyOf(project, c)?.size ?? ""));
   out.push({ id: "size", category: "Cable", label: "Size", value: size.v ?? "", ...mixed(size.alike), editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: fromSupply.alike ? (fromSupply.v ? `${fromSupply.v}, their supply's` : "None: on no supply") : "Each its supply's" }, why: "Each one's whole wire: set only where it differs from its supply's, it then prints at the end of its label" });
   out.push({ id: "core", category: "Cable", label: "Core colour", value: allAuto ? AUTO : colour.v ?? "", ...mixed(auto.alike && (allAuto || colour.alike)), editor: { kind: "colour", options: coreChoices(autos.alike ? autos.v : null) }, why: "Each leg's, between its two ends: set on them all, asked once where others follow" });

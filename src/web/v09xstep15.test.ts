@@ -57,12 +57,10 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(net.addNetwork(p, "lan", "M-Bus").kind).toBe("bus");
   });
 
-  test("its kind the one it's made as, off its box (a bus off serial, a LAN off Ethernet); the protocols are narrowed to it (v0.9 E652)", () => {
+  test("its kind the one it's made as, off its box (a bus off serial, a LAN off Ethernet)", () => {
     expect(view).not.toContain('auto: kindsFor(net.protocol).length === 1');
     const topo = readFileSync(join(import.meta.dir, "components/NetTopo.svelte"), "utf8");
     expect(topo).toContain('{ label: "A bus off it", hint: `from a serial interface it has free (${r.serial})`');
-    const props = readFileSync(join(import.meta.dir, "components/NetProps.svelte"), "utf8");
-    expect(props).toContain("...PROTOCOLS.filter((p) => protocolsFor(net.kind).includes(p) || p === net.protocol)");
   });
 });
 
@@ -72,7 +70,7 @@ describe("v0.9 E54: network equipment's ports edited in place (R49 turned round 
     expect(view).not.toContain('<div class="pt-card ports">');
     expect(view).toContain('<Modal title="Interfaces · {named(q)}" store="network-interfaces" width={720}');
     const grid = readFileSync(join(import.meta.dir, "components/IfaceGrid.svelte"), "utf8");
-    for (const s of ["<DataGrid", "updateEquipmentPort(", '"Powers it"', "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(grid).toContain(s);
+    for (const s of ["<DataGrid", "updateEquipmentPort(", "ifaceCols(upCol)", "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(grid).toContain(s);
     expect(view).not.toContain('<table class="plain">');
   });
 
@@ -85,11 +83,3 @@ describe("v0.9 E54: network equipment's ports edited in place (R49 turned round 
   });
 });
 
-describe("v0.9 E54: R49 reworded", () => {
-  test("rules.md says equipment's ports are edited in place, not in its fly-out", () => {
-    const rules = readFileSync(join(import.meta.dir, "../../docs/rules.md"), "utf8");
-    const r49 = rules.split("\n").filter((l) => l.startsWith("- **R49.")).at(-1)!;
-    expect(r49).toContain("E54");
-    expect(r49).toMatch(/ports/);
-  });
-});

@@ -16,8 +16,8 @@ describe("v0.9 E579: a block's markers a sub-item of it in the pick list", () =>
   test("X22: under each block kind its markers, their numbers said, the lower level's first; none by width", () => {
     const p = pick("X22");
     const at = p.findIndex((r) => r.what === "Push-in, fused / feed-through, 2.5 mm², beige");
-    expect(p[at + 1]).toEqual({ n: 4, what: "Marker, for it: 4, 41-25, 4, 41-28", sub: true, rows: expect.any(Array) });
-    expect(p[1]).toMatchObject({ n: 3, what: "Marker, for it: 10, 16, 10", sub: true });
+    expect(p[at + 1]).toEqual({ n: 4, what: "Marker, for it: 41-25A, 41-25, 41-28A, 41-28", sub: true, rows: expect.any(Array) });
+    expect(p[1]).toMatchObject({ n: 3, what: "Marker, for it: 41-10, 41-13, 41-16", sub: true });
     expect(p.some((r) => /^(Blank marker|Marker, \d)/.test(r.what))).toBe(false);
   });
   test("X30: blank ones by count, two of each where its markers are on both sides; its brackets' group markers under them", () => {

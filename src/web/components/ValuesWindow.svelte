@@ -62,7 +62,7 @@
     return () => clearTimeout(t);
   });
   /** As tall as its rows and its help take: a row each and the help pane under them. */
-  const tall = $derived(shown.length * 27 + 86);
+  const tall = $derived(shown.length * 27 + 78);
   function save() {
     if (fault) return;
     const out: Record<string, string> = {};
@@ -79,7 +79,7 @@
   }
 </script>
 
-<Modal title="Values" store="values" width={320} pad="0" {onclose}>
+<Modal title="Values" store="values" width={360} pad="0" {onclose}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="vw" bind:this={body} onkeydown={onkey}>
     <div class="vhead">
@@ -87,12 +87,14 @@
       <button type="button" class="icon-btn save" disabled={!!fault} title={fault ? `Not saved: ${fault}` : "Save: written back into the cell as one change (Enter)"} aria-label="Save" onclick={save}><Icon name="saveAs" size={15} /></button>
     </div>
     {#if vf.from}<p class="vfrom" title={vf.from}>{vf.from}</p>{/if}
-    <div class="pgrid" style:height="{tall}px"><PropGrid {rows} onchange={set} onlive={set} label={vf.title} /></div>
+    <div class="pgrid" style:min-height="{tall}px"><PropGrid plain fits {rows} onchange={set} onlive={set} label={vf.title} /></div>
   </div>
 </Modal>
 
 <style>
   .vw {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
   }
@@ -100,7 +102,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 8px 2px 12px;
+    padding: 12px 12px 4px;
   }
   .vhead h3 {
     flex: 1;
@@ -112,7 +114,7 @@
     text-overflow: ellipsis;
   }
   .vfrom {
-    margin: 0 12px 6px;
+    margin: 0 12px 10px;
     font-size: 12px;
     color: var(--text-3);
     white-space: nowrap;
@@ -120,9 +122,10 @@
     text-overflow: ellipsis;
   }
   .pgrid {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 0;
+    border-top: 1px solid var(--line);
   }
   /* Save, an icon beside the head, as Properties' Delete is (07:15). */
   .save {

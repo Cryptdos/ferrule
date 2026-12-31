@@ -32,6 +32,6 @@ describe("v0.9 E511: a device's name pasted into a Device cell", () => {
   test("Parts takes a pasted device in its Device cells the same way", () => {
     const parts = src("DevicesView.svelte");
     expect(parts).toContain("function onpaste(text: string, at: { row?: GRow; col: string }) {");
-    expect(parts).toMatch(/<DataGrid bind:this=\{grid\}[^\n]*\{onpaste\}/);
+    expect(parts).toMatch(/<DataGrid bind:this=\{gridOf\}[^\n]*\{onpaste\}/);
   });
 });

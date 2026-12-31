@@ -20,7 +20,7 @@ const sheet = () => {
 const brackets = (el: Element) => localGeometry(el, "U1").prims.filter((q) => q.t === "line" && q.pts.length === 2 && q.w === lineUnits("thin"));
 
 describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () => {
-  test("a view's terminals are 3 apart in boxes 2 wide, so a two- and a three-pole part wire straight down", () => {
+  test("a view's terminals are 3 apart, a gap between their boxes, so a two- and a three-pole part wire straight down", () => {
     const { p, pg } = sheet();
     const item = addPlant(p, "U1", "Fan", ["L", "N", "L1", "L2", "L3"], { pins: { L: { group: "LINE" }, N: { group: "LINE" }, L1: { group: "SUPPLY" }, L2: { group: "SUPPLY" }, L3: { group: "SUPPLY" } } });
     const v = placePlantView(p, pg, item.id, [20, 76]);
@@ -29,10 +29,12 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     expect(xs[1]! - xs[0]!).toBe(3);
     expect(xs[3]! - xs[2]!).toBe(3);
     expect(xs[4]! - xs[3]!).toBe(3);
-    // Boxes 2 wide: a unit between them.
-    const boxes = localGeometry(v, "U1").prims.filter((q) => q.t === "poly" && q.pts[0]![1] === 0 && q.pts.length >= 4);
+    // Boxes as wide as the widest number on it (v0.9 E757), never so wide that two meet.
+    const boxes = localGeometry(v, "U1").prims.filter((q) => q.t === "poly" && q.fill === false && q.pts.length === 4);
     expect(boxes.length).toBe(5);
-    for (const b of boxes) if (b.t === "poly") expect(Math.max(...b.pts.map((q) => q[0])) - Math.min(...b.pts.map((q) => q[0]))).toBe(PLANT.box);
+    const wide = boxes.map((b) => (b.t === "poly" ? Math.max(...b.pts.map((q) => q[0])) - Math.min(...b.pts.map((q) => q[0])) : 0));
+    expect(new Set(wide.map((w) => w.toFixed(6))).size).toBe(1);
+    expect(wide[0]!).toBeLessThan(2.5);
     // A two-pole and a three-pole breaker over them: their poles are 3 apart too.
     const q2 = addElement(p, pg, "isolator", [terminalPoint(v, "L")![0], 30], { params: { poles: 2 } });
     const q3 = addElement(p, pg, "isolator", [terminalPoint(v, "L1")![0], 30], { params: { poles: 3 } });

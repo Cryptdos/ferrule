@@ -3,8 +3,9 @@
   import { AREA_MM, AREA_UNITS, SHEET_MM, UNIT_MM, lineUnits, textUnits } from "../../core/geometry";
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
-  import { blockHalf } from "../../core/blocks";
-  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isFieldWire, isScreenWire, routeOf } from "../../core/wires";
+  import { blockHalf, leftOf } from "../../core/blocks";
+  import { earthPath } from "../../core/earthdash";
+  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isEarthWire, isFieldWire, isScreenWire, routeOf } from "../../core/wires";
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
   import { sheetWireTexts } from "../../core/wireroom";
@@ -15,7 +16,7 @@
   import { LIVE_NO_COLOUR, liveColours } from "../livecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
-  import { benchOf, isBar } from "../../core/symbols";
+  import { benchOf, isBar, localGeometry } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
   import { GA_ORIGIN, gaFrame, mmToUnits } from "../../core/ga";
   import type { GaItem } from "../../core/model";
@@ -43,6 +44,7 @@
     under,
     over,
     focus = null,
+    faint = undefined,
     litLamps = null,
     textAt,
     colourTextAt,
@@ -89,6 +91,8 @@
      * drawn grey (note 8). Unset for print and previews.
      */
     focus?: "draft" | "annotate" | null;
+    /** Parts cut, not yet pasted (v0.9 E756): drawn faint, and the wires between them. */
+    faint?: ReadonlySet<string>;
     /** Simulate: lamps lit, by schematic id, drawn lit on a door GA (design-v0.3 §4). */
     litLamps?: Set<string> | null;
     /** A wire's number being slid along it (v0.4.x T13): where it shows while dragged. */
@@ -100,6 +104,8 @@
   } = $props();
   const dimDraft = $derived(focus === "annotate");
   const dimAnnotate = $derived(focus === "draft");
+  /** A wire between two parts cut goes with them. */
+  const going = (s: Segment): boolean => !!faint && faint.has(s.from[0]) && faint.has(s.to[0]);
 
   // Line weights and text sizes, in grid units, for the styles below.
   const STYLE_VARS = [
@@ -121,6 +127,9 @@
   const data = $derived(new Set(page.segments.filter((s) => isDataCable(project, page, s)).map((s) => s.id)));
   /** Wires from a cable screen are dashed like the screen (26). */
   const screen = $derived(new Set(page.segments.filter((s) => isScreenWire(page, s)).map((s) => s.id)));
+
+  /** Earth wires, in a dash of their own (E681). */
+  const earth = $derived(new Set(page.segments.filter((s) => isEarthWire(project, page, s)).map((s) => s.id)));
 
   const condById = $derived(new Map(project.conductors.map((c) => [c.id, c])));
   /** What each wire prints: its leg's colour, and its number once per sheet or where its leg's colour differs (v0.6 E4). */
@@ -145,6 +154,19 @@
     if (!page.surface || !page.ga || !around?.length) return null;
     const f = gaFrame(project, page);
     return { w: mmToUnits(page.ga, f.w), h: mmToUnits(page.ga, f.h) };
+  });
+  /** The boundary's block, either side of any plant's box over it, as a patch point's is (ruled 30 Dec 2026, 17:17). */
+  const blockPieces = $derived.by(() => {
+    if (boundaryY === null) return [];
+    const half = blockHalf(page);
+    const over = page.elements.flatMap((e): [number, number][] => {
+      if (e.symbol !== "plant-view") return [];
+      const b = localGeometry(e, "").body;
+      const [dx, dy] = offset?.(e.id) ?? [0, 0];
+      const top = e.pos[1] + dy + b.y;
+      return top < boundaryY - half && top + b.h > boundaryY + half ? [[e.pos[0] + dx + b.x, e.pos[0] + dx + b.x + b.w]] : [];
+    });
+    return leftOf([BLOCK_INSET, AREA_UNITS.w - BLOCK_INSET], over);
   });
   const drawOrder = $derived([...page.elements.filter((e) => e.symbol !== "strip-line"), ...page.elements.filter((e) => e.symbol === "strip-line")]);
 </script>
@@ -171,7 +193,7 @@
   {/each}
   {#if boundaryY !== null}
     <!-- Panel boundary: the terminal block, full width; its terminals are cells in it. -->
-    <rect class="block" class:dim={dimDraft} x={BLOCK_INSET} y={boundaryY - blockHalf(page)} width={AREA_UNITS.w - BLOCK_INSET * 2} height={blockHalf(page) * 2} />
+    {#each blockPieces as [x0, x1] (x0)}<rect class="block" class:dim={dimDraft} x={x0} y={boundaryY - blockHalf(page)} width={x1 - x0} height={blockHalf(page) * 2} />{/each}
     {#each blockLabels(page) as l (l.x)}
       <text class="strip" class:dim={dimDraft} x={l.x} y={boundaryY + 0.42} text-anchor={l.anchor}>{l.text}</text>
     {/each}
@@ -196,15 +218,16 @@
            and grey. Red is a fault's: nothing is red for being live. -->
       {@const lc = isLive ? liveColours(field.has(seg.id) && !seg.colourSet ? undefined : seg.colour) : null}
       {#if lc?.light}<polyline class="live-edge" points={drawn} />{/if}
-      <polyline
+      {#if earth.has(seg.id) && !isLive}<path class="earth" class:dead={!!live} class:faint={going(seg)} data-route={drawn} d={earthPath(fan?.points ?? pts)} />{:else}<polyline
         class:field={field.has(seg.id) && !flow?.has(seg.id)}
         class:data={data.has(seg.id) && !flow?.has(seg.id)}
         class:screen={screen.has(seg.id)}
         class:live={isLive}
         class:dead={!!live && !isLive}
+        class:faint={going(seg)}
         style:stroke={lc?.css[0]}
         points={drawn}
-      />
+      />{/if}
       {#if lc?.css[1]}<polyline class="live live-second" style:stroke={lc.css[1]} points={drawn} />{/if}
       {#if flow?.has(seg.id)}
         <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17), light on a dark wire and
@@ -263,7 +286,7 @@
   {#each around?.length ? [] : drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->
-    <g class:dim={focus && benchOf(el) !== focus} data-dxf={benchOf(el) === "annotate" ? "ANNOTATIONS" : page.ga ? "LAYOUT" : "PARTS"}>
+    <g class:dim={focus && benchOf(el) !== focus} class:faint={faint?.has(el.id)} data-dxf={benchOf(el) === "annotate" ? "ANNOTATIONS" : page.ga ? "LAYOUT" : "PARTS"}>
       <ElementView
         el={ops?.[el.id] || positions?.[el.id] !== undefined
           ? { ...el, params: { ...el.params, ...(ops?.[el.id] ? { __op: true } : {}), ...(positions?.[el.id] !== undefined ? { __pos: positions[el.id]! } : {}) } }
@@ -273,6 +296,7 @@
         rows={partTexts.get(el.id)?.rows}
         dx={o?.[0] ?? 0}
         dy={o?.[1] ?? 0}
+        aids={focus === "draft"}
       />
     </g>
   {/each}
@@ -348,6 +372,9 @@
   .dim {
     opacity: 0.55;
   }
+  .faint {
+    opacity: 0.3;
+  }
   .wires polyline {
     fill: none;
     stroke: #000;
@@ -396,6 +423,13 @@
     to {
       stroke-dashoffset: -1.5;
     }
+  }
+  .wires path.earth {
+    fill: #000;
+    stroke: none;
+  }
+  .wires path.earth.dead {
+    fill: #a8a8a8;
   }
   .wires polyline.field {
     stroke-dasharray: 0.9 0.5;

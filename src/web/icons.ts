@@ -83,6 +83,8 @@ export const ICONS = {
   // Workbenches and menus (design-v0.3 §8).
   // Design (design-v0.4): a table of rows under a heading, with a point coming off one.
   design: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 8.5h18M7 12h6M7 15.5h6M16 12h2M16 15.5h2"/>',
+  // Schematic (E794): a sheet with a wire through a contact and a coil on it; Draft and Annotate are its two modes.
+  schematic: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 12h4M7 9.5v5M10 9.5v5M10 12h3M17.5 12H21"/><circle cx="15.2" cy="12" r="2.3"/>',
   draft: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
   annotate: '<path d="M5 6h10M10 6v11"/><path d="M14 13h6M14 17h6M5 20h15"/>',
   ga: '<rect x="4" y="3" width="16" height="18" rx="1"/><circle cx="9" cy="8" r="1.5"/><circle cx="15" cy="8" r="1.5"/><path d="M8 13h8M8 16h8M17 11v2"/>',
@@ -103,6 +105,8 @@ export const ICONS = {
   guides: '<rect x="3" y="9" width="7" height="10"/><rect x="14" y="9" width="7" height="7"/><path d="M2 9h20" stroke-dasharray="2 1.5"/>',
   // The panel's views (v0.9 E456): a box unfolded flat, as its net is.
   views: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/><path d="M9 9h6v6H9z"/>',
+  // A relay (E793): its coil, the contact it works beside it.
+  relay: '<rect x="3" y="8" width="8" height="8"/><path d="M7 8V3M7 16v5M17 21v-6M17 9V3M17 15l-4-6"/>',
   place: '<rect x="4" y="12" width="16" height="8" rx="1"/><path d="M12 3v8M8.5 7.5L12 11l3.5-3.5"/>',
   devices: '<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/>',
   project: '<path d="M4 4h16v16H4z"/><path d="M4 15h16M11 15v5M15 15v5"/>',

@@ -9,16 +9,6 @@ import { readFileSync } from "node:fs";
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
 
 describe("v0.9 E596: editable where it's shown, and looking it", () => {
-  test("the controller's description and the rest of its head's line: a faint dashed line at rest, the accent on hover and focus", () => {
-    const c = src("ControllerProps.svelte");
-    expect(c).toContain("input.said {\n    border: 1px solid transparent;\n    border-bottom: 1px dashed var(--text-3);");
-    expect(c).toContain("input.said:hover,\n  input.said:focus {\n    border-color: var(--accent);\n    border-style: solid;");
-  });
-  test("several plants picked: their tags and descriptions the same", () => {
-    const p = src("PickedCard.svelte");
-    expect(p).toContain("input.tag,\n  input.desc {\n    border: 1px solid transparent;\n    border-bottom: 1px dashed var(--text-3);");
-    expect(p).toContain("input.desc:focus {\n    border-color: var(--accent);\n    border-style: solid;");
-  });
   test("a terminal's name typed over in a point's card the same", () => {
     expect(src("PointTerminals.svelte")).toContain(".trow button.tick {\n    border: 1px solid transparent;\n    border-bottom: 1px dashed var(--text-3);");
   });

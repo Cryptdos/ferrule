@@ -118,14 +118,6 @@ describe("E288: plant's letters are typed", () => {
     expect(checkProject(p).some((f) => f.message.startsWith("1 plant item has no letters or tag: type a Prefix or a tag in Design"))).toBe(true);
   });
 
-  test("Plant set up's Prefix is a box, and a controller's Properties has none", () => {
-    const setUp = src("../web/components/PlantSetUp.svelte");
-    expect(setUp).not.toMatch(/PLANT_CLASSES|otherPrefix|ownPrefix/);
-    // Its Prefix box went with *By Renumber* (v0.9 E355): a plant's tag is typed whole.
-    expect(setUp).not.toContain('placeholder="e.g. SEF, AHU, DPS"');
-    expect(src("../web/components/ControllerProps.svelte")).not.toMatch(/Prefix/);
-  });
-
   test("3D reads no letters: a drive is its device's pick, a module its module, a battery its mark", () => {
     expect(src("./panel3d.ts")).not.toMatch(/plant\.prefix ===/);
     const p = newProject("3d");

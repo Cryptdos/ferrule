@@ -21,7 +21,8 @@ describe("E324a: network equipment", () => {
     const pp = addEquipment(p, "patch");
     // A generic description to change, numbered (v0.9 E290): network equipment always has one.
     expect([sw.inPanel, sw.terminals, sw.description]).toEqual([true, ["1", "2"], "Switch 1"]);
-    expect(pp.terminals).toEqual([]);
+    // A patch point is drawn as a box with its two sockets since v0.9 E764: their terminals are its ports'.
+    expect(pp.terminals).toEqual(["~P1", "~P2"]);
     expect(equipmentOf(p).length).toBe(2);
     expect(systemGroups(p).flatMap((g) => g.plant).length).toBe(0);
     expect(deviceKeySuits(p, `plant:${sw.id}`)).toEqual(["netEquipment"]);
@@ -56,9 +57,9 @@ describe("E324a: network equipment", () => {
     const p = newProject("t");
     const q = addEquipment(p, "switch");
     setEquipmentKind(p, q.id, "patch");
-    expect(q.terminals).toEqual([]);
+    expect(q.terminals).toEqual(["~P1", "~P2"]);
     setEquipmentKind(p, q.id, "converter");
-    expect(q.terminals).toEqual(["1", "2"]);
+    expect(q.terminals.slice(0, 2)).toEqual(["1", "2"]);
     expect(portsMate("fibre", "fibre")).toBe(true);
     expect(portsMate("fibre", "ethernet")).toBe(false);
   });

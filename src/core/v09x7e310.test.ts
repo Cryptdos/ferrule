@@ -42,8 +42,6 @@ describe("E310: Keep its plant, or Delete its plant too", () => {
   test("both menus ask through the editor; an empty system just goes", () => {
     const ed = readFileSync(new URL("../web/editor.svelte.ts", import.meta.url), "utf8");
     expect(ed).toContain("if (systemPlant(this.project, name).length) {");
-    const list = readFileSync(new URL("../web/components/PlantList.svelte", import.meta.url), "utf8");
-    expect(list).toContain("editor.askDeleteSystem(g.name)");
     const dlg = readFileSync(new URL("../web/components/DeleteSystemDialog.svelte", import.meta.url), "utf8");
     expect(dlg).toContain(">Keep its plant</button>");
     expect(dlg).toContain('<button class="danger" onclick={all} title="The system goes, and its plant with it">Delete its plant too</button>');

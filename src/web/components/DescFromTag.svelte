@@ -11,9 +11,10 @@
    * unasked: a line offers it (*Fill them from it?*), no pop-up.
    */
   import type { PlantItem, TagPattern } from "../../core/model";
+  import type { LinkTo } from "../../core/descfromtag";
   import { updatePlant } from "../../core/ops";
-  import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, unreadOf, unreadWarning } from "../descstep";
+  import { addEndings, broughtIn, leaveOut, leftOut, newEndings, patternWith, readAgain, tagParts, dropReview, fillFromPattern, fits, followAgain, forgetPattern, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, baseOf, bitsOf, partsFor, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, sameNow, sameSaid, unreadOf, unreadWarning } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -24,7 +25,6 @@
 
   const key = $derived(shapeKey(plant.tag));
   const pattern = $derived(key ? editor.project.tagPatterns?.[key] : undefined);
-  const parts = $derived(tagParts(plant.tag) ?? []);
   const shape = $derived(tagShape(plant.tag));
   /** A pattern read from a description, to review till it's saved (v0.9 E623), and whether it was read from this plant's. */
   const review = $derived(key ? editor.project.tagReview?.[key] : undefined);
@@ -33,6 +33,9 @@
   /** Its description drawn against the reading to review where it was read from it; else against its shape's pattern. */
   const shown = $derived(mine ? review : pattern);
   const work = $derived(shown ? workOut(shown, plant.tag) : undefined);
+  /** Its tag's parts as its pattern reads them: *S1* as *S* and *1* where it has them apart (E722). */
+  const parts = $derived(partsFor(shown, plant.tag));
+  const chips = $derived(parts.filter((p) => !parts.some((q) => q !== p && baseOf(q.place) === p.place)));
   /**
    * Drawn with its links: it follows its pattern, teaches it, or a reading's read from it (v0.9 E629, 11:00: a manual
    * one's words are plain, its own, even where they read as its pattern makes them).
@@ -49,6 +52,36 @@
   const ownWords = $derived(!!plant.description && !plant.descByTag && !mine && !(!!pattern && teaches(editor.project, plant)));
   /** Its tag's parts its pattern (or its reading) doesn't read, dashed (v0.9 E625): nothing in its description says them. */
   const unread = $derived(new Set(unreadOf(ownWords ? (outside ? pattern : undefined) : (review ?? pattern), plant.tag).map((x) => x.place)));
+  /** Its tag's parts its pattern leaves out (E753): struck through, a press reading one again. */
+  const left = $derived(ownWords ? [] : leftOut(shown, plant.tag));
+  const out = $derived(new Set(left.map((x) => x.place)));
+  function leaveIt(place: string) {
+    popup = null;
+    if (!key) return;
+    const n0 = review ? 0 : editor.project.plant.filter((x) => x.descByTag && shapeKey(x.tag) === key).length;
+    if (editor.apply((p) => leaveOut(p, key!, place)) && !review) editor.flash(`${codeOf(place)} left out: ${n0} that follow${n0 === 1 ? "s" : ""} it read without it`, { label: "Undo", run: () => editor.undo() });
+  }
+  function readIt(place: string) {
+    if (!key) return;
+    const was = !!review;
+    if (editor.apply((p) => readAgain(p, key!, place)) && !was) editor.flash(`${shapeName(key)} is to review, ${codeOf(place)} in it again: type it into its description below, then save`);
+  }
+  /** An ending its shape's pattern hasn't got (E754): each new code's words, as its description says them till they're typed. */
+  const fresh = $derived(outside && !mine && !review ? newEndings(editor.project, plant) : []);
+  let freshWords: Record<string, string> = $state({});
+  const freshRows = $derived(fresh.map((x) => ({ ...x, words: freshWords[`${x.place}|${x.code}`] ?? x.words })));
+  /** What each tag they'd bring in would read, shown as they're typed. */
+  const freshReads = $derived.by(() => {
+    if (!key || !freshRows.length) return [];
+    const next = patternWith(editor.project, key, freshRows);
+    return broughtIn(editor.project, key, next).map((x) => ({ tag: x.tag, id: x.id, text: workOut(next, x.tag).text })).sort((a, b) => Number(b.id === plant.id) - Number(a.id === plant.id));
+  });
+  function addFresh() {
+    if (!key || !freshRows.length) return;
+    let n = 0;
+    const rows = freshRows;
+    if (editor.apply((p) => void (n = addEndings(p, key!, rows)))) ((freshWords = {}), editor.flash(`In ${shapeName(key)}'s pattern: ${n} more follow${n === 1 ? "s" : ""} it`, { label: "Undo", run: () => editor.undo() }));
+  }
   let typing = $state(false);
   let popup = $state<number | null>(null);
   let editing = $state(false);
@@ -74,7 +107,7 @@
    * A description there that could teach its shape (v0.9 E600, as on the board): where its shape has no pattern, or its
    * words aren't what its pattern makes; none while a reading's to review (E623).
    */
-  const canTeach = $derived(!review && !!plant.description && !!shape && (!pattern || (!plant.descByTag && work?.text !== plant.description)));
+  const canTeach = $derived(!review && !!plant.description && !!key && (!pattern || (!plant.descByTag && work?.text !== plant.description)));
   /** Its description band's rule and its head's words (v0.9 E616): by what its description is. */
   const tone = $derived(descTone(editor.project, plant));
   const said = $derived(bandSaid(editor.project, plant));
@@ -93,6 +126,7 @@
   function nameOf(p: TagPattern, seg: number): string {
     const s = p.segs[seg]!;
     if ("t" in s) return "";
+    if (s.place !== baseOf(s.place)) return s.place.endsWith(".n") ? "number" : "letters";
     if (s.place === "unit") return "unit";
     if (s.by === "meaning" && /^f[1-9]/.test(s.place)) return "segment";
     const before = p.segs[seg - 1];
@@ -114,7 +148,8 @@
    * a part with none yet too, but its family's, to take its codes up front (v0.9 E621).
    */
   function codesOf(p: TagPattern, all = false): { place: string; codes: [string, string][] }[] {
-    const places = [...new Set(p.segs.flatMap((s) => ("t" in s || s.by !== "meaning" ? [] : [s.place])))].sort((a, b) => partRank(a) - partRank(b));
+    // One read as its tag has it too (E755): the codes given words of their own; in the editor, to give them some. Its unit's a number.
+    const places = [...new Set(p.segs.flatMap((s) => ("t" in s || (s.by !== "meaning" && (baseOf(s.place) === "unit" || s.place === "f0")) ? [] : [s.place])))].sort((a, b) => partRank(a) - partRank(b));
     return places.map((place) => ({ place, codes: Object.entries(p.words[place] ?? {}) })).filter((x) => x.codes.length || (all && x.place !== "f0"));
   }
   /**
@@ -127,7 +162,7 @@
     const tally = new Map<string, number>();
     for (const x of editor.project.plant) {
       if (x.module || shapeKey(x.tag) !== key || !fits(p, x.tag)) continue;
-      const pt = (tagParts(x.tag) ?? []).find((q) => q.place === place);
+      const pt = partsFor(p, x.tag).find((q) => q.place === place);
       if (!pt) continue;
       const c = pt.text.toUpperCase();
       if (!known.has(c)) tally.set(c, (tally.get(c) ?? 0) + 1);
@@ -137,7 +172,7 @@
   /** The codes on the tag that taught it (v0.9 E621): its description says them, so they stay. */
   const ownCodes = (p: TagPattern) => {
     const d = p.from ? editor.project.plant.find((x) => x.id === p.from) : undefined;
-    return new Set(d ? (tagParts(d.tag) ?? []).map((x) => `${x.place}|${x.text.toUpperCase()}`) : []);
+    return new Set(d ? partsFor(p, d.tag).map((x) => `${x.place}|${x.text.toUpperCase()}`) : []);
   };
   const folded = (place: string) => !openCodes[place];
   /** A part's new codes, ending with an empty one, another coming once the last's filled in (10:17: no **+**). */
@@ -161,12 +196,18 @@
   }
   /** A category's count, the codes being typed counted (10:27), and how many are found on its tags (11:45). */
   function catCount(p: TagPattern, place: string, codes: [string, string][], editingIt: boolean): string {
+    if (asIs(p, place)) {
+      const given = codes.filter(([c]) => !dropCodes[`${place}|${c}`]).length + (editingIt ? Object.entries(foundWords).filter(([k, w]) => k.startsWith(`${place}|`) && w.trim()).length + (newCodes[place] ?? []).filter(filled).length : 0);
+      return given ? `${given} code${given === 1 ? "" : "s"} · the rest as they are` : "as they are";
+    }
     const found = foundCodes(p, place).length;
     if (!editingIt) return `${codes.length} code${codes.length === 1 ? "" : "s"}${found ? ` · ${found} found on its tags` : ""}`;
     const given = Object.entries(foundWords).filter(([k, w]) => k.startsWith(`${place}|`) && w.trim()).length;
     const n = codes.filter(([c]) => !dropCodes[`${place}|${c}`]).length + given + (newCodes[place] ?? []).filter(filled).length;
     return `${n} code${n === 1 ? "" : "s"}${found - given ? ` · ${found - given} found on its tags` : ""}`;
   }
+  /** Whether a part's read as its tag has it, but for the codes given words. */
+  const asIs = (p: TagPattern, place: string) => p.segs.some((s) => !("t" in s) && s.place === place && s.by === "value");
   /** A part's chip on its tag, clicked (v0.9 E621, 11:47): its category opened in the editor, at its first code waiting. */
   async function openPart(place: string) {
     if (!review) editing = true;
@@ -176,7 +217,7 @@
     (found ?? [...document.querySelectorAll<HTMLInputElement>(`.dft [data-ncode^="${place}|"]`)].pop())?.focus();
   }
   /** A part's codes' heading: *Family*, *Segments*, *Qualifiers*, *Endings*. */
-  const catOf = (place: string) => (place === "f0" ? "Family" : /^f[1-9]/.test(place) ? "Segments" : place === "end" ? "Endings" : place === "end2" ? "Qualifiers" : /^end\d+$/.test(place) ? `Qualifiers ${Number(place.slice(3)) - 1}` : "Its unit");
+  const catOf = (place: string): string => (place !== baseOf(place) ? `${catOf(baseOf(place))}, ${place.endsWith(".a") ? "their letters" : "their number"}` : place === "f0" ? "Family" : /^f[1-9]/.test(place) ? "Segments" : place === "end" ? "Endings" : place === "end2" ? "Qualifiers" : /^end\d+$/.test(place) ? `Qualifiers ${Number(place.slice(3)) - 1}` : "Its unit");
   /** The plant whose description taught its pattern (v0.9 E620, 10:56), named in its head; a link to it on another plant. */
   const teacher = $derived.by(() => {
     const d = pattern?.from ? editor.project.plant.find((x) => x.id === pattern.from) : undefined;
@@ -310,10 +351,16 @@
     if (!v || !key) return;
     if (editor.apply((p) => teachWord(p, key!, g.place!, g.code!, v))) editor.flash(`${g.code} reads as ${v} from now on, in ${shapeName(key)}`);
   }
-  function switchTo(seg: number, to: "value" | "meaning" | "unlink") {
+  async function switchTo(seg: number, to: LinkTo) {
     popup = null;
+    const at = work?.pieces[seg]?.place;
     // On the plant a reading to review was read from, its links are the reading's (v0.9 E623).
-    editor.apply((p) => (mine && key ? relinkReview(p, key, seg, to) : relink(p, plant.id, seg, to)));
+    const done = editor.apply((p) => (mine && key ? relinkReview(p, key, seg, to) : relink(p, plant.id, seg, to)));
+    if (!done || to !== "apart") return;
+    // Its letters are asked straight away (E722): what *S* reads as.
+    if (review) return void openPart(`${at}.a`);
+    await tick();
+    document.querySelector<HTMLInputElement>(".dft .b-desc .pt-card input")?.focus();
   }
   /**
    * *Save*: a reading to review set as its shape's pattern (v0.9 E623), or the pattern edited, with its words between
@@ -397,14 +444,14 @@
     <div class="bandhead">Its tag <small>typed by you; its parts read from it</small></div>
     {#if !plant.tag}
       <p class="hint">Give it a tag first: its description can follow it.</p>
-    {:else if !shape}
-      <p class="hint">{plant.tag} has no unit number, so its description has no pattern to follow: typed, as it is.</p>
+    {:else if !key}
+      <p class="hint">{plant.tag} is one word, with no parts to read: its description is typed, as it is.</p>
     {:else}
       <!-- Its tag's parts as chips (board 5's 1), each in the colour of the words it drives. -->
       <div class="parts" aria-label="Its tag's parts">
-        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}{#if byMeaning(p.place)}<button class="chip chipbtn {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}. Click to set its other codes" onclick={() => openPart(p.place)}>{p.text}</button>{:else if unread.has(p.place)}<span class="chip unread {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}, not read by its pattern: nothing in its description says it, so a tag that differs only here reads the same">{p.text}</span>{:else}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/if}{/each}
+        {#each chips as p, i (p.place)}{#if i && baseOf(chips[i - 1]!.place) !== baseOf(p.place)}<span class="dash">-</span>{/if}{#if byMeaning(p.place)}<button class="chip chipbtn {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}. Click to set its other codes" onclick={() => openPart(p.place)}>{p.text}</button>{:else if out.has(p.place)}<button class="chip chipbtn leftout" title="Left out: anything fits here, and it isn't said. Press to have it read again" onclick={() => readIt(p.place)}>{p.text}</button>{:else if unread.has(p.place) && mine}<button class="chip chipbtn unread {colourOf(p.place)}" title="{placeWords(p.place)}: nothing in its description says it. Type it in to have it read, or press to leave it out" onclick={() => leaveIt(p.place)}>{p.text}</button>{:else if unread.has(p.place) || fresh.some((x) => x.place === p.place && x.code === p.text.toUpperCase())}<span class="chip unread {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}, not read by its pattern: nothing in its description says it, so a tag that differs only here reads the same">{p.text}</span>{:else}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/if}{/each}
       </div>
-      <p class="quiet">family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each part a chip, drawn to the words it drives</p>
+      <p class="quiet">{#if shape}family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each{:else}Each{/if} part a chip, drawn to the words it drives</p>
     {/if}
   </section>
 
@@ -435,7 +482,15 @@
           <span class="btns">
             <button class="small" class:on={pc.by === "value"} onclick={() => switchTo(pc.seg, "value")}>By its value</button>
             <button class="small" class:on={pc.by === "meaning"} onclick={() => switchTo(pc.seg, "meaning")}>By its meaning</button>
-            <button class="small" onclick={() => switchTo(pc.seg, "unlink")}>Unlink</button>
+            {#if pc.place && pc.place !== baseOf(pc.place)}
+              {@const both = parts.filter((q) => baseOf(q.place) === baseOf(pc.place!)).map((q) => q.text).join("")}
+              <button class="small" title="Read as one again: {both}" onclick={() => switchTo(pc.seg, "whole")}>{both} as one</button>
+            {:else if bitsOf(codeOf(pc.place))}
+              {@const b = bitsOf(codeOf(pc.place))!}
+              <button class="small" title="Its letters read by their meaning and its number by its value: give {b.a} its word once, and {b.a}{b.n} and {b.a}{Number.isNaN(Number(b.n)) ? "2" : Number(b.n) + 1} each read with their own number" onclick={() => switchTo(pc.seg, "apart")}>{b.first === "a" ? `${b.a} and ${b.n}` : `${b.n} and ${b.a}`} apart</button>
+            {/if}
+            <button class="small" title="Plain words from now on, the same whatever its tag has" onclick={() => switchTo(pc.seg, "unlink")}>Unlink</button>
+            {#if pc.place && baseOf(pc.place) !== "f0" && work.pieces.some((q) => q.by && q.place && baseOf(q.place) !== baseOf(pc.place!))}<button class="small" title="Not said, and anything fits there: every tag of its shape reads without it" onclick={() => leaveIt(pc.place!)}>Leave it out</button>{/if}
           </span>
         </div>
       {/if}
@@ -459,7 +514,7 @@
             <button class="small" onmousedown={(e) => e.preventDefault()} onclick={pendCancel} title="Back to its words as they were (Esc)">Cancel</button>
           </span>
         </div>
-      {:else if !pattern && !review && shape && key && plant.description}
+      {:else if !pattern && !review && key && plant.description}
         <!-- A pattern only if it's asked for (v0.9 E628, as on the board): offered, never set up by itself, with how
              many it could serve (none, for a one-off). -->
         {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
@@ -467,7 +522,30 @@
       {:else if outside && !mine && pattern && key}
         <!-- Why it doesn't follow its shape's pattern (v0.9 E630, 11:14), the part named; teaching from its words offered. -->
         {@const extra = unreadOf(pattern, plant.tag)}
+        {#if fresh.length}
+          <!-- Its front's read, its ending's new (E754): asked here, filled in from its words, with what it'd come to. -->
+          <div class="pt-card">
+            <div class="pt-chead"><strong>{(tagParts(plant.tag) ?? []).filter((x) => /^end/.test(x.place)).map((x) => x.text).join("-")} is new to pattern {shapeName(key)}</strong></div>
+            <div class="cbody">
+              <p class="quiet">It reads the rest of the tag already. Say what the ending is, and every tag with it follows.</p>
+              <div class="pg" role="grid" aria-label="What its ending reads as">
+                {#each fresh as x (x.place + x.code)}
+                  {@const k = `${x.place}|${x.code}`}
+                  <div class="pgrow edit" role="row">
+                    <span class="label" role="rowheader"><span class="chip {colourOf(x.place)}">{x.code}</span>{#if x.n > 1}<span class="cnt" title="On {x.n} of the tags like it">{x.n}</span>{/if}</span>
+                    <span class="value" role="gridcell"><input value={freshWords[k] ?? x.words} placeholder="not said" oninput={(e) => (freshWords = { ...freshWords, [k]: e.currentTarget.value })} onkeydown={(e) => e.key === "Enter" && addFresh()} aria-label="What {x.code} reads as" /></span>
+                    <span></span>
+                  </div>
+                {/each}
+              </div>
+              {#each freshReads.slice(0, 4) as x (x.id)}<p class="reads"><strong>{x.tag}</strong> {x.text}</p>{/each}
+              {#if freshReads.length > 4}<p class="quiet">and {freshReads.length - 4} more</p>{/if}
+              <div class="row"><button class="primary" disabled={!freshReads.length} onclick={addFresh} title="In the pattern from now on. One undo">Add to the pattern</button></div>
+            </div>
+          </div>
+        {:else}
         <p class="quiet row teachline"><span>Its tag falls outside pattern {shapeName(key)}: the pattern doesn't read {#each extra as x, i (x.place)}{i ? (i === extra.length - 1 ? " and " : ", ") : ""}<span class="chip unread {colourOf(x.place)}">{x.text}</span>{/each}, so it isn't inferred from it{plant.description ? "" : ": type its description"}.</span>{#if plant.description && work?.text !== plant.description}<button class="link teach" onclick={teachIt} title="Its pattern read from this description, in place of the one it has, for you to review before it's set">Teach {shapeName(key)} from this description instead →</button>{/if}</p>
+        {/if}
       {:else if ownWords && pattern && key && fits(pattern, plant.tag)}
         <!-- A manual one (v0.9 E629, 11:04): what pattern it'd follow, in the teach line's place; its whole layout too
              (12:01); teaching from its words where they aren't what the pattern makes (E600). -->
@@ -515,6 +593,14 @@
     {/if}
   {/snippet}
 
+  {#snippet leaves(p: TagPattern)}
+    <!-- What it leaves out (E753), with the codes its tags have there. -->
+    {#each p.skip ?? [] as place (place)}
+      {@const had = [...new Set(editor.project.plant.flatMap((x) => (x.module || shapeKey(x.tag) !== key ? [] : (tagParts(x.tag) ?? []).filter((q) => q.place === place).map((q) => q.text))))]}
+      <p class="quiet leaves">Leaves out {placeWords(place)}{#if had.length}: {#each had.slice(0, 6) as c (c)}<span class="chip leftout">{c}</span>{" "}{/each}{had.length > 6 ? `and ${had.length - 6} more` : ""}{/if} <button class="link" title="Its pattern read again with it, to review: nothing changes till it's saved" onclick={() => readIt(place)}>Read it again</button></p>
+    {/each}
+  {/snippet}
+
   {#snippet editorBody(p: TagPattern)}
     <!-- The pattern's editor (*Edit the pattern*, and a reading to review, v0.9 E623): its words and parts in order, then
          its parts' codes. -->
@@ -526,6 +612,7 @@
         {:else}<span class="slot {colourOf(s.place)}">[{nameOf(p, i)}]</span>{/if}
       {/each}
     </div>
+    {@render leaves(p)}
     {@render codesGrid(p, true)}
   {/snippet}
 
@@ -540,7 +627,7 @@
         <div class="pghead"><span class="pgtitle">Codes</span><FoldAllButton compact expands={all.every((x) => folded(x.place))} onclick={() => (openCodes = { ...openCodes, ...Object.fromEntries(all.map((x) => [x.place, all.every((y) => folded(y.place))])) })} /></div>
         {#each all as c (c.place)}
           <div class="pgcat" role="button" tabindex="0" aria-expanded={!folded(c.place)} onclick={() => (openCodes = { ...openCodes, [c.place]: folded(c.place) })} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (openCodes = { ...openCodes, [c.place]: folded(c.place) }))}>
-            <span class="tri">{folded(c.place) ? "▸" : "▾"}</span><span class="cname">{catOf(c.place)}</span><span class="cnote">{catCount(p, c.place, c.codes, editingIt)}</span>
+            <span class="tri">{folded(c.place) ? "▸" : "▾"}</span><span class="cname">{all.some((x) => x !== c && catOf(x.place) === catOf(c.place)) ? placeWords(c.place)[0]!.toUpperCase() + placeWords(c.place).slice(1) : catOf(c.place)}</span><span class="cnote">{catCount(p, c.place, c.codes, editingIt)}</span>
           </div>
           {#if !folded(c.place)}
             {#each c.codes as [code, w] (code)}
@@ -563,8 +650,8 @@
               {#each foundCodes(p, c.place) as [code, n] (code)}
                 {@const k = `${c.place}|${code}`}
                 <div class="pgrow edit found" role="row">
-                  <span class="label" role="rowheader"><span class="chip found {colourOf(c.place)}" title="{code}: on {n} of its tags, not read by it yet">{code}</span><span class="cnt" title="On {n} of its tags">{n}</span></span>
-                  <span class="value" role="gridcell"><input data-found={k} value={foundWords[k] ?? ""} placeholder="reads as" oninput={(e) => (foundWords = { ...foundWords, [k]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>
+                  <span class="label" role="rowheader"><span class="chip found {colourOf(c.place)}" title={asIs(p, c.place) ? `${code}: on ${n} of its tags, read as it is` : `${code}: on ${n} of its tags, not read by it yet`}>{code}</span><span class="cnt" title="On {n} of its tags">{n}</span></span>
+                  <span class="value" role="gridcell"><input data-found={k} value={foundWords[k] ?? ""} placeholder={asIs(p, c.place) ? code : "reads as"} oninput={(e) => (foundWords = { ...foundWords, [k]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>
                   <span></span>
                 </div>
               {/each}
@@ -611,6 +698,7 @@
         {#if unreadWarning(editor.project, key, plant)}
           {@const warn = unreadWarning(editor.project, key, plant)!}
           <p class="warnline unreadline">{#each warn.codes as x (x.place)}<span class="chip unread {colourOf(x.place)}">{x.text}</span>{" "}{/each}{warn.lines.join(" ")}</p>
+          {#if warn.codes.length}<div class="btns">{#each warn.codes.filter((x) => baseOf(x.place) !== "f0") as x (x.place)}<button class="small" title="Known, and not said: anything fits there from now on" onclick={() => leaveIt(x.place)}>Leave {x.text} out</button>{/each}</div>{/if}
         {/if}
         {@render editorBody(review)}
         <div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>
@@ -653,6 +741,8 @@
             {#if "t" in s}{s.t}{:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title="The same for every tag of {shapeName(key)}">{fixedText(pattern, s.place, s.by)}</span>{:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
           {/each}
         </p>
+        {@render leaves(pattern)}
+        {#each pattern.skip?.length ? sameSaid(sameNow(editor.project, key), "") : [] as line (line)}<p class="warnline">{line.replace(" would both read", " both read").replace(" would all read", " all read").trim()}</p>{/each}
         {@render codesGrid(pattern, false)}
       {/if}
       {#if others.length}
@@ -1104,6 +1194,22 @@
   .chip.unread {
     border-style: dashed;
     opacity: 0.75;
+  }
+  .chip.leftout {
+    color: var(--text-3);
+    text-decoration: line-through;
+    font-weight: 400;
+  }
+  .leaves .chip {
+    padding: 0 5px;
+  }
+  .reads {
+    margin: 0;
+    font-size: 12px;
+  }
+  .cbody > .btns {
+    display: flex;
+    gap: 6px;
   }
   .unreadline .chip,
   .teachline .chip {

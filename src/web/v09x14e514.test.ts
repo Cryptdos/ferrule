@@ -9,16 +9,15 @@ const win = src("DevicesWindow.svelte");
 const many = src("DevicesMany.svelte");
 
 describe("v0.9 E514: their shared page in place of one device's", () => {
-  test("two or more ticked show their page; one or none, the picked device's", () => {
-    expect(win).toContain("{#if ticked.length > 1}");
-    expect(win).toContain("<DevicesMany {editor} rows={deviceRows(editor.project)} {ticked} {tab} actions={pageActions} users={usersOf} untick={(id) => tick(id, false)} {goTo} {targetOf} />");
+  test("two or more picked show their page (ticked till v0.9 E811); one or none, the picked device's", () => {
+    expect(win).toContain("<DevicesMany {editor} rows={deviceRows(editor.project)} picked={several} {tab} actions={pageActions} users={usersOf} drop={(id) => gridOf?.pickRows(picks.filter((x) => x !== id))} {goTo} {targetOf} />");
     // The buttons are one snippet, the picked device's page's and the shared page's.
     expect(win).toContain("{#snippet pageActions()}");
     expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>");
   });
-  test("its head: how many ticked and of what kind, each a chip with ✕ to untick it", () => {
-    expect(many).toContain('{ticked.length} ticked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}');
-    expect(many).toContain("onclick={() => untick(t.id)}>✕</button>");
+  test("its head: how many picked and of what kind, each a chip with ✕ to leave it out", () => {
+    expect(many).toContain('{picked.length} picked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}');
+    expect(many).toMatch(/onclick=\{\(\) => drop\(t\.id\)\}[^\n]*>✕<\/button>/);
   });
   test("their settings as one page, (mixed) where they differ, each device's rows its own page's", () => {
     expect(many).toContain('<DeviceProps headless bind:this={pages[i]} {editor} {rows} pick={tab === "project" ? { device: t.id } : { libDevice: t.id }} />');
@@ -29,7 +28,7 @@ describe("v0.9 E514: their shared page in place of one device's", () => {
   });
   test("a change set on them all, one undo: each as its own page makes it, under one merge", () => {
     expect(many).toContain("for (const p of pages) p?.changeIt(id, value, merge);");
-    expect(src("DeviceProps.svelte")).toContain("editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>), mergeKey ? { merge: mergeKey } : {});");
+    expect(src("DeviceProps.svelte")).toContain("editor.apply((p) => followed(updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>)), mergeKey ? { merge: mergeKey } : {});");
   });
   test("what uses each, by name, every part a link that goes to it, the window folding (E527)", () => {
     expect(many).toContain("{@const list = users(t.id)}");

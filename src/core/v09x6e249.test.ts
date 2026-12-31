@@ -92,7 +92,8 @@ describe("v0.9 E249: an input's return reaches its channel's common", () => {
     off(ret);
     expect(half(p)).toEqual(["AHU-01 Fault's return doesn't reach A4-8:DI1's common"]);
     off(sig);
-    expect(kind(p, x.it)).toBe("review");
+    // On neither: wired to nothing, said once (v0.9 E808).
+    expect(kind(p, x.it)).toBe("unwired");
     // The contact's other way round, its Common on the signal, is as good.
     w([v, pins("DI1")[0]!], [x.v, "1"]);
     w([x.v, "2"], [t, "2"]);

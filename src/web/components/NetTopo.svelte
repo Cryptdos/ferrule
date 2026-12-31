@@ -29,15 +29,17 @@
     plugOn,
     settlePorts,
     takeOff,
+    againstSheets,
     topology,
+    type AgainstSheets,
     type Dragged,
     type DropAt,
     type PlugNode,
     type TopoNode,
   } from "../../core/nettopo";
-  import { givenTag, interfaceName, netName, offeredFor, portShown, protocolWords, wiredOn } from "../../core/network";
+  import { givenTag, hostsFor, setLeavesFrom, interfaceName, netName, offeredFor, portShown, protocolWords, wiredOn } from "../../core/network";
   import { networkMembers } from "../../core/addresses";
-  import { addNetSet, removeNetSet, setTags } from "../../core/runs";
+  import { addNetSet, removeNetSet, setTags, setWhat } from "../../core/runs";
   import { deviceFits, equipmentIcon, equipmentLabel, portsText } from "../../core/equipment";
   import { suitsKind } from "../../core/devices";
   import { deletePlant, setDevices, updatePlant } from "../../core/ops";
@@ -57,6 +59,7 @@
     flagged,
     oninterfaces,
     ondeletenet,
+    compare = false,
   }: {
     editor: Editor;
     /** The picked network's, box's, device's or set's id; `ctrl` the controller. */
@@ -73,7 +76,14 @@
     oninterfaces?: (id: string) => void;
     /** A network's corner ✕ (v0.9 E651): the network deleted. */
     ondeletenet?: (id: string) => void;
+    /** Set against the sheets (E773, ruled 30 Dec 2026, 16:19): yellow, still to draw or wire; red, wired another way. */
+    compare?: boolean;
   } = $props();
+  const sheets = $derived.by(() => {
+    const m = new Map<string, AgainstSheets>();
+    if (compare) for (const n of editor.project.networks ?? []) for (const [id, a] of againstSheets(editor.project, n)) if (!m.has(id) || a.level === "wrong") m.set(id, a);
+    return m;
+  });
 
   const topo = $derived(topology(editor.project));
   const ctrl = $derived(editor.project.controllers?.[0]);
@@ -348,6 +358,20 @@
       ],
     };
   }
+  /**
+   * What a network with no host could leave from (ruled 30 Dec 2026, 12:46 and 12:47): each box with its interfaces of its
+   * kind free, picked and it's hung there; the controller's interfaces, where it has none of them.
+   */
+  function hostMenu(e: MouseEvent, net: Network) {
+    e.stopPropagation();
+    const kind = net.kind === "lan" ? "Ethernet" : "serial";
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const hosts = hostsFor(editor.project, net);
+    const host = controllerHost(editor.project);
+    const items: MenuItem[] = hosts.map((h) => ({ label: `${h.name}: ${h.free} of ${h.of} ${kind} free`, off: !h.free, title: h.free ? `${net.name} leaves from it` : `No ${kind} interface free on it`, run: () => void editor.apply((p) => setLeavesFrom(p, net.id, h.id)) }));
+    if (!hosts.some((h) => h.controller)) items.push(host ? { label: `Give ${boxName(host)} a ${kind} interface…`, sep: items.length > 0, title: "Its interfaces, in a window: then pick it here", run: () => oninterfaces?.(host.id) } : { label: "No controller in this project yet", off: true, sep: items.length > 0, run: () => {} });
+    ctx = { at: { x: b.left, y: b.bottom + 4 }, items };
+  }
   const ctrlTag = $derived(ctrl ? controllerTag(editor.project, ctrl) : "");
 </script>
 
@@ -370,12 +394,22 @@
   </span>
 {/snippet}
 
+<!-- Against the sheets (E773): a word on the card, in full on hover; what's wrong in full on it. -->
+{#snippet against(id: string)}
+  {@const a = sheets.get(id)}
+  {#if a}<span class="vs {a.level}" title={a.says}>{a.level === "wrong" ? a.says : a.word}</span>{/if}
+{/snippet}
+{#snippet lineTo(id: string)}
+  {@const a = sheets.get(id)}
+  {#if a?.line}<span class="lnk {a.line}" aria-hidden="true"></span>{/if}
+{/snippet}
+
 {#snippet card(n: TopoNode)}
   {#if n.kind === "equip"}
     {@const at = { kind: "equip", id: n.item.id } as DropAt}
     <!-- A box with interfaces (E661), edited on its card (v0.9 E651): its kind's icon, its name in place, its device under
          it, its interfaces opening in a window (v0.9 E653), its ✕ in its corner. -->
-    <div role="group" class="card equip" class:loose={n.loose} class:on={picked === n.item.id} class:hit={hit(named(n.item), equipmentLabel(n.item.equipment!))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
+    <div role="group" class="card equip {sheets.has(n.item.id) ? `vs-${sheets.get(n.item.id)!.level}` : ""}" class:loose={n.loose} class:on={picked === n.item.id} class:hit={hit(named(n.item), equipmentLabel(n.item.equipment!))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
       draggable={naming !== n.item.id} ondragstart={(e) => dragStart(e, { kind: "item", id: n.item.id })} ondragend={dragEnd}
       ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)} oncontextmenu={(e) => equipMenu(e, n.item)}>
       <span class="kindico" title="{equipmentLabel(n.item.equipment!)}: its kind, chosen as it's added" aria-label="Its kind, {equipmentLabel(n.item.equipment!)}"><Icon name={equipmentIcon(n.item.equipment)} size={16} /></span>
@@ -401,16 +435,19 @@
         </span>
         <button class="ifs" onclick={(e) => (e.stopPropagation(), oninterfaces?.(n.item.id))} title="Its interfaces, in a window">Interfaces · {portsText(n.item)}</button>
       </div>
+      {@render against(n.item.id)}
       {@render plus(`eq:${n.item.id}`, n)}
     </div>
   {:else if n.kind === "controller"}
-    <div role="group" class="card ctrl" class:on={picked === "ctrl"} class:hit={hit(ctrlTag, ctrlName, "Controller")} class:drop={over === "controller" && !refused} class:nodrop={over === "controller" && !!refused}
+    {@const hid = controllerHost(editor.project)?.id ?? ""}
+    <div role="group" class="card ctrl {sheets.has(hid) ? `vs-${sheets.get(hid)!.level}` : ""}" class:on={picked === "ctrl"} class:hit={hit(ctrlTag, ctrlName, "Controller")} class:drop={over === "controller" && !refused} class:nodrop={over === "controller" && !!refused}
       draggable="true" ondragstart={(e) => dragStart(e, { kind: "ctrl" })} ondragend={dragEnd}
       ondragover={(e) => dragOver(e, { kind: "controller" })} ondragleave={() => dragLeave({ kind: "controller" })} ondrop={(e) => drop(e, { kind: "controller" })}>
       <button class="head" onclick={() => onpick({ ctrl: true })} title="The controller: its interfaces and what's on each">
         <span class="badge ct">Controller</span>
         <span class="txt"><strong>{ctrlName}</strong>{#if ctrlTag && !ctrlTag.endsWith("?")}<small>{ctrlTag}</small>{/if}</span>
       </button>
+      {@render against(hid)}
       {@render plus("ctrl", n)}
     </div>
   {/if}
@@ -420,18 +457,18 @@
   {@const at = { kind: "equip", id: it.id } as DropAt}
   <span class="chipat">
     <!-- A device takes what's dropped on it where it has a port to spare (E677 B): a chain, plugged one into the next. -->
-    <button class="bkm" class:eq={!!it.equipment} class:on={picked === it.id} class:hit={hit(named(it))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused} draggable="true" ondragstart={(e) => dragStart(e, { kind: "item", id: it.id })} ondragend={dragEnd}
+    <button class="bkm {sheets.has(it.id) ? `vs-${sheets.get(it.id)!.level}` : ""}" class:eq={!!it.equipment} class:on={picked === it.id} class:hit={hit(named(it))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused} draggable="true" ondragstart={(e) => dragStart(e, { kind: "item", id: it.id })} ondragend={dragEnd}
       ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)}
       onclick={() => (it.equipment ? onpick({ of: it.id }) : onpick({ dev: it.id, net: netId }))} title="{named(it)}: click to pick it, drag it to another network or box">
       {#if it.equipment}<Icon name={equipmentIcon(it.equipment)} size={16} />{/if}
-      <span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small></span>
+      <span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small>{@render against(it.id)}</span>
     </button>
     {#if !wiredNow.has(it.id)}<button class="chipx" title="Take it off its network" aria-label="Take it off its network" onclick={(e) => (e.stopPropagation(), editor.apply((p) => takeOff(p, it.id)))}>✕</button>{/if}
   </span>
 {/snippet}
 
 {#snippet setchip(st: NetSet, netId: string)}
-  <span class="chipat"><button class="bkm set" class:on={picked === st.id} class:hit={hit(st.device ?? "", setTags(st), st.description ?? "")} draggable="true" ondragstart={(e) => dragStart(e, { kind: "set", id: st.id, net: netId })} ondragend={dragEnd} onclick={() => onpick({ set: st.id, net: netId })} title="A set: click to pick it; drag it to plug it in elsewhere"><span class="bt"><strong>{st.count} × {st.device || "device"}</strong><small>{setTags(st)}</small></span></button><button class="chipx" title="Delete the set" aria-label="Delete the set" onclick={(e) => (e.stopPropagation(), editor.apply((p) => removeNetSet(p, netId, st.id)))}>✕</button></span>
+  <span class="chipat"><button class="bkm set {sheets.has(st.id) ? `vs-${sheets.get(st.id)!.level}` : ""}" class:on={picked === st.id} class:hit={hit(st.device ?? "", setTags(st), st.description ?? "")} draggable="true" ondragstart={(e) => dragStart(e, { kind: "set", id: st.id, net: netId })} ondragend={dragEnd} onclick={() => onpick({ set: st.id, net: netId })} title="A set: click to pick it; drag it to plug it in elsewhere"><span class="bt"><strong>{st.count} × {setWhat(st)}</strong><small>{setTags(st)}</small>{@render against(st.id)}</span></button><button class="chipx" title="Delete the set" aria-label="Delete the set" onclick={(e) => (e.stopPropagation(), editor.apply((p) => removeNetSet(p, netId, st.id)))}>✕</button></span>
 {/snippet}
 
 <!-- A counter for each kind of interface (E668), stacked, opening on hover or focus: the short one on top. -->
@@ -452,12 +489,14 @@
   {#if k.kind === "set"}
     <!-- A set daisy-chained, or closed back into a ring by RSTP (E677 B): its count said over it, as a chain's is. -->
     <li>
+      {@render lineTo(k.set.id)}
       {#if k.chain}<span class="chainpill" class:short={!k.ring && !!k.chainMost && k.chain > k.chainMost} title="Its {k.chain} devices daisy-chained, one into the next{k.chainMost ? `: ${k.chainMost} the most recommended in one` : ''}">chain · {k.chain}{k.chainMost && !k.ring ? ` of ${k.chainMost}` : ""}</span>{/if}
       {#if k.ring}<span class="ringpill" class:short={!!k.ring.most && k.ring.n > k.ring.most} title="Its chain closed back into {k.ring.head} by RSTP: {k.ring.n} in the ring, {k.ring.head} among them{k.ring.most ? `, of the ${k.ring.most} it takes` : ''}">RSTP ring · {k.ring.n}{k.ring.most ? ` of ${k.ring.most}` : ""}</span>{/if}
       {@render setchip(k.set, n.net.id)}
     </li>
   {:else}
     <li class:two={k.links > 1} class:ringli={!!k.ring}>
+      {@render lineTo(k.item.id)}
       {#if k.links > 1}<span class="lk" title="{k.links} links up, for redundancy">×{k.links}</span>{/if}
       <!-- A chain of devices plugged one into the next (E677 B), counted at its first; closed back by RSTP, a ring. -->
       {#if k.chain}<span class="chainpill" class:short={!k.ring && !!k.chainMost && k.chain > k.chainMost} title="{k.chain} devices plugged one into the next, through ports that can be bridged{k.chainMost ? `: ${k.chainMost} the most its devices are recommended in one daisy chain` : ': an open chain best kept short'}">chain · {k.chain}{k.chainMost && !k.ring ? ` of ${k.chainMost}` : ""}</span>{/if}
@@ -481,11 +520,14 @@
   {@const rootAt = { kind: "site", id: n.net.id } as DropAt}
   {@const lt = n.net.kind === "lan" ? lanTree(editor.project, n.net) : null}
   {@const boxes = n.kids.filter((k) => k.kind === "equip")}
-  <div role="group" class="bucket" data-net={n.net.id} class:lanb={!!lt} class:bus={n.net.kind === "bus"} class:on={picked === n.net.id} class:hit={hit(n.net.name, n.net.protocol ?? "")}
+  {@const nohost = !n.net.port && !n.net.sitsOn}
+  <div role="group" class="bucket" class:nohost={nohost && n.net.kind === "bus"} data-net={n.net.id} class:lanb={!!lt} class:bus={n.net.kind === "bus"} class:on={picked === n.net.id} class:hit={hit(n.net.name, n.net.protocol ?? "")}
     class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
     ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)}>
     <!-- Its delete in its corner (v0.9 E651), shown as it's hovered. -->
     {#if ondeletenet}<button class="cardx" title="Delete {n.net.name}" aria-label="Delete the network" onclick={(e) => (e.stopPropagation(), ondeletenet?.(n.net.id))}>✕</button>{/if}
+    <!-- With no host it goes nowhere: a stub up and a chevron, never a line to a box nobody's said it leaves from. -->
+    {#if nohost}<button class="orph" class:lan={n.net.kind === "lan"} onclick={(e) => hostMenu(e, n.net)} title="It leaves from nothing yet. Press to pick what, or drag it onto the box"><svg viewBox="0 0 14 20" width="14" height="20" aria-hidden="true"><path d="M2 7 7 2l5 5M2 12l5-5 5 5M7 9v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{n.net.kind === "lan" ? "No host" : "No host yet"} ▾</span></button>{/if}
     <button class="bhead" onclick={() => onpick({ net: n.net.id })} title={n.net.sitsOn ? "Pick it: its properties" : "Pick it: its properties; drag it onto a network beside it to put it in its place"} draggable={!n.net.sitsOn} ondragstart={(e) => dragStart(e, { kind: "net", id: n.net.id })} ondragend={dragEnd}>
       <span class="badge" class:bus={n.net.kind === "bus"}>{n.net.kind === "lan" ? "LAN" : "Bus"}</span>
       {#if flagged?.(n.net.id)}<span class="flag {flagged(n.net.id)}" title="Check has something on it"></span>{/if}
@@ -502,11 +544,11 @@
       <!-- What's plugged into what (E668): from the site's cloud, or the interface it leaves from, down through its boxes. -->
       <ul class="ptree">
         <li>
-          <div class="root" class:cloud={lt.cloud} class:hide={!lt.cloud && !!n.net.port} class:on={picked === n.net.id} class:drop={over === keyOf(rootAt) && !refused} class:nodrop={over === keyOf(rootAt) && !!refused}
+          <div class="root {sheets.has(n.net.id) ? `vs-${sheets.get(n.net.id)!.level}` : ""}" class:cloud={lt.cloud} class:hide={!lt.cloud && !!n.net.port} class:on={picked === n.net.id} class:drop={over === keyOf(rootAt) && !refused} class:nodrop={over === keyOf(rootAt) && !!refused}
             ondragover={(e) => dragOver(e, rootAt)} ondragleave={() => dragLeave(rootAt)} ondrop={(e) => drop(e, rootAt)} onclick={() => onpick({ net: n.net.id })} onkeydown={(e) => e.key === "Enter" && onpick({ net: n.net.id })} role="button" tabindex="0"
             title={lt.cloud ? "The site's LAN beyond the panel: what's let go here is plugged straight into it" : "Where it leaves from: what's let go here is plugged straight in"}>
             {#if lt.cloud}<svg class="cloudic" viewBox="0 0 26 16" width="30" height="19" aria-hidden="true"><path d="M7 15h12.5a4.5 4.5 0 0 0 .4-9 6.5 6.5 0 0 0-12.4-1.6A5.3 5.3 0 0 0 7 15z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>{/if}
-            <span class="txt"><strong>{lt.cloud ? n.net.name : n.net.port ? `From ${interfaceName(editor.project, n.net)}` : "Not plugged in yet"}</strong><small class:short={lt.links > lt.uplinks}>{#if lt.cloud}beyond the panel · {lt.uplinks} uplink{lt.uplinks === 1 ? "" : "s"}, {lt.links} used{:else}{lt.links} link{lt.links === 1 ? "" : "s"} into it{/if}</small></span>
+            <span class="txt"><strong>{lt.cloud ? n.net.name : n.net.port ? `From ${interfaceName(editor.project, n.net)}` : "Not plugged in yet"}</strong><small class:short={lt.links > lt.uplinks}>{#if lt.cloud}beyond the panel · {lt.uplinks} uplink{lt.uplinks === 1 ? "" : "s"}, {lt.links} used{:else}{lt.links} link{lt.links === 1 ? "" : "s"} into it{/if}</small>{@render against(n.net.id)}</span>
           </div>
           {#if lt.cloud && !controllerHost(editor.project)}<p class="bempty">No controller in this project yet: it stands here once there is one</p>{/if}
           {#if lt.top.length}<ul>{#each lt.top as k, i (i)}{@render plugli(k, n)}{/each}</ul>{:else}<p class="bempty">Nothing on it yet: its + makes something new, or put plant on it</p>{/if}
@@ -553,7 +595,7 @@
         {#if ctrlNets.length}<ul>{#each ctrlNets as x (x.id)}<li class="busl" class:lanl={x.kind === "lan"}>{@render bucket(nodeOf(x))}</li>{/each}</ul>{/if}
       </li>
     {/if}
-    {#each orphans as x (x.id)}<li>{@render bucket(nodeOf(x))}</li>{/each}
+    {#each orphans as x (x.id)}<li class="lone">{@render bucket(nodeOf(x))}</li>{/each}
   </ul>
 </div>
 
@@ -633,6 +675,14 @@
   .tree > li {
     padding-top: 0;
   }
+  /* Side by side at the top, each stands by itself: no line runs from one to the next. */
+  .tree > li::before,
+  .tree > li::after {
+    display: none;
+  }
+  .tree > li.lone {
+    padding-top: 26px;
+  }
   .card {
     position: relative;
     min-width: 170px;
@@ -670,6 +720,51 @@
   }
   .card.equip {
     padding-left: 34px;
+  }
+  /* Against the sheets (E773): yellow, still to draw or to wire; red, wired another way than it's shown. */
+  .card.vs-todo,
+  .bkm.vs-todo,
+  .root.vs-todo {
+    border-color: var(--warn);
+  }
+  .card.vs-wrong,
+  .bkm.vs-wrong,
+  .root.vs-wrong {
+    border-color: var(--error);
+    box-shadow: 0 0 0 1px var(--error);
+  }
+  .vs {
+    display: block;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--warn);
+    max-width: 230px;
+    white-space: normal;
+  }
+  .card .vs {
+    padding: 0 10px 2px;
+  }
+  .card.equip .vs {
+    padding-left: 0;
+  }
+  .vs.wrong {
+    color: var(--error);
+  }
+  .lnk {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 18px;
+    border-left: 2px dashed var(--warn);
+    transform: translateX(-1px);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .lnk.wrong {
+    border-left: 2px solid var(--error);
+  }
+  li:only-child > .lnk {
+    top: -18px;
   }
   .kindico {
     position: absolute;
@@ -799,6 +894,45 @@
   }
   .bucket.on {
     box-shadow: 0 0 0 3px var(--picked);
+  }
+  /* A bus with no host isn't live: its edge dashed, a faint hatch behind its words. */
+  .bucket.nohost {
+    border-style: dashed;
+    background: repeating-linear-gradient(135deg, transparent 0 11px, color-mix(in srgb, var(--warn) 20%, transparent) 11px 12px), color-mix(in srgb, var(--warn) 3%, var(--panel));
+  }
+  .orph {
+    position: absolute;
+    top: -31px;
+    left: 50%;
+    z-index: 3;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--warn);
+    transform: translateX(-50%);
+    cursor: pointer;
+  }
+  .orph.lan {
+    color: var(--text-2);
+  }
+  .orph span {
+    margin-top: -1px;
+    padding: 2px 9px;
+    border: 1.5px dashed currentColor;
+    border-radius: 999px;
+    background: var(--panel);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .orph:hover span {
+    border-style: solid;
+  }
+  .bucket:has(> .orph) {
+    padding-top: 12px;
   }
   .bucket.drop {
     outline: 2px solid var(--good);

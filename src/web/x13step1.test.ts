@@ -84,7 +84,7 @@ describe("E304: a menu closes on a press away from it, Escape, or a pick", () =>
     }
   });
   test("every menu Ferrule draws uses it, or closes on a press as the project row's does", () => {
-    for (const f of ["MenuButton.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "PlantList.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
+    for (const f of ["MenuButton.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "ControllerSheet.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
     // `+ Network ▾` went with the Network view's list (v0.9 E648): a network's added off its box by the concept's `+`,
     // whose menu, and a card's device menu, close as every menu does; `+ Equipment ▾` on *To add* is a MenuButton.
     expect(src("components/NetTopo.svelte").match(/use:dismiss=/g)?.length).toBe(2);
@@ -98,7 +98,7 @@ describe("E303: a set's box moves only by its handle", () => {
     const v = src("components/NetworkView.svelte");
     expect(v).not.toMatch(/<(div|li|tr)[^>]*draggable/);
     expect(v).not.toContain("dragRow = skey");
-    expect(src("components/NetTopo.svelte")).toContain('<button class="bkm set" class:on={picked === st.id}');
+    expect(src("components/NetTopo.svelte")).toMatch(/<button class="bkm set [^\n]* class:on=\{picked === st\.id\}/);
     // An interface moves up or down from its row's menu in its Interfaces window (v0.9 E653), with no handle.
     expect(src("components/IfaceGrid.svelte")).toContain('label: "Move up"');
     expect(src("components/IfaceGrid.svelte")).not.toContain('class="grip"');

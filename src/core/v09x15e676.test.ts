@@ -10,6 +10,7 @@ import { designGroups, systemGroups } from "./design";
 import { addEquipment, addEquipmentPorts } from "./equipment";
 import { addNetwork, putOnNetwork, setLeavesFrom } from "./network";
 import { gaCandidates, kindPlural } from "./ga";
+import { netRows } from "./nettable";
 import { addPlant, plantLabel } from "./ops";
 import { buildKs01 } from "../bench/ks01";
 
@@ -34,18 +35,13 @@ describe("v0.9 E676: Design's list", () => {
     expect(pp.description).toBe("Patch point, two RJ45");
     expect(plantLabel(pp).startsWith("X")).toBe(true);
   });
-  test("the list: its head, no drag into a system; its page with Set it up in Network", () => {
-    const read = (f: string) => readFileSync(join(import.meta.dir, "../web", f), "utf8");
-    const list = read("components/PlantList.svelte");
-    expect(list).toContain("const groups = $derived(designGroups(editor.project)");
-    expect(list).toContain('{g.equipment ? "Network equipment" : g.panel ? "Panel" : "No system"}');
-    expect(list).toContain("groups.filter((g) => !g.equipment).map((g) =>");
-    const page = read("components/PlantPage.svelte");
-    expect(page).toContain("{#if plant && plant.equipment}");
-    expect(page).toContain('onclick={() => editor.goToEquipment(plant.id)} title="Design\'s Network view with it picked">Set it up in Network →</button>');
-    expect(read("editor.svelte.ts")).toContain('this.designView = "network";\n    this.networkEquip = id;');
-    // Picked on the concept, its properties opened (v0.9 E652).
-    expect(read("components/NetworkView.svelte")).toContain('editor.networkEquip = "";\n      pickOn({ of: id });');
+  // Design's one grid has no group of it since v0.9 E705: its rows are the Network view's grid's (v0.9 E791).
+  test("KS-01: every one of its equipment a row of the Network view's grid", () => {
+    const { project } = buildKs01(null);
+    const eq = project.plant.filter((x) => x.equipment).map((x) => x.id);
+    expect(eq.length).toBeGreaterThan(0);
+    const rows = netRows(project).flatMap((r) => r.plant ?? []);
+    for (const id of eq) expect(rows).toContain(id);
   });
 });
 

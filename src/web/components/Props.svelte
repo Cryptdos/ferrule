@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { netOf, wiredOn } from "../../core/network";
-  import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
+  import { netOf, updateNetwork, wiredOn } from "../../core/network";
+  import { blockListing, setUplinks, siteFrom, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
@@ -53,8 +53,12 @@
     setSelectorPole,
     takeGoneOff,
     deviceKeySuits,
+    OpError,
+    updateElementAnywhere,
   } from "../../core/ops";
-  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn, wiresOnGone } from "../../core/modules";
+  import { carryStrip, putOnStrips } from "../../core/renumber";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherPieces, otherSection, SECTION_NAMES, viewOfPoint, viewTerminals, wiresOnGone } from "../../core/modules";
+  import { channelText, pointType } from "../../core/design";
   import { startPlacing } from "../placing";
   import { asLeft, asTyped } from "../numberbox";
   import { readImage } from "../images";
@@ -79,7 +83,7 @@
   import { isLitButton, panelPlaceOf } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
   import { setPanIncomer, setPanWay } from "../../core/ops";
-  import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
+  import { describeExpectation, formLabel, isInputForm, isPowerForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import { levelName, numberSeats, placedStrips } from "../../core/strips";
@@ -130,7 +134,27 @@
     // An unwired isolator given a new function takes the poles last set for it (v0.8 E369): a contactor, 2 the first time.
     if (one.symbol === "isolator" && key === "function" && !hasWires(editor.project, id))
       return editor.apply((p) => updateElement(p, pageId, id, { params: { function: value, poles: newPoles(p, String(value)) } }));
+    if (one.symbol === "terminal" && key === "strip") return setStrip(id, String(value).trim());
     editor.apply((p) => updateElement(p, pageId, id, { params: { [key]: value } }), merge ? { merge } : {});
+  }
+  /**
+   * A strip typed on a terminal carries the ones after it, up to the next given a strip of its own (NU-12): at once, and
+   * said, with a way to keep it to the one (E806, ruled 30 Dec 2026, 21:07: "you updated a terminal to X2 and it asked
+   * about updating the following terminals"). At the next Renumber before, unsaid.
+   */
+  function setStrip(id: string, strip: string) {
+    let after: string[] = [];
+    const ok = editor.apply((p) => {
+      if (!strip) throw new OpError("A terminal is always on a strip: type its name, X2");
+      updateElementAnywhere(p, id, { params: { strip } });
+      after = carryStrip(p, id);
+    });
+    const n = after.length;
+    if (!ok || !n) return;
+    editor.flash(`${strip} from here on: the ${n === 1 ? "terminal" : `${n} terminals`} after it went too, up to the next on a strip of its own`, {
+      label: "Only this one",
+      run: () => (editor.undo(), editor.apply((p) => putOnStrips(p, [{ id, strip }]))),
+    });
   }
 
   /** A selector's positions in order, each its code and name, for its table (v0.8 E363). */
@@ -229,9 +253,11 @@
       case "released":
         return cond && editor.apply((p) => setConductorReleased(p, cond.id, value === "1"));
       case "cable":
-        return cond && editor.apply((p) => setConductorCable(p, cond.id, value));
+        return editor.apply((p) => setWires(p, pageId, [sid], { cable: value }));
       case "size":
-        return cond && editor.apply((p) => setConductorSize(p, cond.id, value));
+        return editor.apply((p) => setWires(p, pageId, [sid], { size: value }));
+      case "showSize":
+        return editor.apply((p) => setWireKind(p, pageId, [sid], { showSize: value === "1" }));
       case "core":
         if (value === AUTO) return wireColourToAuto(editor, pageId, [sid]);
         return changeWireColour(editor, pageId, [sid], coreCode(value, seg.colourSet ? parts.stripe : ""));
@@ -354,7 +380,7 @@
       // Longer labels wrap onto more lines at this width (28); shown before there's a label, so it's found.
       add({ id: "labelWidth", category: c, label: "Label width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: "Longer labels wrap onto more lines at this width. 0: one line", ...(typeof el.params.labelWidth === "number" ? { from: "here" } : {}) });
     }
-    if (el.symbol === "text") add({ id: "text", category: "Text", label: "Its words", value: el.label ?? "", editor: { kind: "held", wide: true }, why: "Its words, as markdown: headings, lists, bold and italic" });
+    if (el.symbol === "text") add({ id: "text", category: "Text", label: "", value: el.label ?? "", editor: { kind: "held", wide: true }, why: "Its words, as markdown: headings, lists, bold and italic" });
     // Device: picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own.
     c = "Device";
     if (devKey) {
@@ -457,6 +483,18 @@
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
       add({ id: "shapeHint", category: "General", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+    // Where its terminals are along its top (E771, 16:27): the block moves under them, their wires don't.
+    if (el.symbol === "run" && !el.params.ret) add({ id: "blockOut", category: "General", label: "Its terminals", value: String(el.params.out ?? "left"), editor: chooserFor([opt("left", "Left"), opt("mid", "Middle"), opt("right", "Right")]), why: "Where they are along its top. The block moves under them: its wires stay where they are", ...(el.params.out ? { from: "here" } : {}) });
+    if (el.symbol === "run" && el.params.ret) add({ id: "blockOut", category: "General", label: "Its terminals", value: String(el.params.out ?? "left"), editor: chooserFor([opt("left", "OUT at the left"), opt("mid", "Both in the middle"), opt("right", "OUT at the right")]), why: "Where OUT and RETURN are along its top. The block moves under OUT: its wires stay where they are", ...(el.params.out ? { from: "here" } : {}) });
+    if (el.symbol === "sitelan") {
+      const n = proj.networks?.find((x) => x.id === el.params.net);
+      if (n) {
+        add({ id: "sitename", category: "General", label: "Name", value: n.name, editor: { kind: "text" }, from: "the network", why: "The site's LAN's name. It's the network's: set here or on Network" });
+        add({ id: "sitefrom", category: "General", label: "Leaves from", value: siteFrom(n), editor: { kind: "combo", options: [opt("by others", "by others")], placeholder: "nothing printed" }, from: "the network", why: "Printed under its name: by others, or where it comes from in your words (Comms room, level 2). Cleared, nothing's printed. It's the network's: set here or on Network" });
+      }
+      add({ id: "blockEdge", category: "General", label: "Its uplinks", value: String(el.params.edge ?? "top"), editor: chooserFor([opt("top", "Top"), opt("bottom", "Bottom")]), why: "Which edge its sockets are on", ...(el.params.edge ? { from: "here" } : {}) });
+      add({ id: "siteup", category: "General", label: "How many", value: String(n?.uplinks ?? 1), editor: { kind: "number", min: 1, max: 24, step: 1 }, from: "the network", why: "How many links the site gives the panel. It's the network's: set here or on Network" });
+    }
     // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
     if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
     // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
@@ -481,12 +519,13 @@
         editor: { kind: "colour", options: supplyChoices([{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", swatch: swatchCss("GnYe") }]) },
         why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `${n} wire${n === 1 ? "" : "s"}: needs at least ${n} way${n === 1 ? "" : "s"}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
         ...(el.params.dist ? { from: "here" } : {}),
+        ...(el.params.dist === EARTH_DIST ? {} : { after: el.params.dist ? { label: "Set up…", to: "supplies", title: "Its supply in Supplies: its voltage, its system and its conductors" } : { label: "New…", to: "supplies", title: "A new supply, set up in Supplies" } }),
       });
       if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: `${n}: needs at least ${n} way${n === 1 ? "" : "s"}`, editor: { kind: "read" } });
     }
     // An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors.
     if (el.symbol === "supply")
-      add({ id: "supply", category: "Supply", label: "Supply", value: String(el.params.supply ?? ""), editor: { kind: "select", options: [opt("", "None yet"), ...proj.supplies.map((x) => opt(x.id, `${x.name}${x.voltage ? ` (${x.voltage} V)` : ""}`))] }, why: "Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.", ...(el.params.supply ? { from: "here" } : { hint: "Pick its supply: until then its arrows aren't counted", warn: true }) });
+      add({ id: "supply", category: "Supply", label: "Supply", value: String(el.params.supply ?? ""), editor: { kind: "select", options: [opt("", "None yet"), ...proj.supplies.map((x) => opt(x.id, `${x.name}${x.voltage ? ` (${x.voltage} V)` : ""}`)), opt("@new", "New supply…")] }, after: el.params.supply ? { label: "Set up…", to: "supplies", title: "This supply in Supplies: its voltage, its system and its conductors" } : { label: "New…", to: "supplies", title: "A new supply, set up in Supplies, for this" }, why: "Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.", ...(el.params.supply ? { from: "here" } : { hint: "Pick its supply: until then its arrows aren't counted", warn: true }) });
     // Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it.
     if (el.symbol === "selector") add({ id: "positions", category: "Positions table", label: "Its poles", value: "", editor: { kind: "held", wide: true }, why: "A pole made in its rest position is drawn closed. For more, place a Contact and pick this switch under “Driven by”: it takes the next pole, wherever it's drawn." });
     if (el.symbol === "plant-view") plantViewRows(el, add);
@@ -540,11 +579,16 @@
       const groupNames = [...new Set(parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))];
       // Each group of terminals on a side of its own (v0.4.x T15), a row a group (v0.8 E59), its *Side* the grid's own
       // drop-down (v0.9 E434): the view's side first, as the table had it. A group faces any side (v0.8 E89).
-      if (groupNames.length > 1) {
+      // Each port of a group of sockets too (E764): a patch point's one on top, one below. A dozen of them at most.
+      const pinsShown = parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin));
+      const socketsOf = (g: string) => { const s = pinsShown.filter((x) => x.label === g && x.shownAs); return s.length > 1 && s.length <= 12 ? s : []; };
+      if (groupNames.length > 1 || groupNames.some((g) => socketsOf(g).length)) {
         const sd = viewSides(el);
+        const facing = (now: ViewSide, first: ViewSide) => [first, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== first)].map((x) => opt(x, x[0]!.toUpperCase() + x.slice(1)));
         add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), shown: `${groupNames.length}: each one's side`, editor: { kind: "read" }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
         for (const g of groupNames)
-          add({ id: `group:${g}`, category: c, label: g, value: sd.groups[g] ?? sd.view, editor: { kind: "select", options: [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)].map((x) => opt(x, x[0]!.toUpperCase() + x.slice(1))) }, indent: true, why: `The side ${g} faces: any side, in any mix`, ...(sd.groups[g] ? { from: "here" } : {}) });
+          add({ id: `group:${g}`, category: c, label: g, value: sd.groups[g] ?? sd.view, editor: { kind: "select", options: [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)].map((x) => opt(x, x[0]!.toUpperCase() + x.slice(1))) }, indent: true, why: `The side ${g} faces: any side, in any mix`, ...(sd.groups[g] ? { from: "here" } : {}) }),
+            socketsOf(g).forEach((x) => { const first = sd.groups[g] ?? sd.view; add({ id: `group:@${x.pin}`, category: c, label: x.id || x.pin, value: sd.groups[`@${x.pin}`] ?? first, editor: { kind: "select", options: facing(first, first) }, indent: true, why: `The side ${x.id || "it"} faces, by itself`, ...(sd.groups[`@${x.pin}`] ? { from: "here" } : {}) }); });
       }
     }
     if (item?.module) {
@@ -582,36 +626,43 @@
           why: "Each channel's label on this job",
         });
     } else if (item) {
-      // Plant is drawn once (v0.8 E88), a section at a time (E112): a view shows both its sections, or one.
-      const hasPower = !!powerTerminals(item);
-      const elsewhere = sectionsDrawn(proj, item, el.id);
-      const cur = hasPower ? String(el.params.shows ?? "") || "both" : "both";
-      add({
-        id: "viewShows",
-        category: c,
-        label: "Shows",
-        value: cur,
-        editor: {
-          kind: "select",
-          options: [
-            { value: "both", label: "Power + controls", ...(hasPower && (elsewhere.has("power") || elsewhere.has("controls")) ? { off: "Each section is drawn once: one's on another view" } : {}) },
-            ...(hasPower
-              ? [
-                  { value: "power", label: `Power${elsewhere.has("power") ? `: on sheet ${elsewhere.get("power")!.page.number}` : ""}`, ...(elsewhere.has("power") ? { off: "Drawn on another view" } : {}) },
-                  { value: "controls", label: `Controls${elsewhere.has("controls") ? `: on sheet ${elsewhere.get("controls")!.page.number}` : ""}`, ...(elsewhere.has("controls") ? { off: "Drawn on another view" } : {}) },
-                ]
-              : []),
-          ],
-        },
-        why: `Which of its sections this view draws: each is drawn once, so one already on another view is greyed. ${hasPower ? "Plant is drawn once, a section at a time: its Power (the power points ticked in Design) and its Controls, together or on views of their own." : "Plant is drawn once, with all its terminals. In Design, Power: From the panel, with its power points ticked, makes its Power a section of its own."} Its terminals are under Terminals… in Design.`,
-      });
-      // The other section's view, one line with one Go to, as a module view's (v0.8 E120).
+      // The points this view draws, a tick each (E743, turning round R28): one unticked is To draw's again, to go under
+      // its channel or on a sheet of its own. Each is drawn once, so one on another view is greyed, saying where.
+      const drawn = viewTerminals(proj, item);
+      const all = (item.points ?? []).filter((q) => q.pins.length);
+      const at = new Map(all.map((q) => [q.name, viewOfPoint(proj, item, q, drawn)]));
+      const here = all.filter((q) => at.get(q.name)?.el.id === el.id).map((q) => q.name);
+      if (all.length)
+        add({
+          id: "viewShows",
+          category: c,
+          label: "Shows",
+          // By its place in the list, as a name may have a comma in it.
+          value: here.map((n) => all.findIndex((q) => q.name === n)).join(", "),
+          ...(here.length === all.length ? { shown: "All of it" } : {}),
+          editor: {
+            kind: "many",
+            options: all.map((q, i) => {
+              const v = at.get(q.name);
+              const away = v && v.el.id !== el.id ? v : undefined;
+              const badge = pointType(q.form) ?? (isPowerForm(q.form) ? "PWR" : q.form === "comms" ? "COMMS" : "");
+              const on = q.channel ? channelText(proj, q.channel) : "";
+              return { value: String(i), label: q.name, says: away ? `on ${away.address}` : [badge, on].filter(Boolean).join(" · "), ...(away ? { off: `Drawn on ${away.address}: take it off there first` } : here.length === 1 && here[0] === q.name ? { off: "A view shows at least one point: delete the view to draw it elsewhere" } : {}) };
+            }),
+          },
+          why: "The points this view draws. Untick one and it comes off, its wires here with it, ready to place somewhere else from To draw: a fan's Fault under its own channel, say. Each view says where the others are",
+        });
+      // The other views of it, a line each with where it is, and any still to draw, placed from here as from To draw (v0.8 E120, v0.9 E221).
+      for (const x of otherPieces(proj, el)) {
+        const name = x.points.join(", ");
+        if (x.at) add({ id: `piece:${x.at.el.id}`, category: c, label: name, value: `on ${x.at.address}`, editor: { kind: "link", to: `goto:${x.at.el.id}` }, why: "Go to that view" });
+        else add({ id: "otherSection", category: c, label: name, value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }, why: `Place ${name}: click where on this sheet, or turn to another first` });
+      }
       const away = otherSection(proj, el);
       if (away) {
-        const name = away.other === "power" ? "Power" : "Controls";
+        const name = SECTION_NAMES[away.other];
         if (away.at) add({ id: "otherSection", category: c, label: name, value: `on ${away.at.address}`, editor: { kind: "link", to: `goto:${away.at.el.id}` }, why: "Go to that view" });
-        // Placed from here as from To draw (v0.9 E221).
-        else add({ id: "otherSection", category: c, label: name, value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }, why: `Place its ${SECTION_NAMES[away.other]}: click where on this sheet, or turn to another first` });
+        else add({ id: "otherSection", category: c, label: name, value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }, why: `Place its ${name}: click where on this sheet, or turn to another first` });
       }
       if (item.points?.length)
         add({
@@ -768,11 +819,27 @@
         return editor.apply((p) => tieLamp(p, eid, value || null));
       case "continuesAt":
         return editor.apply((p) => pairLinkEnds(p, eid, value || null));
+      case "blockOut":
+      case "blockEdge": {
+        const key = id === "blockOut" ? "out" : "edge";
+        return editor.apply((p) => updateElement(p, pageId, one!.id, { params: { [key]: value } }));
+      }
+      case "sitename":
+      case "sitefrom": {
+        const net = String(one!.params.net ?? "");
+        return editor.apply((p) => void updateNetwork(p, net, id === "sitename" ? { name: value } : { beyond: value }));
+      }
+      case "siteup": {
+        const n = Math.round(Number(value));
+        const net = String(one!.params.net ?? "");
+        return Number.isFinite(n) && n >= 1 ? editor.apply((p) => void setUplinks(p, net, n)) : undefined;
+      }
       case "imageShows":
         return setParam("asset", value === "logo" ? "@logo" : "");
       case "ctrl":
         return setParam("ctrl", value);
       case "supply":
+        if (value === "@new") return editor.openSupplies({ add: true, give: { page: pageId, el: eid } });
         return setParam("supply", value);
       case "barSupply":
         return setParam("dist", value);
@@ -786,7 +853,17 @@
       case "channels":
         return editor.apply((p) => setViewChannels(p, pageId, eid, Number(value)));
       case "viewShows":
-        return editor.apply((p) => setPlantViewShows(p, pageId, eid, value as "both" | "power" | "controls"));
+      {
+        const item = editor.project.plant.find((p) => p.id === el.params.plant);
+        const all = (item?.points ?? []).filter((q) => q.pins.length);
+        const want = value.split(", ").filter(Boolean).map((i) => all[Number(i)]?.name ?? "");
+        const off = item ? all.filter((q) => !want.includes(q.name) && viewOfPoint(editor.project, item, q)?.el.id === eid) : [];
+        const wires = editor.page.segments.length;
+        if (!editor.apply((p) => setPlantViewShows(p, pageId, eid, want))) return;
+        const lost = wires - editor.page.segments.length;
+        if (off.length) editor.flash(`${off.map((q) => q.name).join(", ")} ${off.length === 1 ? "is" : "are"} off this view${lost ? `, ${lost === 1 ? "its wire" : `${lost} wires`} here with ${off.length === 1 ? "it" : "them"}` : ""}: To draw has ${off.length === 1 ? "it" : "them"} to place`);
+        return;
+      }
       case "panWay":
         return editor.apply((p) => setPanWay(p, eid, value || null));
       case "panIncomer":
@@ -862,6 +939,11 @@
     switch (to) {
       case "takeDevice":
         return editor.apply((p) => takeDevice(p, pageId, eid));
+      case "supplies": {
+        const dist = editor.project.distributions.find((d) => d.id === el.params.dist);
+        const id = String(el.params.supply ?? "") || dist?.supply;
+        return editor.openSupplies(id ? { id } : { add: true, ...(el.symbol === "supply" ? { give: { page: pageId, el: eid } } : {}) });
+      }
       case "linkTo":
         editor.linking = { from: eid, address: linkPlace(editor.page, el) };
         return;
@@ -1005,6 +1087,8 @@
     if (!p) return;
     const v: ParamValue = p.type === "number" ? Math.max(p.min ?? -Infinity, Math.min(p.max ?? Infinity, Number(value))) : paramValue(p, value);
     if (p.type === "number" && (value === "" || !Number.isFinite(Number(value)))) return;
+    // Several terminals' strip: theirs alone (E806).
+    if (key === "strip" && sel.every((el) => el.symbol === "terminal")) return editor.apply((pr) => putOnStrips(pr, ids.map((x) => ({ id: x, strip: String(v) }))));
     editor.apply((pr) => {
       for (const x of ids) {
         const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
@@ -1317,11 +1401,17 @@
 
 <style>
   /* The property grid (v0.9 E414): as tall as its rows up to most of the window, its why pane in sight at its foot. */
+  /* One thing scrolls (30 Dec 2026, 16:33): the grid's rows, its head and what it says of the picked one kept in sight. */
+  .props:has(> .pgrid) {
+    flex: 0 1 auto;
+    min-height: 180px;
+  }
   .pgrid {
     display: flex;
     flex-direction: column;
+    flex: 0 1 auto;
     max-height: min(72vh, 720px);
-    min-height: 0;
+    min-height: 120px;
     border: 1px solid var(--line);
     border-radius: 3px;
     overflow: hidden;

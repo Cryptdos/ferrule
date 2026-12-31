@@ -17,19 +17,10 @@ describe("E307: the whole header folds; what's in it does its own job", () => {
     expect(n).toBe(1);
     expect(typeof foldOnClick).toBe("function");
   });
-  test("every Design list's header: role button, folds on a click anywhere, its arrow a mark, lit on hover", () => {
-    // Equipment's and Parts' headings the parent list's since v0.9 E383.
-    // Network's list went with v0.9 E648: *To add*'s headings are below.
-    for (const f of ["DesignList.svelte"]) {
-      const s = src(f);
-      expect(s.includes('class="ghead"') && /role="button"\s+tabindex="-1"\s+aria-expanded=/.test(s)).toBe(true);
-      expect(s.includes("onclick={onHead(() => fold") || s.includes("onclick={onHead(() => onfold(g.key))}")).toBe(true);
-      expect(s.includes('<span class="fold" aria-hidden="true">')).toBe(true);
-      expect(/\.ghead:hover \{/.test(s)).toBe(true);
-    }
-  });
-  test("a header that's a table's row folds on a click anywhere too: a system's in the points table (a set's went with Devices on it, v0.9 E650)", () => {
-    expect(src("DesignTable.svelte").includes('<tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel} use:foldOnClick={() => fold(gk)}>')).toBe(true);
+  test("a grid's heading folds on a click anywhere on it, its arrow a mark (v0.9 E705: Design's lists' before)", () => {
+    const s = src("DataGrid.svelte");
+    expect(s).toContain('<tr class="ghead" onclick={() => foldHead(l.g.key)}>');
+    expect(s).toContain('<span class="fold">{l.g.folded ? "▸" : "▾"}</span>');
     expect(src("NetworkView.svelte").includes('<tr class="group"')).toBe(false);
     expect(readFileSync(new URL("./style.css", import.meta.url), "utf8").includes(".foldrow:hover > td {")).toBe(true);
   });

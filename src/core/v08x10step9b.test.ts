@@ -1,30 +1,23 @@
-/** v0.8.x10 step 9b: the Devices window as a list and a page; devices made, copied and deleted in it (E266). */
+/** v0.8.x10 step 9b: the Devices window, a grid and a page since v0.9 E811; devices made, copied and deleted in it (E266). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const win = readFileSync(new URL("../web/components/DevicesWindow.svelte", import.meta.url), "utf8");
 
-describe("E266: a list and a page", () => {
-  test("the list: tabs, find, kind, filters Not used, Warning and Not set, no Sort by (v0.9 E470), Expand all", () => {
-    expect(win).toContain('<div class="list">');
-    expect(win).toContain('{ v: "unused", label: "Not used"');
-    // Their names shortened, on one line since v0.9 E592 (*Something not set* and *With a warning* before, R40).
-    expect(win.match(/\{ v: "unset", label: "Not set", title:/g)?.length).toBe(2);
-    expect(win).toContain('{ v: "warn", label: "Warning"');
-    // *Collapse all* is the parent list's since v0.9 E415; its *Sort by* went with v0.9 E470.
+describe("E266: every device, and the picked one's page", () => {
+  test("a row each on the grid (v0.9 E811), *Not set* its one filter over it: what no column says", () => {
+    expect(win).toContain('store="devices"');
+    expect(win).toContain('{ key: "unset", label: "Not set", title:');
+    expect(win).not.toContain('label: "Not used"');
     expect(win).not.toContain('label: "Most used"');
-    // Every kind folded as it opens since v0.9 E469 (P24).
-    expect(win).toContain("onfoldall={open.all}");
   });
-  test("each line says what its kind says and how many use it", () => {
-    // Its chips since v0.8 E290; through the list it shares with Place parts since E315.
-    // Its chips since v0.8 E290; its words on the parent list since v0.9 E415.
-    expect(win).toContain("...deviceChips(l.dev, l.kind).map((c) =>");
-    expect(win).toContain("`${l.used} used`");
+  test("each row says what its kind says, *Figures*, and how many use it", () => {
+    expect(win).toContain("figures: { text: deviceChips(l.dev, l.kind)");
+    expect(win).toContain('used: { text: l.used === null ? "" : String(l.used),');
   });
-  test("the page: New device, Duplicate, To library…, Delete; its fields; Used by, each a link", () => {
-    expect(win).toContain('<div class="page">');
-    for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
+  test("the page: Duplicate, To library…, Delete; its fields; Used by, each a link", () => {
+    // A new one in the grid's empty row since v0.9 E811.
+    for (const b of [">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
     // Its buttons in the page's heading since v0.8 E290.
     // Its buttons one snippet since v0.9 E514, the picked device's page's and several's.
     expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>");
@@ -33,7 +26,7 @@ describe("E266: a list and a page", () => {
     expect(win).toContain("const goTo = (id: string) => (editor.goTo(id), win?.fold());");
   });
   test("delete is refused while it's used, naming what has it", () => {
-    const rm = win.slice(win.indexOf("  function remove()"), win.indexOf("  /**\n   * *Used by*"));
+    const rm = win.slice(win.indexOf("  function remove(list = targets)"), win.indexOf("  /**\n   * *Used by*"));
     expect(rm).toContain("give ${tags.length === 1 ? \"it\" : \"them\"} another device or none first, then delete it");
     expect(rm).not.toContain("confirm(`Delete ${what} from this project?");
   });

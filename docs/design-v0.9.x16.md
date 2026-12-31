@@ -1,0 +1,183 @@
+# v0.9's seventeenth build: Design in rows and columns, the QA of 0.9.172 (E680 to E823, five PRs, one build)
+
+*Written 30 Dec 2026, 22:5x, on the user's word that evening: sweep, validate and verify what's going in, write it up, and build it in the same session (22:45 to 22:49). The entries were ruled through the day on a design board, Ferrule's own code run out of band, each one built there, tried by him and corrected before the next. This build brings that code into Ferrule with its tests and its specification, then builds what was left for after it.*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R59, R55 withdrawn, and R54's pattern P1 to P24).
+2. **The list's section *From the QA of 0.9.172*,** E680 to E823, with every ruling by its time. **Ruled** is the user's word; **as on the board** means as the board does it; **as drafted** he's seen and left. Where the list and this plan disagree, the list wins and the plan is corrected.
+3. **`docs/design-qa172.md`:** the same entries by what they're about, brought in at step 0.
+4. **The board's code,** in the notes folder as `design-board\`: a patch against v0.9.172 and a README saying which files hold each entry, what's the board's own, and its history, a step at a time. Kept there to refer to; never itself in the repo.
+5. `docs/functional-specification.md`: the statements each entry changes.
+6. **Met here, not built here:**
+   - **E781,** the *Symbols* tab, not ruled;
+   - **E690,** what a copy asks for, not ruled: E759 and E706 took most of it;
+   - **E741,** struck;
+   - **the consistency sweep,** a list for him to pick from, given with the QA document;
+   - **E586,** paused after its call 2.
+
+## 2. Ground rules
+
+### How the PRs go
+
+- **Five PRs.** The first is the board's code, whole; the rest are small, as any build's.
+- **Two of `CLAUDE.md`'s rules are turned round for the first PR alone,** on his word (30 Dec 2026, 22:49):
+  - *A board's code is read, never brought in.* This board was Ferrule's own source with its changes in it, so its source comes in as Ferrule's. What was the board's own never does: its shell, its stand-in for the server, its projects, its build file.
+  - *Each entry is a commit of its own.* Its later rounds rewrote its earlier ones, so its entries can't be taken apart: the PR's commits go **by area**, each with its tests. A fault is traced through the board's own history, kept in the folder. The trade, said to him at 22:52: one area can't be taken out on its own afterwards; it's put right in the next build.
+- **From PR 2 on** an entry is a commit of its own again, named for it, with its tests, its specification and its KS-01 case.
+- PRs are merged with a **merge commit**. The whole test run is done once before each PR goes up.
+- **The version** goes on from `0.9.172`: PR 1 is `0.9.173`, the build `v0.9.177`.
+- **An entry another took in** has no code of its own: it's ticked with its PR, its line saying which took it in.
+
+### Rules
+
+- **Turned round,** each with the entry's number and the date, the old line struck, as the list has it:
+  - **R28** (*Plant is drawn once*), by E743;
+  - **R48** for plant, by E732 with E719: plant follows its device, and a device carries points;
+  - **R49**, by E705, E730, E792 and E811: every Design view is a grid, or a page, with a panel at its right;
+  - **R54**'s P1, P2, P3, P4, P9, P14, P15, P17, P18, P20, P21 and P24, where a list, a page or a fly-out was what they said;
+  - **R59**, by E792: one table, not four;
+  - **R10**, for a controller's modules alone, by E747;
+  - **R40**'s names: *What kind*, *Connects by*, *Measures*, *Sensor type*, *Draft* and *Annotate* as workbenches, *Suggest…* as a window.
+- **Added:** R60, E703's: what Ferrule works out or greys says why, and what would change it.
+- **R17 stands** (E741): *Place sheets…* draws the modules, never the IO on them.
+- **R58 stands:** no address, no setting, anywhere on the network side.
+- **R45, hard.** The board's code was read for it before it came in: no maker, no job's tag, no project of his.
+- **No library is added:** the Excel file is read and written by Ferrule's own code (E767).
+
+### The file
+
+**The format moves once, in PR 1** (139 to 140), and nothing older is opened (R42), his board project among them (22:48). The board read an older project's points as it went, since it couldn't refuse the one being tried; that reading goes. `docs/design-qa172.md` §12 says what the file holds.
+
+## 2a. Where the entries meet
+
+- **What a later entry took in,** ticked with it and with no code of its own: E685, E698, E699, E702 and E713 by E731; E686, E688, E689, E692, E693, E695, E700, E708, E709 and E712 by E705; E691 by E745; E697 by E730.
+- **What a later entry turned round:** *Connects by* (E718's column) by E724; E719's *nothing syncs by itself* by E732; E733's *What kind* and *Signal* by E797; E771's fixed order by E805; E655's four tables by E792; E774's *+* between rows by its own menu.
+- **E797 × the rest of Ferrule:** Check, Simulate, the schedules, the import, a channel's capabilities, *Suggest* and the examples all read a point's *Signal* through `iotype.ts`.
+- **E815 × every grid:** each owner gives its grid one way to set cells. A cell that doesn't apply is never set, by a fill, a paste or a replace.
+- **E804 × E584:** both sides of a terminal on a supply keep the terminal's own number, so KS-01's sheet 41 is drafted so.
+- **E743 × E744, E780:** plant in pieces is what lets *To draw* go by IO module, and a module's sheet be drawn before its plant.
+- **E773 × E771, E772:** what's drawn for a network, its bus's block and the site's box, is what the concept is compared with.
+
+## 3. The order of work
+
+| PR | Version | Entries | Moves on a print |
+|---|---|---|---|
+| 1. Design in rows and columns | 0.9.173 | Step 0, E680 to E817 (less those in §1's 6, and what's PR 2's), by area (§4) | **Every sheet:** the title block's top row (E775). **A sheet with plant or modules:** its numbered terminals' boxes (E757), every module of a controller one height (E752), a port or a lone side of ports with no heading (E779), a patch point's two ports top and bottom (E764), a break's words up the page (E785, E795). **An earth wire:** its dash (E681). **A terminal on a supply:** its own number, its wires saying the supply's (E804), a number too long for its place turned. **A data cable:** no number (E768). **A bus's block:** its port's names, as wide as what it says, its tags as runs (E771, E805). **A size or a cable on a wire:** the colour's side (E684). **A layout or a detail with terminals on it:** a screw disconnect's slot, a third and fourth clamp (E760, E798). **KS-01:** its notes where they say what's changed, sheet 41's rings fed in and out (E804), sheet 19's count, *1 of 3*, as the patch point between a port and a meter is a box now (E773), and its new cases |
+| 2. What the board hadn't got to | 0.9.174 | E687's cable schedule and offered marks (with E680's), E694, E823 | None on the examples but KS-01's new case |
+| 3. The last tables on the grid | 0.9.175 | E818, E819, E820 | None |
+| 4. Every setting says what it's for | 0.9.176 | E821 | None |
+| 5. What nothing uses goes | 0.9.177 | E822 | None |
+
+Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
+
+## 4. Each PR
+
+### PR 1: Design in rows and columns
+
+**Step 0:** `CLAUDE.md` names this plan and says the two rules it turns round for this PR; the list, this plan and `design-qa172.md` come in; the rules are read; `bun run bun:check`.
+
+**By area,** a commit each (two or three where one is too big), its tests with it:
+
+1. **The file and what a point is:** E797, E724, E733, E747, E748, E746, E729, E701, E696; format 140; the examples and KS-01.
+2. **Wires, earths and cables:** E680, E681, E683, E684, E687, E750, E768, E803, E804, E782.
+3. **What's drawn:** E743, E752, E757, E771, E772, E775, E779, E785, E795, E805, E742, E770, E764.
+4. **The grid and the property list:** E711, E715, E727, E735, E736, E738, E758, E761, E765, E778, E784, E807, E815, E817.
+5. **Equipment, its panel, its patterns and its import:** E704 to E707, E710, E714, E716 to E723, E725, E728, E732, E745, E753 to E755, E759, E767, E786.
+6. **Parts, the Devices window, Supplies, Renumber, Templates, revisions, dates:** E718, E719, E721, E732, E776, E777, E811 to E814, E816.
+7. **Controller:** E730, E731, E739, E751, E780, E787 to E789, E793.
+8. **Network:** E734, E762, E773, E792, E796, E799, E800.
+9. **The Terminals table and its models:** E774, E760, E783, E798, E806.
+10. **Rules, Simulate and Check:** E808 to E810, E801, E802, E726.
+11. **The workbenches and windows:** E794, E744, E756, E763, E766, E769, E790, E791, E737.
+12. **The specification, the rules, the README and the record.**
+
+**The board's old tests:** those of a component that has gone are dropped or rewritten to what took its place, each looked at for what it was holding; those of the rules it changed are rewritten to the entry.
+
+**Tests to add** where the board had none: E680, E681, E683, E684, E687, E696, E701, E704, E710, E711, E714, E718, E720, E742, E744, E746 to E748, E757, E768, E770, E772, E802.
+
+*To look at:* every *To look at once built* of its entries, dark and light, on KS-01.
+
+### PR 2: what the board hadn't got to (E687, E694, E823)
+
+Found in the sweep (§4a): ruled, and not on the board.
+
+- **E687, the cable schedule:** its rows follow the marks: a mark's cores one cable, by its words, whichever plant they're of; cores with no mark grouped as before, headed *assumed*, with no size. A cable marked is listed once, not under *Named* too. A core's size is its own wire's (E680).
+- **E687, a mark offered:** on a plant picked in Draft, a line for each group of its cores with no mark, saying why (*All of HTR-01's low-voltage cores*), and *Mark them*, which puts the mark across them, picked, to change or delete. Never placed by itself.
+- **E694:** a box being typed in, in a grid or a property list, isn't finished by the window losing focus.
+- **E823:** plant saved as a template and made from one, from the grid.
+
+### PR 3: the last tables on the grid (E818, E819, E820)
+
+- **E818, *To draw*:** its list on the grid by its groupings, *Place* a cell's button, a row dragged on to the sheet as now; its page's points, channels and sets short grids.
+- **E819, Import's matching step:** what each column is, what a word means and the first rows, each a short grid.
+- **E820, Panel's size tables:** *Generic sizes* and a terminal's widths and heights short grids, a figure of the project's own bold, emptied Ferrule's again.
+
+### PR 4: every setting says what it's for (E821)
+
+Every property list's row has its words under it. A test reads every list and fails where one has none.
+
+### PR 5: what nothing uses goes (E822)
+
+Components, operations, styles and tests nothing reads any more; every key through `keys.ts` (v0.8 E207).
+
+## 4a. What was checked before the build
+
+The sweep, 30 Dec 2026, 22:4x to 23:1x, on the board's last step (`cda4d97`):
+
+- **It starts from exactly what's on `main`:** its first step's source is v0.9.172's, file for file, and its patch applies there cleanly.
+- **Every entry was read against its code.** Three things ruled weren't on the board, and are PR 2's: E687's schedule and offered marks, E694 for the grid's own boxes, and plant from a template (E823).
+- **Print pictures** of the five examples' 143 sheets against v0.9.172's, the 40 that moved most looked at: what moved is §3's list. One fault: an example's bus block isn't brought up to its wires as it's built, so its third terminal has a wire and no name (KS-01's sheet 20, CP-01's 25); opening it in Ferrule puts it right. The build scripts are to do it.
+- **KS-01's notes** that say what's changed are to be put right (a patch point *never a box on the diagram*).
+- **The examples:** none has an error it didn't have; *Renumber* would change nothing on any; CP-01 and CP-02 reopen as they were saved.
+- **The workbenches,** each opened on CP-02, KS-01 and BMS-01 with nothing in the browser's console.
+- **The whole test run:** its failures are old tests: of components that have gone, or of a rule an entry turned round. Each is read as it's put right (§6). Two are the code's to put right: a colour written in place in the property list and in Controller's page (R47).
+- **R45:** no maker's name or job's tag in the code, the scripts or the tests that come in.
+
+## 5. What's built as drafted, and calls for the user
+
+As drafted, to look at in QA (the list has each in full):
+
+- **E774's keys on whole rows** (*D*, *G*, *J*), and the *+* between rows gone.
+- **E751:** with terminal numbers hidden, a socket shows its name alone.
+- **E733:** a screen's terminal is named *SCN*, not drawn as a screen's symbol.
+- **E729:** an import doesn't share commons by name.
+- **E706:** *Fill them* takes back a plant dropped from its pattern on purpose.
+- **E732:** *Parts*' devices don't govern as plant's do: a drawn part still takes its device's by hand.
+- **E718:** only a plant's device has the three ticks.
+- **The new words** of R48, R49, R54 and R59, and R60's.
+
+Calls: none that stop the build.
+
+## 6. Changed during build
+
+### PR 1
+
+- **Step 0.** `bun run bun:check`: fixed at Bun 1.5.0, the newest (out 18 Dec 2026).
+- **Put right on the way in.** Ferrule's own page and its tests found what the board's page hid, each with a test now:
+  - **The window's height.** The board gave its page a height of its own; in Ferrule itself Design ran on past the window's foot, so a grid's foot and the Needs line were off the screen.
+  - **An import's description.** New plant whose words its tag's pattern worked out was taken as typed over (*M*), so it stopped following. It's *I*, and follows.
+  - ***Schedules* over Claude's tools:** the IO points came back in pieces, now that a row has a *type* of its own.
+  - **Lost by the board and put back:** *Delete* on a jumper picked in the Terminals table, *Duplicate ×n* on the network table, a filter cleared by *Show*, find and replace's own place, and every grid's keys through the one table of keys (v0.8 E207).
+  - **In the examples:** a bus's block is brought up to its wires as they're built (§4a's fault). A block's *RETURN* side printed *SCN* with nothing on it.
+  - **Export DXF** draws an earth's dash as its own (E681).
+  - **The Draft's speed.** Reading what the cables reach (E773) again for every row, a job the kitchen sink's size took over 8 seconds to draw its network sheet outside the editor; it's worked out once now, under a tenth of one.
+- **The file is strict about a *Signal*** (E797): only the words a point is asked for in are kept; a range or a curve in a file made by hand is left out, never read as something near it. The import is where words are read for what they mean.
+- **Decided:**
+  - *IO points* and *Plant points*, in Schedules, have *IO type* and *Signal* where they had *Form*, as the points schedule does (E788, E797).
+  - Network equipment isn't on Equipment's grid (E705, E792): it's Network's, where E676 had put a group for it in Design's list.
+  - A grid grouped under headings folded shut doesn't say *Nothing shown*.
+- **KS-01** has a sheet 46, *Cables and pieces* (E687, E743, E750, E772), and its cases on sheets 18, 20, 33, 41 and 45 say what's changed. The controller map's IO (E742) and a jumper across a disconnect (E783) are held by tests, with no case on it.
+- **Old tests.** Every one that failed was read for what it held: those of a component that's gone, or of a rule turned round, dropped or rewritten to the entry; the rest put right in the code (above).
+- **Prints:** every sheet of the five examples moved, by §3's list: the 40 that moved most looked at, then every one compared again after the last change.
+- **Seen, not built** (no entry; for you to pick):
+  - CP-02's cover sheet: its *Wire sizes* table runs over the notes under it (as in v0.9.172).
+  - The 3D window's keys stay on the bar at the foot when it's shut with `Esc` and the pointer over it (as in v0.9.172).
+  - **The whole test run is an hour and more, most of it building the kitchen sink** (8 to 14 seconds, in 359 of the 806 files). Built once a run and handed out as copies, the same tests take under four minutes: tried here, outside the repo. It'd bring a PR's checks down from an hour to about ten minutes.
+
+## 7. What follows
+
+- **The consistency sweep:** *Project details* and *Settings* on the property list; Panel's rules of thumb; *Duplicate*; a template's *New sheet title*.
+- **E781,** the *Symbols* tab, once it's ruled.
+- **E690,** what a copy asks for.
+- **v0.10's wiring pack** leans on E680 (an earth a wire of its own) and E804 (a terminal its own number).

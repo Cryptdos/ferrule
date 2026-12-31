@@ -52,14 +52,15 @@ describe("v0.9 E620: what a description is, said", () => {
     updatePlant(p, b.id, { description: "Its own words" });
     expect(stepHint(p, b)).toBe("typed: its pattern leaves it alone");
   });
-  test("the list draws the state right of its words, teaches in the AO badge's colours", () => {
-    const list = src("DesignList.svelte");
-    expect(list).toContain('<span class="dstate {r.whatState.kind}" title={r.whatState.title}>{r.whatState.text}</span>');
-    expect(list).toMatch(/\.dstate\.teaches \{\s*color: var\(--violet\);\s*border-color: var\(--violet\);\s*background: var\(--violet-bg\);\s*font-weight: 600;/);
-    expect(list).toMatch(/\.dstate\.inferred \{\s*color: var\(--good\);/);
-    expect(src("PlantList.svelte")).toContain("whatState: rowState(editor.project, p),");
-    expect(src("PlantSetUp.svelte")).toContain('hint: stepHint(editor.project, plant), answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (inferred)" : ""}` : undefined');
+  test("its Description cell has the state right of its words (v0.9 E705: the list's before), pressed for its patterns (E706)", () => {
+    const grid = src("DataGrid.svelte");
+    expect(src("PlantGrid.svelte")).toContain("const st = r.first ? rowState(editor.project, plantOf(r.plant)!) : undefined;");
+    expect(src("PlantGrid.svelte")).toContain("onpill={(row) => onpattern?.(prow(row).plant)}");
+    expect(grid).toContain('class="dpill {cell.pill.kind}"');
+    expect(grid).toMatch(/\.dpill\.teaches \{\s*color: var\(--violet\);/);
+    expect(grid).toMatch(/\.dpill\.inferred \{\s*color: var\(--good\);/);
+    expect(src("RowSetUp.svelte")).toContain("stepHint(editor.project, plant)");
     // *Worked out* is gone from the interface's words.
-    for (const f of ["DesignList.svelte", "DescFromTag.svelte", "PlantSetUp.svelte"]) expect(src(f)).not.toMatch(/[Ww]orked out from its tag[,;:]/);
+    for (const f of ["PlantGrid.svelte", "DescFromTag.svelte", "RowSetUp.svelte"]) expect(src(f)).not.toMatch(/[Ww]orked out from its tag[,;:]/);
   });
 });

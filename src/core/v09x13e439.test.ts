@@ -17,7 +17,7 @@ describe("v0.9 E439: a wire's Properties as the grid", () => {
     const rows = wireRows(project, pageOf(seg.id), seg);
     const cats = [...new Set(rows.map((r) => r.category))];
     expect(cats).toEqual(["Number", "Cable", "Kind", "Route"]);
-    expect(rows.map((r) => r.id)).toEqual(["number", "locked", "showNumber", "numberWay", "cable", "size", "core", "stripe", "showColour", "kind", "route"].filter((id) => rows.some((r) => r.id === id)));
+    expect(rows.map((r) => r.id)).toEqual(["number", "locked", "showNumber", "numberWay", "cable", "size", "showSize", "core", "stripe", "showColour", "kind", "route"].filter((id) => rows.some((r) => r.id === id)));
     expect(rows.find((r) => r.id === "number")!.label).toBe("Wire number");
     // Its notes in the pane: each what the old form said under its box.
     expect(rows.every((r) => !!r.why)).toBe(true);

@@ -28,6 +28,8 @@
   export function handDrag(d: { name: string; cx: number; cy: number; cancel: () => void }): void {
     handed = d;
   }
+  /** Where windows open (30 Dec 2026, 18:53): clear under the bars, so the button that opened one is there to shut it. */
+  const underBars = () => Math.round(document.querySelector("[data-bars]")?.getBoundingClientRect().bottom ?? 82) + 8;
   /** Close the window on top (the one clicked last). False if none is open. */
   export function closeTopmost(): boolean {
     let top: { z: () => number; close: () => void } | null = null;
@@ -66,6 +68,7 @@
     away = false,
     vh,
     pad,
+    fill = false,
     children,
   }: {
     title: string;
@@ -78,6 +81,8 @@
     away?: boolean;
     /** Its body's padding where it isn't every window's (the Terminals window's, v0.9 E563: its foot tight to its bottom). */
     pad?: string;
+    /** What's in it takes its height and scrolls in its own parts, a list and its page each by itself (To draw's). */
+    fill?: boolean;
     children: Snippet;
   } = $props();
 
@@ -103,6 +108,7 @@
   // A new window opens on top, in the band (v0.9 E64).
   raiseOne(me);
   const cascade = openCount++ * 28;
+  const top0 = docked ? 0 : underBars();
   $effect(() => {
     // A window in a tile isn't closed by Esc: tiles close from their bar.
     if (docked) return;
@@ -292,11 +298,12 @@
   tabindex="-1"
   style:z-index={z}
   style:width={size ? `min(${size.w}px, 100vw)` : cssW}
-  style:height={size && !min ? `min(${size.h}px, 100vh)` : vh && !min ? `${vh}vh` : undefined}
-  style:max-height={(size || vh) && !min ? "none" : undefined}
+  style:height={size && !min ? `min(${size.h}px, 100vh)` : vh && !min ? `min(${vh}vh, 100vh - ${top0 + cascade + 8}px)` : undefined}
+  style:max-height={(size || vh) && !min ? "none" : `calc(100vh - ${top0 + 10}px)`}
+  class:fill
   class:sized={(!!size || !!vh) && !min}
   style:left={pos ? `${pos.x}px` : `calc(50% - ${cssW} / 2 + ${cascade}px)`}
-  style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
+  style:top={pos ? `${pos.y}px` : `${top0 + cascade}px`}
   onpointerdowncapture={raise}
   onkeydown={(e) => {
     if (e.key === "Escape" && !away) {
@@ -340,7 +347,6 @@
     position: fixed;
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - 100px);
     background: var(--panel);
     color: var(--text);
     border: 1px solid var(--line);
@@ -388,6 +394,10 @@
     overflow-y: auto;
     min-height: 0;
     padding: 10px 18px 16px;
+  }
+  .window.fill .body {
+    display: flex;
+    flex-direction: column;
   }
   /* Sized by its edges (v0.9 E71): the body fills what's under the bar, its rows one under another, and scrolls. */
   .window.sized .body {

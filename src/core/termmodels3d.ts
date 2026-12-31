@@ -11,7 +11,7 @@
  * the block from its field end.
  */
 import { TERMINAL_CSS, TONE } from "./models3d";
-import type { MarkerSide } from "./termrules";
+import { EXTRA_CLAMPS, type MarkerSide } from "./termrules";
 import type { StripBit } from "./partmodels";
 import { box, prism, ring, round, text, type Solid } from "./solids";
 
@@ -383,9 +383,63 @@ export function anatomy(conn: "push" | "screw", n: number, L: number, w: number,
     if (exP) mod("panel");
     return { bd, feats };
   }
-  const out = anatomyOf(conn, n, L, w, sw, markers, cover, says, earth);
+  const plain = (len: number) => anatomyOf(conn, n, len, w, sw, markers, cover, says, earth);
+  const out = cc && conn === "screw" && n === 1 && !(sw.length && sw[0]!.kind === "fuse") ? moreScrews(plain, L, w, cc, EXTRA_CLAMPS[cc.n][sw.length ? "switched" : "plain"]) : plain(L);
   const slotted = out.bd.two || (conn === "screw" && n === 1 && !out.bd.fuse) ? out : recessSlots(out.bd, out.feats, conn === "push" ? 7.0 : 5.0);
   return conn === "screw" ? wellHeads(slotted.bd, slotted.feats) : slotted;
+}
+
+/**
+ * A single-level screw block of three or four wires (E798, his pictures of 30 Dec 2026, 20:03: its third and fourth
+ * clamps weren't seen): the two-wire block, whole, with a tower more outside its own on its side with two (both sides with
+ * four). The outer one's a step lower, so each screw's reached from the front, and each wire has its own way in, the inner
+ * one's over the outer's tower. Generic (R45).
+ */
+function moreScrews(two: (L: number) => { bd: Body; feats: Feat[] }, L: number, w: number, cc: { n: 3 | 4; twoOn?: "field" | "panel" }, extra: number): { bd: Body; feats: Feat[] } {
+  const both = cc.n === 4;
+  const field = both || cc.twoOn !== "panel";
+  const panel = both || cc.twoOn === "panel";
+  const ex = both ? extra / 2 : extra;
+  const base = two(L - (field ? ex : 0) - (panel ? ex : 0));
+  const c = (field ? ex : 0) + base.bd.L / 2;
+  const D = base.bd.decks[0]!;
+  const low = D - 8;
+  const r = Math.min(1.6, w * 0.31);
+  // One end, out from the block's own middle (`c`): its end face 4 mm in from its end, its slope, its outer tower, and the
+  // step up to its own tower, 16.5 mm out as a two-wire block's is. `H` is how far out its end is.
+  const H = base.bd.L / 2 + ex;
+  const [t1, t0] = [17, Math.min(H - 11.5, 25.5)];
+  const end = (s: -1 | 1): Pt[] => [[H - 4, 1.5], [H - 4, 8.6], [H - 6, low - 9.5], [t0, low], [t1, low], [t1 - 0.5, D]].map(([o, z]) => [c + s * o!, z!] as Pt);
+  const p = profileOf(base.bd);
+  const [x0, x1] = [field ? ex : 0, L - (panel ? ex : 0)];
+  const top = p.slice(0, -6).map(([y, z]) => [y + (field ? ex : 0), z] as Pt);
+  // The two-wire block's own end: its end face, its slope and its tower's edge, four points each end.
+  const prof: Pt[] = [...(field ? end(-1) : top.slice(0, 4)), ...top.slice(4, -4), ...(panel ? end(1).reverse() : top.slice(-4))];
+  const foot: Pt[] = [[(panel ? L : x1) - 1.5, 0], [c + 18.5, 0], [c + 18.5, 2.5], [c - 18.5, 2.5], [c - 18.5, 0], [(field ? 0 : x0) + 1.5, 0]];
+  const feats: Feat[] = [];
+  for (const f of base.feats) {
+    const more = (f.side === "field" && field) || (f.side === "panel" && panel);
+    if (more && f.k === "entry") continue;
+    const g = { ...f, y0: f.y0 + (field ? ex : 0), y1: f.y1 + (field ? ex : 0) };
+    if (more && f.k === "marker") {
+      // Its marker on its carrier at the top of its own slope, beside its outer tower.
+      const [a, b] = f.side === "field" ? [c - t0 - 4.9, c - t0 - 0.4] : [c + t0 + 0.4, c + t0 + 4.9];
+      feats.push({ ...g, y0: a, y1: b, z: low - 1.6 });
+      continue;
+    }
+    feats.push(g);
+  }
+  for (const side of ["field", "panel"] as const) {
+    if (!(side === "field" ? field : panel)) continue;
+    const at = (o0: number, o1: number) => (side === "field" ? { y0: c - o1, y1: c - o0 } : { y0: c + o0, y1: c + o1 });
+    const h = (t0 + t1) / 2;
+    feats.push({ k: "entry", level: 0, side, ...at(H - 4.9, H - 3.7), z0: 10, z: 16.5 });
+    feats.push({ k: "entry", level: 0, side, ...at(t1 - 0.4, t1 + 0.3), z0: low + 1.3, z: D - 1.7 });
+    feats.push({ k: "head", level: 0, side, ...at(h - r, h + r), z: low });
+  }
+  const { wall, ...rest } = base.bd;
+  const s = field ? ex : 0;
+  return { bd: { ...rest, L, prof: [...prof, ...foot], ...(wall ? { wall: { ...wall, y0: wall.y0 + s, y1: wall.y1 + s } } : {}) }, feats };
 }
 
 /**
@@ -606,10 +660,11 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
           const hc = L / 2 - 12.55;
           add({ k: "head", level: l, side, y0: hc - r, y1: hc + r, z: D }, side);
           // An earth block's valley holds its screw to the rail, not jumper slots (the user's picture of one, 18:50). A
-          // disconnect's jumper slot is after its knife, toward the field (V13; the user's cutaway, 25 Dec 2026, 22:19): its
-          // panel side's is under its carried-on panel tower.
+          // disconnect's jumper slot is after its knife, toward the field (V13; the user's cutaway, 25 Dec 2026, 22:19), in
+          // line with the plain blocks' field slot beside it (E760, his picture of 30 Dec 2026, 15:48), so a jumper runs
+          // straight along the strip; its panel side's is under its carried-on panel tower.
           const knf = sw.length === 1 && sw[0]!.kind === "disconnect";
-          if (knf && side === "field") add({ k: "channel", level: l, side, y0: L / 2 - 8.3, y1: L / 2 - 5.9, z: bd.mid, sq: true, rim: bd.decks[0]! }, side);
+          if (knf && side === "field") add({ k: "channel", level: l, side, y0: L / 2 - 3.8, y1: L / 2 - 2.2, z: bd.mid, sq: true, rim: bd.decks[0]! }, side);
           else if (!earth && !knf) add({ k: "channel", level: l, side, y0: L / 2 - 3.8, y1: L / 2 - 2.2, z: bd.mid, sq: true }, side);
           continue;
         }
@@ -634,16 +689,17 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
   // user's photograph of one, 25 Dec 2026, 21:25: "the right side has a very thin bit of material wall, this is what the
   // jumper legs go over"): from the valley's floor 1.6 mm up, following its slopes, 0.4 mm thick.
   const knifed = conn === "screw" && n === 1 && sw.length === 1 && sw[0]!.kind === "disconnect";
-  if (conn === "screw" && n === 1 && !knifed && !(sw.length && sw[0]!.kind === "fuse")) bd.wall = { y0: bd.ym + 4.2, y1: L - bd.ym - 4.2, h: 1.6, t: 0.4, slope: 4.2 / (bd.decks[0]! - bd.mid) };
+  if (conn === "screw" && n === 1 && !knifed && !(sw.length && sw[0]!.kind === "fuse")) bd.wall = { y0: bd.ym + 4.2, y1: L - bd.ym - 4.2, h: WALL_H, t: 0.4, slope: 4.2 / (bd.decks[0]! - bd.mid) };
   // a single-level screw disconnect (the user's cutaway of one, 22:19, and 22:27: "the disconnect switch
-  // doesn't look correct"): no open valley; its middle at its towers' height from its panel tower on, but for a narrow
-  // jumper slot by its field tower, its knife's lever on top beside it, so the slot is after the knife reading from the
-  // panel to the field (V13: before a fuse, after a disconnect's knife).
+  // doesn't look correct"): no open valley; its middle at its towers' height from one to the other, but for a narrow
+  // jumper slot across it, in line with the plain blocks' (E760), its knife's lever on top panel-ward of it, so the slot is
+  // after the knife reading from the panel to the field (V13: before a fuse, after a disconnect's knife).
   if (knifed) {
     const p0 = profileOf(bd);
     const i = p0.findIndex(([y, z]) => Math.abs(y - (bd.ym + 4.2)) < 1e-6 && Math.abs(z - bd.mid) < 1e-6);
     const j = p0.findIndex(([y, z]) => Math.abs(y - (L - bd.ym)) < 1e-6 && Math.abs(z - bd.decks[0]!) < 1e-6);
-    if (i > 0 && j > i) bd.prof = [...p0.slice(0, i), [bd.ym, bd.mid], [L / 2 - 5.6, bd.mid], [L / 2 - 5.6, bd.decks[0]!], ...p0.slice(j + 1)];
+    const [a, b] = [L / 2 - 4, L / 2 - 2];
+    if (i > 0 && j > i) bd.prof = [...p0.slice(0, i), [a, bd.decks[0]!], [a, bd.mid], [b, bd.mid], [b, bd.decks[0]!], ...p0.slice(j + 1)];
   }
   // A single-level screw block's middle: a recess, its test socket at its centre (a plain block's).
   // (Its recess runs from just inward of its knife's grip to past slot 3, a little toward the panel end.)
@@ -661,7 +717,7 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
   // grip toward the field.
   if (conn === "screw" && n === 1 && sw.length === 1 && sw[0]!.kind === "disconnect") {
     // Narrow and longer than it's wide, as the other screw handles are, running on toward the panel (22:32).
-    feats.push({ k: "knife", level: sw[0]!.level, side: "mid", y0: L / 2 - 5.4, y1: L / 2 + 2.6, z: bd.decks[0]!, grip: "a", pin: L / 2 + 2.6, stand: true });
+    feats.push({ k: "knife", level: sw[0]!.level, side: "mid", y0: L / 2 - 0.3, y1: L / 2 + 7.7, z: bd.decks[0]!, grip: "a", pin: L / 2 + 7.7, stand: true });
   } else if (conn === "push" && sw.length && sw.every((q) => q.kind === "disconnect")) {
     // A push-in disconnect: a short slide each, by the middle, its test socket beside it (its makers' pictures, 19:21).
     sw.forEach((q, i) => {
@@ -710,6 +766,8 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
   return { bd, feats };
 }
 
+/** How high a single-level screw block's thin wall stands in its valley, mm: what a jumper lies on. */
+const WALL_H = 1.6;
 /** Every switching level of a block, upper first. */
 export const switchesOf = (b: Bit3): { level: number; kind: "fuse" | "disconnect" }[] => {
   const types = b.lv?.length ? b.lv.map((l) => l.type) : [b.type];
@@ -887,17 +945,19 @@ function blockParts(b: Bit3, x0: number, x1: number, y0: number): Solid[] {
       }
     }
   }
-  // Its jumpers' bridges in their shafts (the field side's), red, on to the next block.
+  // Its jumpers' bridges in their shafts (the field side's), red, on to the next block: at one height and one line along the
+  // strip, whichever single-level screw blocks it runs over (30 Dec 2026, 19:00: "should go straight across").
   for (const j of b.jump ?? []) {
     const s = feats.find((f) => f.k === "channel" && f.level === j.level && f.side === "field") ?? feats.find((f) => f.k === "channel");
     if (!s) continue;
     const [xa, xb] = [x0 - 0.12 + (j.first ? w * 0.22 : 0), x1 + 0.12 - (j.last ? w * 0.22 : 0)];
-    if (bd.wall && s.sq) {
-      // over a single-level screw block's thin wall (21:25): its bridge laid on the wall, its leg down the slot.
-      const zb = s.z + bd.wall.h + 0.05;
+    if (s.sq && conn === "screw" && n === 1) {
+      // over a single-level screw block's thin wall (21:25): its bridge laid on the wall, its leg down the slot. A
+      // disconnect has no wall there, its slot cut across its body: the bridge runs through it at the same height.
+      const zb = s.z + (bd.wall?.h ?? WALL_H) + 0.05;
       const q = Math.min(0.9, w * 0.18) * 0.8;
       out.push(box(xa, Y(s.y0 + 0.2), Z(zb), xb, Y(s.y1 - 0.2), Z(zb + 1.5), BRIDGE));
-      out.push(box(cx - q, Y(s.y0 + 0.45), Z(s.z - 0.6), cx + q, Y(s.y1 - 0.45), Z(zb), BRIDGE));
+      if (!j.out) out.push(box(cx - q, Y(s.y0 + 0.45), Z(s.z - 0.6), cx + q, Y(s.y1 - 0.45), Z(zb), BRIDGE));
       continue;
     }
     out.push(box(xa, Y(s.y0 + 0.45), Z(s.z + 0.03), xb, Y(s.y1 - 0.45), Z(s.rim !== undefined ? s.rim - 0.9 : s.z + 1.9), BRIDGE));
@@ -915,7 +975,7 @@ export function stripSolids(s: { w: number; h: number; d: number }, bits: readon
       return;
     }
     const [x0, x1] = [x + 0.1, x + b.w - 0.1];
-    const y0 = (s.h - b.h) / 2;
+    const y0 = (s.h - b.h) / 2 + (b.off ?? 0);
     x += b.w;
     if (b.kind === "block") {
       out.push(...blockParts(b, x0, x1, y0));
@@ -924,7 +984,11 @@ export function stripSolids(s: { w: number; h: number; d: number }, bits: readon
     if (b.kind === "plate" && !b.partition) {
       // An end plate in the profile of the block it closes.
       const near = bits[i - 1]?.kind === "block" ? bits[i - 1]! : bits[i + 1]?.kind === "block" ? bits[i + 1]! : b;
-      const bd = bodyOf(near.conn ?? b.conn ?? "push", Math.max(1, Math.min(3, near.levels)), b.h, !!switchOf(near), switchOf(near)?.kind === "fuse", near.levels > 1 && (near.lv ?? []).some((l) => l.type === "fuse"));
+      const lv = Math.max(1, Math.min(3, near.levels));
+      // One of three or four wires has a profile of its own, its extra clamps' ends in it (E798).
+      const bd = near.cc
+        ? anatomy(near.conn ?? "push", lv, b.h, near.w, switchesOf(near), "field", false, () => "", false, near.cc).bd
+        : bodyOf(near.conn ?? b.conn ?? "push", lv, b.h, !!switchOf(near), switchOf(near)?.kind === "fuse", near.levels > 1 && (near.lv ?? []).some((l) => l.type === "fuse"));
       out.push(prism(plateProfile(bd).map(([y, z]) => [y0 + y, BACK + z] as Pt), [x0, x1], PLATE, { axis: "x" }));
       return;
     }

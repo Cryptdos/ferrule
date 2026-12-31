@@ -14,6 +14,19 @@ export const BLOCK_HALF = 2;
 /** White space left clear at each end of the sheet. */
 export const BLOCK_INSET = 2;
 
+/** What's left of a length with others taken out of it: the boundary's block either side of a plant's box over it (ruled 30 Dec 2026, 17:17). */
+export function leftOf([from, to]: [number, number], out: readonly (readonly [number, number])[]): [number, number][] {
+  let at = from;
+  const left: [number, number][] = [];
+  for (const [a, b] of [...out].sort((x, y) => x[0] - y[0])) {
+    if (b <= at || a >= to) continue;
+    if (a > at) left.push([at, a]);
+    at = Math.max(at, b);
+  }
+  if (at < to) left.push([at, to]);
+  return left;
+}
+
 /** Half the cell height that fits every one of these numbers up a cell (earth cells print none: their sign is centred). */
 export function cellHalfFor(numbers: string[], earth: boolean[] = []): number {
   const longest = Math.max(0, ...numbers.map((n, i) => (earth[i] ? 0 : textWidth(n, textUnits("tag")))));

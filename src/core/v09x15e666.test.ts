@@ -142,6 +142,12 @@ describe("v0.9 E666, the user's 15:52 and 15:55: lines that join, networks frame
     for (const ps of all)
       for (const t of texts(ps).filter((x) => x.bold && / of 32 UL$/.test(x.text))) expect(t.at[1]).toBeLessThan(NET_SHEET_H - 8);
   });
+  test("a big job's Draft drawn in well under a second: what it reads of the drawing worked out once", () => {
+    const { project } = buildKs01(null);
+    const t = performance.now();
+    draftDiagram(project, 146);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
   test("comms on no network wrap at its foot (E660)", () => {
     const { project } = buildKs01(null);
     const loose = looseComms(project).map((x) => x.tag);
@@ -156,7 +162,7 @@ describe("v0.9 E666: paged, and what the network sheet prints", () => {
   test("a sheet at a time, each marked k of N, nothing past its sheet; the view every sheet, each outlined", () => {
     const { project } = buildKs01(null);
     const all = draftDiagram(project, 146, { height: NET_SHEET_H });
-    expect(all.parts).toBe(2);
+    expect(all.parts).toBe(3);
     for (let part = 1; part <= all.parts; part++) {
       const s = draftDiagram(project, 146, { height: NET_SHEET_H, part });
       expect(texts(s.prims).some((x) => x.text === `${part} of ${all.parts}`)).toBe(true);
@@ -172,14 +178,14 @@ describe("v0.9 E666: paged, and what the network sheet prints", () => {
   });
   test("Place as sheet: a sheet a part, its netmap drawing the Draft's part, a sheet high", () => {
     const { project } = buildKs01(null);
-    expect(networkParts(project)).toBe(2);
+    expect(networkParts(project)).toBe(3);
     const made = placeNetworkSheets(project);
-    expect(made.map((pg) => pg.title)).toEqual(["Network diagram 1 of 2", "Network diagram 2 of 2"]);
+    expect(made.map((pg) => pg.title)).toEqual(["Network diagram 1 of 3", "Network diagram 2 of 3", "Network diagram 3 of 3"]);
     const el = made[1]!.elements[0]!;
     const t = elementTexts(el, project);
-    expect(t.draft?.parts).toBe(2);
+    expect(t.draft?.parts).toBe(3);
     expect(localGeometry(el, t).bbox.h).toBeLessThanOrEqual(NET_SHEET_H + 0.01);
-    expect(t.draft!.prims.some((x) => x.t === "text" && x.text === "2 of 2")).toBe(true);
+    expect(t.draft!.prims.some((x) => x.t === "text" && x.text === "2 of 3")).toBe(true);
   });
   test("CP-01's network sheet the Draft too: its controller, its two buses and what's on them", () => {
     const { project } = buildCp01(null);

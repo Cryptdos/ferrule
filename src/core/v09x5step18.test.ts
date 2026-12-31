@@ -67,20 +67,12 @@ describe("v0.9 E198: universal IO has a colour of its own, cyan", () => {
     expect(read("web/components/TypeBadge.svelte")).toMatch(/\.ui,\s*\.uio \{\s*color: var\(--cyan\);/);
     // The Needs line's universal kinds are their badges since v0.9 E359.
     expect(read("web/components/NeedsLine.svelte").match(/<TypeBadge type="UIO" \/>/g)!.length).toBe(2);
-    const c = read("web/components/ControllerView.svelte");
-    expect(c).toContain('every((k) => k === "UI" || k === "UIO")) return "io-uio"');
-    expect(c).toMatch(/\.phead\.io-uio \{\s*background: var\(--cyan-bg\);/);
-    expect(c).toMatch(/\.phead\.io-mixed \{\s*background: var\(--raised\);/);
+    const c = read("web/components/ControllerSheet.svelte");
     expect(c).not.toContain('class="uio"');
   });
 });
 
 describe("v0.9 E199 and E201", () => {
-  test("a module's Generate is folded to a line once it has terminals, and open while it has none", () => {
-    const b = read("web/components/TerminalsBody.svelte");
-    expect(b).toContain("genHand?.id === id ? genHand.open : !item?.terminals.length");
-    expect(b).toContain("aria-expanded={genOpen}");
-  });
   test("a button whose device isn't Illuminated says so on its Device line, and is greyed in a lamp's list with the same words", () => {
     const b = read("web/components/Props.svelte");
     expect(b).toContain("{#if notLit(one)}");

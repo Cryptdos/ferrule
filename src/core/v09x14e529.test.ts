@@ -42,7 +42,5 @@ describe("v0.9 E529: a point's terminals put in order in its card", () => {
     expect(card).toContain("editor.apply((p) => movePin(p, item.id, t, at > from ? at - 1 : at));");
     expect(card).toContain("class:over={overAt === i}");
     expect(card).toContain('<div class="tend" class:over={overAt === item.terminals.length}');
-    // The terminals table's own grip, the same move.
-    expect(readFileSync(new URL("../web/components/TerminalsBody.svelte", import.meta.url), "utf8")).toContain("editor.apply((p) => movePin(p, item.id, t, at > from ? at - 1 : at));");
   });
 });

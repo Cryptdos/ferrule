@@ -4,6 +4,8 @@ import { KEYS, keysFor } from "./keys";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 const win = src("./components/TerminalsWindow.svelte");
+// Its table on the grid every other one is on since v0.9 E774.
+const table = src("./components/TermTable.svelte");
 const rail = src("./components/TermRail.svelte");
 const rail3d = src("./components/TermRail3d.svelte");
 const scene = src("./scene3d.ts");
@@ -23,18 +25,16 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(ga).toContain('add({ id: "rterms", category: c, label: "Its terminal strips", value: "Terminals…", editor: { kind: "link", to: "rterms" }');
     expect(ga).toContain("return editor.openStrips(pid, it.id);");
   });
-  test("its columns, by role (17:08), and 🚫 where a block hasn't got a connection", () => {
-    expect(win).toContain("<span>Block</span><span>Kind</span>");
-    expect(win).toContain("CONN_LABELS[c]");
-    expect(win).toContain("<span>Potential</span><span>Jumpers</span>");
-    expect(win).toContain("🚫");
+  test("its columns, by role (17:08), and a cell that says so where a block hasn't got a connection", () => {
+    expect(table).toContain("...CONNS.map((c) => ({ key: c, label: CONN_LABELS[c],");
+    for (const c of ["Kind", "Potential", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
+    expect(table).toContain('dead("This block hasn\'t got this connection")');
   });
-  test("adding without going back to the top: + between rows, Add a block at the foot, each a copy, the default or a gap", () => {
-    expect(win).toContain('class="plus"');
-    expect(win).toContain("+ Add a block");
-    expect(win).toContain('insert("copy", m.after)');
-    expect(win).toContain('insert("default", m.after)');
-    expect(win).toContain('insert("gap", m.after)');
+  test("adding without going back to the top: a row put in anywhere, one at the foot, each a copy, the default or a gap", () => {
+    expect(table).toContain("oninsert={(row, below, n) => {");
+    expect(table).toContain('onadd={() => insert("copy", rows.map(pieceOf).filter(Boolean).pop() ?? null)}');
+    // On a row's right-click, each with its key.
+    for (const w of ['key: "Enter", run: () => insert("copy", after)', 'key: "D", run: () => insert("default", after)', 'key: "G", run: () => insert("gap", after)']) expect(win).toContain(w);
   });
   test("keys alongside clicks, read through the one table of keys (R41)", () => {
     const ids = keysFor("layout", ["strip-table"]).map((r) => r.id);
@@ -42,12 +42,13 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(ids).toEqual(["strip-pick-add", "strip-pick-run", "strip-copy", "strip-default", "strip-gap", "strip-delete", "strip-move", "strip-num-run", "strip-num-add", "strip-cell-type", "strip-jumper", "strip-jumper-end", "strip-jumper-tooth", "strip-jumper-off"]);
     expect(KEYS.find((r) => r.id === "strip-pick-add")!.mods).toEqual(["ctrl"]);
     expect(KEYS.find((r) => r.id === "strip-pick-run")!.mods).toEqual(["shift"]);
-    expect(win).toContain('held(e, "strip-pick-add")');
-    for (const k of ['k === "Enter"', 'k === "d" || k === "D"', 'k === "g" || k === "G"', 'k === "Delete"']) expect(win).toContain(k);
+    // With whole rows picked, so a letter typed in a cell is still a letter (v0.9 E774).
+    for (const k of ['k === "enter"', 'k === "d"', 'k === "g"', 'k === "j"']) expect(table).toContain(k);
+    expect(table).toContain("ondeleterows={(rs) => takeOut(piecesOf(rs))}");
   });
   test("rows dragged into a new order; nothing in it checks the arrangement (10:55, V32)", () => {
-    expect(win).toContain("moveStripPieces(p, at().page, at().rail, strip, ids, before)");
-    expect(win).not.toMatch(/checkProject|checks"/);
+    expect(table).toContain("moveStripPieces(p, page, rail, strip, ids, next)");
+    for (const f of [win, table]) expect(f).not.toMatch(/checkProject|checks"/);
   });
   // The rail's select first since v0.9 E544, saying where it is and the room on it (*Another rail ▾* before).
   test("its head and foot: the rail's select, Put in number order under ···, the status bar's counts", () => {

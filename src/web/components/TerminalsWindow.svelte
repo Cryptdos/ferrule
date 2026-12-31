@@ -15,19 +15,20 @@
   import Modal from "./Modal.svelte";
   import { dismiss } from "../dismiss";
   import PropGrid from "./PropGrid.svelte";
+  import TermTable from "./TermTable.svelte";
+  import type { MenuItem } from "./ContextMenu.svelte";
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { CONN_LABELS, CONNS, railTakes, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { railTakes, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
   import { railNumber, surfaceName } from "../../core/ga";
-  import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
-  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, layStripHere, moveStripPieces, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
-  import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
-  import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
+  import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
+  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, layStripHere, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, toggleJumperTooth } from "../../core/ops";
+  import { jumperChannels, jumperProblem, jumperSideOf, ownSide, sideWords } from "../../core/jumpers";
+  import { dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
-  import { blockMarked, blockSetup, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
-  import { terminalColourName } from "../../core/devices";
+  import { blockMarked, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals, jumperSpan } from "../../core/strips";
   import { FN_WORDS, TERM_SIZES, markerEnds, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
   import { inkOn, TERM_INK } from "../../core/termdraw";
@@ -67,13 +68,8 @@
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
   }
-  /** The + menu (16:50): where it inserts, after which piece (null: at the head), and where it's drawn. */
-  let menu: { after: string | null; x: number; y: number } | null = $state(null);
   /** *Lay a strip here…*: its name, where along the rail, and for a project's first strip its setup (R9). */
   let laying: { name: string; at: number; connection: "push" | "screw"; size: number } | null = $state(null);
-  let dragging = $state<string[]>([]);
-  let over = $state("");
-  let tableEl: HTMLDivElement | undefined = $state();
 
   // A strip or rail changed: what was picked on the last one isn't on this one.
   $effect(() => {
@@ -95,42 +91,6 @@
   }
 
   const pieceOf = (r: TableRow): string | null => (r.kind === "block" || r.kind === "level" ? (r.block ?? null) : r.kind === "gap" ? r.key : null);
-  /** The piece a row stands before, for a drop on it: brackets and plates stand for the next piece. */
-  function pieceBefore(i: number): string | null {
-    for (let k = i; k < rows.length; k++) {
-      const p = pieceOf(rows[k]!);
-      if (p) return p;
-    }
-    return null;
-  }
-  /** The row last clicked, where a Shift-click's run starts (v0.9 E450). */
-  let pickAnchor: string | null = null;
-  function pick(r: TableRow, e?: MouseEvent) {
-    const p = pieceOf(r);
-    if (!p) return;
-    pageOf = "block";
-    lanePick = null;
-    // Shift-click (v0.9 E450, ruled 16:54): every row from the last picked to this one, as the app's other lists pick;
-    // on a level's row, that level on each block of the run that has it, for J.
-    const keys = rows.map((x) => x.key);
-    const [a, z] = [pickAnchor ? keys.indexOf(pickAnchor) : -1, keys.indexOf(r.key)];
-    if (e && held(e, "strip-pick-run") && a >= 0 && z >= 0) {
-      const run = [...new Set(rows.slice(Math.min(a, z), Math.max(a, z) + 1).map(pieceOf).filter((x): x is string => !!x))];
-      picked = run;
-      const lv = r.level;
-      pickedLevels = lv === undefined ? {} : Object.fromEntries(run.filter((id) => (blocks.find((b) => b.id === id)?.levels.length ?? 0) > lv).map((id) => [id, lv]));
-      shareWith3d(p);
-      return;
-    }
-    pickAnchor = r.key;
-    if (e && held(e, "strip-pick-add")) picked = picked.includes(p) ? picked.filter((x) => x !== p) : [...picked, p];
-    else picked = [p];
-    // The level a row is on, for J (v0.9 E402): a level's row, or a one-level block's; a stacked block's own row, none.
-    const levels = Object.fromEntries(Object.entries(pickedLevels).filter(([id]) => picked.includes(id) && id !== p));
-    if (r.level !== undefined && picked.includes(p)) levels[p] = r.level;
-    pickedLevels = levels;
-    shareWith3d(p);
-  }
   function pickKey(key: string, s: string) {
     if (s !== strip && on) editor.stripsOn = { ...on, strip: s };
     picked = [key];
@@ -145,13 +105,26 @@
   }
   /** A new row under a piece (null: at the head): a copy of the block above, the strip's default, or a gap. */
   function insert(what: "copy" | "default" | "gap", after: string | null) {
-    menu = null;
     let made = "";
     if (apply((p) => (made = addStripPiece(p, at().page, at().rail, strip, what, after).id))) {
       picked = [made];
       pageOf = "block";
     }
-    tableEl?.focus();
+  }
+  /** A row's right-click menu (E774): what the keys on it do, each with its key. */
+  function rowMenu(r: TableRow): MenuItem[] {
+    const id = pieceOf(r);
+    const b = r.block ? blocks.find((x) => x.id === r.block) : undefined;
+    const after = id ?? lastPiece;
+    const few = pickedBlocks.length < 2;
+    return [
+      { label: "A copy below", key: "Enter", run: () => insert("copy", after) },
+      { label: "The strip's default below", key: "D", run: () => insert("default", after) },
+      { label: "A gap below", key: "G", run: () => insert("gap", after) },
+      { label: "A jumper across the rows picked", key: "J", run: makeJumper, off: few, title: few ? "Pick two or more blocks' rows on one level" : "", sep: true },
+      ...(b ? [{ label: "Make it the strip's default", run: () => void apply((p) => setStripDefault(p, strip, b)), title: "What D puts in from now: this block's levels and setup, no numbers", sep: true }] : []),
+      ...(id ? [{ label: picked.length > 1 ? `Take the ${picked.length} out` : "Take it out", run: () => { if (!picked.includes(id)) picked = [id]; takeOut(); } }] : []),
+    ];
   }
   const lastPiece = $derived(ps?.rs.pieces.at(-1)?.id ?? null);
   const lastBlock = $derived(blocks.at(-1));
@@ -180,38 +153,6 @@
       e.preventDefault();
       editor.redo();
     }
-  }
-  function onkey(e: KeyboardEvent) {
-    if (!ps || (e.target as HTMLElement).closest("input, select, textarea")) return;
-    const cur = picked.at(-1) ?? null;
-    const k = e.key;
-    if (k === "Enter") insert("copy", cur ?? lastPiece);
-    else if (k === "d" || k === "D") insert("default", cur ?? lastPiece);
-    else if (k === "g" || k === "G") insert("gap", cur ?? lastPiece);
-    else if (k === "j" || k === "J") makeJumper();
-    else if ((k === "Delete" || k === "Backspace") && lanePick) takeOffJumper(lanePick);
-    else if (k === "Escape" && (lanePick || laneMenu)) {
-      // Esc unpicks the jumper, and the window stays open.
-      lanePick = laneMenu = null;
-      e.stopPropagation();
-    }
-    else if (k === "Delete" || k === "Backspace") takeOut();
-    else if (k === "ArrowDown" || k === "ArrowUp") {
-      const keys = rows.map(pieceOf).filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
-      const i = cur ? keys.indexOf(cur) : -1;
-      const n = keys[Math.min(keys.length - 1, Math.max(0, i + (k === "ArrowDown" ? 1 : -1)))];
-      if (n) (picked = [n]), shareWith3d(n);
-    } else return;
-    e.preventDefault();
-  }
-  function drop(i: number | null) {
-    const ids = dragging;
-    dragging = [];
-    over = "";
-    if (!ids.length) return;
-    const before = i === null ? null : pieceBefore(i);
-    if (before && ids.includes(before)) return;
-    apply((p) => moveStripPieces(p, at().page, at().rail, strip, ids, before));
   }
 
   // --- The page at the right: a block's (E404), or the strip's (E405) ---
@@ -377,8 +318,8 @@
   const menuOf = $derived.by(() => {
     const j = laneMenu && ps ? jumperOf(laneMenu.id) : undefined;
     if (!j || !ps) return null;
-    const start = blocks.find((b) => b.id === j.from);
-    const fn = start?.levels[j.level]?.fn ?? "feed";
+    const own = ownSide(jumperSpan(ps.rs, j).blocks, j.level);
+    const fn = own?.fn ?? "feed";
     const side = jumperSideOf(ps.rs, j);
     const other: "field" | "panel" | null = side === "panel" ? "field" : side === "field" ? "panel" : null;
     const otherWhy = other ? jumperProblem(project, ps.rs, [j.from, j.to], j.level, { channel: j.channel ?? 1, side: other, except: j.id }) : null;
@@ -386,7 +327,7 @@
       j,
       label: lanes.jumpers.find((x) => x.id === j.id)?.label ?? "",
       channels: jumperChannels(project, ps.rs, j),
-      side: side ? { now: sideWords(fn, side), other: other ? sideWords(fn, other) : "", to: other, why: otherWhy, own: start ? jumperSide(start, j.level) === side : true } : null,
+      side: side ? { now: sideWords(fn, side), other: other ? sideWords(fn, other) : "", to: other, why: otherWhy, own: own?.side === side } : null,
     };
   });
   function setSlot(slot: { channel?: 1 | 2; side?: "field" | "panel" }) {
@@ -443,7 +384,6 @@
     numDrag = [];
     dropTip = null;
   }
-  const targetOf = (r: TableRow, conn: TermConn): NumberTarget | null => (r.block && r.level !== undefined ? { block: r.block, level: r.level, conn } : null);
   /** Where the dragged run's first number would go from a cell, or null: only the targets that take it are lit. */
   function takes(t: NumberTarget | null): NumberTarget | null {
     if (!t || !ps || !numDrag.length) return null;
@@ -471,13 +411,6 @@
     }
   }
 
-  /** The strip's default as the + menu names it (`v2-loose-b3.png`): its levels and setup, *feed-through, push-in 2.5, beige*. */
-  function defaultSaid(d: ReturnType<typeof stripDefault>): string {
-    const st = stripSettingsOf(project, strip);
-    const conn = d.connection ?? st.connection;
-    // Its colour as it's made: an earth's green and yellow, a fused block's black (v0.9 E481), else its own or the strip's.
-    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(blockSetup(project, strip, d).colour).toLowerCase()].join(", ");
-  }
 
   // --- A run of numbers dropped on the foot row (v0.9 E400, 16:48): a block each, copies of the last ---
   function overFoot(e: DragEvent) {
@@ -500,61 +433,6 @@
     }
   }
 
-  // --- A number typed in a cell (16:33): only numbers at the block's potential, unplaced first ---
-  let editing = $state<{ key: string; conn: TermConn; text: string; hi: number } | null>(null);
-  const editTarget = $derived.by(() => {
-    if (!editing) return null;
-    const r = rows.find((x) => x.key === editing!.key);
-    return r ? targetOf(r, editing.conn) : null;
-  });
-  const offers = $derived.by(() => {
-    if (!editing || !editTarget || !ps) return [] as StripNumber[];
-    const q = editing.text.trim().toLowerCase();
-    return cellOffers(project, ps.rs, editTarget).filter((n) => !q || n.tag.toLowerCase().includes(q));
-  });
-  function editCell(r: TableRow, conn: TermConn) {
-    const cell = r.cells?.find((c) => c.conn === conn);
-    if (!cell?.has || !ps) return;
-    editing = { key: r.key, conn, text: cell.worked ? "" : (cell.tag ?? ""), hi: 0 };
-  }
-  /** The connection after a cell, in the table's order: Tab goes there. */
-  function nextCell(key: string, conn: TermConn): { key: string; conn: TermConn } | null {
-    const i = rows.findIndex((x) => x.key === key);
-    for (let k = i; k < rows.length; k++) {
-      const cs = (rows[k]!.cells ?? []).filter((c) => c.has);
-      const from = k === i ? cs.findIndex((c) => c.conn === conn) + 1 : 0;
-      if (cs[from]) return { key: rows[k]!.key, conn: cs[from]!.conn };
-    }
-    return null;
-  }
-  function commitCell(then: "stay" | "next") {
-    const ed = editing;
-    const t = editTarget;
-    if (!ed || !t) return void (editing = null);
-    const q = ed.text.trim();
-    const cell = rows.find((x) => x.key === ed.key)?.cells?.find((c) => c.conn === ed.conn);
-    const pick = offers[ed.hi] ?? offers.find((n) => n.tag.toLowerCase() === q.toLowerCase());
-    if (!q) {
-      if (cell?.tag && !cell.worked) apply((p) => takeNumberOff(p, at().page, at().rail, strip, t));
-    } else if (pick && pick.tag !== (cell?.worked ? "" : cell?.tag)) apply((p) => void placeNumbers(p, at().page, at().rail, strip, t, [pick.id]));
-    const n = then === "next" ? nextCell(ed.key, ed.conn) : null;
-    editing = null;
-    if (n) {
-      const r = rows.find((x) => x.key === n.key);
-      if (r) editCell(r, n.conn);
-    } else tableEl?.focus();
-  }
-  function cellKey(e: KeyboardEvent) {
-    if (!editing) return;
-    if (e.key === "Enter") commitCell("stay");
-    else if (e.key === "Tab") commitCell("next");
-    else if (e.key === "Escape") (editing = null), tableEl?.focus();
-    else if (e.key === "ArrowDown") editing.hi = Math.min(offers.length - 1, editing.hi + 1);
-    else if (e.key === "ArrowUp") editing.hi = Math.max(0, editing.hi - 1);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  }
   const focusIn = (el: HTMLInputElement) => {
     el.focus();
     el.select();
@@ -596,7 +474,7 @@
   {@const heads = headsAt(i)}
   <span class="lanes" role="gridcell" tabindex="-1" style:padding-left="{lanes.lanes * LANE + (lanes.lanes ? 4 : 0)}px">
     {#each cells as c (c.jumper)}
-      <span class="ln" class:sel={lanePick === c.jumper} style:background={TERM_INK.jumper} style:left="{c.lane * LANE + LANE / 2 - 1}px" style:top={c.up ? "-1px" : "50%"} style:bottom={c.down ? "0" : "50%"}></span>
+      <span class="ln" class:sel={lanePick === c.jumper} style:background={TERM_INK.jumper} style:left="{c.lane * LANE + LANE / 2 - 1}px" style:top={c.up ? "-1px" : "50%"} style:bottom={c.down ? "-1px" : "50%"}></span>
       {#if c.mark}
         <button
           class="lmark {c.mark}"
@@ -757,94 +635,49 @@
         <section class="table">
           <div class="thead">
             <strong>{strip ? `${strip} · on rail ${railNo}` : "No strip on this rail yet"}</strong>
-            <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: <kbd>↵</kbd> a copy, <kbd>D</kbd> its default, <kbd>G</kbd> a gap, <kbd>Del</kbd> to take out · <kbd>J</kbd> jumpers the picked rows</span>
+            <span class="sub">pick rows by their numbers, and drag them to reorder</span>
             {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>Strip Settings</button>{/if}
           </div>
           {#if !ps}
             <p class="hint">Lay a strip on this rail to start: <button onclick={startLaying}>Lay a strip here…</button></p>
           {:else}
-            <div class="grid" bind:this={tableEl} tabindex="0" role="grid" aria-label="{strip}'s pieces, in rail order" onkeydown={onkey}>
-              <div class="tr th" role="row">
-                <span></span><span>Block</span><span>Kind</span>
-                {#each CONNS as c (c)}<span>{CONN_LABELS[c]}</span>{/each}
-                <span>Potential</span><span>Jumpers</span>
-              </div>
-              {#each rows as r, i (r.key)}
-                {@const pc = pieceOf(r)}
-                {@const isPicked = !!pc && picked.includes(pc)}
-                <div
-                  class="tr {r.kind}"
-                  class:picked={isPicked}
-                  class:over={over === r.key}
-                  data-row={r.key}
-                  role="row"
-                  tabindex="-1"
-                  draggable={!!pc}
-                  onclick={(e) => pick(r, e)}
-                  onkeydown={() => {}}
-                  ondragstart={(e) => { if (!pc) return; dragging = picked.includes(pc) ? [...picked] : [pc]; e.dataTransfer?.setData("text/plain", dragging.join(",")); }}
-                  ondragover={(e) => { if (dragging.length) { e.preventDefault(); over = r.key; } }}
-                  ondragleave={() => over === r.key && (over = "")}
-                  ondrop={(e) => { e.preventDefault(); drop(i); }}
-                  ondragend={() => ((dragging = []), (over = ""))}
-                >
-                  <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
-                  <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.code}<wbr /><span class="code" title="{r.words} (v0.9 E490: its short code, worked out from its setup)">{r.code}</span>{/if}{#if r.forBuilder}<span class="said builder" title="Its note for the builder: its terminals' in Draft, or a spare's own, typed in its page (v0.9 E553); on its line in the build pack (v0.9 E484)">for the builder: {r.forBuilder}</span>{/if}</span>
-                  {#if r.kind === "gap"}
-                    <span class="span">
-                      <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
-                    </span>
-                    {@render laneCell(r, i)}
-                  {:else if r.cells}
-                    {#each r.cells as c (c.conn)}
-                      {@const t = targetOf(r, c.conn)}
-                      {@const lit = !!numDrag.length && !!takes(t)}
-                      <span
-                        class="cell"
-                        class:lit
-                        class:dim={!!numDrag.length && !lit}
-                        role="gridcell"
-                        tabindex="-1"
-                        onclick={(e) => { if (c.has) { e.stopPropagation(); pick(r); editCell(r, c.conn); } }}
-                        onkeydown={() => {}}
-                        ondragover={(e) => numDrag.length && overTarget(t, e)}
-                        ondragleave={() => (dropTip = null)}
-                        ondrop={(e) => numDrag.length && dropNumbers(takes(t) ? t : null, e)}
-                        >{#if !c.has}<span class="no-conn" title="This block hasn't got this connection">🚫</span>{:else if editing && editing.key === r.key && editing.conn === c.conn}<span class="typing"
-                            ><input use:focusIn bind:value={editing.text} oninput={() => editing && (editing.hi = 0)} onkeydown={cellKey} onblur={() => setTimeout(() => editing?.key === r.key && editing.conn === c.conn && (editing = null), 150)} aria-label="{CONN_LABELS[c.conn]}'s number" size="7" />
-                            <span class="offers" role="listbox" aria-label="Numbers it takes">
-                              <span class="oh">{r.potential ? `numbers at ${r.potential.name}, unplaced first` : "numbers that can go here, unplaced first"}</span>
-                              {#each offers.slice(0, 8) as o, k (o.id)}
-                                <button type="button" role="option" aria-selected={k === editing.hi} class:hi={k === editing.hi} title={o.doesAll ?? ""} onmousedown={(e) => { e.preventDefault(); if (editing) { editing.text = o.tag; editing.hi = k; commitCell("stay"); } }}>{o.tag}{o.does ? ` · ${o.does}` : ""}{!r.potential && o.potential ? ` · ${o.potential.name}` : ""}{o.at ? ` · ${o.at.said}` : ""}</button>
-                              {:else}
-                                <span class="oh">none at its potential</span>
-                              {/each}
-                              <span class="ok"><kbd>↵</kbd> places it · <kbd>Tab</kbd> to the next connection · empty takes it off</span>
-                            </span></span
-                          >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
-                      >
-                    {/each}
-                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A flash cover is yours to fit, in its block's page: Flash cover">mains</span>{/if}</span>
-                    {@render laneCell(r, i)}
-                  {:else}
-                    <span class="span note">{r.note ?? ""}</span>
-                    {@render laneCell(r, i)}
-                  {/if}
-                  {#if pc && (r.kind === "gap" || (r.kind === "block" && r.cells) || (r.kind === "level" && rows[i + 1]?.block !== r.block))}
-                    <button class="plus" title="Insert a row here" onclick={(e) => { e.stopPropagation(); menu = { after: pc, x: e.clientX, y: e.clientY }; }}>+</button>
-                  {/if}
-                </div>
-              {/each}
-              <div class="tr foot" class:lit={!!numDrag.length} role="row" tabindex="-1" ondragover={(e) => { if (dragging.length) e.preventDefault(); else if (numDrag.length) overFoot(e); }} ondragleave={() => (dropTip = null)} ondrop={(e) => { e.preventDefault(); if (numDrag.length) dropFoot(e); else drop(null); }}>
-                <span></span>
-                <span class="add">
-                  <button class="link" onclick={() => insert("copy", lastPiece)} title="A block like the last, at the foot (Enter on the last row does the same)">+ Add a block{lastBlock ? `: a copy of block ${blocks.length}` : ""}</button>
-                  <button class="link" onclick={(e) => (menu = { after: lastPiece, x: e.clientX, y: e.clientY })} aria-label="The strip's default, or a gap">▾</button>
-                  <span class="fhint"><kbd>↵</kbd> on the last row does the same · ▾ the default or a gap · drop a run of numbers here: a block each, copies of the last</span>
-                </span>
-              </div>
-            </div>
+            <TermTable
+              {editor}
+              {project}
+              {ps}
+              {rows}
+              {blocks}
+              {strip}
+              page={page!.id}
+              rail={rail!.id}
+              {railNo}
+              lanes={lanes.lanes * LANE}
+              named={Math.max(0, ...lanes.jumpers.map((j) => j.label.length))}
+              lane={laneCell}
+              {picked}
+              dragged={!!numDrag.length}
+              {takes}
+              over={overTarget}
+              leave={() => (dropTip = null)}
+              drop={dropNumbers}
+              onpicked={(ids, levels) => {
+                picked = ids;
+                pickedLevels = levels;
+                lanePick = null;
+                if (ids.length) {
+                  pageOf = "block";
+                  shareWith3d(ids[ids.length - 1]!);
+                }
+              }}
+              {insert}
+              takeOut={(ids) => ((picked = ids), takeOut())}
+              jumper={makeJumper}
+              lanePicked={!!lanePick}
+              offJumper={() => takeOffJumper(lanePick)}
+              menu={rowMenu}
+              colourOf={potColour}
+            />
+            {#if numDrag.length}<div class="dropfoot" role="presentation" ondragover={overFoot} ondragleave={() => (dropTip = null)} ondrop={dropFoot}>Drop here: a block each at the foot, copies of the last</div>{/if}
           {/if}
         </section>
         <!-- The rail under the table and the numbers list; the page runs the full height beside them (ruled in chat
@@ -972,17 +805,6 @@
       {/if}
     {/if}
     <button role="menuitem" onclick={() => takeOffJumper(mo.j.id)}>Take it off<kbd>Del</kbd></button>
-  </div>
-{/if}
-{#if menu}
-  {@const m = menu}
-  {@const above = (() => { const i = ps?.rs.pieces.findIndex((p) => p.id === m.after) ?? -1; return ps ? [...ps.rs.pieces.slice(0, i + 1)].reverse().find((p) => p.kind === "block") : undefined; })()}
-  {@const d = strip ? stripDefault(project, strip) : null}
-  <div class="backdrop" role="presentation" onclick={() => (menu = null)}></div>
-  <div class="insert" role="menu" style:left="{m.x}px" style:top="{m.y}px">
-    <button role="menuitem" onclick={() => insert("copy", m.after)}>Insert a copy of {above ? `block ${noOf(above.id)}: the one above` : "the strip's default"}<kbd>↵</kbd></button>
-    <button role="menuitem" onclick={() => insert("default", m.after)}>Insert the strip's default · {d ? defaultSaid(d) : ""}<kbd>D</kbd></button>
-    <button role="menuitem" onclick={() => insert("gap", m.after)}>Insert a gap<kbd>G</kbd></button>
   </div>
 {/if}
 
@@ -1172,17 +994,6 @@
   .cell.dim {
     opacity: 0.45;
   }
-  .num.worked {
-    border-style: dashed;
-    background: none;
-    color: var(--text-2);
-  }
-  .typing {
-    position: relative;
-  }
-  .typing input {
-    width: 7em;
-  }
   .offers {
     position: absolute;
     left: 0;
@@ -1196,51 +1007,10 @@
     background: var(--raised);
     box-shadow: 0 4px 12px var(--shadow);
   }
-  .offers .oh,
-  .offers .ok {
-    padding: 3px 8px;
-    color: var(--text-2);
-    font-size: 11px;
-  }
-  .offers button {
-    text-align: left;
-    border: none;
-    border-radius: 0;
-    background: none;
-    padding: 3px 8px;
-  }
-  .offers button.hi {
-    background: var(--picked);
-  }
-  .mains {
-    margin-left: 4px;
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--warn-bg);
-    color: var(--warn);
-    font-size: 10px;
-  }
-  .tag.cov {
-    border-color: var(--warn);
-    color: var(--warn);
-  }
   .said {
     margin-left: 6px;
     color: var(--text-3);
     font-style: italic;
-  }
-  /* A block's short code (v0.9 E490), beside its kind, onto the next line whole where it doesn't fit: its words in its
-     hover. */
-  .code {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 0 4px;
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    color: var(--text-2);
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 10px;
-    white-space: nowrap;
   }
   .takes {
     border-top: 1px solid var(--line);
@@ -1311,9 +1081,19 @@
     color: var(--on-tip);
     font-size: 12px;
   }
+  .dropfoot {
+    margin: 4px 6px;
+    padding: 8px;
+    border: 1px dashed var(--accent);
+    border-radius: 4px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent);
+  }
   .table {
     display: flex;
     flex-direction: column;
+    min-width: 0;
     min-height: 0;
     border-right: 1px solid var(--line);
   }
@@ -1335,88 +1115,11 @@
   .grid:focus-visible {
     box-shadow: inset 0 0 0 2px var(--accent);
   }
-  .tr {
-    position: relative;
-    display: grid;
-    grid-template-columns: 18px 44px minmax(150px, 1.6fr) repeat(4, minmax(58px, 0.7fr)) minmax(64px, 0.7fr) minmax(90px, 1fr);
-    align-items: center;
-    min-height: 22px;
-    padding: 0 4px;
-    border-top: 1px solid var(--line);
-    gap: 4px;
-  }
-  .tr.th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--raised);
-    color: var(--text-2);
-    font-weight: 600;
-  }
-  .tr.bracket,
-  .tr.plate {
-    color: var(--text-3);
-    font-style: italic;
-  }
-  .tr.picked {
-    background: var(--picked);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .tr.over {
-    box-shadow: inset 0 2px 0 var(--accent);
-  }
-  .grip {
-    color: var(--text-3);
-    cursor: grab;
-    font-size: 10px;
-  }
   .no {
     color: var(--text-2);
   }
-  .kind.lv {
-    padding-left: 14px;
-    color: var(--text-2);
-  }
-  .tag {
-    margin-left: 6px;
-    padding: 0 4px;
-    border: 1px dashed var(--line-strong);
-    border-radius: 3px;
-    font-size: 10px;
-    font-style: normal;
-    color: var(--text-3);
-  }
-  .spec {
-    margin-left: 6px;
-    padding: 0 5px;
-    border-radius: 8px;
-    background: var(--cyan-bg);
-    color: var(--cyan);
-    font-size: 10px;
-    font-style: normal;
-  }
-  .spec.imp {
-    background: var(--error-bg);
-    color: var(--error);
-  }
   .span {
     grid-column: 4 / span 5;
-  }
-  .note {
-    color: var(--text-3);
-  }
-  .span input {
-    width: 5em;
-  }
-  .num {
-    display: inline-block;
-    padding: 0 4px;
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    background: var(--field);
-  }
-  .free {
-    color: var(--text-3);
   }
   .no-conn {
     opacity: 0.7;
@@ -1432,10 +1135,9 @@
   /* The Jumpers column's lanes (v0.9 E402): every lane the jumper's red, as the rail draws it. */
   .lanes {
     position: relative;
-    align-self: stretch;
     display: flex;
     align-items: center;
-    min-height: 22px;
+    height: 25px;
   }
   .ln {
     position: absolute;
@@ -1506,46 +1208,12 @@
     font-size: 11px;
     font-weight: 600;
   }
-  .plus {
-    position: absolute;
-    left: 2px;
-    bottom: -8px;
-    z-index: 2;
-    width: 16px;
-    height: 16px;
-    padding: 0;
-    border-radius: 50%;
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 12px;
-    line-height: 13px;
-    opacity: 0;
-  }
-  .tr:hover .plus,
-  .plus:focus-visible {
-    opacity: 1;
-  }
   .foot {
     border-top: 1px dashed var(--accent);
   }
   .foot.lit {
     background: var(--picked);
     box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .add > .link {
-    white-space: nowrap;
-  }
-  .fhint {
-    align-self: center;
-    margin-left: 6px;
-    color: var(--text-3);
-    font-size: 11px;
-  }
-  .add {
-    grid-column: 2 / -1;
-    display: flex;
-    gap: 4px;
   }
   .link {
     border: 0;

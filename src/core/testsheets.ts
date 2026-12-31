@@ -173,9 +173,9 @@ function io(project: Project): TestSheet {
             : r.type === "DO"
               ? [`Switch ${ch} on`, `${what} operates; off when switched off`]
               : [`Drive ${ch} across its range`, `${what} follows`];
-      return [r.tag, r.point, r.form, r.signal, ch, doIt, see];
+      return [r.tag, r.point, r.type, r.signal, ch, doIt, see];
     });
-  return { key: "io", title: "IO check", about: "Each point: what to do at the plant's terminals, what to see at its channel", columns: ["No.", "Tag", "Point", "Form", "Signal", "Channel", "Do", "See"], rows: numbered(rows), results: true };
+  return { key: "io", title: "IO check", about: "Each point: what to do at the plant's terminals, what to see at its channel", columns: ["No.", "Tag", "Point", "IO type", "Signal", "Channel", "Do", "See"], rows: numbered(rows), results: true };
 }
 
 function functions(project: Project): TestSheet {

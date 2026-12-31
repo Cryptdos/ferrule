@@ -7,8 +7,6 @@ const win = readFileSync(new URL("./components/TerminalsWindow.svelte", import.m
 describe("v0.9 E551: every key in the Terminals window's hint drawn as a key", () => {
   test("the app's other hints with keys drawn the same way, as keys", () => {
     const web = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
-    expect(win).toContain('<span class="ok"><kbd>↵</kbd> places it · <kbd>Tab</kbd> to the next connection · empty takes it off</span>');
-    expect(win).toContain('<span class="fhint"><kbd>↵</kbd> on the last row does the same');
     expect(win).toContain('<span class="ok"><kbd>↵</kbd> sets it · <kbd>Esc</kbd> leaves it</span>');
     expect(web("GaPanel.svelte")).toContain("{active.how} <kbd>Esc</kbd> stops.");
     expect(web("ProjectDialog.svelte")).toContain("paste one (<kbd>Ctrl+V</kbd>) while this is open.");
@@ -16,10 +14,10 @@ describe("v0.9 E551: every key in the Terminals window's hint drawn as a key", (
     expect(web("CharsWindow.svelte")).toContain("then <kbd>Ctrl+C</kbd>.</p>");
     expect(readFileSync(new URL("./style.css", import.meta.url), "utf8")).toContain("kbd {\n  padding: 0 4px;");
   });
-  test("↵, D, G, Del and J each in <kbd>", () => {
-    const at = win.indexOf('<span class="sub">the one place it\'s edited');
-    const hint = win.slice(at, win.indexOf("</span>", at));
-    for (const k of ["↵", "D", "G", "Del", "J"]) expect(hint).toContain(`<kbd>${k}</kbd>`);
-    expect(hint).not.toMatch(/keys: ↵ a copy/);
+  test("Enter, D, G, Delete and J each a key at the grid's foot (v0.9 E774), which draws them as keys", () => {
+    const table = readFileSync(new URL("./components/TermTable.svelte", import.meta.url), "utf8");
+    for (const k of ["Enter", "D", "G", "Delete", "J"]) expect(table).toContain(`["${k}", "`);
+    expect(table).toContain("footKeys={FOOT}");
+    expect(readFileSync(new URL("./components/DataGrid.svelte", import.meta.url), "utf8")).toContain('{#each footKeys as k (k.id)}<span class="key"><strong>{k.key}</strong>');
   });
 });

@@ -277,7 +277,8 @@ describe("8b2: controller map, schedules, GA, library models, checks", () => {
     expect(io).toHaveLength(4 + 8);
     const di1 = io.find((r) => r.module === "A1-23 (DI-4)" && r.point === "DI1")!;
     expect(di1.controller).toBe("A1-5 AHU-1 outstation");
-    expect(di1.form).toBe("Dry input");
+    // Its channel's IO type, and the signal of the point on it: none here (v0.9 E788, E797).
+    expect([di1.type, di1.signal]).toEqual(["DI", ""]);
     expect(di1.label).toBe("SF-01 running");
     expect(di1.wiredTo).toBe("SF-1-23 Running (1-23)");
     // DI2 shares DI1's common, but nothing's wired to its own input.
@@ -287,7 +288,7 @@ describe("8b2: controller map, schedules, GA, library models, checks", () => {
     // Link ends are drafting (v0.6 E44): followed, and the far one is wired to nothing yet.
     expect(do5.wiredTo).toBe("");
     const plant = plantPointsSchedule(p);
-    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", form: "Volt-free contact", pins: "C, NO", wiredTo: "C → A1-23:DI1 · NO → A1-23:DI1" }]);
+    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", type: "DI", signal: "Volt-free", pins: "C, NO", wiredTo: "C → A1-23:DI1 · NO → A1-23:DI1" }]);
   });
 
   test("on the GA a controller is one item: its modules side by side on a rail, sized by type or model", () => {

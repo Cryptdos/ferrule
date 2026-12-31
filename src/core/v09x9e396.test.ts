@@ -7,6 +7,7 @@ import { addElement, addSupply, conductorsOf, connect } from "./ops";
 import { refreshConductors } from "./conductors";
 import { renumber } from "./renumber";
 import { compile } from "./sim";
+import { fedThrough } from "./supplygrid";
 import { panBusbars, panName } from "./pan";
 import { displayTag, elementTexts } from "./tags";
 import { localGeometry } from "./symbols";
@@ -145,9 +146,11 @@ describe("v0.9 E396: where it's shown", () => {
     expect(sim.match(/this\.requestFeeds\(\);/g)).toHaveLength(2);
     expect(src("feedworker.ts")).toContain("postMessage({ id, feeds: [...feedLines(project)] });");
   });
-  test("Supplies: Through … under a supply's own line, and a pan's line named for its pan", () => {
-    const sup = src("components/SuppliesDialog.svelte");
-    expect(sup).toContain("return t.parts.length ? `Through ${t.parts.map(switchName).join(\", then \")}` : t.from ? `Straight from ${switchName(t.from)}` : \"\";");
-    expect(sup).toContain("`${panName(pan.asm)}'s ${pan.line < 0 ? \"neutral\" : \"busbar\"}, switched on by ${s.switches.map(switchName).join(\", then \")}`");
+  test("Supplies: what a supply's own line comes through, and a pan's line named for its pan, in *Fed through* (v0.9 E812)", () => {
+    const { project } = buildKs01(null);
+    const fed = fedThrough(project);
+    const said = project.distributions.map((d) => fed.get(d.id)?.text ?? "").filter(Boolean);
+    expect(said.some((t) => /'s (busbar|neutral)\)$/.test(t))).toBe(true);
+    expect(said.some((t) => /, then /.test(t) || /^[A-Z]+\d+-\d+/.test(t))).toBe(true);
   });
 });

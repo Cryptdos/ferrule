@@ -107,9 +107,8 @@ describe("E358: what Properties says is Auto and what's drawn are the same thing
     const off = (p: ReturnType<typeof buildCp01>["project"]) =>
       p.pages.flatMap((pg) => pg.segments.filter((s) => !s.colourSet && (s.colour ?? "") !== autoColourOfLeg(p, s.id)).map((s) => `sheet ${pg.number}: drawn ${s.colour ?? "none"}, Auto ${autoColourOfLeg(p, s.id) || "none"}`));
     for (const p of [buildCp01(avoid).project, buildDb01(avoid).project, buildCp02(avoid).project, buildBms01(avoid).project]) expect(off(p)).toEqual([]);
-    // KS-01's one exception, not a link's (plan §6, step 4): sheet 16's three poles from the 24 V rail into UPPER, and
-    // SLIDE's feed, filled red from the rail before the legs past them were set orange by hand; Properties works out
-    // none, as two colours reach them. A call for the user.
-    expect(off(buildKs01(avoid).project)).toEqual(Array(4).fill("sheet 16: drawn Rd, Auto none"));
+    // KS-01's sheet 16 had four on a red rail that a second colour reached too, drawn red with *Auto* none: on a rail, a
+    // wire's *Auto* is the rail's (v0.9 E803).
+    expect(off(buildKs01(avoid).project)).toEqual([]);
   }, 60_000);
 });

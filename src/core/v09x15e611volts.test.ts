@@ -53,7 +53,7 @@ describe("v0.9 E611: a power point's voltage", () => {
     expect(it.points![0]!.signal).toBe("110 V AC");
     updateDesignPoint(p, it.id, "Out", { signal: "12 v ac/dc" });
     expect(it.points![1]!.signal).toBe("12 V AC/DC");
-    expect(() => updateDesignPoint(p, it.id, "In", { signal: "mains" })).toThrow(/isn't a signal/);
+    expect(() => updateDesignPoint(p, it.id, "In", { signal: "wet" })).toThrow(/isn't a signal/);
     // Kept in the file.
     expect(isSignal("110 V AC") && isSignal("24 V AC/DC")).toBe(true);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
@@ -154,14 +154,17 @@ describe("v0.9 E611: a power point's voltage", () => {
     expect(kind(bare(), ["24 V DC", "24 V DC"])).toBe("ups");
     expect(kind(bare(), ["230 V AC", "230 V AC"])).toBe("ups");
   });
-  test("the grid's Signal holds a power point's voltage, the same list, and reads one typed", () => {
+  test("the grid's Signal holds a power point's voltage and which way, and reads one typed", () => {
     const p = newProject("T");
     const it = addPlant(p, "EF-1", "Fan", ["L", "N"], { points: [{ name: "Power", form: "supply-in", pins: ["L", "N"] }] });
     const q = it.points![0]!;
-    expect(optionsOf(p, rowsOfPlant(it)[0]!, "signal")).toEqual(POWER_VOLTAGES);
+    // With which way, as it's said everywhere since v0.9 E797.
+    expect(optionsOf(p, rowsOfPlant(it)[0]!, "signal")).toEqual([...POWER_VOLTAGES.map((v) => `${v} in`), ...POWER_VOLTAGES.map((v) => `${v} out`), "24 V DC in/out", "Through"]);
     expect(why(p, it, q, "signal", "230 V AC")).toBeUndefined();
     expect(why(p, it, q, "signal", "110 V AC")).toBeUndefined();
-    expect(why(p, it, q, "signal", "110vac")).toEqual({ says: "110vac reads as 110 V AC", meant: "110 V AC" });
+    // *110vac* and *24vac out* read as they're meant, nothing asked (v0.9 E797).
+    expect([why(p, it, q, "signal", "110vac"), why(p, it, q, "signal", "24vac out")]).toEqual([undefined, undefined]);
+    expect(why(p, it, q, "signal", "wet")).toBeTruthy();
   });
 
   test("every example's power point has its voltage, its device's where it says; two modules' roles put right", () => {

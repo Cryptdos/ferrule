@@ -25,18 +25,11 @@ describe("E290: a row is a name and chips", () => {
     expect(keys.filter((k) => k === "poles").length).toBe(1);
     expect(keys).toContain("aux");
   });
-  test("the row: name, maker and part beside it, how many use it; no size and no *Not in the library*", () => {
+  test("Place parts' row: its name, its cells in columns", () => {
     // The row was drawn by the list Place parts shared (v0.8 E315), its cells in columns since v0.9 E458.
     const list = markup(require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/GroupedList.svelte"), "utf8"));
     expect(list).toContain('<span class="name">{r.title}</span>{#if r.sub}<span class="m">');
     expect(list).toContain('<span class="cell" class:unset={c.unset}');
-    // The Devices window's on the parent list since v0.9 E415: its name the row's tag, its maker, part and chips its
-    // words, how many use it its third cell.
-    const row = win.slice(win.indexOf("const listGroups"), win.indexOf("const kindsHere"));
-    expect(row).toContain("tag: l.name");
-    expect(win).toContain("`${l.used} used`");
-    expect(row).not.toContain("l.size");
-    expect(row).toContain('(l.status === "same" || l.status === "differs")');
   });
 });
 
@@ -45,12 +38,11 @@ describe("E290: a page is a heading and four blocks", () => {
     const m = markup(page);
     for (const s of ['<div class="dkind">', '<div class="dname">{dev.name}</div>', '<div class="quiet">', "serial {dev.serial}", '<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>', "{@render actions()}"]) expect(m).toContain(s);
   });
-  test("Duplicate, To library… and Delete at the heading's right; New device by the tabs", () => {
+  test("Duplicate, To library… and Delete at the heading's right", () => {
     // The list's snippets come first since v0.9 E415: up to the one after it.
     // One snippet since v0.9 E514, the picked device's page's and several ticked's.
     const acts = win.slice(win.indexOf("{#snippet pageActions()}"), win.indexOf("{/snippet}", win.indexOf("{#snippet pageActions()}")));
     for (const b of [">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(acts).toContain(b);
-    expect(win.slice(win.indexOf('<div class="tabrow">'), win.indexOf('<div class="dlist">'))).toContain(">New device</button>");
   });
   test("Description (once What it is), Electrical, Size and print, Used by; labels to the left of their boxes", () => {
     // The property grid's categories since v0.9 E415, each label at its value's left; Used by a category, its count its note.
@@ -58,7 +50,7 @@ describe("E290: a page is a heading and four blocks", () => {
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The rows a device leaves unset marked since v0.9 E468.
-    expect(page).toContain("<PropGrid rows={unsetMarked}");
+    expect(page).toContain("<PropGrid rows={shownRows}");
     expect(page).toContain('if (usedCount !== undefined) out["Used by"] = String(usedCount);');
     expect(win).toContain("usedCount={usedRows.length}");
   });

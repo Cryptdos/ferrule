@@ -6,7 +6,7 @@
 import { deviceFrom, makeDeviceFor } from "../core/devicefrom";
 import { suitsKind, type DeviceEntry, type ProjectDevice } from "../core/devices";
 import type { Element, Project } from "../core/model";
-import { addProjectDevice, deviceKeySuits, setDevices, tookTerminalsText, useLibraryDevice, type TookTerminals } from "../core/ops";
+import { addProjectDevice, deviceKeySuits, setDevices, tookAllText, useLibraryDevice, type TookTerminals } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 
 /** A device offered: the project's, or the library's, which comes into the project as it's given. */
@@ -39,7 +39,7 @@ export function giveOffer(editor: Editor, keys: string[], offer: Offer | null, l
     const id = offer && (offer.lib ? useLibraryDevice(p, library(offer.id)!).id : offer.id);
     took = setDevices(p, keys, id);
   });
-  if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
+  if (took.length) editor.flash(tookAllText(took));
 }
 
 /** A new device for no part in particular, open to be named. */
@@ -58,7 +58,7 @@ export function newDevice(editor: Editor, keys: string[]): string {
   let took: TookTerminals[] = [];
   if (editor.apply((p) => void ({ id, took } = makeDeviceFor(p, keys))) && id) {
     editor.nameDevice(id);
-    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
+    if (took.length) editor.flash(tookAllText(took));
   }
   return id;
 }

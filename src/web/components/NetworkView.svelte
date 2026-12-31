@@ -1,34 +1,32 @@
 <script lang="ts">
   /**
    * The Network view (v0.9 E639, as on the network board): no list (v0.9 E648; R49 and R54's P1 turned round for it), the
-   * page its head and the concept, *Concept | Draft* at its top, *To add* pinned over the concept's left and *Grid* beside
-   * it, a zoom bar at its foot. The concept is moved with a drag (v0.9 E624) and zoomed with the wheel about the pointer.
+   * page its head and the concept, *Concept | Draft | Grid* at its top (the grid a view of its own since E792: every network
+   * and what's on it as one table, as Equipment's is), *To add* pinned over the concept's left, a zoom bar at its foot. The concept is moved with a drag (v0.9 E624) and zoomed with the wheel about the pointer.
    * What's clicked on it opens in *Properties*, a property grid in a window (v0.9 E652); a box's interfaces in a window
-   * of their own (v0.9 E653); the network grid a window too (v0.9 E649). Nothing under the concept (v0.9 E650); network
+   * of their own (v0.9 E653). Nothing under the concept (v0.9 E650); network
    * equipment is edited on its card, with no set-up of its own (v0.9 E651).
    */
+  import { networkDrawn } from "../../core/nettopo";
   import { tick as settled, untrack } from "svelte";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
   import { deleteNetwork, interfaceName, netName, protocolWords } from "../../core/network";
   import { draftDiagram } from "../../core/netdraft";
+  import { UNIT_MM } from "../../core/geometry";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { equipmentLabel, equipmentOf, portsText } from "../../core/equipment";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
-  import { netCounts } from "../../core/netgrid";
+  import { rowById, type NRow } from "../../core/nettable";
   import { plantFlags } from "../checkdots";
-  import { Opened } from "../opened.svelte";
   import { placeOf, keepPlace } from "../places";
   import Prims from "./Prims.svelte";
-  import NetworkGrid from "./NetworkGrid.svelte";
-  import NetTable from "./NetTable.svelte";
-  import { equipRows } from "../../core/nettables";
   import NetTopo from "./NetTopo.svelte";
   import NetAddWindow from "./NetAddWindow.svelte";
   import NetProps, { type NetPick } from "./NetProps.svelte";
+  import NetSheet from "./NetSheet.svelte";
   import IfaceGrid from "./IfaceGrid.svelte";
   import Modal from "./Modal.svelte";
-  import FoldAllButton from "./FoldAllButton.svelte";
   import Icon from "./Icon.svelte";
 
   let { editor }: { editor: Editor } = $props();
@@ -44,6 +42,18 @@
   const shownPick: NetPick | null = $derived.by(() =>
     boardPick && (boardPick.kind === "dev" || boardPick.kind === "set" || boardPick.kind === "ctrl") ? boardPick : eqPick ? { kind: "equip", id: eqPick.id } : net ? { kind: "net", id: net.id } : null,
   );
+  /** What's picked as the table's row, and a row picked in the table as the page's pick: one pick for the three views (E792). */
+  const pickRow = $derived.by((): NRow | undefined => {
+    const p = shownPick;
+    if (!p) return undefined;
+    return rowById(editor.project, p.kind === "net" ? `n:${p.id}` : p.kind === "set" ? `s:${p.id}` : p.kind === "ctrl" ? `c:${nets.find((n) => n.sitsOn)?.id ?? ""}` : `p:${p.id}`);
+  });
+  function pickFromTable(r: NRow | undefined) {
+    if (!r) return;
+    if (r.net) editor.networkPick = r.net;
+    boardPick = r.kind === "ctrl" ? { kind: "ctrl" } : r.kind === "dev" ? { kind: "dev", id: r.plant!, net: r.net } : r.kind === "set" ? { kind: "set", id: r.set!, net: r.net } : null;
+    equipPick = r.kind === "equip" ? r.plant! : null;
+  }
   /** *Properties* (v0.9 E652): opened by a pick, following the picks, shut by its ✕. */
   let propsOpen = $state(false);
   /** Brought into view as it opens: a place kept from a wider window put back inside this one. */
@@ -55,7 +65,7 @@
   }
   /** A click on the concept: whatever's clicked opens its properties (v0.9 E652), the window brought into view. */
   function pickOn(q: { net?: string; of?: string; dev?: string; set?: string; ctrl?: boolean }) {
-    if (!propsOpen) fitProps();
+    if (!propsOpen && view !== "grid") fitProps();
     propsOpen = true;
     if (q.ctrl) return void ((boardPick = { kind: "ctrl" }), (equipPick = null));
     if (q.dev && q.net) return void ((boardPick = { kind: "dev", id: q.dev, net: q.net }), (editor.networkPick = q.net), (equipPick = null));
@@ -116,20 +126,26 @@
   /** Added from a + (v0.9 E641): picked, its properties opened. */
   const added = (q: { net?: string; of?: string }) => pickOn(q);
 
-  /** *Concept | Draft* (v0.9 E639): one to work in, the concept; one to check against, the draft, as the sheet prints it. */
+  /** *Concept | Draft | Grid* (v0.9 E639, E792): the concept to work in; the draft, as the sheet prints it; the same as a table. */
   const VIEW = "ferrule.network.view";
-  type View = "concept" | "draft";
+  type View = "concept" | "draft" | "grid";
   let view = $state<View>(
     ((): View => {
       try {
-        return localStorage.getItem(VIEW) === "draft" ? "draft" : "concept";
+        const v = localStorage.getItem(VIEW);
+        return v === "draft" || v === "grid" ? v : "concept";
       } catch {
         return "concept";
       }
     })(),
   );
+  /** Where each view was left, to go back to; the draft opens at its top. */
+  const left: Partial<Record<View, [number, number]>> = {};
   function setView(v: View) {
+    if (picEl) left[view] = [picEl.scrollLeft, picEl.scrollTop];
     view = v;
+    const at = left[v] ?? (v === "draft" ? [0, 0] : undefined);
+    if (at) void settled().then(() => requestAnimationFrame(() => picEl?.scrollTo(at[0]!, at[1]!)));
     try {
       localStorage.setItem(VIEW, v);
     } catch {
@@ -144,42 +160,67 @@
   const diagram = $derived(draftDiagram(editor.project, 146, { height: NET_SHEET_H, part: 0 }));
   /** Read only (v0.9 E666, turning E420's picks round): a click lights a network and picks nothing. */
   let lit = $state<string | null>(null);
-  /** The draft zoomed by the wheel round the pointer (v0.9 E339), 1 to 8 times its fit. */
-  let zoom = $state(1);
-  /** The concept's zoom (v0.9 E648): out to a tenth, shown and set at its foot as the app's footer does; *Fit* all of it. */
+  /**
+   * The concept against the sheets (E773, ruled 30 Dec 2026, 16:19): on by itself once something of the network side is
+   * drawn, so one only being planned stays plain; turned on or off by hand, kept so on this machine.
+   */
+  let compareSet: boolean | undefined = $state(untrack(() => { try { const v = localStorage.getItem("ferrule.net.compare"); return v === null ? undefined : v === "1"; } catch { return undefined; } }));
+  const comparing = $derived(compareSet ?? networkDrawn(editor.project));
+  function setCompare(on: boolean) {
+    compareSet = on;
+    try {
+      localStorage.setItem("ferrule.net.compare", on ? "1" : "0");
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  /**
+   * Each view's zoom, set the one way (v0.9 E648; the draft's with the concept's since E799: it went no further out than
+   * its width, v0.9 E339): out to a tenth, by the wheel about the pointer or at its foot as the app's footer does; *Fit*
+   * all of it. The draft's 100% is the size it prints at, and it opens with its width in view.
+   */
   let tzoom = $state(1);
+  let dzoom = $state<number | null>(null);
   const ZMIN = 0.1;
   let picEl = $state<HTMLElement | null>(null);
-  /** To a zoom about the view's middle: what's in the middle stays there. */
-  function zoomTo(z: number) {
-    const next = Math.min(2, Math.max(ZMIN, z));
-    const t = picEl?.querySelector<HTMLElement>(".topo");
-    const old = tzoom;
-    if (!picEl || !t || Math.abs(next - old) < 1e-9) return void (tzoom = next);
-    const r = picEl.getBoundingClientRect();
-    const cx = r.left + picEl.clientWidth / 2;
-    const cy = r.top + picEl.clientHeight / 2;
-    const body = t.querySelector<HTMLElement>(":scope > ul") ?? t;
-    const tr = body.getBoundingClientRect();
-    const dx = cx - tr.left;
-    const dy = cy - tr.top;
-    tzoom = next;
+  let picW = $state(0);
+  /** The draft's own size, px: as it prints, and the room round it. */
+  const paper = $derived((n: number) => ((n + 4) * UNIT_MM * 96) / 25.4);
+  const zoom = $derived(topoOn ? tzoom : (dzoom ?? Math.min(1, Math.max(ZMIN, (picW - 20) / paper(diagram.w)))));
+  const ZMAX = $derived(topoOn ? 2 : 8);
+  /** What's drawn: the concept's cards, or the draft's drawing. */
+  const drawn = (el: HTMLElement | null): Element | null | undefined => (topoOn ? (el?.querySelector(".topo > ul") ?? el?.querySelector(".topo")) : el?.querySelector("svg"));
+  /** To a zoom, what's at `x`, `y` on screen kept there (measured on what's drawn, the room round it being the same at any zoom). */
+  function zoomAbout(z: number, x: number, y: number) {
+    const next = Math.min(ZMAX, Math.max(ZMIN, z));
+    const old = zoom;
+    const el = picEl;
+    const body = drawn(el);
+    const set = () => (topoOn ? (tzoom = next) : (dzoom = next));
+    if (!el || !body || Math.abs(next - old) < 1e-9) return void set();
+    const was = body.getBoundingClientRect();
+    set();
     void settled().then(() => {
-      if (!picEl) return;
       const q = body.getBoundingClientRect();
-      picEl.scrollLeft += q.left + (dx * next) / old - cx;
-      picEl.scrollTop += q.top + (dy * next) / old - cy;
+      el.scrollLeft += q.left + ((x - was.left) * next) / old - x;
+      el.scrollTop += q.top + ((y - was.top) * next) / old - y;
     });
   }
-  function fitTree() {
-    const body = picEl?.querySelector<HTMLElement>(".topo > ul");
+  /** To a zoom about the view's middle: what's in the middle stays there. */
+  function zoomTo(z: number) {
+    const r = picEl?.getBoundingClientRect();
+    zoomAbout(z, (r?.left ?? 0) + (picEl?.clientWidth ?? 0) / 2, (r?.top ?? 0) + (picEl?.clientHeight ?? 0) / 2);
+  }
+  function fitAll() {
+    const body = drawn(picEl);
     if (!picEl || !body) return;
     // What's drawn, measured on screen and put back to its own size; the room round it isn't counted.
     const r = body.getBoundingClientRect();
-    const w = r.width / tzoom;
-    const h = r.height / tzoom;
+    const w = r.width / zoom;
+    const h = r.height / zoom;
     if (w <= 0 || h <= 0) return;
-    zoomTo(Math.min(picEl.clientWidth / w, picEl.clientHeight / h) * 0.92);
+    // A small one no larger than twice its size.
+    zoomTo(Math.min(2, Math.min(picEl.clientWidth / w, picEl.clientHeight / h) * (topoOn ? 0.92 : 0.95)));
     void settled().then(() => {
       if (!picEl) return;
       const q = body.getBoundingClientRect();
@@ -192,39 +233,9 @@
   function wheelZoom(node: HTMLElement) {
     const on = (e: WheelEvent) => {
       if ((e.target as HTMLElement).closest(".menu, [role=menu], [role=listbox], .tapanel")) return;
-      const tree = node.querySelector<HTMLElement>(".topo");
-      if (tree && e.deltaY) {
-        e.preventDefault();
-        const old = tzoom;
-        const next = Math.min(2, Math.max(ZMIN, old * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-        if (Math.abs(next - old) < 1e-9) return;
-        // Measured on what's drawn, the room round it being the same on screen at any zoom.
-        const body = tree.querySelector<HTMLElement>(":scope > ul") ?? tree;
-        const t = body.getBoundingClientRect();
-        const dx = e.clientX - t.left;
-        const dy = e.clientY - t.top;
-        tzoom = next;
-        void settled().then(() => {
-          const q = body.getBoundingClientRect();
-          node.scrollLeft += q.left + (dx * next) / old - e.clientX;
-          node.scrollTop += q.top + (dy * next) / old - e.clientY;
-        });
-        return;
-      }
-      const svg = node.querySelector("svg");
-      if (!e.deltaY || !svg) return;
+      if (!e.deltaY || !drawn(node)) return;
       e.preventDefault();
-      const next = Math.min(8, Math.max(1, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
-      if (Math.abs(next - zoom) < 1e-6) return;
-      const r = svg.getBoundingClientRect();
-      const u = (e.clientX - r.left) / r.width;
-      const v = (e.clientY - r.top) / r.height;
-      zoom = next;
-      void settled().then(() => {
-        const q = svg.getBoundingClientRect();
-        node.scrollLeft += q.left + u * q.width - e.clientX;
-        node.scrollTop += q.top + v * q.height - e.clientY;
-      });
+      zoomAbout(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);
     };
     node.addEventListener("wheel", on, { passive: false });
     return { destroy: () => node.removeEventListener("wheel", on) };
@@ -306,33 +317,6 @@
 
   /** A box's interfaces, in a window from its card (v0.9 E653). */
   let ifWin = $state<string | null>(null);
-  /** The network grid, a window (v0.9 E649): the data that drives the concept, redrawn as it's edited. */
-  let gridWin = $state(false);
-  let gridQ = $state("");
-  /** The grid's tables (v0.9 E655, R59): its networks, its devices, its switches and its converters; patch points have none. */
-  let gridTab: "networks" | "devices" | "switch" | "converter" = $state("devices");
-  const gridTabs = $derived(
-    gridWin
-      ? [
-          { key: "networks" as const, label: "Networks", n: nets.length },
-          { key: "devices" as const, label: "Devices", n: nets.reduce((a, n) => a + networkMembers(editor.project, n).filter((m) => !m.host && !m.switch && !m.item.equipment).length + (n.sets ?? []).length, 0) },
-          { key: "switch" as const, label: "Switches", n: equipRows(editor.project, "switch").length },
-          { key: "converter" as const, label: "Converters", n: equipRows(editor.project, "converter").length },
-        ]
-      : [],
-  );
-  let gridFilter: "" | "drawing" | "design" = $state("");
-  /** Its grid's networks opened (v0.9 E469, P24): each folded as the grid opens. */
-  const gridOpen = new Opened();
-  const gridCounts = $derived(gridWin ? netCounts(editor.project) : { drawing: 0, design: 0 });
-  const allFolded = $derived(gridOpen.allFolded(nets.map((n) => n.id)));
-  /** *Duplicate ×n…* in the grid's head (v0.9 E421): the picked devices, or the picked plant. */
-  function duplicateFromHead() {
-    const ids = editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant;
-    if (!ids.length) return editor.flash("Pick a device's row first, then Duplicate ×n… (or Ctrl+D in the grid)");
-    editor.duplicateOf = ids;
-    editor.open.designDuplicate = true;
-  }
   /** An item as Network names it (v0.9 E672): its name, its tag after it once it's given. */
   const named = (it: PlantItem) => {
     const t = netName(editor.project, it);
@@ -373,40 +357,45 @@
         <!-- What's to add, pinned over the concept's left as the browser is over the drawing (v0.9 E648); Grid beside it. -->
         <NetAddWindow {editor} bind:find bind:width={addW} oninterfaces={(id) => (ifWin = id)} />
         <div class="dtools" style:left="{addW + 10}px">
-          <button onclick={() => (gridWin = true)} title="Every network's devices as a grid, a row a device: its changes redraw the concept">Grid</button>
+          {#if topoOn}<button class:on={comparing} aria-pressed={comparing} onclick={() => setCompare(!comparing)} title="Against what's drawn: yellow, still to draw or to wire on a sheet; red, wired another way than it's shown; plain, drawn as shown">Compare with the sheets</button>{/if}
         </div>
       {/if}
-      <div class="viewsw" role="group" aria-label="The concept or the draft">
+      <div class="viewsw" role="group" aria-label="The concept, the draft or the grid">
         <button class:on={view === "concept"} aria-pressed={view === "concept"} onclick={() => setView("concept")} title="The network concept, to work in: each network a bucket of what's on it, its switches its hubs, its ports counted">Concept</button>
         <button class:on={view === "draft"} aria-pressed={view === "draft"} onclick={() => setView("draft")} title="The network draft: the drawing the network sheet prints, read only; things are set up in the concept">Draft</button>
+        <button class:on={view === "grid"} aria-pressed={view === "grid"} onclick={() => setView("grid")} title="Every network and what's on it as one table, a row each: what's set here redraws the concept, and what's set there this">Grid</button>
       </div>
-      <div class="picture" class:topo={topoOn} class:spacing={space} use:wheelZoom use:dragPan bind:this={picEl}>
+      {#if view === "grid"}
+        <div class="tablebox"><NetSheet {editor} pick={pickRow?.id ?? ""} onpick={pickFromTable} oninterfaces={(id) => (ifWin = id)} /></div>
+      {:else}
+      <div class="picture" class:topo={topoOn} class:spacing={space} use:wheelZoom use:dragPan bind:this={picEl} bind:clientWidth={picW}>
         {#if topoOn}
-          <NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""} zoom={tzoom} onpick={pickOn} onadded={added} {find} flagged={cardFlag} oninterfaces={(id) => (ifWin = id)} ondeletenet={deleteNet} />
+          <NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""} zoom={tzoom} onpick={pickOn} onadded={added} {find} flagged={cardFlag} oninterfaces={(id) => (ifWin = id)} ondeletenet={deleteNet} compare={comparing} />
         {:else}
-          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
+          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:width="{paper(diagram.w) * zoom}px" style:height="{paper(diagram.h) * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
             <Prims prims={diagram.prims} pick={lit ?? undefined} onpick={(q) => (lit = q.net && q.net !== lit ? q.net : null)} canPick={(q) => !!q.net} />
           </svg>
         {/if}
       </div>
-      {#if topoOn}
-        <!-- Its zoom at its foot, as the app's footer has it (v0.9 E648): −, how far, +, 100% and Fit. -->
+      {/if}
+      {#if view !== "grid"}
+        <!-- Its zoom at its foot, as the app's footer has it (v0.9 E648; the draft's too, E799): −, how far, +, 100% and Fit. -->
         <div class="zoombar" role="group" aria-label="Zoom">
-          <button onclick={() => zoomTo(tzoom / 1.2)} disabled={tzoom <= ZMIN + 1e-6} title="Zoom out" aria-label="Zoom out">−</button>
-          <span class="zpct">{Math.round(tzoom * 100)}%</span>
-          <button onclick={() => zoomTo(tzoom * 1.2)} disabled={tzoom >= 2 - 1e-6} title="Zoom in" aria-label="Zoom in">+</button>
-          <button onclick={() => zoomTo(1)} title="Back to 100%">100%</button>
-          <button onclick={fitTree} title="All of it in view">Fit</button>
+          <button onclick={() => zoomTo(zoom / 1.2)} disabled={zoom <= ZMIN + 1e-6} title="Zoom out" aria-label="Zoom out">−</button>
+          <span class="zpct">{Math.round(zoom * 100)}%</span>
+          <button onclick={() => zoomTo(zoom * 1.2)} disabled={zoom >= ZMAX - 1e-6} title="Zoom in" aria-label="Zoom in">+</button>
+          <button onclick={() => zoomTo(1)} title={topoOn ? "Back to 100%" : "The size it prints at"}>100%</button>
+          <button onclick={fitAll} title="All of it in view">Fit</button>
         </div>
       {/if}
     </div>
   </div>
 </div>
 
-{#if shownPick && propsOpen}
+{#if pickRow && propsOpen && view !== "grid"}
   <!-- Properties (v0.9 E652): a window, moved and sized as every window is, its place kept; it follows the picks. -->
   <Modal title="Properties" store="network-props" width={400} onclose={() => (propsOpen = false)}>
-    <NetProps {editor} pick={shownPick} />
+    <NetProps {editor} rows={[pickRow]} oninterfaces={(id) => (ifWin = id)} />
   </Modal>
 {/if}
 {#if ifWin && eqById.get(ifWin)}
@@ -415,34 +404,6 @@
     <IfaceGrid {editor} id={q.id} />
   </Modal>
 {/if}
-{#if gridWin}
-  <!-- The network grid (v0.9 E649): 90% of the screen's width, never under 1100 px; once dragged, as dragged. -->
-  <Modal title="Network grid" store="network-grid" vw={90} width={1100} onclose={() => (gridWin = false)}>
-    <div class="gwin">
-      <!-- A table for each kind of thing (v0.9 E655, R59): all a network is, as rows and columns. -->
-      <div class="gtabs" role="tablist" aria-label="Tables">
-        {#each gridTabs as t (t.key)}<button role="tab" aria-selected={gridTab === t.key} class:on={gridTab === t.key} onclick={() => (gridTab = t.key)}>{t.label} <span class="tn">{t.n}</span></button>{/each}
-      </div>
-      <div class="chiprow" role="group" aria-label="Show">
-        <input type="search" class="gfind" placeholder={gridTab === "devices" ? "Find a device…" : gridTab === "networks" ? "Find a network…" : "Find equipment…"} bind:value={gridQ} aria-label="Find in the table" />
-        {#if gridTab === "devices"}
-          <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
-          <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
-          <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
-          <span class="grow"></span>
-          <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
-          <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
-        {/if}
-      </div>
-      {#if gridTab === "devices"}
-        <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
-      {:else}
-        {#key gridTab}<NetTable {editor} table={gridTab} q={gridQ} />{/key}
-      {/if}
-    </div>
-  </Modal>
-{/if}
-
 <style>
   .nview {
     height: 100%;
@@ -526,11 +487,13 @@
     cursor: grabbing;
   }
   .picture:not(.topo) {
+    display: grid;
     padding: 10px;
+    scrollbar-gutter: stable;
   }
   .picture svg {
     display: block;
-    margin: 0 auto;
+    margin: auto;
   }
   /* Concept | Draft at its top (v0.9 E639), over the picture. */
   .viewsw {
@@ -551,16 +514,22 @@
   .viewsw button:first-child {
     border-radius: 5px 0 0 5px;
   }
+  .viewsw button + button {
+    margin-left: -1px;
+  }
   .viewsw button:last-child {
     border-radius: 0 5px 5px 0;
-    margin-left: -1px;
   }
   .viewsw button.on {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
   }
-  /* Grid beside To add, over the concept's top left (v0.9 E649). */
+  .tablebox {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* Beside To add, over the concept's top left. */
   .dtools {
     position: absolute;
     top: 8px;
@@ -570,6 +539,11 @@
   }
   .dtools button {
     box-shadow: 0 2px 8px var(--shadow);
+  }
+  .dtools button.on {
+    background: var(--picked);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   /* Its zoom at its foot (v0.9 E648). */
   .zoombar {
@@ -595,63 +569,5 @@
     min-width: 40px;
     text-align: center;
     color: var(--text-2);
-  }
-  .gwin {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    height: min(78vh, 760px);
-    min-height: 0;
-  }
-  /* The grid's tables as tabs (v0.9 E655), each with its count. */
-  .gtabs {
-    display: inline-flex;
-    align-self: flex-start;
-  }
-  .gtabs button {
-    border-radius: 0;
-    padding: 3px 12px;
-  }
-  .gtabs button:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .gtabs button:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-  .gtabs button + button {
-    margin-left: -1px;
-  }
-  .gtabs button.on {
-    background: var(--picked);
-    color: var(--accent);
-    border-color: var(--accent);
-    position: relative;
-  }
-  .gtabs .tn {
-    color: var(--text-3);
-    font-size: 11px;
-    margin-left: 2px;
-  }
-  .chiprow {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .gfind {
-    width: 220px;
-  }
-  .grow {
-    flex: 1;
-  }
-  .lchip {
-    padding: 1px 9px;
-    border-radius: 10px;
-    font-size: 12px;
-  }
-  .lchip.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
   }
 </style>

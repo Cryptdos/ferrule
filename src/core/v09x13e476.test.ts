@@ -44,10 +44,12 @@ describe("v0.9 E476: one cover, the flash cover", () => {
     expect(stripModel(size, [bit("push", true)]).length - stripModel(size, [bit("push", false)]).length).toBe(2);
     expect(panel3d(ks)).toBeTruthy();
   });
-  test("the window says flash cover on its row; the mains hint says where it's fitted", () => {
+  test("the window's table ticks it, its *Cover* (v0.9 E774); a mains potential says where it's fitted", () => {
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
-    expect(win).toContain(`{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}`);
-    expect(win).toContain("A flash cover is yours to fit, in its block's page: Flash cover");
+    const table = readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8");
+    expect(table).toContain('{ key: "flash", label: "Cover", w: 70 }');
+    expect(table).toContain('out.flash = { text: b.flash ? "Yes" : "No", tick: !!b.flash, title: "A flash cover over it" };');
+    expect(table).toContain("Mains: its numbers reach a low-voltage supply. A cover's yours to add, in Cover");
     expect(win).not.toContain("COVER_WORDS");
   });
 });

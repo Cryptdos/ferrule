@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { blockEndSaid } from "./runs";
 import { panFreePoles } from "./pan";
 import { fitOrder } from "./fitorder";
 import { isSocket, socketWords } from "./sockets";
@@ -10,7 +11,8 @@ import { BUILD_ORDER } from "./panel";
 import { colourText } from "./wirecolours";
 import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TermBlock, TerminalRef } from "./model";
 import { columnOf, rotate, type Vec } from "./geometry";
-import { channelLabel, goesTo, isNamedCurve, pointType, systemGroups } from "./design";
+import { channelKind, channelLabel, goesTo, pointOnChannel, pointType, signalSaid, systemGroups } from "./design";
+import { ioTypeOf } from "./iotype";
 import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
@@ -20,7 +22,7 @@ import { CONN_LABELS, blockMarked, blockWidth, levelLead, levelName, levelNumber
 import { markerEnds, termFigures } from "./termrules";
 import { elementById } from "./elementindex";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
-import { formLabel, pointOfPin, printedPin } from "./points";
+import { pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText, notPicked, terminalColourName } from "./devices";
@@ -105,6 +107,8 @@ export function endName(project: Project, el: Element | undefined, term: string)
   // A plant's terminal by what it's called (v0.7 E4): its id, told apart where it's repeated.
   const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
   if (item) return `${tag || el.symbol}:${terminalLabel(item, term)}`;
+  const block = blockEndSaid(project, el, term);
+  if (block) return block;
   // A contact's terminal by its mark (v0.8 E83) after its tag with its pole, R2-37/2:23 (E151); a lamp's as C, S or T.
   return `${partTag(el, project) || el.symbol}:${printedTerminal(project, el, term) ?? printedPin(term)}`;
 }
@@ -117,8 +121,10 @@ export function natural(a: string, b: string) {
   return a.localeCompare(b, undefined, { numeric: true });
 }
 
-export function terminalSchedule(project: Project): TerminalRow[] {
-  const rows: TerminalRow[] = [];
+export const terminalSchedule = (project: Project): TerminalRow[] => terminalRows(project).map((r) => r.row);
+/** The schedule's rows, each with its terminal's id: to go to it, and to set its strip from there (E806). */
+export function terminalRows(project: Project): { id: string; row: TerminalRow }[] {
+  const rows: { id: string; row: TerminalRow }[] = [];
   // Where each number's placed (v0.9 E411): its block and connection, read from its strip's rail.
   const seats = numberSeats(project);
   for (const page of project.pages) {
@@ -141,7 +147,7 @@ export function terminalSchedule(project: Project): TerminalRow[] {
         (field || (page.boundaryY === null && mine[1] === "2") ? external : internal).push(name);
       }
       const seat = seats.get(el.id);
-      rows.push({
+      rows.push({ id: el.id, row: {
         strip: String(el.params.strip ?? "X1"),
         terminal: displayTag(el, project),
         block: seat ? `${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()}` : ""}` : "",
@@ -150,10 +156,10 @@ export function terminalSchedule(project: Project): TerminalRow[] {
         wire,
         internal: internal.join(", "),
         external: external.join(", "),
-      });
+      } });
     }
   }
-  return rows.sort((a, b) => natural(a.strip, b.strip) || natural(a.terminal, b.terminal));
+  return rows.sort((a, b) => natural(a.row.strip, b.row.strip) || natural(a.row.terminal, b.row.terminal));
 }
 
 /** The Terminals schedule's columns (v0.9 E411: its block and connection after its number), its table's and its CSV's. */
@@ -956,7 +962,9 @@ interface IoRow {
   module: string;
   /** The point, with where it's drawn when that's on a continuation: DO5 (4-10). */
   point: string;
-  form: string;
+  /** What its channel is (*UIO*, *DI*), or its IO type; its *Signal* as the point on it has it (E788, E797). */
+  type: string;
+  signal: string;
   pins: string;
   label: string;
   wiredTo: string;
@@ -966,7 +974,9 @@ interface PlantPointRow {
   device: string;
   description: string;
   point: string;
-  form: string;
+  /** Its IO type and its *Signal*, as Equipment has them (E797). */
+  type: string;
+  signal: string;
   pins: string;
   wiredTo: string;
 }
@@ -1002,7 +1012,7 @@ function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page
     } else if (e.symbol === "earth" || isEarthBar(e)) out.push({ name: "Earth" });
     else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
     else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });
-    else out.push({ name: `${partTag(e, project) || e.symbol}:${printedTerminal(project, e, t) ?? t}` });
+    else out.push({ name: blockEndSaid(project, e, t) ?? `${partTag(e, project) || e.symbol}:${printedTerminal(project, e, t) ?? t}` });
   }
   return out;
 }
@@ -1047,11 +1057,13 @@ export function ioSchedule(project: Project): IoRow[] {
       const tag = m.tag || `${m.prefix || "A"}?`;
       for (const p of m.points ?? []) {
         const said = pointLabel(project, m, p, views);
+        const on = pointOnChannel(project, { module: m.id, point: p.name });
         rows.push({
           controller: cname,
           module: `${tag} (${moduleTypeName(m.module)})`,
           point: said.slice(said.indexOf(":") + 1),
-          form: formLabel(p.form),
+          type: channelKind(m, p) ?? ioTypeOf(p.form) ?? "",
+          signal: on ? signalSaid(project, on.plant, on.point) : channelKind(m, p) ? "" : signalSaid(project, m, p),
           pins: pinsText(m, p),
           label: channelLabel(project, m, p),
           wiredTo: wiredTo(project, m, p),
@@ -1072,7 +1084,8 @@ export function plantPointsSchedule(project: Project): PlantPointRow[] {
         device: plantLabel(item),
         description: item.description,
         point: p.name,
-        form: formLabel(p.form),
+        type: ioTypeOf(p.form) ?? "",
+        signal: signalSaid(project, item, p),
         pins: pinsText(item, p),
         wiredTo: wiredByTerminal(project, item, p),
       });
@@ -1089,13 +1102,10 @@ interface PointsRow {
   tag: string;
   description: string;
   point: string;
-  form: string;
-  signal: string;
-  /** What a reading point measures, and its exact sensor (v0.9 E61): typed, for reference. */
-  measures: string;
-  sensorType: string;
-  /** DI, DO, AI or AO: what the controller needs; empty for supplies and comms. */
+  /** Its IO type, as Equipment has it (E797): DI, DO, AI, AO, PWR or COMMS. */
   type: string;
+  /** Its *Signal* (E797): how it's carried, a power point's voltage, or what a comms point speaks. */
+  signal: string;
   /** Its terminals and their roles (v0.9 E340), as its run in the one line: `Sig=Signal Ret=Return`. */
   terminals: string;
   /** channel, via relay, panel only; empty where no channel is needed. */
@@ -1114,14 +1124,9 @@ export const POINTS_COLS: [keyof PointsRow, string][] = [
   ["tag", "Tag"],
   ["description", "Description"],
   ["point", "Point"],
-  ["form", "Form"],
+  ["type", "IO type"],
   ["signal", "Signal"],
-  ["type", "Type"],
-  // Read back by the import too (v0.9 E340), in the one line's grammar: a file goes out to a spreadsheet and back.
   ["terminals", "Terminals"],
-  // After the import's columns (v0.7 E21's layout), so a schedule still reads back in (v0.9 E61).
-  ["measures", "Measures"],
-  ["sensorType", "Sensor type"],
   ["goesTo", "Goes to"],
   ["controller", "Controller"],
   ["module", "Module"],
@@ -1146,7 +1151,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
       const base = { system: g.name, tag: tag(plant), description: plant.description };
       const points = plant.points ?? [];
       if (!points.length) {
-        rows.push({ ...base, point: "", form: plant.connects === "comms" ? "comms" : "", signal: plant.protocol ?? "", measures: "", sensorType: "", type: "", terminals: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
+        rows.push({ ...base, point: "", type: plant.connects === "comms" ? "COMMS" : "", signal: plant.protocol ?? "", terminals: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
         continue;
       }
       for (const point of points) {
@@ -1155,23 +1160,18 @@ export function pointsSchedule(project: Project): PointsRow[] {
         const m = point.channel ? project.plant.find((x) => x.id === point.channel!.module) : undefined;
         const ctrl = m ? controllerOfModule(project, m) : undefined;
         const w = point.channel ? wiringOf(project, plant, point, nets) : undefined;
-        const reads = point.form === "analogue-out" && !plant.module;
         rows.push({
           ...base,
           point: point.name,
-          form: formLabel(point.form).toLowerCase(),
-          signal: point.signal ?? "",
-          // A named curve is a temperature sensor of that curve (v0.9 E627): printed as its type, what's typed first.
-          measures: point.measures ?? (reads && isNamedCurve(point.signal) ? "Temperature" : ""),
-          sensorType: point.sensorType ?? (reads && isNamedCurve(point.signal) ? point.signal! : ""),
-          type: t ?? "",
+          type: ioTypeOf(point.form) ?? "",
+          signal: signalSaid(project, plant, point),
           terminals: termsText(plant, point),
           goesTo: t ? { channel: "channel", relay: "via relay", panel: "panel only" }[go] : "",
           controller: ctrl ? controllerName(project, ctrl) : "",
           module: m ? tag(m) : "",
           channel: point.channel?.point ?? "",
           via: w?.kind === "via" ? w.relay : "",
-          wired: w ? { direct: "direct", via: "via", confirmed: "confirmed", half: "one wire", review: "to review", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
+          wired: w ? { direct: "direct", via: "via", confirmed: "confirmed", half: "one wire", review: "to review", unwired: "not wired", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
         });
       }
     }

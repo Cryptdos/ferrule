@@ -75,6 +75,7 @@
         class:bold={p.bold}
         class:hl={lit(p)}
         class:pk={pk(p)}
+        class:aid={p.aid}
         data-i={onpick ? i : undefined}
         font-style={p.italic ? "italic" : undefined}
         transform={p.vertical ? `rotate(-90 ${p.at[0]} ${p.at[1]})` : undefined}>{p.text}</text
@@ -122,6 +123,15 @@
     fill: var(--prim-ink, #000);
     stroke: none;
     font-family: var(--drawing-font);
+  }
+  /* A help to wire by (E771): faint, and never printed. */
+  text.aid {
+    opacity: 0.35;
+  }
+  @media print {
+    text.aid {
+      display: none;
+    }
   }
   /* osifont has one weight: a thin outline in the text colour makes it read bold. */
   /* The picked network (v0.8 E326): its lines, boxes and words in the accent. */

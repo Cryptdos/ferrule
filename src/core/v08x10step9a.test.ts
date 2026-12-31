@@ -34,13 +34,6 @@ describe("E267: a plant device has terminals, a row each", () => {
     const lines = deviceDiff({ terminals: [{ n: "1", id: "T1" }] }, { terminals: [{ n: "1", id: "T1" }, { n: "2", id: "T2" }] });
     expect(lines).toEqual([{ field: "terminals", label: "Terminals", from: "1 terminal: 1 T1", to: "2 terminals: 1 T1, 2 T2" }]);
   });
-  test("Properties: a table, a row a terminal, with New terminal", () => {
-    const props = web("components/DeviceProps.svelte");
-    // A row of its page's grid since v0.9 E415, held as its table.
-    expect(props).toContain('if (d.kind === "plant") add({ id: "terminals"');
-    expect(props).toContain("<button onclick={newTerm}>New terminal</button>");
-    expect(props).toContain("<th title=\"A whole number, the maker's reference\">Number</th>");
-  });
 });
 
 describe("E267: giving a plant its device overwrites its terminals in order", () => {

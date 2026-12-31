@@ -25,7 +25,7 @@ describe("E338: a controller's digital outputs, relay or transistor, and what ea
     expect(generatePins({ channels: 2, ids: "I C", first: 1, group: "DI#", form: "dry-in", outType: "relay", maxA: 2 }).points.some((q) => q.maxA || q.outType)).toBe(false);
   });
 
-  test("each output overridden on its own; its device's govern where it holds them (R46), the boxes read From its device", () => {
+  test("each output overridden on its own; its device's govern where it holds them (R46), the lines saying it's its device's", () => {
     const p = newProject("t");
     const c = addController(p, "c");
     const m = addModule(p, c.id, { type: "do", channels: 2, pattern: { ids: "C NO", group: "DO#", form: "contact", outType: "relay", maxA: 2 } });
@@ -38,8 +38,8 @@ describe("E338: a controller's digital outputs, relay or transistor, and what ea
     updateProjectDevice(p, "d", { doType: "relay" });
     expect(outputLimit(p, m, m.points![1]!)).toMatchObject({ type: "relay", typeFromDevice: true });
     expect(() => updateChannel(p, m.id, "DO1", { sensor: "passive" })).toThrow();
-    expect(web("ControllerProps.svelte")).toContain("From its device");
-    expect(web("TerminalsBody.svelte")).toContain("Max current");
+    expect(web("ModuleSetUp.svelte")).toContain('off: "Its module\'s device says"');
+    expect(web("ModuleSetUp.svelte")).toContain('label: "Max current"');
     expect(web("DeviceProps.svelte")).toContain("24 V out");
   });
 

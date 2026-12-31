@@ -81,7 +81,8 @@ describe("renumber preview", () => {
     expect(renumberPreview(p).changes).toEqual([]);
     updateElement(p, pg, k.id, { tag: "R99" });
     const { changes } = renumberPreview(p);
-    expect(changes).toEqual([{ kind: "Tag", where: "1-11", from: "R99", to: "R1-11" }]);
+    // And what's gone to for it (E813).
+    expect(changes).toEqual([{ kind: "Tag", where: "1-11", from: "R99", to: "R1-11", at: k.id }]);
     expect(k.tag).toBe("R99");
     void contactTable;
   });

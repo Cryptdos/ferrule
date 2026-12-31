@@ -299,7 +299,7 @@ describe("checks", () => {
     setExpectation(p, { kind: "never", when: [{ ref: k.id, on: true }] });
     p.pages[0]!.elements = p.pages[0]!.elements.filter((e) => e.id !== k.id);
     const found = checkProject(p).map((f) => `${f.level}: ${f.message}`);
-    expect(found).toContainEqual(expect.stringMatching(/^error: Dry input Fire alarm Fan running \(FA\?\) is wired to a live conductor/));
+    expect(found).toContainEqual(expect.stringMatching(/^error: Fire alarm Fan running \(FA\?\) takes a volt-free contact, and its .+ is wired to .+, which puts a voltage on it/));
     expect(found).toContainEqual(expect.stringMatching(/^warning: Input Fire alarm Damper shut \(FA\?\) isn't wired/));
     expect(found).toContainEqual(expect.stringMatching(/^info: Output Fire alarm Alarm \(FA\?\) isn't wired to anything \(spare\)/));
     expect(found).toContainEqual(expect.stringMatching(/^error: Expectation .* names something that isn't on the drawing/));

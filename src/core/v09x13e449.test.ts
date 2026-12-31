@@ -85,7 +85,8 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     const rows = tableRows(ks, ps);
     expect(rows.filter((r) => r.noMarker).map((r) => r.no)).toEqual(["8"]);
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
-    expect(win).toContain('{#if r.noMarker}<span class="tag" title="No number markers on it');
+    // Ticked or not in the table's own *Marker* column since v0.9 E774.
+    expect(readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8")).toContain('out.marker = { text: blockMarked(b) ? "Yes" : "No", tick: blockMarked(b), title: "Its number markers, one a level" };');
     // Twice where the strip's markers are on both sides since v0.9 E556.
     expect(win).toContain("const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0) * markerEnds(stripSettingsOf(editor.project, strip).markers));");
   });

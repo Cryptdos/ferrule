@@ -20,6 +20,8 @@ export interface GridOption {
   group?: string;
   /** What it's for, faint after its words in a colour's list (a lamp's colours, v0.9 E608). */
   says?: string;
+  /** An IO type's colour, by its name (*di*, *ao*), as its chip has it (ruled 30 Dec 2026, 12:57). */
+  tone?: string;
 }
 
 /** A drop-down's options under their headings, in order: each run of one heading together; those with none, bare. */
@@ -58,6 +60,16 @@ export type GridEditor =
    */
   | { kind: "combo"; options: GridOption[]; unit?: string; placeholder?: string }
   | { kind: "read" }
+  /**
+   * One of many, by name (a channel's point): its words at rest, its ▾ (Enter, or typing) opening a list with a box to find
+   * it in. The list's worked out as it's opened, so a page of these costs nothing till one is.
+   */
+  | { kind: "pick"; from: () => GridOption[]; placeholder?: string; find?: string }
+  /**
+   * Several of a list (what an input reads): their words at rest; its ▾ a list ticked, which stays open as they are. Its value
+   * is those ticked, joined by *, *. `other`, a box at its foot to type one it hasn't got.
+   */
+  | { kind: "many"; options: GridOption[]; placeholder?: string; other?: string }
   /**
    * A link that goes to something (↗): `to` is the caller's to act on. `act`, something done here and not a place
    * (*Back to the usual*, *Size from its parts*, v0.9 E415): drawn without ↗.
@@ -123,11 +135,15 @@ export interface GridRow {
   marks?: GridMark[];
   /** Indented under the row before (a collection's rows, a stacked level's). */
   indent?: boolean;
+  /** More of it: a ▸ at its left opens these under it and shuts them again. Picking the row never does. */
+  sub?: GridRow[];
   /**
    * An action done in place beside its value (v0.9 E441: *Fit to sheet* beside a plant view's *Width*, one row not two):
    * its `to` said back as a link's is.
    */
   after?: { label: string; to: string; title?: string; /** Red, as an action that throws work away is (v0.9 E304; *Reset route*, v0.9 E439). */ danger?: boolean };
+  /** A small icon at the end of its label, said on hover (a channel's point goes by a relay, E793). */
+  icon?: { name: string; says: string };
   /** A swatch before a read value (a lamp's colour its device sets, v0.9 E435): any CSS background. */
   swatch?: string;
   /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */
@@ -140,6 +156,11 @@ export interface GridRow {
    * takes no edit. A read-only row that does apply (a part's *Tag* from Renumber) isn't one.
    */
   off?: string;
+  /**
+   * Another's to change (a plant's, by its device, ruled 30 Dec 2026, 12:37): read here, whose it is said in the pane with
+   * the ways on beside it.
+   */
+  lock?: { says: string; acts: { label: string; title?: string; run: () => void }[] };
   /**
    * What Check says of it (v0.9 E468, ruled 16:56 and 16:59): a small dot by its name, amber for a warning, red for an
    * error, its why in the pane when the row's picked.

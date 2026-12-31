@@ -8,7 +8,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { isNetSwitch, netOf, networkOrder, wiredOn } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups } from "./ops";
-import { netSetDevices, orderedSets, setTags, setTagsTwice } from "./runs";
+import { netSetDevices, orderedSets, setTags, setTagsTwice, setWhat } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -119,6 +119,9 @@ export function networkMembers(project: Project, net: Network): NetworkMember[] 
     if (before < 0) out.push(m);
     else out.splice(before, 0, m);
   }
+  // A patch point its cables pass through (E773): on it by the drawing, as one put on it in Design is.
+  for (const it of project.plant)
+    if (it.equipment === "patch" && wired.get(it.id) === net.id && it !== owner && !out.some((m) => m.item === it)) out.push({ item: it, port: ethernetGroups(it)[0] ?? "", host: false, by: "drawing" });
   return out;
 }
 
@@ -191,7 +194,7 @@ export function networkSchedule(project: Project): { rows: NetworkRow[] } {
     for (const m of networkMembers(project, net)) rows.push({ network: net.name, protocol: net.protocol, device: plantLabel(m.item), description: m.item.description, port: m.port });
     // A set is one line (v0.8 E295, E299): first tag to last, how many and what it is.
     for (const set of orderedSets(net, Infinity))
-      rows.push({ network: net.name, protocol: net.protocol, device: setTags(set), description: [`${set.count} × ${set.device || "device"}`, set.description].filter(Boolean).join(" · "), port: "" });
+      rows.push({ network: net.name, protocol: net.protocol, device: setTags(set), description: [`${set.count} × ${set.device || setWhat(set)}`, set.device ? set.description : ""].filter(Boolean).join(" · "), port: "" });
   }
   return { rows };
 }

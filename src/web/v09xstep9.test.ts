@@ -19,9 +19,6 @@ describe("v0.9 E41: Check is a window, everywhere", () => {
     expect(c).toContain("Hide info");
     expect(c).not.toContain("inline = false");
   });
-  test("a fly-out isn't hidden while Check is open (both usable)", () => {
-    expect(src("Flyout.svelte")).not.toContain("flyoutHidden");
-  });
   test("Show in Design and ← Back to Check stay", () => {
     expect(src("ChecksDialog.svelte")).toContain("editor.checkBack = { message: f.message, level: f.level };");
     expect(src("DesignView.svelte")).toContain("← Back to Check");

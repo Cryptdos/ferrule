@@ -1,11 +1,13 @@
 /** v0.9 E291: a switch on a network is listed with its devices. */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addController } from "./controllers";
 import { addEquipment } from "./equipment";
 import { addNetwork, moveOnNetwork, networkData, onNetworkList, putOnNetwork } from "./network";
 import { networkMembers } from "./addresses";
+import { netCell, netRows } from "./nettable";
 import { addPlant, plantLabel } from "./ops";
 import { setPlantDesign } from "./design";
 
@@ -39,10 +41,10 @@ describe("E291: a switch on a network is listed with its devices", () => {
     putOnNetwork(p, [sw.id], "");
     expect(onNetworkList(p, net.id).map((x) => x.description)).toEqual(["Supervisor PC", "Engineer's PC"]);
   });
-  test("its Properties say which network it's on, wherever it's wired on one (v0.9 E376), its card a ✕ where it's on it in Design only", () => {
-    // Its page went with v0.9 E651 and E652 (the board's): set up on its card and in its Properties.
-    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
-    expect(props).toContain('shown: net ? `${net.name} · ${wired.has(it.id) ? "from the drawing" : "in Design only"}` : "On no network yet: drag it onto one"');
+  test("its row says which network it's on (v0.9 E792); its card a ✕ where it's on it in Design only (v0.9 E376)", () => {
+    const { project } = buildKs01(null);
+    const sw = netRows(project).find((r) => r.kind === "equip")!;
+    expect(netCell(project, sw, "network").text).toBe(project.networks!.find((n) => n.id === sw.net)!.name);
     const topo = readFileSync(new URL("../web/components/NetTopo.svelte", import.meta.url), "utf8");
     expect(topo).toContain("{#if n.item.network && !wiredNow.has(n.item.id)}");
   });

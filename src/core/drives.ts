@@ -185,6 +185,10 @@ export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip
     return { key: c, label: DEVICE_COL_LABELS[c], text: v.unset ? "not set" : v.text || "–", unset: v.unset };
   });
   const rec = d as Record<string, unknown>;
+  // A plant device's figures are its ticks': none for a trait it hasn't got, nor for one with nothing said (Draw apart).
+  const h = kind === "plant" ? d.has : undefined;
+  if (h) out.splice(0, out.length, ...out.filter((c) => c.unset || (c.text !== "–" && !((c.key === "takes" || c.key === "va") && h.power === "none") && !(c.key === "gives" && h.power !== undefined && h.power !== "gives") && !(c.key === "comms" && h.net === false))));
+  if (h && (h.power === "none" || h.power === "others" || h.panel === false)) out.unshift({ key: "has", label: [h.panel === false ? "Field" : "", h.power === "none" ? "Passive" : h.power === "others" ? "Powered by others" : ""].filter(Boolean).join(", "), text: "", unset: false });
   for (const x of kindDrives(kind)) {
     const v = rec[x.field];
     if (v === undefined || out.some((c) => c.key === x.field)) continue;

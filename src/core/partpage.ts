@@ -9,7 +9,7 @@
  */
 import { partDriven } from "./drives";
 import { keptByDevices, type GridOption, type GridRow } from "./grid";
-import type { Element, ParamValue, Project } from "./model";
+import { WIRE_SIZES, type Element, type ParamValue, type Project } from "./model";
 import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
 import { swatchCss } from "./wirecolours";
 import { drivenText } from "./drives";
@@ -76,7 +76,9 @@ export function paramList(project: Project, el: Element, p: ParamDef): GridOptio
     const strips = project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "terminal" && e.id !== el.id).map((e) => String(e.params.strip ?? "X1")));
     return words([], strips);
   }
-  if (p.key === "cable") return words([], held("cable"));
+  if (p.key === "cable") return words([], [...held("cable"), ...project.conductors.map((c) => c.cable ?? "")]);
+  // A cable's cores in the sizes a wire's are picked from (ruled 30 Dec 2026, 13:46): typed, or one of them.
+  if (p.key === "size" && el.symbol === "screen") return words([...WIRE_SIZES], held("size"));
   return undefined;
 }
 
@@ -176,7 +178,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
     } else {
       const list = paramList(project, el, p);
       const placeholder = p.placeholderFor?.(el) ?? p.placeholder;
-      out.push({ ...base, value: String(v ?? ""), editor: list ? { kind: "combo", options: list, ...(placeholder ? { placeholder } : {}) } : { kind: "text", ...(placeholder ? { placeholder } : {}) }, ...from });
+      out.push({ ...base, value: String(v ?? ""), editor: list ? { kind: "combo", options: list, ...(p.unit ? { unit: p.unit } : {}), ...(placeholder ? { placeholder } : {}) } : { kind: "text", ...(placeholder ? { placeholder } : {}) }, ...from });
     }
   }
   return out;
@@ -244,6 +246,6 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
     }
     const list = paramList(project, first, p);
     const placeholder = p.placeholderFor?.(first) ?? p.placeholder;
-    return { ...base, editor: list ? { kind: "combo" as const, options: list, ...(placeholder ? { placeholder } : {}) } : { kind: "text" as const, ...(placeholder ? { placeholder } : {}) } };
+    return { ...base, editor: list ? { kind: "combo" as const, options: list, ...(p.unit ? { unit: p.unit } : {}), ...(placeholder ? { placeholder } : {}) } : { kind: "text" as const, ...(placeholder ? { placeholder } : {}) } };
   });
 }

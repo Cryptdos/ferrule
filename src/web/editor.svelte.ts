@@ -3,6 +3,7 @@
  * history and autosave. All model changes go through `apply`, which calls
  * the core operations, records an undo step and schedules a save.
  */
+import { syncSetBlocks } from "../core/runs";
 import { capitalTags, capitalTagsSaid, type CapitalTags } from "../core/tagform";
 import { deleteSystem, systemPlant } from "../core/design";
 import type { Asset, Project } from "../core/model";
@@ -151,6 +152,12 @@ export class Editor {
   deviceTicks: string[] = $state([]);
   /** To draw folded away while a view picked from it is placed (v0.8 E280): back once it's placed or the placing ends. */
   todrawAway = $state(false);
+  /** Supplies opened at one, or at *New supply* for a part that's to have it (E777, ruled 30 Dec 2026, 16:51). */
+  suppliesAt: { id?: string; add?: true; give?: { page: string; el: string } } | null = $state(null);
+  openSupplies(at: { id?: string; add?: true; give?: { page: string; el: string } }): void {
+    this.suppliesAt = at;
+    this.open.distribution = true;
+  }
   /**
    * Go to a thing in Design's Equipment (v0.5 A70, v0.8 E265): a part's line in *Parts*, where its device is picked; a
    * plant item's in *Plant*. From Layout, or a plant's or module's Properties.
@@ -221,7 +228,9 @@ export class Editor {
     this.open.devices = true;
   }
   /** The section a point's fly-out shows (v0.8 E346): its row's three buttons each open it on theirs. Not saved. */
-  pointTab: "setup" | "expectations" | "interlocks" = $state("setup");
+  pointTab: "setup" | "expectations" | "interlocks" | "simulate" = $state("setup");
+  /** The expectation the Expectations window opens on (Check's *Show*). */
+  expectationPick: string = $state("");
   /** A plant whose *Set up* fly-out is to open (v0.8 E348: Check's *Show*), taken by its page. Not saved. */
   setUpAsk: string = $state("");
   /**
@@ -281,6 +290,10 @@ export class Editor {
     $state(null);
   /** Extra settings for the symbol being placed (e.g. which plant item a view shows). */
   placeParams: Record<string, string | number | boolean> = $state({});
+  /** The points of its plant the view being placed draws (E743); null, all that's left. */
+  placePoints: readonly string[] | null = null;
+  /** Once a view's placed, what goes next: To draw's *One after another* (E744). */
+  afterPlaced: (() => void) | null = null;
   /** The part being placed, turned and flipped with R and F before it's placed (35). */
   placeRot: 0 | 90 | 180 | 270 = $state(0);
   /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
@@ -313,6 +326,8 @@ export class Editor {
   /** The width a new run of trunking starts at: the one last used (v0.8 E190). */
   trunkingWidth = $state(40);
   gaPlace: GaPlace | null = $state(null);
+  /** What's been cut on a sheet and not pasted yet (v0.9 E756): drawn faint where it stands. */
+  cut: { page: string; ids: ReadonlySet<string> } | null = $state.raw(null);
   /** What Ctrl and a click picks up next as it places (v0.8 E179): the next row of *Place parts* as it's shown, kept by
    *  the window while it's open; none at the end of the list or with the window closed. */
   placeNext: GaPlace | null = $state(null);
@@ -374,9 +389,11 @@ export class Editor {
   filePath = $state("");
 
   constructor(project: Project, version = "") {
-    // Wires added outside the editor may not have routes yet: routed before it's held, as it's never changed after.
+    // Wires added outside the editor may not have routes yet: routed before it's held, as it's never changed after; and
+    // those of a network's block brought up to what it says now.
+    const moved = new Set(syncSetBlocks(project));
     for (const page of project.pages) {
-      if (routesStale(page)) routePage(getAvoid(), page);
+      if (moved.has(page) || routesStale(page)) routePage(getAvoid(), page);
     }
     // The panel and its surfaces are always there (v0.9 E85).
     ensurePanel(project);
@@ -586,9 +603,12 @@ export class Editor {
     const draft: Project = JSON.parse(before);
     try {
       fn(draft);
+      // A network's blocks as wide as what they say, their cores as their port's (E771); the site's, a socket an uplink.
+      const moved = syncSetBlocks(draft);
       // Keep every wire on the current page attached and routed.
       const page = draft.pages.find((p) => p.id === this.pageId) ?? draft.pages[0];
       if (page) routePage(getAvoid(), page);
+      for (const pg of moved) if (pg !== page) routePage(getAvoid(), pg);
       refreshConductors(draft);
       // A strip's numbers follow the schematic (v0.9 E397); detail frames follow their details.
       syncStripNumbers(draft);
@@ -599,10 +619,14 @@ export class Editor {
       // Refused or failed: the copy is dropped and the project is as it was.
       if (e instanceof OpError) {
         this.refusals++;
-        this.flash(e.message);
+        // What can't be done is a warning, not a note (E763, ruled 30 Dec 2026, 16:02): amber.
+        this.flash(e.message, undefined, { tone: "warning" });
         return false;
       }
-      throw e;
+      // A fault of Ferrule's own: said, where it was silent, and nothing changed (30 Dec 2026, 13:03).
+      console.error(e);
+      this.flash(`That went wrong, and nothing's changed: ${(e as Error)?.message ?? e}`, undefined, { tone: "error" });
+      return false;
     }
     this.project = draft;
     const merging = !!opts.merge && opts.merge === this.lastMerge && this.undoStack.length > 0;

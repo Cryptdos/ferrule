@@ -9,16 +9,19 @@
    * in the pane, with *Reset* where it's set here (v0.9 E437; ■ and □ at the right before it); several picked,
    * *(mixed)* where they differ.
    */
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, copyText } from "../heldcopy";
   import { keepIn, popAt } from "../popat";
+  import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
-  import { ctrlHeld } from "../keys";
+  import { ctrlHeld, plainKey } from "../keys";
   import { readCells, splitCells, type HeldFields, type ValueFields } from "../../core/valuefields";
   import FoldAllButton from "./FoldAllButton.svelte";
+  import Icon from "./Icon.svelte";
+  import type { IconName } from "../icons";
 
   let {
     rows,
@@ -29,6 +32,7 @@
     onstep,
     onlink,
     droppable,
+    insertAt,
     ondragrow,
     ondroprow,
     onpicture,
@@ -39,8 +43,29 @@
     canReset,
     label = "Properties",
     helpFloor = 0,
+    plain = false,
+    fits = false,
+    at,
+    asked = 0,
+    onat,
+    under,
+    opens,
+    opened = $bindable({}),
+    pic,
+    bare = false,
+    sel,
+    onrowdown,
+    onrowclick,
+    onrowkey,
+    ghost,
+    shut = [],
+    foot,
   }: {
     rows: GridRow[];
+    /** Its categories folded away to start with. */
+    shut?: string[];
+    /** What stands after its last row, scrolling with them: another to add (*+ Expectation*). */
+    foot?: Snippet;
     /** What it's of, in a drop-down at its top (*Block 6 · Feed-through · X1*), to step to another picked. */
     of?: { value: string; options: GridOption[] } | null;
     /** A note at a category's right (*the strip's*, *0V 4*), by its name. */
@@ -55,6 +80,8 @@
      * its drag and drop said back. The grid doesn't know what's dragged.
      */
     droppable?: (r: GridRow) => boolean;
+    /** The row a drop goes in above, a line at its top. */
+    insertAt?: string;
     ondragrow?: (r: GridRow, e: DragEvent) => void;
     ondroprow?: (r: GridRow, e: DragEvent) => void;
     /** A picture added from a file, or one taken off, on a pictures row (v0.9 E415). */
@@ -64,6 +91,10 @@
      * Network view's *Properties*) still has room for the why. 0, as everywhere else, keeps E496's third of the grid.
      */
     helpFloor?: number;
+    /** A few rows alone: no sorting, folding or search over them. */
+    plain?: boolean;
+    /** On a plain one, its help as tall as its words (a window that grows to it: the Values window). */
+    fits?: boolean;
     /** A held row's editor, the caller's (v0.9 E414, E415): drawn in its value's place, or across it where it's wide. */
     held?: Snippet<[GridRow]>;
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
@@ -81,14 +112,93 @@
     canReset?: (r: GridRow) => boolean;
     /** What it's called to a screen reader. */
     label?: string;
+    /** The row picked from outside (the grid's cell, E705), each time `asked` moves on; and one picked here, said back. */
+    at?: string;
+    asked?: number;
+    onat?: (id: string) => void;
+    /** What a row's ▸ opens under it, drawn by the caller, for those that have it (`opens`): a point's terminals. */
+    under?: Snippet<[GridRow]>;
+    opens?: (r: GridRow) => boolean;
+    /** The rows opened, by their ids: the caller's to keep, so they stay open from one thing to the next. */
+    opened?: Record<string, boolean>;
+    /** A choice's own picture, before its words in a combo's list and at rest (a plant's mark). */
+    pic?: Snippet<[GridRow, string]>;
+    /** The rows alone, as tall as they are: no head, no help under them (a module's channels on Controller's page). */
+    bare?: boolean;
+    /** The rows picked, where its owner keeps them (several, across lists). */
+    sel?: ReadonlySet<string>;
+    /** A row pressed, not on one of its own buttons: its owner picks it, or starts dragging it. */
+    onrowdown?: (r: GridRow, e: PointerEvent) => void;
+    onrowclick?: (r: GridRow, e: MouseEvent) => void;
+    /** A key on a row, before its own; true, it's been taken. */
+    onrowkey?: (r: GridRow, e: KeyboardEvent) => boolean;
+    /** What a row would hold if what's being dragged were let go, in its value's place: *in*, what'd be there; *out*, it'd be empty. */
+    ghost?: (r: GridRow) => { text: string; tone: "in" | "out" | "maybe"; title?: string; acts?: { mark: string; title: string; run: () => void }[] } | undefined;
   } = $props();
 
   let words = $state("");
   let byName = $state(false);
-  let folded = $state<Record<string, boolean>>({});
+  let folded = $state<Record<string, boolean>>(untrack(() => Object.fromEntries(shut.map((c) => [c, true]))));
   let open = $state<Record<string, boolean>>({});
   let picked = $state("");
 
+  let told = "";
+  $effect(() => {
+    void asked;
+    const to = at;
+    untrack(() => {
+      if (to === undefined) return;
+      told = to;
+      if (to !== picked) picked = to;
+    });
+  });
+  $effect(() => {
+    const id = picked;
+    untrack(() => {
+      if (!id || id === told) return;
+      told = id;
+      onat?.(id);
+    });
+  });
+  /** A row with more to it (its own rows, or what the caller draws): opened and shut by its ▸, or the arrows on it. */
+  const hasMore = (r: GridRow) => !!r.sub?.length || (!!under && !!opens?.(r));
+  function toggle(r: GridRow, to = !opened[r.id]) {
+    opened = { ...opened, [r.id]: to };
+    picked = r.id;
+    if (to) void tick().then(() => requestAnimationFrame(() => seeOpen(r.id)));
+  }
+  /** What a row's opened to brought into sight whole, or as much as there's room for from the row itself down. */
+  function seeOpen(id: string) {
+    const from = bodyEl?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
+    if (!from || !bodyEl) return;
+    let last: HTMLElement = from;
+    for (let n = from.nextElementSibling as HTMLElement | null; n?.dataset.of === id; n = n.nextElementSibling as HTMLElement | null) last = n;
+    const box = bodyEl.getBoundingClientRect();
+    const past = last.getBoundingClientRect().bottom + 4 - box.bottom;
+    if (past > 0) bodyEl.scrollTop += Math.min(past, from.getBoundingClientRect().top - box.top);
+  }
+  /** What's opened under a row, as it grows while it's worked in: its foot kept in sight. */
+  function grows(node: HTMLElement, id: string) {
+    let h = node.offsetHeight;
+    const ro = new ResizeObserver(() => {
+      const now = node.offsetHeight;
+      if (now > h && node.contains(document.activeElement)) seeOpen(id);
+      h = now;
+    });
+    ro.observe(node);
+    return { destroy: () => ro.disconnect() };
+  }
+  function rowKey(e: KeyboardEvent, r: GridRow) {
+    if (onrowkey?.(r, e)) return;
+    if ((r.editor.kind === "pick" || r.editor.kind === "many") && e.target === e.currentTarget && !r.off && !r.lock && (e.key === "Enter" || e.key === "F2" || (e.key.length === 1 && e.key !== " " && plainKey(e)))) {
+      e.preventDefault();
+      return openPick(r, e.currentTarget as HTMLElement, e.key.length === 1 ? e.key : "");
+    }
+    if (e.key === "Enter") picked = r.id;
+    if (e.target !== e.currentTarget || !hasMore(r) || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    e.preventDefault();
+    toggle(r, e.key === "ArrowRight");
+  }
   const shown = $derived(gridSearch(rows, words));
   const ordered = $derived(byName ? gridSorted(shown) : shown);
   const cats = $derived(byName ? [] : gridCategories(ordered));
@@ -98,7 +208,7 @@
   const foldCats = (fold: boolean) => {
     for (const c of headed) folded[c] = fold;
   };
-  const pickedRow = $derived(rows.find((r) => r.id === picked) ?? null);
+  const pickedRow = $derived(rows.flatMap((r) => [r, ...(r.sub ?? [])]).find((r) => r.id === picked) ?? null);
   /**
    * The picked row kept in view as the help under the grid grows to its words (v0.9 E496: a long help, an MCB's *Style*,
    * grew up over the rows and covered the row being set): after the pane changes, the body scrolls the row back into view.
@@ -113,10 +223,13 @@
     ro.observe(gridEl);
     return () => ro.disconnect();
   });
-  const whyMost = $derived(helpMost(Math.max(gridH, helpFloor)));
+  /** What it says is shown whole, to 200 px, however few rows are open over it (30 Dec 2026, 16:52): the rows give way first. */
+  const whyMost = $derived(plain ? (fits ? 200 : 96) : Math.max(200, helpMost(Math.max(gridH, helpFloor))));
+  // On a plain list the help keeps one height, so only another row picked moves it: a change made while something under a
+  // row's being worked in left it scrolled back to the row (30 Dec 2026, 12:13).
+  const seenFor = $derived(plain ? picked : `${picked}|${pickedRow?.why}|${pickedRow?.value}`);
   $effect(() => {
-    void pickedRow?.why;
-    void pickedRow?.value;
+    void seenFor;
     if (!picked || !bodyEl) return;
     const id = picked;
     void tick().then(() => {
@@ -169,6 +282,8 @@
     picked = r.id;
     menuAt = { x: e.clientX, y: e.clientY, r };
   }
+  /** What the picked row's set to, where its choices say what each is. */
+  const saysNow = $derived(pickedRow && !pickedRow.mixed ? optionsOf(pickedRow).find((o) => o.value === pickedRow!.value && o.says) : undefined);
   const menuItems = $derived.by((): MenuItem[] => {
     if (!menuAt) return [];
     const r = menuAt.r;
@@ -220,12 +335,84 @@
   function openList(r: GridRow, from: HTMLElement | null) {
     anchor = (from?.closest(".box") as HTMLElement | null) ?? undefined;
     dropped = r.id;
-    active = -1;
+    active = r.editor.kind === "select" ? picksOf(r).findIndex((o) => o.value === r.value) : -1;
+    if (active >= 0) seeActive(r);
+  }
+  /** A long list, opened to find one in: what's typed narrows it by its name and what it says; ↑ ↓, Enter, Esc. */
+  let pickFor = $state("");
+  let pickQ = $state("");
+  let pickAt = $state(0);
+  let pickAnchor = $state<HTMLElement | undefined>();
+  let pickAll: GridOption[] = $state.raw([]);
+  const pickList = $derived.by(() => {
+    const words = pickQ.toLowerCase().split(/\s+/).filter(Boolean);
+    return pickAll.filter((o) => words.every((w) => `${o.label} ${o.says ?? ""} ${o.group ?? ""}`.toLowerCase().includes(w)));
+  });
+  function openPick(r: GridRow, from: HTMLElement, q = "") {
+    if (r.editor.kind !== "pick" && r.editor.kind !== "many") return;
+    if (pickFor === r.id) return void (pickFor = "");
+    picked = r.id;
+    pickAll = r.editor.kind === "pick" ? r.editor.from() : [];
+    [pickQ, pickAt, pickAnchor] = [q, 0, (from.closest(".row")?.querySelector(".value") as HTMLElement | null) ?? from];
+    pickFor = r.id;
+  }
+  /** Those ticked of a list of several, and one ticked or unticked, kept in the list's order. */
+  const manyOf = (r: GridRow) => r.value.split(", ").filter(Boolean);
+  function flipMany(r: GridRow, v: string, on: boolean) {
+    if (r.editor.kind !== "many") return;
+    const order = r.editor.options.map((o) => o.value);
+    const now = on ? [...manyOf(r), v] : manyOf(r).filter((x) => x !== v);
+    commit(r, [...order.filter((x) => now.includes(x)), ...now.filter((x) => !order.includes(x))].join(", "));
+  }
+  function takePick(r: GridRow, o: GridOption | undefined) {
+    pickFor = "";
+    if (o && !o.off) commit(r, o.value);
+    void tick().then(() => gridEl?.querySelector<HTMLElement>(`[data-row="${CSS.escape(r.id)}"]`)?.focus({ preventScroll: true }));
+  }
+  function pickKey(e: KeyboardEvent, r: GridRow) {
+    e.stopPropagation();
+    if (e.key === "Escape") takePick(r, undefined);
+    else if (e.key === "Enter") (e.preventDefault(), takePick(r, pickList[pickAt]));
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      pickAt = Math.max(0, Math.min(pickList.length - 1, pickAt + (e.key === "ArrowDown" ? 1 : -1)));
+      void tick().then(() => document.getElementById(`${comboId(r)}-p${pickAt}`)?.scrollIntoView({ block: "nearest" }));
+    }
+  }
+  /** Once it's where it's drawn: moved to the page's body, it'd lose the keyboard. */
+  const focusIt = (el: HTMLInputElement) => void tick().then(() => (el.focus({ preventScroll: true }), el.setSelectionRange(el.value.length, el.value.length)));
+  /** A list whose choices each say what they are: it's drawn here, as a browser's own can't show them. */
+  const says = (e: GridRow["editor"]) => e.kind === "select" && e.options.some((o) => o.says);
+  const seeActive = (r: GridRow) => void tick().then(() => document.getElementById(`${comboId(r)}-${active}`)?.scrollIntoView({ block: "nearest" }));
+  /** Its keys, a pick-only list's: ↑ ↓, Enter or Space opens it and picks, Esc shuts it, a letter goes to the next it starts. */
+  function listKey(e: KeyboardEvent, r: GridRow) {
+    if (!plainKey(e)) return;
+    const list = picksOf(r);
+    const open_ = dropped === r.id;
+    const move = (to: number) => ((active = to), seeActive(r));
+    if (e.key === "Escape" && open_) (e.stopPropagation(), (dropped = ""));
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!open_) return openList(r, e.currentTarget as HTMLElement);
+      const o = list[active];
+      if (o) pickOne(r, o);
+      else dropped = "";
+    } else if (e.key === "ArrowDown" || (e.key === "ArrowUp" && open_)) {
+      e.preventDefault();
+      if (!open_) return openList(r, e.currentTarget as HTMLElement);
+      move(Math.max(0, Math.min(list.length - 1, active + (e.key === "ArrowDown" ? 1 : -1))));
+    } else if (e.key.length === 1) {
+      e.preventDefault();
+      if (!open_) openList(r, e.currentTarget as HTMLElement);
+      const n = list.findIndex((o, i) => i > active && o.label.toLowerCase().startsWith(e.key.toLowerCase()));
+      const to = n >= 0 ? n : list.findIndex((o) => o.label.toLowerCase().startsWith(e.key.toLowerCase()));
+      if (to >= 0) move(to);
+    }
   }
   function pickOne(r: GridRow, o: GridOption) {
     if (o.off) return;
     const box = document.getElementById(comboId(r)) as HTMLInputElement | null;
-    if (box) box.value = o.value;
+    if (box) box.value = r.editor.kind === "select" ? o.label : o.value;
     typed = null;
     dropped = "";
     commit(r, o.value);
@@ -283,6 +470,9 @@
   {#if r.off}
     <!-- A row that doesn't apply as it's set (v0.9 E606) takes no edit: its value read, faint. -->
     <span class="read">{r.shown ?? (e.kind === "tick" ? (r.value === "1" ? "Yes" : "No") : r.value)}</span>
+  {:else if r.lock}
+    <!-- Its device's: read as it is, whose it is and the ways on in the pane. -->
+    <span class="read locked" title={r.lock.says}>{#if optionsOf(r).find((o) => o.value === r.value)?.tone}{@const o = optionsOf(r).find((o) => o.value === r.value)!}<span class="tonec" data-tone={o.tone}>{o.label}</span>{:else}{r.shown ?? (r.mixed ? "(mixed)" : (optionsOf(r).find((o) => o.value === r.value)?.label ?? r.value) || "None")}{/if}</span>
   {:else if e.kind === "text"}
     <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
@@ -310,7 +500,7 @@
       {#if e.unit}<span class="unit">{e.unit}</span>{/if}
     </span>
   {:else if e.kind === "combo"}
-    <span class="box">
+    <span class="box">{#if pic && r.value && !r.mixed}{@render pic(r, r.value)}{/if}
       <input
         class="in"
         type="text"
@@ -353,6 +543,27 @@
         <span class="caret">▾</span>
       </button>
     </span>
+  {:else if e.kind === "pick"}
+    {@const g = ghost?.(r)}
+    <span class="box pk">
+      {#if g}<span class="swtxt ghosted {g.tone}" title={g.title}>{g.text}</span>
+      {:else}<span class="swtxt" class:none={!r.value} title={r.value ? (r.shown ?? r.value) : undefined}>{r.shown ?? (r.value || (e.placeholder ?? ""))}</span>{/if}
+      <span class="ends">
+        {#each g?.acts ?? [] as a (a.mark)}<button type="button" class="gact" tabindex="-1" title={a.title} aria-label={a.title} onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => (ev.stopPropagation(), a.run())}>{a.mark}</button>{/each}
+        <button type="button" class="drop" class:open={pickFor === r.id} tabindex="-1" title="Pick one to go here" aria-label="{r.label}: pick one" onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => (ev.stopPropagation(), openPick(r, ev.currentTarget))}>▾</button>
+      </span>
+    </span>
+  {:else if e.kind === "many"}
+    <span class="box pk many">
+      <span class="swtxt" class:none={!r.value} title={r.shown ?? (manyOf(r).map((v) => e.options.find((o) => o.value === v)?.label ?? v).join(", ") || undefined)}>{r.mixed ? "(mixed)" : (r.shown ?? (manyOf(r).map((v) => e.options.find((o) => o.value === v)?.label ?? v).join(", ") || (e.placeholder ?? "")))}</span>
+      <button type="button" class="drop" class:open={pickFor === r.id} title="Tick those it has" aria-label="{r.label}: tick those it has" onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => (ev.stopPropagation(), openPick(r, ev.currentTarget))}>▾</button>
+    </span>
+  {:else if says(e)}
+    <span class="box">
+      <input class="in pickonly" type="text" readonly id={comboId(r)} value={r.mixed ? "(mixed)" : optionLabel(r)} title={whole(r)} aria-label={r.label} role="combobox" aria-expanded={dropped === r.id} aria-controls="{comboId(r)}-list" aria-activedescendant={dropped === r.id && active >= 0 ? `${comboId(r)}-${active}` : undefined}
+        onfocus={() => (picked = r.id)} onclick={(ev) => { picked = r.id; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); }} onkeydown={(ev) => listKey(ev, r)} onblur={() => leave(r)} />
+      <button type="button" class="drop" class:open={dropped === r.id} tabindex="-1" title="Pick from its list" aria-label="{r.label}: pick from its list" onmousedown={(ev) => ev.preventDefault()} onclick={(ev) => { picked = r.id; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); document.getElementById(comboId(r))?.focus(); }}>▾</button>
+    </span>
   {:else if e.kind === "select"}
     <span class="box">
       <select class="in" value={r.mixed ? "\u0000" : r.value} title={whole(r)} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
@@ -369,7 +580,7 @@
   {:else if e.kind === "choices"}
     <span class="choices" role="radiogroup" aria-label={r.label}>
       {#each e.options as o (o.value)}
-        <button type="button" role="radio" aria-checked={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} disabled={!!o.off} title={o.off ?? ""} onfocus={() => (picked = r.id)} onclick={() => commit(r, o.value)}>{o.label}</button>
+        <button type="button" role="radio" data-tone={o.tone} aria-checked={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} disabled={!!o.off} title={o.off ?? (o.says ? `${o.label}: ${o.says}` : "")} onfocus={() => (picked = r.id)} onclick={() => commit(r, o.value)}>{o.label}</button>
       {/each}
       <!-- Several that differ say so after their choices, as a bar's steps do (v0.9 E514's shared page). -->
       {#if r.mixed}<span class="stepv">(mixed)</span>{/if}
@@ -453,11 +664,12 @@
   {#each r.marks ?? [] as m (m.mark + m.why)}<span class="pill {m.mark}" title={m.why}>{m.mark}</span>{/each}
 {/snippet}
 
-{#snippet row(r: GridRow)}
+{#snippet row(r: GridRow, of?: string)}
   {@const drop = !!droppable?.(r)}
-  <div
+  <!-- One held across the grid under its category's own heading has no line of its own to repeat it. -->
+  {#if !(r.editor.kind === "held" && r.editor.wide && !r.label)}<div
     class="row"
-    class:picked={picked === r.id}
+    class:picked={sel ? sel.has(r.id) : picked === r.id}
     class:indent={r.indent}
     class:tall={r.editor.kind === "notes" || r.editor.kind === "pictures"}
     class:holds={(r.editor.kind === "held" && !r.editor.wide) || r.editor.kind === "choices"}
@@ -465,25 +677,51 @@
     class:faint={fromElsewhere(r)}
     class:off={!!r.off}
     class:lit={drop}
+    class:above={!!insertAt && insertAt === r.id}
     role="row"
     tabindex="-1"
-    onclick={() => (picked = r.id)}
-    onkeydown={(e) => e.key === "Enter" && (picked = r.id)}
+    data-row={r.id}
+    data-of={of}
+    onpointerdown={(e) => onrowdown?.(r, e)}
+    ondblclick={(e) => (r.editor.kind === "pick" || r.editor.kind === "many") && !r.off && !r.lock && pickFor !== r.id && !(e.target as HTMLElement).closest("button") && openPick(r, e.currentTarget)}
+    onclick={(e) => ((picked = r.id), !(e.target as HTMLElement).closest("button") && onrowclick?.(r, e))}
+    onkeydown={(e) => rowKey(e, r)}
     oncontextmenu={(e) => onRowMenu(e, r)}
     ondragover={(e) => drop && ondragrow?.(r, e)}
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
-    <span class="label" role="rowheader" title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"}></span>{/if}{r.label}</span>
+    {#if hasMore(r)}<button type="button" class="exp" tabindex="-1" aria-expanded={!!opened[r.id]} aria-label="{opened[r.id] ? "Shut" : "Open"} {r.label}" title={opened[r.id] ? "Shut it" : "More of it"} onclick={(e) => (e.stopPropagation(), toggle(r))}>{opened[r.id] ? "▾" : "▸"}</button>{/if}
+    <span class="label" role="rowheader" ondblclick={() => hasMore(r) && toggle(r)} title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} role="img" title="" aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"} use:dotSays={{ said: r.check.why, level: r.check.level }}></span>{/if}{r.label}{#if r.icon}<span class="licon" title={r.icon.says} role="img" aria-label={r.icon.says}><Icon name={r.icon.name as IconName} size={14} /></span>{/if}</span>
     <span class="value" role="gridcell" title={r.off ?? undefined}>{@render value(r)}</span>
-  </div>
-  {#if r.editor.kind === "combo" && dropped === r.id}
+  </div>{/if}
+  {#if r.editor.kind === "pick" && pickFor === r.id}
+    <div class="combolist" role="listbox" aria-label="{r.label}: its list" style={popAt(pickAnchor, 320)} data-keep-edit use:portal use:keepIn use:dismiss={{ isOpen: () => pickFor === r.id, close: () => (pickFor = "") }}>
+      <input class="findq" type="text" placeholder={r.editor.find ?? "Find…"} bind:value={pickQ} oninput={() => (pickAt = 0)} onkeydown={(e) => pickKey(e, r)} use:focusIt aria-label="Find in its list" />
+      {#each pickList as o, i (o.value)}
+        {#if o.group && o.group !== pickList[i - 1]?.group}<div class="swgroup">{o.group}</div>{/if}
+        <button type="button" role="option" id="{comboId(r)}-p{i}" aria-selected={o.value === r.value} class:on={!!o.value && o.value === r.value} class:active={i === pickAt} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onclick={() => takePick(r, o)}><span class="lb">{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
+      {/each}
+      {#if !pickList.length}<span class="nomatch">{pickAll.length > 1 ? "Nothing matches" : "Nothing left that it takes"}</span>{/if}
+    </div>
+  {/if}
+  {#if r.editor.kind === "many" && pickFor === r.id}
+    {@const on = manyOf(r)}
+    <div class="combolist ticks" role="listbox" aria-multiselectable="true" aria-label="{r.label}: its list" style={popAt(pickAnchor, 260)} data-keep-edit use:portal use:keepIn use:dismiss={{ isOpen: () => pickFor === r.id, close: () => (pickFor = "") }}>
+      {#each r.editor.options as o (o.value)}
+        <label class:none={!!o.off} title={o.off ?? ""}><input type="checkbox" checked={on.includes(o.value)} disabled={!!o.off} onchange={(ev) => flipMany(r, o.value, ev.currentTarget.checked)} /><span>{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</label>
+      {/each}
+      {#if r.editor.other}<input class="another" type="text" placeholder={r.editor.other} aria-label="Another" onkeydown={(ev) => { ev.stopPropagation(); if (ev.key === "Escape") pickFor = ""; else if (ev.key === "Enter" && ev.currentTarget.value.trim()) { flipMany(r, ev.currentTarget.value.trim(), true); ev.currentTarget.value = ""; } }} />{/if}
+    </div>
+  {/if}
+  {#if (r.editor.kind === "combo" || says(r.editor)) && dropped === r.id}
     {@const list = picksOf(r)}
     <!-- A drop-down over the rows (ruled 07:02: a list under the row took too much room), on the page's body, so the
          grid's scroll never cuts it off. The box's own (v0.9 E604, as the plant grid's drop-down is): a press on it never
          takes the box's focus, so an item clicked is taken; it took the focus first, the list closing under the click. -->
     <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} data-keep-edit use:portal use:keepIn>
       {#each list as o, i (o.value)}
-        <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>
+        {#if o.group && o.group !== list[i - 1]?.group}<div class="swgroup">{o.group}</div>{/if}
+        <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}><span class="lb">{#if pic}{@render pic(r, o.value)}{/if}{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
       {/each}
       {#if !list.length}<span class="nomatch">Nothing in its list matches: what's typed is kept.</span>{/if}
     </div>
@@ -506,21 +744,23 @@
   {#if r.editor.kind === "collection" && open[r.id]}
     {#each r.editor.rows as c (c.id)}{@render row({ ...c, indent: true })}{/each}
   {/if}
+  {#if r.sub?.length && opened[r.id]}{#each r.sub as c (c.id)}{@render row({ ...c, indent: true }, r.id)}{/each}{/if}
+  {#if under && opened[r.id] && opens?.(r)}<div class="under" data-of={r.id} role="presentation" use:grows={r.id} onfocusin={() => (picked = r.id)}>{@render under(r)}</div>{/if}
 {/snippet}
 
-<div class="grid" bind:this={gridEl} role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
+<div class="grid" class:bare bind:this={gridEl} role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
   {#if of}
     <select class="of" value={of.value} aria-label="What it's of" onchange={(e) => onstep?.(e.currentTarget.value)}>
       {#each of.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
     </select>
   {/if}
-  <div class="head">
+  {#if !plain}<div class="head">
     <button type="button" class="icon" class:on={!byName} title="By category" aria-pressed={!byName} onclick={() => (byName = false)}>☰</button>
     <button type="button" class="icon" class:on={byName} title="By name, A to Z" aria-pressed={byName} onclick={() => (byName = true)}>A↓</button>
     <!-- The fold button every list has (v0.9 E583, ruled 27 Dec 2026, 08:43): every category opened, or folded away; none by name. -->
     <FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} compact />
     <input class="find" type="search" placeholder="Search properties…" aria-label="Search properties" bind:value={words} />
-  </div>
+  </div>{/if}
   {#if marks.length}
     <div class="marks">{#each marks as m (m.mark + m.why)}<span class="pill {m.mark}" title={m.why}>{m.mark}{m.mark === "exotic" ? " · usually to order" : ""}</span>{/each}</div>
   {/if}
@@ -543,15 +783,22 @@
       {/each}
     {/if}
     {#if !ordered.length}<p class="none">Nothing matches.</p>{/if}
+    {@render foot?.()}
   </div>
-  <div class="why" aria-live="polite" style:max-height="{whyMost}px" style:min-height="{Math.min(64, whyMost)}px">
+  {#if !bare}
+  <!-- On a plain list one height, whatever's said, so its rows never move as they're picked. -->
+  <div class="why" aria-live="polite" style:max-height="{whyMost}px" style:min-height="{plain && !fits ? whyMost : Math.min(64, whyMost)}px">
     {#if refused && pickedRow && refused.id === pickedRow.id}
       <strong>{pickedRow.label}</strong>
       <p class="refused">{refused.why}</p>
       {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
-      {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
+      <!-- Another's to change: whose, and the ways on, before what it's for. -->
+      {#if pickedRow.lock}<p class="lockw">{pickedRow.lock.says}</p><p class="lacts">{#each pickedRow.lock.acts as a (a.label)}<button type="button" class="small" title={a.title ?? ""} onclick={a.run}>{a.label}</button>{/each}</p>{/if}
+      {#if pickedRow.why && !pickedRow.lock}<p>{pickedRow.why}</p>{/if}
+      <!-- What it's set to, in the words beside it in its list. -->
+      {#if saysNow}<p class="now"><b>{saysNow.label}</b> {saysNow.says}</p>{/if}
       <!-- A row that doesn't apply as it's set (v0.9 E606): why, under what it's for. -->
       {#if pickedRow.off && pickedRow.off !== pickedRow.why}<p class="off">{pickedRow.off}</p>{/if}
       {#if pickedRow.check}<p class="cwhy" class:err={pickedRow.check.level === "error"}><span class="cdot" class:err={pickedRow.check.level === "error"}></span>{pickedRow.check.why}</p>{/if}
@@ -563,6 +810,7 @@
       <p class="cat-of">Pick a row: what it's for shows here.</p>
     {/if}
   </div>
+  {/if}
 </div>
 {#if valuesAt}
   {#await valuesWindow() then m}
@@ -621,7 +869,7 @@
     padding: 4px 8px;
   }
   .body {
-    flex: 1;
+    flex: 1 1000 auto;
     overflow: auto;
     min-height: 0;
   }
@@ -715,6 +963,7 @@
     padding: 0 6px 0 18px;
     border-top: 1px solid var(--line);
     gap: 6px;
+    position: relative;
   }
   .row.indent {
     padding-left: 32px;
@@ -823,8 +1072,12 @@
   /* The combo's drop-down (07:02): one item a line, over the rows; a box round only the value it holds (06:46). */
   .combolist {
     z-index: var(--z-popup);
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    grid-auto-rows: max-content;
+    align-content: start;
+    column-gap: 14px;
+    max-width: 480px;
     overflow: auto;
     padding: 3px;
     background: var(--panel);
@@ -833,9 +1086,136 @@
     box-shadow: 0 6px 16px var(--shadow);
     font-size: 12px;
   }
-  .combolist button {
+  .combolist .swgroup,
+  .combolist .nomatch,
+  .combolist .findq {
+    grid-column: 1 / -1;
+  }
+  .combolist .findq {
+    position: sticky;
+    top: -3px;
+    z-index: 1;
+    height: 24px;
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  /* The rows alone, as tall as they are, their names a column as wide as its owner says. */
+  .grid.bare {
+    height: auto;
+  }
+  .bare .row {
+    grid-template-columns: var(--label-w, 76px) 1fr;
+    padding-left: 10px;
+    user-select: none;
+    outline: none;
+  }
+  .bare .row:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .pk .swtxt {
+    padding-left: 4px;
+    flex: 1;
+  }
+  .swtxt.none {
+    color: var(--text-3);
+  }
+  .ends {
+    display: flex;
     flex: none;
-    height: 22px;
+    align-items: center;
+  }
+  /* On a card's rows its marks lie over the row's end, as it's pointed at or picked: the words have the whole of it
+     (30 Dec 2026, 14:40: kept room for, they cut every row short). */
+  .bare .ends {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+    padding: 0 4px 0 18px;
+    background: linear-gradient(var(--hover), var(--hover)), var(--panel);
+    mask-image: linear-gradient(to right, transparent, currentcolor 16px);
+  }
+  .bare .row.picked .ends {
+    background: var(--picked);
+  }
+  .bare .row:hover .ends,
+  .bare .row.picked .ends,
+  .bare .ends:has(.drop.open) {
+    display: flex;
+  }
+  /* What can be done with one that's only proposed, as its row's pointed at or picked. */
+  .gact {
+    flex: none;
+    width: 20px;
+    height: 18px;
+    line-height: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+  }
+  .gact:hover {
+    background: var(--hover);
+    border-radius: 4px;
+  }
+  .swtxt.ghosted {
+    line-height: 15px;
+  }
+  .swtxt.ghosted.in,
+  .swtxt.ghosted.maybe {
+    color: var(--accent);
+    font-style: italic;
+  }
+  .ghosted.out {
+    color: var(--text-3);
+    text-decoration: line-through;
+  }
+  .combolist.ticks {
+    display: flex;
+    flex-direction: column;
+    min-width: 170px;
+  }
+  .combolist.ticks label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 24px;
+    padding: 0 8px;
+  }
+  .combolist.ticks label:hover {
+    background: var(--hover);
+  }
+  .combolist.ticks label.none {
+    color: var(--text-3);
+  }
+  .combolist .another {
+    height: 24px;
+    margin: 3px 5px;
+    font-size: 12px;
+  }
+  .combolist .lb {
+    display: flex;
+    align-items: center;
+  }
+  .combolist .says {
+    color: var(--text-3);
+    font-weight: normal;
+    white-space: normal;
+    min-width: 7.5em;
+  }
+  .pickonly {
+    cursor: default;
+  }
+  .why .now {
+    color: var(--text-2);
+  }
+  .combolist button {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+    min-height: 22px;
     padding: 0 8px;
     border: 1px solid transparent;
     border-radius: 3px;
@@ -865,11 +1245,34 @@
   }
   /* A wide held editor: across the row, under its label. */
   .wide {
+    min-width: 0;
     padding: 4px 8px 6px 18px;
     border-top: 0;
+    overflow: hidden;
   }
   .wide.indent {
     padding-left: 32px;
+  }
+  /* What a row's ▸ opens: under it, in line with its own rows. */
+  /* What a row's opened to, edge to edge under it. */
+  .under {
+    border-top: 1px solid var(--line);
+  }
+  .exp {
+    position: absolute;
+    left: 2px;
+    top: 0;
+    width: 16px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: 11px;
+    line-height: 1;
+  }
+  .exp:hover {
+    color: var(--text);
   }
   .row.picked {
     background: var(--picked);
@@ -878,6 +1281,11 @@
   .row.warn .label,
   .row.warn .hint {
     color: var(--warn);
+  }
+  .licon {
+    float: right;
+    margin: 1px 4px 0 0;
+    color: var(--text-2);
   }
   .label {
     color: var(--text-2);
@@ -1072,6 +1480,11 @@
     color: var(--text-2);
     font-size: 12px;
   }
+  /* Six or more in a row: closer, so they stay on one line. */
+  .choices:has(> button:nth-child(6)) button {
+    min-width: 0;
+    padding: 0 4px;
+  }
   .choices button:hover:not(:disabled):not(.on) {
     background: var(--hover);
     color: var(--text);
@@ -1084,6 +1497,52 @@
   }
   .choices button:disabled {
     opacity: 0.45;
+  }
+  /* An IO type in its chip's own colour, the one it is filled as its chip is. */
+  [data-tone="di"] {
+    --tone: var(--accent);
+    --tone-bg: var(--picked);
+  }
+  [data-tone="do"] {
+    --tone: var(--warn);
+    --tone-bg: var(--warn-bg);
+  }
+  [data-tone="ai"] {
+    --tone: var(--good);
+    --tone-bg: var(--good-bg);
+  }
+  [data-tone="ao"] {
+    --tone: var(--violet);
+    --tone-bg: var(--violet-bg);
+  }
+  .choices button[data-tone],
+  .choices button[data-tone]:hover:not(:disabled):not(.on) {
+    color: var(--tone, var(--text-2));
+  }
+  .choices button[data-tone].on {
+    border-color: var(--tone, var(--text-3));
+    background: var(--tone-bg, var(--raised));
+    color: var(--tone, var(--text));
+  }
+  .tonec {
+    padding: 0 5px;
+    border: 1px solid var(--tone, var(--line-strong));
+    border-radius: 3px;
+    background: var(--tone-bg, var(--panel));
+    color: var(--tone, var(--text-2));
+    font-size: 11px;
+  }
+  .read.locked {
+    color: var(--text);
+  }
+  .why .lockw {
+    color: var(--text);
+  }
+  .why .lacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 5px 0;
   }
   .read {
     color: var(--text-2);
@@ -1130,6 +1589,7 @@
   }
   /* What Check says of a row (v0.9 E468): a little dot by its name, amber, red for an error; its why in the pane. */
   .cdot {
+    position: relative;
     display: inline-block;
     width: 7px;
     height: 7px;
@@ -1137,6 +1597,12 @@
     border-radius: 50%;
     background: var(--warn);
     vertical-align: middle;
+  }
+  /* Hovered, it lists what's on it: with room round it to be hovered. */
+  .cdot::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
   }
   .cdot.err {
     background: var(--error);
@@ -1194,6 +1660,17 @@
     padding: 0 4px;
     white-space: nowrap;
   }
+  .row.above::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -2px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    z-index: 2;
+  }
   .row.lit {
     box-shadow: inset 0 0 0 1px var(--accent);
     background: var(--picked);
@@ -1234,7 +1711,7 @@
   }
   /* A third of the grid's height at most, its words scrolling inside it (v0.9 E496): it grew to its words, up over the rows. */
   .why {
-    flex: none;
+    flex: 0 1 auto;
     border-top: 1px solid var(--line);
     padding: 6px 8px;
     overflow: auto;

@@ -31,7 +31,8 @@ describe("v0.9 E299: a point named as a supply", () => {
     const { mod, out } = rig();
     expect(out().form).toBe("contact");
     expect(channelTypes(mod, out())).toEqual([]);
-    expect(channelTypes(mod, mod.points!.find((q) => q.name === "IO1")!).length).toBe(4);
+    // A universal channel DI, AI and AO since v0.9 E696: DO only where its device says so.
+    expect(channelTypes(mod, mod.points!.find((q) => q.name === "IO1")!).length).toBe(3);
   });
   test("Suggest leaves it alone, and a sensor on it is Check's error", () => {
     const { p, mod, s } = rig();
@@ -44,7 +45,7 @@ describe("v0.9 E299: a point named as a supply", () => {
     const { p, mod, out } = rig();
     updatePoint(p, mod.id, "24V out", { form: "dry-in", formByHand: true });
     expect(out().formByHand).toBe(true);
-    expect(channelTypes(mod, out()).length).toBe(4);
+    expect(channelTypes(mod, out()).length).toBe(3);
     updatePoint(p, mod.id, "24V out", { form: "supply-out", formByHand: true });
     expect(channelTypes(mod, out())).toEqual([]);
   });
@@ -60,9 +61,8 @@ describe("v0.9 E299: a point named as a supply", () => {
     updatePoint(p, s.id, "Value", { form: "analogue-out", formByHand: true });
     expect(s.points![0]!.formByHand).toBeUndefined();
   });
-  test("the module's Terminals and a point's set-up in Controller set it by hand", () => {
+  test("the module's Terminals sets it by hand (its other points' forms are there alone since v0.9 E745)", () => {
     const src = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
-    expect(src("TerminalsBody.svelte").includes("form: e.currentTarget.value as PointForm, formByHand: true")).toBe(true);
-    expect(src("ControllerProps.svelte").includes("form: e.currentTarget.value as PointForm, formByHand: true")).toBe(true);
+    expect(src("TermsGrid.svelte")).toContain("updatePoint(p, id, q.name, { form: f, formByHand: true })");
   });
 });

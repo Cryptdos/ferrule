@@ -33,6 +33,6 @@ describe("v0.9 E468: the row Check warns of is marked", () => {
     expect(grid).toContain('{#if pickedRow.check}<p class="cwhy" class:err={pickedRow.check.level === "error"}>');
     expect(web("Props.svelte")).toContain("rows={withChecks(rows, editor.findings, [one.id])}");
     expect(web("GaProps.svelte")).toContain("rows={withChecks(gaRows, editor.findings, [one.id])}");
-    expect(web("DeviceProps.svelte")).toContain('const unset = new Map(deviceChips(d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));');
+    expect(web("DeviceProps.svelte")).toContain('const unset = new Map(deviceChips(has ? { ...d, has } : d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));');
   });
 });

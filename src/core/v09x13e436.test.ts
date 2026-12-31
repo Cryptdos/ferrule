@@ -19,7 +19,7 @@ describe("v0.9 E436: the supply picker as the grid's drop-downs, its list kept o
     const pop = web("popat.ts");
     expect(pop).toContain("export function keepIn(node: HTMLElement)");
     expect(pop).toContain("if (over > 0) node.style.left = `${Math.max(8, Math.round(r.left - over))}px`;");
-    expect(web("components/PropGrid.svelte").match(/use:keepIn/g)?.length).toBe(2);
+    expect(web("components/PropGrid.svelte").match(/use:keepIn/g)?.length).toBe(4);
     expect(web("components/SwatchPick.svelte")).toContain("use:portal use:keepIn");
   });
 });

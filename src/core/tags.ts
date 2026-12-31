@@ -1,9 +1,10 @@
-import { blockLines, blockListing, blockParts } from "./runs";
+import { blockHalf } from "./blocks";
+import { blockLines, siteLines, blockListing, blockParts } from "./runs";
 import { projectMemo } from "./elementindex";
 import { partLetters } from "./designations";
 import { draftDiagram } from "./netdraft";
 import { NET_SHEET_H } from "./networkdraw";
-import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
+import { cleanSize, sizeText, EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
 import { drawnFromDevice, withDevice } from "./drives";
@@ -17,8 +18,9 @@ import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
 import { PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
 import { panelRows } from "./panelrows";
-import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
-import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
+import { cableCores, cableCrossings, labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
+import { mapEntriesOf } from "./ctrlmap";
+import { makerModel, moduleTitle, otherPieces, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
 
 /**
@@ -76,8 +78,14 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   return projectMemo(project, el, "texts", () => {
     // Its words, then where they've room (v0.9 E244): a loose terminal's number, a rating with something in its way.
     const t = textsMade(el, project);
-    const page = el.symbol === "terminal" || t.rating || el.params.rating ? locate(project, el.id)?.page : undefined;
+    const page = el.symbol === "terminal" || el.symbol === "plant-view" || t.rating || el.params.rating ? locate(project, el.id)?.page : undefined;
     if (!page) return t;
+    // A plant's name beside its box stands clear of the boundary's block, where the box is over it.
+    if (el.symbol === "plant-view") {
+      if (page.boundaryY === null) return t;
+      const at = page.boundaryY - el.pos[1];
+      return { ...t, strip: [at - blockHalf(page), at + blockHalf(page)] };
+    }
     const texts = (e: Element) => textsMade(e, project);
     const up = numberUp(page, el, texts);
     const aside = !up && ratingAside(page, el, texts);
@@ -138,17 +146,22 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     if (who) t.maker = who;
     const o = otherSection(project, el);
     if (o) t.section = { other: o.other, ...(o.at ? { at: o.at.address } : {}) };
+    // Drawn in pieces (E743): each says where the others are, so finding one says there's more.
+    // More than one in a place are *OTHERS* (E795, ruled 30 Dec 2026, 19:20).
+    const rest = otherPieces(project, el).map((x): [string, string] => [x.points.length > 1 ? "OTHERS" : x.points[0]!.toUpperCase(), x.at ? `ON ${x.at.address}` : "NOT DRAWN"]);
+    if (rest.length) t.pieces = rest;
   }
   if (el.symbol === "callout" && el.params.auto !== false) t.name = String(calloutNumber(project, el));
   // An Incoming supply prints its supply's conductors' names (v0.6 E29).
   if (el.symbol === "supply" && typeof el.params.supply === "string")
     t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply && !d.from).map((d) => [d.role, d.name]));
-  if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
+  if (el.symbol === "ctrlmap") t.modules = mapEntriesOf(project, el);
   // The network sheet prints the Draft (v0.9 E666), drawn from the concept: its part, a sheet high, at its width.
   if (el.symbol === "netmap") {
     const n = (v: unknown, d: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, typeof v === "number" && Number.isFinite(v) ? Math.round(v) : d));
     t.draft = draftDiagram(project, n(el.params.width, 146, 40, 150), { height: NET_SHEET_H, part: n(el.params.part, 1, 1, 20) });
   }
+  if (el.symbol === "sitelan") t.run = siteLines(project, String(el.params.net ?? ""));
   if (el.symbol === "run") {
     t.run = blockLines(project, String(el.params.run ?? ""));
     // A set its block lists (v0.8 E329, E337: *List each* and *Columns* in the block's Properties): its rows.
@@ -221,6 +234,16 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
         const width = row ? 0 : Math.max(...sorted.slice(from, to + 1).map((e) => feedNameWidth(project, e)));
         t.feedGroup = { to: vs[to]! - at(el), name: sup.name.toUpperCase(), ...(row ? {} : { column: true, width }) };
       }
+    }
+  } else if (el.symbol === "screen") {
+    // E687: where its cores cross it, and its words: type, cores as counted, size.
+    const page = project.pages.find((pg) => pg.elements.includes(el)) ?? project.pages.find((pg) => pg.elements.some((e) => e.id === el.id));
+    if (page) {
+      const type = String(el.params.cable ?? "").trim();
+      const size = cleanSize(String(el.params.size ?? ""));
+      const n = cableCores(project, page, el);
+      const counted = size || el.params.screened !== true;
+      t.cable = { xs: cableCrossings(page, el).map((c) => c.x), text: [type, counted && n && (type || size) ? `${n}C` : "", size ? sizeText(size) : ""].filter(Boolean).join(" ") };
     }
   } else if (el.symbol === "link") {
     // A linked destination says what its source says, unless told not to (70).

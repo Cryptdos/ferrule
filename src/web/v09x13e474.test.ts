@@ -16,9 +16,10 @@ describe("v0.9 E474: Go to it on the drawing an arrow button", () => {
     const icons = readFileSync(new URL("./icons.ts", import.meta.url), "utf8");
     expect(icons).toContain(`goTo: '<path d="M7 17L17 7M9 7h8v8"/>',`);
   });
-  test("the other ···s that hold one thing hold Delete, kept there (P5): the controller's, a system's and a supply's", () => {
-    expect(web("ControllerView.svelte")).toContain('title="More: Delete" aria-haspopup="menu"><Icon name="more" />');
-    expect(web("PlantPage.svelte")).toContain('<button class="icon" aria-label="More" title="Delete" onclick={() => (sysMenu = !sysMenu)}><Icon name="more" /></button>');
-    expect(web("SuppliesDialog.svelte")).toContain('<button class="icon" aria-label="More" title="Delete supply" onclick={() => (menu = !menu)}><Icon name="more" /></button>');
+  test("the other ···s that held Delete alone are *Delete* buttons (v0.9 E695)", () => {
+    const c = web("ControllerSheet.svelte");
+    expect(c).toContain('<button class="danger" onclick={() => removeModule(modPicked!)}>Delete</button>');
+    expect(c).toContain('<button class="danger" onclick={() => removeController(ctrlNow!)}>Delete</button>');
+    for (const f of ["ControllerSheet.svelte", "SuppliesDialog.svelte"]) expect(web(f)).not.toContain('<Icon name="more" />');
   });
 });

@@ -7,32 +7,10 @@ import { newProject } from "../core/model";
 import { addPlant, addProjectDevice, setDevices } from "../core/ops";
 
 const web = (f: string) => readFileSync(join(import.meta.dir, "components", f), "utf8");
-const page = web("PlantPage.svelte");
+
 const card = web("PartDevice.svelte");
 
 describe("v0.9 E531: a plant's page shows its device, as Parts' does", () => {
-  test("Parts' Device card between its page's head and its Points card, a plant's key as Parts' rows have it", () => {
-    const at = page.indexOf("<PartDevice {editor} keys={[`plant:${plant.id}`]} onuser={pickPlant} />");
-    expect(at).toBeGreaterThan(page.indexOf('<div class="phead">'));
-    expect(at).toBeLessThan(page.indexOf('<div class="card points">'));
-  });
-  test("its head's line names its device, or says it has none", () => {
-    expect(page).toContain('[plant.description, devName ?? "no device yet", plant.system,');
-    // Its Set up no longer says it sets its device.
-    expect(page).toContain("title=\"Set up: its tag, description, system and the rest (its device is the Device card's)\"");
-  });
-  test("the one place a plant's device is set: the Set up's Device step went, and What they share's Device row", () => {
-    const setup = web("PlantSetUp.svelte");
-    expect(setup).not.toContain('label: "Device"');
-    expect(setup).not.toContain("giveDevice(");
-    expect(web("ManyPlantProps.svelte")).not.toContain('label: "Device"');
-  });
-  test("several plant picked: the same card above What they share, one device for them all", () => {
-    const many = page.indexOf("<PartDevice {editor} keys={many.map((p) => `plant:${p.id}`)} onuser={pickPlant} />");
-    expect(many).toBeGreaterThan(0);
-    expect(many).toBeLessThan(page.indexOf("<ManyPlantProps {editor} {many} />"));
-    expect(card).toContain('{ofPlant ? "Several plant picked" : "Several picked in the grid"}: one device given to them all here.');
-  });
   test("folded once it has a device: what fits behind ▸ Change device, open in full with none or where several differ", () => {
     expect(card).toContain("const folded = $derived(!!current && !mixed && !changing);");
     expect(card).toContain("▸ Change device</button>");
@@ -47,7 +25,6 @@ describe("v0.9 E531: a plant's page shows its device, as Parts' does", () => {
   });
   test("Used by: each a link, a plant picking that plant; Take the device's where its terminals differ", () => {
     expect(card).toContain("onclick={() => (onuser ? onuser(r.key) : (editor.designPick = { plant: [], row: r.key }))}");
-    expect(page).toContain('const pickPlant = (key: string) => (editor.designPick = { plant: [key.replace(/^plant:/, "")] });');
     expect(card).toContain(">Take the device's</button>");
   });
   test("what Used by reads: every plant that has the device; New from plant… makes one from the plant and gives it", () => {

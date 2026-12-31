@@ -16,7 +16,7 @@ describe("v0.9 E604: a box's list in Properties is the box's own", () => {
     expect(app).toContain('const own = e.target instanceof Element && !!e.target.closest("[data-keep-edit]");');
   });
   test("an item clicked is taken; its press keeps the box's focus", () => {
-    expect(grid).toContain('tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>');
+    expect(grid).toContain('tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>');
   });
   test("what's typed and not picked is still kept as the box is left", () => {
     expect(grid).toContain("function leave(r: GridRow) {\n    if (dropped === r.id) dropped = \"\";\n  }");

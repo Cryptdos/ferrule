@@ -21,7 +21,7 @@
 import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
-import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
+import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, placeSite, syncSetBlocks } from "../core/runs";
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
-import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip } from "../core/ops";
+import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip, setWires } from "../core/ops";
 import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -51,7 +51,7 @@ import { addNetworkConcept } from "./ksnet";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"cables" | "earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -401,8 +401,8 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   // An earth rail under the meters (E149): on the panel's Earth, dash-dot with its sign; the RS485 cable's screen at
   // the first meter and the temperature sensor's cable screen dropped onto it.
   const eRail = rail(EARTH_DIST, 80, 86, 46);
-  const scr485 = add("screen", 92, 68, { params: { span: 3, dashed: true } });
-  const scrTemp = add("screen", 70, 68, { params: { span: 3, dashed: true } });
+  const scr485 = add("screen", 92, 68, { params: { screened: true, span: 3 } });
+  const scrTemp = add("screen", 70, 68, { params: { screened: true, span: 3 } });
   parts.earthRail = eRail;
   parts.rs485Screen = scr485;
   parts.sensorScreen = scrTemp;
@@ -595,7 +595,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
       { name: "Power", form: "supply-in", pins: ["2", "1"], roles: { "2": "+v", "1": "0v" } },
       { name: "Control", form: "analogue-in", pins: ["3"], roles: { "3": "signal" } },
       // An active 0–10 V sensor, powered by its plant's Power (v0.9 E62): Check says nothing of its power.
-      { name: "Feedback", form: "analogue-out", pins: ["5"], roles: { "5": "signal" }, signal: "0–10 V", sensor: "active-v" },
+      { name: "Feedback", form: "analogue-out", pins: ["5"], roles: { "5": "signal" }, signal: "Voltage", sensor: "active-v" },
     ],
   });
   plant.actuator = act;
@@ -784,7 +784,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   parts.tableCoil = kc;
   // A cable screen, dashed (E67), its cable text a block of its own, dragged apart from its label (E87).
   // Up 4 units with the table under it, for the uninterrupted supply's two rows (E232).
-  const scr2 = add("screen", 110, 36, { label: "SENSOR CABLE", params: { span: 6, cable: "2C 0.75 mm² SCREENED" } });
+  const scr2 = add("screen", 110, 36, { label: "SENSOR CABLE", params: { screened: true, span: 6, cable: "2C 0.75 mm² SCREENED" } });
   updateElement(p, page.id, scr2.id, { ratingAt: [0, 2] });
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
@@ -1570,7 +1570,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   Object.assign(plant, { gateway: gw, netSwitch: nsw, display: dsp, meter: mtr, mbusGateway: mgw, patchPoint: ppt });
   const gwv = placePlantView(p, netSheet.id, gw.id, [20, 30]);
   const nswv = placePlantView(p, netSheet.id, nsw.id, [64, 30]);
-  const dspv = placePlantView(p, netSheet.id, dsp.id, [108, 30]);
+  const dspv = placePlantView(p, netSheet.id, dsp.id, [112, 30]);
   const mtrv = placePlantView(p, netSheet.id, mtr.id, [64, 62]);
   const mgwv = placePlantView(p, netSheet.id, mgw.id, [118, 50]);
   const pptv = placePlantView(p, netSheet.id, ppt.id, [40, 62]);
@@ -1617,14 +1617,15 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     "switch, 8 Ethernet and 2 fibre, 24 V on the rails; a",
     "gateway on the switch, its M-Bus bus of four heat",
     "meters drawn from its box on the diagram; ETH B through",
-    "a patch point, never a box on the diagram, to the meter.",
+    "a patch point, a box there as it's wired (v0.9 E773),",
+    "its two ports top and bottom (E764), to the meter.",
   ]);
   note(6, 74, [
     "ETH A to the switch (network equipment), on to the",
     "display; ETH B to the meter (E293). The diagram,",
     "next sheet: the switch a box of its own with the",
-    "display and the gateway under it; the meter straight",
-    "off; no Switch box Ferrule made.",
+    "display and the gateway under it; the meter behind its",
+    "patch point; no Switch box Ferrule made.",
   ]);
   routePage(avoid, netSheet);
   const netDiagram = placeNetworkSheet(p);
@@ -1668,15 +1669,17 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   note(104, 24, ["Heat meters off the gateway (E329):", "named one by one, five pasted in,", "listed on their block, a box to", "tick each; on the diagram one box,", "HM-CHW-01 … HM-DHW-01."]);
   page = runSheet;
   const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));
-  const xr = ["+", "-", "G"].map((_, i) => add("terminal", 86 + 3 * i, 50, { params: { strip: "X20" } }));
+  const xr = ["+", "-", "G"].map((_, i) => add("terminal", 71 + 3 * i, 50, { params: { strip: "X20" } }));
   ["+", "-", "G"].forEach((c, i) => {
     const colour = ["Wh", "Bu", "Bk"][i]!;
     setWireColour(p, runSheet.id, [w([masterV, `~${c}`], [meterV, `~${c}`]).id, w([meterV, `~${c}`], [xo[i]!, "1"]).id], colour);
     w([xo[i]!, "2"], [runBlock, `O${c}`]);
     w([runBlock, `R${c}`], [xr[i]!, "2"]);
   });
+  // v0.9 E771: the cable's screen, brought to an earth in X20: the block's *SCN* drawn, as its GND is, once a wire's on it.
+  w([runBlock, "OS"], [add("terminal", 65, 50, { params: { strip: "X20", function: "earth" } }), "2"]);
   parts.runBlock = runBlock;
-  note(6, 72, [
+  note(6, 70, [
     "Networked Devices (E295, E299): COM A to the meter, out on",
     "X20 to the block (OUT), back in on X20 (RETURN). Network",
     "view: the meter, then two sets, VAV-S-001 to -006, then",
@@ -1684,6 +1687,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     "set: twelve room controllers (E300); its block, above:",
     "OUT a port, ETH and OUT under it (E566). No address or",
     "setting on a block or the diagram (v0.9 E678).",
+    "Its GND and SCN are there once wired (v0.9 E771).",
   ]);
   // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
   // 10.10.6.x, all in its subnet, so Check is quiet. E305: LAN straight's addresses are by others, its meter's kept.
@@ -2258,22 +2262,22 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     { name: "Value", form: "analogue-out", pins: ["S", "G0"], roles: { S: "signal", G0: "return" }, signal },
   ];
   // IO1: a 3-wire active 0–10 V sensor, its power (G) wired to nothing: warned.
-  const aOff = sensorAt("Active sensor, unpowered", ["G", "G0", "S"], wire3("0–10 V"), 8);
+  const aOff = sensorAt("Active sensor, unpowered", ["G", "G0", "S"], wire3("Voltage"), 8);
   // IO2: the same, its power on the 24V rail: quiet.
-  const aOn = sensorAt("Active sensor, powered", ["G", "G0", "S"], wire3("0–10 V"), 24);
+  const aOn = sensorAt("Active sensor, powered", ["G", "G0", "S"], wire3("Voltage"), 24);
   // IO3: a 2-wire 4–20 mA loop-powered transmitter, + to nothing, on an input that doesn't power the loop: warned. Its +
   // has no role (v0.9 E61: the Supply role went; R10, nothing guessed in its place).
-  const loopT = sensorAt("Loop transmitter", ["+", "-"], [{ name: "Value", form: "analogue-out", pins: ["-", "+"], roles: { "-": "signal" }, signal: "4–20 mA" }], 40);
+  const loopT = sensorAt("Loop transmitter", ["+", "-"], [{ name: "Value", form: "analogue-out", pins: ["-", "+"], roles: { "-": "signal" }, signal: "Current" }], 40);
   // IO4: a 4–20 mA transmitter on IO4, set apart to take 0–10 V only: Check says IO4 doesn't take it (E340).
-  const mA = sensorAt("Pressure transmitter", ["G", "G0", "S"], wire3("4–20 mA"), 54);
+  const mA = sensorAt("Pressure transmitter", ["G", "G0", "S"], wire3("Current"), 54);
   // IO5: a PT1000 on an input that reads only driven signals: warned (E341, kind against channel).
-  const pt1000 = sensorAt("PT1000 sensor", ["1", "2"], [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "PT1000" }], 70);
+  const pt1000 = sensorAt("PT1000 sensor", ["1", "2"], [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "Resistance" }], 70);
   // IO6: an analogue output to a valve, the valve's Return (G0) wired to nothing: warned (its reference).
   const valve = addPlant(p, "", "Valve actuator", ["G", "G0", "Y"], {
     prefix: "M",
     points: [
       { name: "Power", form: "supply-in", pins: ["G", "G0"], roles: { G: "line", G0: "neutral" } },
-      { name: "Control", form: "analogue-in", pins: ["Y", "G0"], roles: { Y: "signal", G0: "return" }, signal: "0–10 V" },
+      { name: "Control", form: "analogue-in", pins: ["Y", "G0"], roles: { Y: "signal", G0: "return" }, signal: "Voltage" },
     ],
   });
   const valveV = placePlantView(p, ana.id, valve.id, [84, 52]);
@@ -2297,13 +2301,13 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   onRail(a24r, valveV, "G");
   // The module's commons for IO1 to IO4 on 0V; IO5's is the PT1000's, IO6's left off for the valve's case.
   for (const c of new Set(["IO1", "IO2", "IO3", "IO4"].map((ch) => chIn(ch)[1]!))) onRail(a0r, uio2V, c);
-  // Its device: inputs 0–10 V and 4–20 mA, no loop power, outputs 0–10 V, no digital output; IO4 0–10 V only.
+  // Its device: voltages and currents in, no loop power, voltages out, no digital output; IO4 voltages only (E797).
   const limited = addProjectDevice(p, { name: "Universal IO 8, driven inputs only", maker: "Maker A", part: "UIO-8D", kind: "module", w: 70, h: 90, d: 60 });
   setDevices(p, [`plant:${uio2.id}`], limited.id);
-  const caps = { di: true, do: false, ai: ["0–10 V", "4–20 mA"], ao: ["0–10 V"], loop: false };
-  updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
+  const caps = { di: true, do: false, ai: ["Voltage", "Current"], ao: ["Voltage"], loop: false };
+  updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["Voltage"] } } } });
   note(10, 70, [
-    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet. Nudge the module up and back: its wires keep off its channels' names, and are as they were (v0.9 E250).",
+    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes voltages and currents in (IO4 voltages only), doesn't power a loop, gives voltages out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't read a current; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet. Nudge the module up and back: its wires keep off its channels' names, and are as they were (v0.9 E250).",
   ]);
   // ---------------------------------------------------------------- 34. Controller outputs (v0.8.x16, step 19)
   // E338: a DO-4 generated as relay outputs of 2 A each; E339: a power supply module's 24 V out of 0.2 A. Each with
@@ -2385,7 +2389,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
   ];
   const scrs: Element[] = [];
   for (const [desc, ch, x] of cases) {
-    const it = addPlant(p, "", desc, ["1", "2"], { prefix: "B", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "NTC 10k" }] });
+    const it = addPlant(p, "", desc, ["1", "2"], { prefix: "B", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "Resistance" }] });
     const v = placePlantView(p, scrSheet.id, it.id, [x, 58]);
     allocate(p, it.id, "Value", { module: uio3.id, point: ch });
     const xs = ["1", "2"].map((pin) => terminalPoint(v, pin)![0]);
@@ -2395,7 +2399,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     setWireColour(p, scrSheet.id, inPanel.map((x) => x.id), "Wh");
     w([ts[0]!, "2"], [v, "1"]);
     w([ts[1]!, "2"], [v, "2"]);
-    if (ch !== "IO1") scrs.push(add("screen", xs[0]!, 50, { params: { span: xs[1]! - xs[0]!, cable: "2C 0.75 mm² SCREENED" } }));
+    if (ch !== "IO1") scrs.push(add("screen", xs[0]!, 50, { params: { screened: true, span: xs[1]! - xs[0]!, cable: "2C 0.75 mm² SCREENED" } }));
   }
   // The second's drain on a terminal in X12 beside its cores (plain: it carries the screen to the panel's side); the third's on the earth rail below.
   const scrTerm = add("terminal", terminalPoint(scrs[0]!, "E")![0] + 2, 44, { params: { strip: "X12" } });
@@ -2891,6 +2895,8 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     // v0.9 E484: each with the same note for the builder, said once on its block's line in the pack.
     const x21 = [0, 1, 2, 3, 4, 5].map((i) => add("terminal", 88 + 8 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these two blocks" } }));
     x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
+    // Fed in on 3 and back out on 3 (v0.9 E584), each numbered by where it is all the same (E804): a feed at each ring's end.
+    x21.forEach((t) => w([t, "2"], [add("rail", t.pos[0], 82, { params: { dist: V24!.id, length: 2, drawsAs: "feed" } }), "0"]));
     // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
     // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
     // Clear of the frame's edge for the switched line's longer name, its terminals off X19's columns.
@@ -2931,9 +2937,9 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
       "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
-      "X21 (v0.9 E401, E483, E577): a ring at 24 V on two blocks of",
-      "three connections, jumpered, each numbered 3 by its supply,",
-      "a marker 3 each; a note for the builder (E484), once on each",
+      "X21 (v0.9 E401, E577, E804): a ring at 24 V on two blocks of",
+      "three connections, jumpered: each number its own, in on 3 and",
+      "out on 3; a marker a block; a builder's note (E484), once on each",
       "line in the pack, blue under them (E554), and in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
@@ -3236,6 +3242,8 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     wires.bond2 = w([tee, "j"], [eBar, "0"]);
     wires.bond1 = page.segments.find((g) => g.to[0] === on.id || g.from[0] === on.id)!;
     wires.bond3 = w([eBar, "10"], [add("earth", 50, 50), "E"]);
+    // v0.9 E680: a wire of its own where it meets 1, so its cable and its size are its own.
+    setWires(p, page.id, [wires.bond2.id], { cable: "Tri-rated", size: "2.5" });
     // v0.9 E611: a point's Earth is an earth end, so PE looped device to device is E to E. Two panel fans, each with its
     // own Power point's Earth (E): the first's E looped to the second's, an earth wire by its two ends, green and yellow
     // by itself with no number, where before it was a wire like any other; the second's E on to an earth symbol.
@@ -3271,7 +3279,9 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
       "an earth: white, its number printed",
       "and marked at S2 and the lamp. The",
       "wire check lists 2 and 3 as Earth, no",
-      "marker.",
+      "marker. 2 is Tri-rated, 2.5mm², its",
+      "own: 1 says neither (v0.9 E680). All",
+      "earths in the one even dash (E681).",
       "",
       "A POINT'S EARTH (v0.9 E611): the two",
       "panel fans' PE looped, E to E, and on",
@@ -3284,6 +3294,80 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     refreshConductors(p);
     routePage(avoid, earthSheet);
   }
+  // v0.9 E687, E743, E750 and E772: field cables marked across their cores, a plant drawn in pieces, a wire put beside
+  // where it would land on a rail, and the site's LAN's box.
+  const cableSheet = sheet("Cables and pieces");
+  page = cableSheet;
+  {
+    setBoundary(p, page.id, 50);
+    const strip = (x: number, fn = "plain") => add("terminal", x, 50, { params: { strip: "X35", function: fn } });
+    const at = (v: Element, t: string) => terminalPoint(v, viewTerminalKey(v, t))![0];
+    // A heater's three cores, one cable: its earth a size smaller than its mark's, which it prints itself.
+    const [cL, cN, cE] = [rail(L!.id, 6, 12, 26), rail(N!.id, 6, 15, 26), rail(EARTH_DIST, 6, 18, 26)];
+    const heater = addPlant(p, "", "Frost heater", ["L", "N", "E"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N", "E"], roles: { L: "line", N: "neutral", E: "earth" } }] });
+    plant.cabled = heater;
+    const hv = placePlantView(p, page.id, heater.id, [12, 66]);
+    for (const [from, t] of [[cL, "L"], [cN, "N"], [cE, "E"]] as const) {
+      const term = strip(at(hv, t), t === "E" ? "earth" : "plain");
+      w([from, String(at(hv, t) - 6)], [term, "1"]);
+      const core = w([term, "2"], [hv, t]);
+      if (t === "E") wires.cableEarth = core;
+    }
+    parts.cable = add("screen", at(hv, "L"), 58, { params: { span: at(hv, "E") - at(hv, "L"), cable: "SWA", size: "4" } });
+    setWires(p, page.id, [wires.cableEarth!.id], { size: "2.5" });
+    // One multicore for two plants: their four cores under one mark, its label set across.
+    const [c24, c0] = [rail(V24!.id, 40, 12, 52), rail(V0!.id, 40, 42, 52)];
+    const dampers = ["Fire damper 1", "Fire damper 2"].map((what) => addPlant(p, "", what, ["1", "2"], { prefix: "B", points: [{ name: "Shut", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] }));
+    const dv = dampers.map((c, i) => placePlantView(p, page.id, c.id, [44 + i * 14, 66]));
+    dv.forEach((v) => {
+      const [a, b] = [strip(at(v, "1")), strip(at(v, "2"))];
+      const shut = add("coil", at(v, "2") + 7, 30);
+      w([c24, String(at(v, "1") - 40)], [a, "1"]);
+      w([a, "2"], [v, "1"]);
+      w([v, "2"], [b, "2"]);
+      w([b, "1"], [shut, "A1"]);
+      w([shut, "A2"], [c0, String(shut.pos[0] - 40)]);
+    });
+    parts.multicore = add("screen", at(dv[0]!, "1"), 58, { params: { span: at(dv[1]!, "2") - at(dv[0]!, "1"), cable: "LSZH", size: "0.75", across: true } });
+    // Two lamps' returns on 0 V: the second put a unit along from straight, by hand.
+    for (const [i, label] of ["STRAIGHT", "BESIDE"].entries()) {
+      const lamp = add("lamp", 78 + i * 8, 30, { label });
+      w([c24, String(lamp.pos[0] - 40)], [lamp, "+V"]);
+      const back = w([lamp, "-V"], [c0, String(lamp.pos[0] - 40)]);
+      if (i) (wires.beside = back).tapBy = 1;
+    }
+    // A fan drawn in pieces: its Run on its own, its Fault and its Enable together, each saying where the other is.
+    const fan = addPlant(p, "", "Garage extract fan", ["1", "2", "3", "4", "5", "6"], {
+      prefix: "EF",
+      points: [
+        { name: "Run", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } },
+        { name: "Fault", form: "contact", pins: ["3", "4"], roles: { "3": "common", "4": "no" } },
+        { name: "Enable", form: "dry-in", pins: ["5", "6"], roles: { "5": "input", "6": "common" } },
+      ],
+    });
+    plant.pieces = fan;
+    parts.pieceRun = placePlantView(p, page.id, fan.id, [80, 66], undefined, ["Run"]);
+    parts.pieceRest = placePlantView(p, page.id, fan.id, [98, 66], undefined, ["Fault", "Enable"]);
+    parts.siteBox = placeSite(p, page.id, siteLan.id, [118, 62]);
+    note(100, 10, [
+      "CABLES (v0.9 E687): the frost heater's",
+      "three cores marked SWA 3C 4mm², its",
+      "earth 2.5mm² of its own; one LSZH 4C",
+      "0.75mm² for two dampers, its label",
+      "across. A slash on each core, a line",
+      "joining them, nothing electrical.",
+      "BESIDE (v0.9 E750): its return lands a",
+      "unit along; Reset route puts it back.",
+      "PIECES (v0.9 E743): the fan's Run on its",
+      "own, its Fault and Enable together, each",
+      "saying where the other is: double-click",
+      "that to go there.",
+      "SITE LAN (v0.9 E772): a socket an uplink.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, cableSheet);
+  }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
   // AC) with +V and 0V drawn, either (AC/DC), as such kit is; the rest as fed.
@@ -3292,6 +3376,7 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     "B33-13": "24 V AC/DC",
     "B33-28": "24 V AC/DC",
     "E34-13": "230 V AC",
+    [plant.cabled!.tag]: "230 V AC",
     "E34-21": "230 V AC",
     "EF-45-32": "230 V AC",
     "EF-45-41": "230 V AC",
@@ -3313,10 +3398,12 @@ export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {})
     "U18-11": "24 V DC",
     "U20-9": "24 V DC",
   });
+  // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
+  syncSetBlocks(p);
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet },
+    sheets: { cables: cableSheet, current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet },
     ga,
     parts,
     wires,

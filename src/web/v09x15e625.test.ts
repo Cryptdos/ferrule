@@ -29,7 +29,7 @@ describe("v0.9 E625: what a reading doesn't read", () => {
     expect(w.lines[0]).toBe("Its tag's SA and TT aren't in its description, so its pattern doesn't read them.");
     expect(w.lines[1]).toBe("Saved as it is, the 1 FCU-·-·-… with them falls outside it, and isn't inferred from it.");
     expect(w.lines[2]).toBe("And FCU-04-N-001 and FCU-04-N-001-SA-TT would both read “FCU Level 04 North 001”.");
-    expect(w.lines[w.lines.length - 1]).toBe("Type them into its description to read them, or save it as it is.");
+    expect(w.lines[w.lines.length - 1]).toBe("Type them into its description to read them, or leave them out.");
   });
   test("with - Supply Air Temperature: no warning", () => {
     const { p, a, key } = fcus("FCU Level 04 North 001 - Supply Air Temperature");
@@ -37,6 +37,8 @@ describe("v0.9 E625: what a reading doesn't read", () => {
   });
   test("the step: the warning in its review, and a part its pattern doesn't read dashed", () => {
     expect(step).toContain('<p class="warnline unreadline">{#each warn.codes as x (x.place)}<span class="chip unread {colourOf(x.place)}">');
-    expect(step).toContain('{:else if unread.has(p.place)}<span class="chip unread {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}, not read by its pattern: nothing in its description says it');
+    // Pressed as it's reviewed, it's left out of the pattern (v0.9 E753).
+    expect(step).toContain('<button class="chip chipbtn unread {colourOf(p.place)}" title="{placeWords(p.place)}: nothing in its description says it. Type it in to have it read, or press to leave it out"');
+    expect(step).toContain('<span class="chip unread {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}, not read by its pattern: nothing in its description says it');
   });
 });

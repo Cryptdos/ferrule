@@ -9,14 +9,16 @@
    * ✓ drawn with what's left and its *Place*; the page, the picked row's points, channels or sets, with where each is
    * drawn and *Place* for what's left.
    */
+  import { untrack } from "svelte";
   import { channelText, goesTo, needsPins, pointOnChannel, pointType, suggestPins, toDraw, type ToDraw } from "../../core/design";
-  import { channelsDrawn, makerModel, moduleOnRail, moduleTypeName, pointsDrawn, SECTION_NAMES, sectionLeft, type DrawnAt } from "../../core/modules";
+  import { channelsDrawn, goesWith, makerModel, moduleOnRail, moduleTypeName, pointsDrawn, SECTION_NAMES, sectionLeft, type DrawnAt } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { isPowerForm } from "../../core/points";
-  import { startPlacing, startPlacingSets } from "../placing";
-  import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
+  import { netCables, type NetCable } from "../../core/nettopo";
+  import { startPlacing, startPlacingSets, startPlacingSite } from "../placing";
+  import { allGroups, blockSheets, setTags, setsCount, siteBlock, siteFrom, uplinksOf } from "../../core/runs";
   import { portsText } from "../../core/equipment";
-  import { channelBadge, DRAWS_WITH, drawsWith, GROUPINGS, IO_BADGES, ioTypesOf, plantGroups, POWER_FIRST, powerFirstKey, type DrawGrouping, type DrawsWith, type IoBadge } from "../../core/todraworder";
+  import { channelBadge, channelsSaid, DRAWS_WITH, drawsWith, GROUPINGS, IO_BADGES, ioTypesOf, ownSheet, piecesOn, plantGroups, POWER_FIRST, powerFirstKey, type DrawGrouping, type DrawsWith, type IoBadge } from "../../core/todraworder";
   import SortMenu from "./SortMenu.svelte";
   import FoldAllButton from "./FoldAllButton.svelte";
   import type { Editor } from "../editor.svelte";
@@ -35,15 +37,19 @@
   const runs = $derived(allGroups(editor.project).map((r) => ({ ...r, sheets: blockSheets(editor.project, r.group.id) })));
   type RunRow = (typeof runs)[number];
   const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
+  /** The site's LAN (E772): drawn once, for the panel's uplinks. */
+  const site = $derived((editor.project.networks ?? []).filter((n) => n.sitsOn).map((net) => ({ net, on: siteBlock(editor.project, net.id) })));
   const eqLeft = $derived(lists.equipment.filter((x) => !x.sheets.length));
   const panelLeft = $derived(lists.panel.filter((x) => x.left));
   /** Comms-only plant is left while it's on no network (v0.9 E418): it's drawn on the network sheet, or nowhere. */
   const netLeft = $derived(lists.network.filter((x) => !x.net));
-  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length + lists.network.length + lists.equipment.length);
-  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length + netLeft.length + eqLeft.length);
+  /** The networks' cables between what's on a sheet (E773): left until they're wired. */
+  const cables = $derived(netCables(editor.project));
+  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length + site.length + lists.network.length + lists.equipment.length + cables.length);
+  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length + site.filter((s) => !s.on).length + netLeft.length + eqLeft.length + cables.filter((c) => !c.wired).length);
 
   /** The plant whose pins are being given, and the line being edited. */
-  let pinning: { id: string; spec: string } | null = $state(null);
+  let pinning: { id: string; spec: string; points?: string[] } | null = $state(null);
 
   const channels = (t: ToDraw) =>
     (t.item.points ?? [])
@@ -58,20 +64,21 @@
     return left ? `${SECTION_NAMES[left === "power" ? "controls" : "power"]} on ${sheets(t.sheets)}, ${t.left}` : "";
   };
 
-  function place(t: ToDraw) {
+  /** `points`, those of it to draw here (E744): a module's piece; none said, all that's left of it. */
+  function place(t: ToDraw, points?: string[]) {
     if (!t.item.module && needsPins(t.item)) {
-      pinning = { id: t.item.id, spec: suggestPins(t.item) };
-      picked = t.item.id;
+      pinning = { id: t.item.id, spec: suggestPins(t.item), ...(points ? { points } : {}) };
+      if (!points) picked = t.item.id;
       return;
     }
     // The window folds away while you place (v0.8 E280), and comes back as it was once placed or cancelled.
-    if (startPlacing(editor, t.item)) editor.todrawAway = true;
+    if (startPlacing(editor, t.item, points)) editor.todrawAway = true;
   }
 
   function pinAndPlace(e: SubmitEvent) {
     e.preventDefault();
     if (!pinning) return;
-    const { id, spec } = pinning;
+    const { id, spec, points } = pinning;
     if (!editor.apply((p) => setQuickEntry(p, id, spec))) return;
     pinning = null;
     const item = editor.project.plant.find((p) => p.id === id);
@@ -81,14 +88,14 @@
       pinning = { id, spec: suggestPins(item) };
       return;
     }
-    if (startPlacing(editor, item)) editor.todrawAway = true;
+    if (startPlacing(editor, item, points)) editor.todrawAway = true;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
   // The list (v0.9 E418): its groups in the ruling's order, a row each, found by its tag or what it is, by All, Left
   // or Drawn; a group folds by its head.
 
-  type GroupKey = "field" | "panel" | "modules" | "runs" | "network" | "equipment";
+  type GroupKey = "field" | "panel" | "modules" | "runs" | "network" | "equipment" | "cables";
   interface Row {
     key: string;
     group: GroupKey;
@@ -100,21 +107,29 @@
     title: string;
     t?: ToDraw;
     run?: RunRow;
+    site?: string;
     net?: { item: PlantItem; net?: string };
+    /** A cable between things drawn (E773): wired or still to be, and where to go to wire it. */
+    cable?: NetCable;
     /** What a plant has (v0.9 E533): supply points only, IO points only, or both. */
     has?: DrawsWith;
     /** The IO types a plant's points have, or a module's channels give (v0.9 E533). */
     io: IoBadge[];
     /** Its group by *Power first* (v0.9 E533); runs, network and equipment keep their own. */
     pf?: string;
+    /** By *IO module* (E744): the channels it's on, first in its row; its points, where it's a piece of its plant; and what it can't come away from. */
+    lead?: string;
+    points?: string[];
+    held?: string;
   }
   const GROUPS: { key: GroupKey; name: string; hint?: string; empty?: string }[] = [
     { key: "field", name: "Field plant", empty: "No field plant in Design yet." },
     { key: "panel", name: "Panel plant", hint: "in the panel: place above the boundary" },
     { key: "modules", name: "Modules", empty: "No controller modules yet." },
-    { key: "runs", name: "Network runs", hint: "a block each" },
+    { key: "runs", name: "Networks", hint: "a block each" },
     { key: "network", name: "On the network", hint: "comms only: drawn on the network sheet, not a schematic" },
     { key: "equipment", name: "Equipment", hint: "a block each" },
+    { key: "cables", name: "Cables", hint: "a network's, where both its ends are on a sheet: wired with the wire tool" },
   ];
 
   /** A plant's points left and drawn (v0.9 E418): drawn where the view of its section is on a sheet. */
@@ -134,7 +149,7 @@
   };
   const runTag = (r: RunRow) => {
     const ss = r.group.sets;
-    return ss.length > 1 ? `${setTags(ss[0]!).split(" to ")[0]} to ${setTags(ss[ss.length - 1]!).split(" to ").at(-1)}` : setTags(ss[0]!);
+    return ss.map(setTags).join("; ");
   };
   const plantRow = (group: GroupKey) => (t: ToDraw): Row => ({
     key: t.item.id,
@@ -175,6 +190,17 @@
       run: r,
       io: [],
     })),
+    ...site.map(({ net, on }) => ({
+      key: net.id,
+      group: "runs" as const,
+      tag: net.name,
+      what: [`${uplinksOf(net)} uplink${uplinksOf(net) === 1 ? "" : "s"}`, siteFrom(net)].filter(Boolean).join(", "),
+      left: !on,
+      count: on ? sheets([on.n]) : "not drawn",
+      title: on ? `Drawn on ${sheets([on.n])}` : "Not drawn yet: its box, a socket for each uplink",
+      site: net.id,
+      io: [],
+    })),
     ...lists.network.map((n) => ({
       key: n.item.id,
       group: "network" as const,
@@ -197,6 +223,17 @@
       t,
       io: [],
     })),
+    ...cables.map((c) => ({
+      key: `cable ${c.key}`,
+      group: "cables" as const,
+      tag: c.name,
+      what: `to ${c.to}${c.to === c.net.name ? "" : ` · ${c.net.name}`}`,
+      left: !c.wired,
+      count: c.word,
+      title: c.says,
+      cable: c,
+      io: [],
+    })),
   ]);
 
   let q = $state("");
@@ -208,20 +245,86 @@
    */
   let has: DrawsWith | "" = $state("");
   let io: IoBadge | "" = $state("");
-  let grouping: DrawGrouping = $state("type");
+  /** Kept on this machine: laid out by IO module, it's still so the next time (E744). */
+  const BY_KEY = "ferrule.todraw.by";
+  let grouping: DrawGrouping = $state(untrack(() => { try { const k = localStorage.getItem(BY_KEY); return GROUPINGS.some((g) => g.key === k) ? (k as DrawGrouping) : "type"; } catch { return "type"; } }));
+  /** Placed one after another (E744): the next in the list follows the pointer as each lands, down its group; Esc stops. */
+  let running = $state(untrack(() => { try { return localStorage.getItem(`${BY_KEY}.run`) === "1"; } catch { return false; } }));
+  $effect(() => {
+    const [k, r] = [grouping, running ? "1" : "0"];
+    try {
+      localStorage.setItem(BY_KEY, k);
+      localStorage.setItem(`${BY_KEY}.run`, r);
+    } catch {
+      /* storage may be unavailable */
+    }
+  });
+  /**
+   * By *IO module* (E744, ruled 30 Dec 2026, 13:38 to 13:43): each module in rail order, itself first, then what goes
+   * straight to it in channel order, a plant on two modules in each one's; then the plant that wants a sheet of its own,
+   * with why; then what has no channel yet.
+   */
+  const moduleGroups = $derived.by((): { key: string; name: string; hint?: string; all: Row[] }[] => {
+    if (grouping !== "module") return [];
+    const of = new Map([...lists.plant, ...lists.panel].map((t) => [t.item.id, t] as const));
+    const base = new Map(rows.map((r) => [r.key, r] as const));
+    const seen = new Set<string>();
+    const mods = lists.modules.map((m) => {
+      const pieces = piecesOn(editor.project, m.item).flatMap((p): Row[] => {
+        const t = of.get(p.plant.id);
+        const plain = base.get(p.plant.id);
+        if (!t || !plain) return [];
+        if (!p.held) seen.add(p.plant.id);
+        const names = p.points.map((q) => q.name);
+        const drawn = pointsDrawn(editor.project, p.plant).filter((d) => names.includes(d.point.name));
+        const left = drawn.some((d) => !d.at);
+        const at = drawn.find((d) => d.at)?.at;
+        const why = p.held && left ? `on a sheet of its own: shares ${p.held}` : "";
+        return [{
+          ...plain,
+          key: `${p.plant.id}|${names.join("|")}`,
+          tag: p.whole ? plain.tag : `${plain.tag} ${names.join(", ")}`,
+          left: left && !p.held,
+          count: left ? "" : at ? `${at.sheet}-${at.column}` : "drawn",
+          title: why ? `It's drawn ${why}` : left ? "Not drawn yet" : `Drawn on sheet ${at?.sheet}, column ${at?.column}`,
+          what: why || plain.what,
+          io: [...new Set(p.points.map((q) => pointType(q.form)))].filter((x): x is NonNullable<typeof x> => !!x),
+          has: "controls",
+          lead: channelsSaid(m.item, p.channels),
+          ...(p.whole ? {} : { points: names }),
+          ...(p.held && left ? { held: p.held } : {}),
+        }];
+      });
+      const itself = base.get(m.item.id)!;
+      return { key: `mod:${m.item.id}`, name: m.item.tag ? `${m.item.tag} · ${moduleLine(m.item)}` : moduleLine(m.item), hint: "itself, then what goes straight to it, in channel order", all: [{ ...itself, lead: "module" }, ...pieces] };
+    });
+    const plant = rows.filter((r) => r.group === "field" || r.group === "panel");
+    const own = plant.flatMap((r) => { const why = ownSheet(r.t!.item); return why ? [{ ...r, what: [`has ${why}`, r.what === "—" ? "" : r.what].filter(Boolean).join(" · ") }] : []; });
+    const rest = plant.filter((r) => !seen.has(r.key) && !ownSheet(r.t!.item));
+    const waits = rest.filter((r) => (r.t!.item.points ?? []).some((q) => pointType(q.form)));
+    return [
+      ...mods,
+      { key: "mod|own", name: "A sheet of its own", hint: "it has more than goes straight to a channel: drawn together, with any point of it left here linked, or taken under its channel from its module's list", all: own },
+      { key: "mod|none", name: "On no channel yet", hint: "its points have no channel: Suggest, in Controller, gives them one", all: waits },
+      { key: "mod|other", name: "Other plant", all: rest.filter((r) => !waits.includes(r)) },
+    ];
+  });
+  /** The rows listed: a grouping's own where it has them. */
+  const listed = $derived(grouping === "module" ? [...moduleGroups.flatMap((g) => g.all), ...rows.filter((r) => r.group === "runs" || r.group === "network" || r.group === "equipment" || r.group === "cables")] : rows);
   let folded = $state(new Set<string>());
   let picked: string | null = $state(null);
   const found = $derived.by(() => {
     const k = q.trim().toLowerCase();
-    return k ? rows.filter((r) => `${r.tag} ${r.what}`.toLowerCase().includes(k)) : rows;
+    return k ? listed.filter((r) => `${r.tag} ${r.what} ${r.lead ?? ""}`.toLowerCase().includes(k)) : listed;
   });
-  const shown = $derived(found.filter((r) => (chip === "all" || (chip === "left") === r.left) && (!has || r.has === has) && (!io || r.io.includes(io))));
+  const shown = $derived(found.filter((r) => (chip === "all" || (chip === "left" ? r.left : !r.left && !r.held)) && (!has || r.has === has) && (!io || r.io.includes(io))));
   /**
    * The list's groups by its grouping: *Type*, as listed (v0.9 E533's *As listed*); *Power first*, runs, network and
    * equipment after as they are (v0.9 E533); *System*, *Prefix*, *Device* or *IO type*, the plant grouped by it and the
    * modules, runs, network and equipment after as *Type* has them (v0.9 E567).
    */
   const groups = $derived.by((): { key: string; name: string; hint?: string; empty?: string; all: Row[] }[] => {
+    if (grouping === "module") return [...moduleGroups, ...GROUPS.filter((g) => g.key === "runs" || g.key === "network" || g.key === "equipment" || g.key === "cables").map((g) => ({ ...g, empty: undefined, all: listed.filter((r) => r.group === g.key) }))];
     if (grouping === "type") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
     if (grouping === "power") return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
     const plant = rows.filter((r) => r.group === "field" || r.group === "panel");
@@ -247,21 +350,46 @@
   /** The rows in sight in the list's order. */
   const inOrder = $derived(groups.flatMap((g) => shown.filter((r) => g.all.includes(r))));
   /** The picked row: the one clicked, else the first left in sight, else the first. */
-  const page = $derived(rows.find((r) => r.key === picked) ?? inOrder.find((r) => r.left) ?? inOrder[0] ?? null);
+  const page = $derived(listed.find((r) => r.key === picked) ?? rows.find((r) => r.key === picked) ?? inOrder.find((r) => r.left) ?? inOrder[0] ?? null);
   function fold(g: string) {
     const next = new Set(folded);
     if (next.has(g)) next.delete(g);
     else next.add(g);
     folded = next;
   }
+  /** To what's at a cable's far end, on its sheet, the window folded out of the way. */
+  function goCable(c: NetCable) {
+    if (!c.el) return;
+    editor.open.todraw = false;
+    editor.goTo(c.el);
+  }
   function placeRow(r: Row) {
     picked = r.key;
+    if (r.site) {
+      if (startPlacingSite(editor, r.site)) editor.todrawAway = true;
+      return;
+    }
     if (r.run) {
       if (startPlacingSets(editor, r.run.group.id)) editor.todrawAway = true;
-    } else if (r.t) place(r.t);
+    } else if (r.t) {
+      place(r.t, r.points);
+      // Landed, the next left in its group follows the pointer, in the list's order; else it's the one picked as the window comes back.
+      const its = groups.find((g) => g.all.some((x) => x.key === r.key));
+      const after = inOrder.filter((x) => its?.all.includes(x)).map((x) => x.key);
+      const on = after.slice(after.indexOf(r.key) + 1);
+      if (editor.todrawAway)
+        editor.afterPlaced = () => {
+          const next = on.map((k) => inOrder.find((x) => x.key === k)).find((x) => x?.left && !x.held && !x.net);
+          if (!next) return running ? editor.flash(`That's the last of ${its?.name ?? "them"}`) : undefined;
+          if (running) placeRow(next);
+          else picked = next.key;
+        };
+    }
   }
   const placeTitle = (r: Row) =>
-    r.run
+    r.site
+      ? "Place it on the open sheet in Draft: a box with a socket for each uplink"
+      : r.run
       ? "Place its block on the open sheet in Draft"
       : r.group === "equipment"
         ? "Place its block on the open sheet in Draft: its power terminals and its ports along its edge"
@@ -303,11 +431,12 @@
       <input type="search" bind:value={q} placeholder="Find plant, a network or equipment…" aria-label="Find" />
       <SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false} onpick={(k) => (grouping = k as DrawGrouping)} />
       <FoldAllButton expands={!allOpen} disabled={!visibleGroups.length} onclick={foldAll} />
+      <label class="run" title="As each one lands, the next in its group follows the pointer, in the list's order. Esc stops"><input type="checkbox" bind:checked={running} /> One after another</label>
     </div>
     <div class="pt-chips chipline">
       <button class="pt-chip" class:on={chip === "all"} onclick={() => (chip = "all")}>All {found.length}</button>
       <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
-      <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
+      <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left && !r.held).length}</button>
       <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
       <span class="chipsep" aria-hidden="true"></span>
       <span class="chipset" role="group" aria-label="What it has">
@@ -325,7 +454,7 @@
       </span>
     </div>
   </div>
-  <div class="split">
+  <div class="split" class:led={grouping === "module"}>
     <div class="pt-slist list">
       {#each groups as g (g.key)}
         {@const all = g.all}
@@ -339,12 +468,15 @@
           </button>
           {#if !folded.has(g.key)}
             {#each mine as r (r.key)}
-              <div class="pt-srow trow" class:picked={page?.key === r.key} role="button" tabindex="0" title={r.title} onclick={() => (picked = r.key)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (picked = r.key))}>
-                {#if r.left}<span class="dot">●</span>{:else}<span class="tick">✓</span>{/if}
-                <strong class="tag">{r.tag}</strong>
+              <div class="pt-srow trow" class:led={grouping === "module"} class:held={!!r.held} class:picked={page?.key === r.key} role="button" tabindex="0" title={r.title} onclick={() => (picked = r.key)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (picked = r.key))}>
+                {#if r.left}<span class="dot">●</span>{:else if r.held}<span></span>{:else}<span class="tick">✓</span>{/if}
+                {#if grouping === "module"}<span class="lead">{r.lead ?? ""}</span>{/if}
+                <strong class="tag" title={grouping === "module" ? r.tag : undefined}>{r.tag}</strong>
                 <span class="what">{r.what}</span>
                 <span class="count" class:dim={!r.left}>{r.count}</span>
-                {#if r.left && r.group !== "network"}
+                {#if r.cable}
+                  <button class="icon place" disabled={!r.cable.el} onclick={(e) => (e.stopPropagation(), goCable(r.cable!))} title={r.left ? "Go to it on its sheet, to wire it" : "Go to it on its sheet"} aria-label="Go to it">↗</button>
+                {:else if r.left && r.group !== "network"}
                   <button class="icon place" disabled={editor.simulating || (r.group === "modules" && !r.t!.item.terminals.length)} onclick={(e) => (e.stopPropagation(), placeRow(r))} title={placeTitle(r)} aria-label="Place"><Icon name="place" size={14} /></button>
                 {:else}<span></span>{/if}
               </div>
@@ -371,7 +503,7 @@
           <span class="grow"></span>
           <span class="hint">{pagePoints.length ? `${drawnN} of ${pagePoints.length} points drawn${pagePoints.length - drawnN ? ` · ${pagePoints.length - drawnN} left` : ""}` : t.left || "drawn"}</span>
           <!-- Plant is drawn once (v0.8 E88), a section at a time: with both placed, it's done (v0.9 E221). -->
-          {#if t.left}<button disabled={editor.simulating} onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : half(t) ? `Place its ${SECTION_NAMES[sectionLeft(editor.project, t.item)!]} on the open sheet in Draft` : "Place it on the open sheet in Draft"}>Place on sheet</button>{/if}
+          {#if page.left}<button disabled={editor.simulating} onclick={() => placeRow(page!)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : page.points ? `Place its ${page.points.join(", ")} on the open sheet in Draft` : half(t) ? `Place its ${SECTION_NAMES[sectionLeft(editor.project, t.item)!]} on the open sheet in Draft` : "Place it on the open sheet in Draft"}>Place on sheet</button>{/if}
         </div>
         {#if half(t) || unallocated(t) || channels(t)}
           <p class="pline">
@@ -406,7 +538,7 @@
                   </td>
                   <td>
                     <div class="line">
-                      {#if d.at}<span class="tick">✓</span> {atText(d.at)}{:else}<span class="dot">●</span> <span class="amber">not yet</span>{#if t.left}<button class="small" disabled={editor.simulating} onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it" : "Place the view that holds it on the open sheet in Draft"}>Place</button>{/if}{/if}
+                      {#if d.at}<span class="tick">✓</span> {atText(d.at)}{:else}<span class="dot">●</span> <span class="amber">not yet</span>{#if t.left}<button class="small" disabled={editor.simulating || !d.point.pins.length} onclick={() => place(t, goesWith(t.item, d.point).map((q) => q.name))} title={goesWith(t.item, d.point).length > 1 ? `Place it with ${goesWith(t.item, d.point).filter((q) => q !== d.point).map((q) => q.name).join(", ")}, as they share a terminal` : "Place it by itself: the rest of its plant stays to draw, and each says where the other is"}>Place</button>{/if}{/if}
                     </div>
                     {#if d.channel}
                       <div class="line">
@@ -421,7 +553,7 @@
         {:else}
           <p class="hint pad">No points yet: {t.left ? "it's placed by its terminals" : `drawn on ${sheets(t.sheets)}`}.</p>
         {/if}
-        <p class="hint foot">Place puts the view that holds a point on the open sheet in Draft, as the list's place does for the whole plant: a plant is drawn once, a section at a time.</p>
+        <p class="hint foot">Place on sheet draws all that's left of it. A point's own Place draws that one by itself, with any that share a terminal with it, and each view says where the others are.</p>
       {:else if page.t && page.group === "modules"}
         <!-- A module's left while it has a channel on no sheet (v0.8 E94, v0.9 E227), as plant is with a section on none. -->
         {@const t = page.t}
@@ -457,6 +589,30 @@
           </tbody>
         </table>
         {#if !t.item.terminals.length}<p class="hint pad">It has no terminals yet: give its channels terminals in Design first.</p>{/if}
+      {:else if page.cable}
+        {@const c = page.cable}
+        <div class="pt-phead phead">
+          <span class="pt-tile"><Icon name="network" /></span>
+          <div class="pt-ptitle">
+            <strong class="pt-tag">{c.name} to {c.to}</strong>
+            <span class="pt-sub">{c.net.name}{c.net.protocol ? ` · ${c.net.protocol}` : ""} · {c.word}</span>
+          </div>
+          <span class="grow"></span>
+          <button disabled={!c.el} onclick={() => goCable(c)}>Go to it</button>
+        </div>
+        <p class="hint pad">{c.word === "to wire" ? "Both ends are on a sheet. Draw the wire between them and it's ticked here." : `${c.says}.`}</p>
+      {:else if page.site}
+        {@const s = site.find((x) => x.net.id === page!.site)}
+        <div class="pt-phead phead">
+          <span class="pt-tile"><Icon name="network" /></span>
+          <div class="pt-ptitle">
+            <strong class="pt-tag">{page.tag}</strong>
+            <span class="pt-sub">{page.what} · a box with a socket for each uplink, to wire the panel's own to</span>
+          </div>
+          <span class="grow"></span>
+          {#if s?.on}<span class="hint"><span class="tick">✓</span> {sheets([s.on.n])}</span>{:else}<button disabled={editor.simulating} onclick={() => placeRow(page!)}>Place on sheet</button>{/if}
+        </div>
+        <p class="hint pad">How many uplinks it has is set on Network. One added there adds its socket here.</p>
       {:else if page.run}
         {@const r = page.run}
         <div class="pt-phead phead">
@@ -613,8 +769,12 @@
     gap: 10px;
     padding: 10px;
   }
+  .split.led {
+    grid-template-columns: minmax(300px, 500px) minmax(0, 1fr);
+  }
   @container (max-width: 640px) {
-    .split {
+    .split,
+    .split.led {
       grid-template-columns: minmax(0, 1fr);
       grid-auto-rows: minmax(200px, auto);
     }
@@ -666,6 +826,28 @@
     font-size: 13px;
     min-height: 32px;
     cursor: pointer;
+  }
+  /* By IO module: the channel first, its plant and points in full. */
+  .trow.led {
+    grid-template-columns: 1.2em 5.2em minmax(0, 13.6em) minmax(0, 1fr) auto 26px;
+  }
+  .trow .lead {
+    font-size: 12px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .trow.held .tag,
+  .trow.held .what,
+  .trow.held .lead {
+    color: var(--text-3);
+    font-weight: 400;
+  }
+  .run {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
   .trow .tag {
     overflow: hidden;

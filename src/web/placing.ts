@@ -4,10 +4,10 @@
  * with the tag, pins and channel labels from the data.
  */
 import type { PlantItem } from "../core/model";
-import { freeSections, moduleDrawn, plantDrawnOnce, SECTION_NAMES, sectionLeft } from "../core/modules";
+import { freeSections, inPieces, moduleDrawn, plantDrawnOnce, pointsLeft, SECTION_NAMES, sectionLeft } from "../core/modules";
 import { viewToPlace } from "../core/ops";
 import type { Editor } from "./editor.svelte";
-import { blockParams, blockSheets, findGroup } from "../core/runs";
+import { blockParams, blockSheets, siteBlock, siteParams, findGroup } from "../core/runs";
 
 /**
  * Draft, on a schematic sheet, to place on (v0.9 E382: written once for a plant's view and a network's block): from a
@@ -34,7 +34,8 @@ function heldBySimulate(editor: Editor): boolean {
   return editor.simulating;
 }
 
-export function startPlacing(editor: Editor, item: PlantItem): boolean {
+/** `points`, of a plant, those to draw here (E743): the rest stay To draw's. None said, all that's left of it. */
+export function startPlacing(editor: Editor, item: PlantItem, points?: readonly string[]): boolean {
   if (heldBySimulate(editor)) return false;
   if (!item.terminals.length) {
     editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
@@ -45,13 +46,39 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     editor.flash(plantDrawnOnce(editor.project, item));
     return false;
   }
-  const shows = sectionLeft(editor.project, item);
+  const left = item.module ? [] : pointsLeft(editor.project, item).map((q) => q.name).filter((n) => !points || points.includes(n));
+  if (points && !left.length) {
+    editor.flash(plantDrawnOnce(editor.project, item));
+    return false;
+  }
+  const some = !item.module && (inPieces(editor.project, item) || (!!points && left.length < (item.points ?? []).filter((q) => q.pins.length).length));
+  const section = sectionLeft(editor.project, item);
+  const shows = some ? left.join(", ") : section ? SECTION_NAMES[section] : "";
   if (!toSchematic(editor)) return false;
   editor.tool = "place";
   editor.placeSymbol = "plant-view";
   // What follows the pointer is what lands, always (v0.9 E227): a view made as it would be, on a copy.
-  editor.placeParams = viewToPlace(editor.project, editor.pageId, item.id);
-  editor.flash(`Click on the sheet to place ${item.tag || "it"}${shows ? `'s ${SECTION_NAMES[shows]}` : ""}${item.module ? ", at the top" : ""}`);
+  editor.placeParams = viewToPlace(editor.project, editor.pageId, item.id, points);
+  editor.placePoints = points ?? null;
+  editor.afterPlaced = null;
+  editor.flash(`Click on the sheet to place ${item.tag || "it"}${shows ? `'s ${shows}` : ""}${item.module ? ", at the top" : ""}`);
+  return true;
+}
+
+/** Placing the site's LAN (E772): once, on a schematic sheet in Draft, a socket for each of its uplinks. */
+export function startPlacingSite(editor: Editor, netId: string): boolean {
+  const net = editor.project.networks?.find((n) => n.id === netId);
+  if (!net || heldBySimulate(editor)) return false;
+  const on = siteBlock(editor.project, netId);
+  if (on) {
+    editor.flash(`${net.name} is drawn already, on sheet ${on.n}`);
+    return false;
+  }
+  if (!toSchematic(editor)) return false;
+  editor.tool = "place";
+  editor.placeSymbol = "sitelan";
+  editor.placeParams = siteParams(net);
+  editor.flash(`Click on the sheet to place ${net.name}`);
   return true;
 }
 

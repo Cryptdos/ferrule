@@ -51,7 +51,7 @@ describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-ju
     expect(lines[1]!.at[1] - lines[0]!.at[1]).toBeCloseTo(DETAIL * 1.25, 6);
   });
 
-  test("the earth block: its label 1.8 mm under its tag, closed up; the cable screen's label 1.8 mm, its cable under it", () => {
+  test("the earth block: its label 1.8 mm under its tag, closed up; a cable mark's label 1.8 mm, its cable at its last core", () => {
     const { g } = geo("connector-block", { terminals: 6 }, "EARTH");
     const tag = texts(g).find((x) => x.role === "tag")!;
     const label = texts(g).find((x) => x.role === "label")!;
@@ -61,7 +61,8 @@ describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-ju
     const sl = texts(s.g).find((x) => x.role === "label")!;
     const note = texts(s.g).find((x) => x.text === "CY 2x1.0")!;
     expect(sl.size).toBe(DETAIL);
-    expect(note.at[1] - sl.at[1]).toBeCloseTo(DETAIL * 1.25, 6);
+    // Its cable at its far end since v0.9 E687 (under its label before).
+    expect(note.at[0]).toBeGreaterThan(sl.at[0]);
   });
 
   test("left as it is: a socket outlet's label, centred under it at 2.5 mm", () => {

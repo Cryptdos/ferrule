@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { spareLevel } from "./design";
 
 describe("v0.9 E359", () => {
-  test("a spare number: plain with plenty, amber nearing the spare wanted, red past it (the mock-up's three)", () => {
+  test("a spare number: plain at or above the spare wanted, amber below it (v0.9 E710: amber nearing it, red past it, before)", () => {
     expect(spareLevel({ spare: 20, have: 32, below: false }, 20)).toBe("");
-    expect(spareLevel({ spare: 7, have: 32, below: false }, 20)).toBe("near");
-    expect(spareLevel({ spare: 5, have: 32, below: true }, 20)).toBe("past");
+    expect(spareLevel({ spare: 7, have: 32, below: false }, 20)).toBe("");
+    expect(spareLevel({ spare: 5, have: 32, below: true }, 20)).toBe("near");
     // Nothing wanted: no warning, whatever's spare.
     expect(spareLevel({ spare: 0, have: 32, below: false }, undefined)).toBe("");
   });

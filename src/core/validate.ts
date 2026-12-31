@@ -6,6 +6,8 @@
  * than half-opened. A build that changes what a file must hold moves
  * FORMAT_VERSION on.
  */
+import { heldSignal } from "./iotype";
+import { isAnalogueForm } from "./points";
 import { isEquipmentKind, netPortsOf } from "./equipment";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
@@ -17,7 +19,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
@@ -84,9 +86,9 @@ function codesAtOf(v: unknown): { codesAt?: { left?: number; right?: number } } 
 function parseSuggest(v: unknown): Project["suggest"] {
   if (!isObj(v)) return undefined;
   const systems = arr(v.systems).filter((x): x is string => typeof x === "string");
-  const within = v.within === "description" || v.within === "type" ? v.within : "tag";
+  const within = v.within === "listed" || v.within === "description" || v.within === "type" ? v.within : "tag";
   const fill = v.fill === "order" ? "order" : "together";
-  return { systems: [...new Set(systems)], within, fill };
+  return { systems: [...new Set(systems)], within, fill, ...(v.spare === "over" || v.spare === "module" ? { spare: v.spare } : {}) };
 }
 
 export function parseProject(input: unknown): Project {
@@ -436,6 +438,7 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
+      ...(pl.hideOwn === true ? { hideOwn: true as const } : {}),
       ...(typedOf(pl.typed) ? { typed: typedOf(pl.typed)! } : {}),
       ...(pl.descByTag === "worked" ? { descByTag: "worked" as const } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
@@ -527,7 +530,7 @@ function parseNetworks(v: unknown): Network[] {
       ...setsOf(n.sets),
       ...(n.returnInPanel === true ? { returnInPanel: true as const } : {}),
       ...(n.sitsOn === true ? { sitsOn: true as const } : {}),
-      ...(text(n.beyond) ? { beyond: text(n.beyond) } : {}),
+      ...(typeof n.beyond === "string" ? { beyond: n.beyond.trim() } : {}),
     });
   }
   return out;
@@ -644,12 +647,13 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
   if (!isObj(v)) return undefined;
   const out: Record<string, TagPattern> = {};
   for (const [key, p] of Object.entries(v)) {
-    if (!isObj(p) || !key.includes("…")) continue;
+    // A shape's key: *FCU-·-·…*, or with no number in its tags *FCU-·-·* (E745).
+    if (!isObj(p) || !(key.includes("…") || key.endsWith("-·"))) continue;
     const segs: DescSeg[] = arr(p.segs).flatMap((s): DescSeg[] => {
       if (!isObj(s)) return [];
       if (typeof s.t === "string") return [{ t: s.t }];
       // An ending's parts each a place since v0.9 E618 (`end2`, `end3`…, counted from its end).
-      if (typeof s.place === "string" && /^(f\d+|unit|end\d*)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
+      if (typeof s.place === "string" && /^(f\d+|unit|end\d*)(\.[an])?$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
       return [];
     });
     if (!segs.some((s) => !("t" in s))) continue;
@@ -661,7 +665,10 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
         if (Object.keys(w).length) words[place] = w;
       }
     // Its teacher, the plant whose description taught it (v0.9 E620).
-    out[key] = { segs, words, ...(typeof p.from === "string" && p.from ? { from: p.from } : {}) };
+    // The places it leaves out (E753), never one it reads.
+    const read = new Set(segs.flatMap((s) => ("t" in s ? [] : [s.place.replace(/\.[an]$/, "")])));
+    const skip = [...new Set(arr(p.skip).filter((x): x is string => typeof x === "string" && /^(f[1-9]\d*|unit|end\d*)$/.test(x) && !read.has(x)))];
+    out[key] = { segs, words, ...(typeof p.from === "string" && p.from ? { from: p.from } : {}), ...(skip.length ? { skip } : {}) };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -673,6 +680,7 @@ function typedOf(v: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? (out as Record<string, string>) : undefined;
 }
 
+const formOf = (f: unknown): PointForm => (FORMS.has(f as PointForm) ? (f as PointForm) : "contact");
 function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins?: Record<string, PinInfo> } {
   const out: { points?: IoPoint[]; pins?: Record<string, PinInfo> } = {};
   const list = arr(points)
@@ -682,7 +690,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
       const follows = parseConditions(p.follows);
       const q: IoPoint = {
         name: p.name as string,
-        form: FORMS.has(p.form as PointForm) ? (p.form as PointForm) : "contact",
+        form: formOf(p.form),
         pins: arr(p.pins).filter((t): t is string => typeof t === "string"),
         ...(arr(p.todo).some((k) => k === "goes" || k === "sim") ? { todo: ["goes", "sim"].filter((k) => arr(p.todo).includes(k)) } : {}),
         ...(follows.length ? { follows } : {}),
@@ -690,16 +698,15 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(typeof p.delay === "number" && p.delay > 0 ? { delay: p.delay } : {}),
         ...(p.delayFor === "off" || p.delayFor === "both" ? { delayFor: p.delayFor } : {}),
         ...(typeof p.label === "string" && p.label.trim() ? { label: p.label.trim() } : {}),
-        ...(isSignal(text(p.signal)) ? { signal: text(p.signal) } : {}),
+        // How it's carried, a power point's voltage, or what a comms point speaks (E797).
+        ...(heldSignal(formOf(p.form), text(p.signal)) ? { signal: heldSignal(formOf(p.form), text(p.signal)) } : {}),
         ...(p.form === "analogue-out" && SENSOR_KINDS.some((k) => k.value === p.sensor) ? { sensor: p.sensor as SensorKind } : {}),
-        ...(p.form === "analogue-out" && text(p.measures) ? { measures: text(p.measures) } : {}),
-        ...(p.form === "analogue-out" && text(p.sensorType) ? { sensorType: text(p.sensorType) } : {}),
         ...(isSupplyType(p.gives) ? { gives: { v: p.gives.v, ac: p.gives.ac } } : {}),
         ...(arr(p.accepts).filter(isSupplyType).length ? { accepts: arr(p.accepts).filter(isSupplyType).map((x) => ({ v: x.v, ac: x.ac })) } : {}),
         ...(typeof p.va === "number" && Number.isFinite(p.va) && p.va > 0 ? { va: p.va } : {}),
         ...(typeof p.ratingVa === "number" && Number.isFinite(p.ratingVa) && p.ratingVa > 0 ? { ratingVa: p.ratingVa } : {}),
         ...(typeof p.efficiency === "number" && p.efficiency > 0 && p.efficiency <= 1 ? { efficiency: p.efficiency } : {}),
-        ...(p.goesTo === "relay" || p.goesTo === "panel" ? { goesTo: p.goesTo } : {}),
+        ...((p.goesTo === "relay" || p.goesTo === "panel") && !isAnalogueForm(formOf(p.form)) ? { goesTo: p.goesTo } : {}),
         ...(isObj(p.channel) && text(p.channel.module) && text(p.channel.point) ? { channel: { module: text(p.channel.module), point: text(p.channel.point) } } : {}),
         ...(isObj(p.channelWas) && text(p.channelWas.module) && text(p.channelWas.point) ? { channelWas: { module: text(p.channelWas.module), point: text(p.channelWas.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
@@ -707,6 +714,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(p.formByHand === true ? { formByHand: true as const } : {}),
         ...(isOutputType(p.outType) ? { outType: p.outType } : {}),
         ...(typeof p.maxA === "number" && Number.isFinite(p.maxA) && p.maxA > 0 ? { maxA: p.maxA } : {}),
+        ...(text(p.of) ? { of: text(p.of) } : {}),
         ...(typedOf(p.typed) ? { typed: typedOf(p.typed)! } : {}),
       };
       // What each pin does (v0.6 E27), as the form offers.
@@ -832,6 +840,10 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         ...(typeof s.colour === "string" && s.colour && (!isField || s.colourSet === true) ? { colour: colourCode(s.colour) } : {}),
         ...(s.colourSet === true ? { colourSet: true } : {}),
         ...(typeof s.showColour === "boolean" ? { showColour: s.showColour } : {}),
+        ...(typeof s.showSize === "boolean" ? { showSize: s.showSize } : {}),
+        ...(typeof s.ownSize === "string" && s.ownSize ? { ownSize: s.ownSize } : {}),
+        ...(typeof s.ownCable === "string" && s.ownCable ? { ownCable: s.ownCable } : {}),
+        ...(typeof s.tapBy === "number" && Number.isInteger(s.tapBy) && s.tapBy ? { tapBy: s.tapBy } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
         ...(typeof s.colourAt === "number" && s.colourAt >= 0 && s.colourAt <= 1 ? { colourAt: s.colourAt } : {}),
         ...(s.numberWay === "across" || s.numberWay === "along" ? { numberWay: s.numberWay as "across" | "along" } : {}),

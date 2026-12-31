@@ -29,7 +29,7 @@ import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
-import { addNetSet, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
+import { addNetSet, placeSetBlock, setBlockListing, setGroups, setNetSetTags, syncSetBlocks } from "../core/runs";
 import { arrangeAsNet, ensurePanel,
   addCloud,
   addEarthBar,
@@ -184,7 +184,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
         pins: { "D+": { group: "Modbus", port: true }, "D-": { group: "Modbus", port: true }, "0V": { group: "Modbus", port: true } },
         points: [
           pt("Enable", "dry-in", ["24V", "DI1"], ["common", "input"]),
-          pt("Speed", "analogue-in", ["A1", "GND"], ["signal", "return"], { signal: "0–10 V" }),
+          pt("Speed", "analogue-in", ["A1", "GND"], ["signal", "return"], { signal: "Voltage" }),
           pt("Modbus", "comms", ["D+", "D-", "0V"]),
         ],
       }),
@@ -198,8 +198,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
       pins: { "+": { group: "RS-485", port: true }, "-": { group: "RS-485", port: true }, G: { group: "RS-485", port: true } },
       points: [
         pt("Enable", "dry-in", ["1", "2"], ["common", "input"]),
-        pt("Speed", "analogue-in", ["3", "4"], ["signal", "return"], { signal: "0–10 V" }),
-        pt("Fault", "contact", ["5", "6"], ["common", "no"], { signal: "Volt-free" }),
+        pt("Speed", "analogue-in", ["3", "4"], ["signal", "return"], { signal: "Voltage" }),
+        pt("Fault", "contact", ["5", "6"], ["common", "no"]),
         pt("Modbus", "comms", ["+", "-", "G"]),
       ],
     }),
@@ -228,7 +228,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const DMP1 = damper("AHU-01-DMP-01", "Inlet air damper actuator");
   const DMP2 = damper("AHU-01-DMP-02", "Extract air damper actuator");
   const dps = (tag: string, desc: string, s: string = AHU) =>
-    marked(sys(addPlant(p, tag, desc, ["1", "2", "3"], { points: [pt("Proven", "contact", ["1", "2"], ["common", "no"], { signal: "Volt-free" })] }), s), "delta-p");
+    marked(sys(addPlant(p, tag, desc, ["1", "2", "3"], { points: [pt("Proven", "contact", ["1", "2"], ["common", "no"])] }), s), "delta-p");
   const DP = {
     panel: dps("AHU-01-DPS-01", "Supply panel filter differential pressure switch"),
     bag: dps("AHU-01-DPS-02", "Supply bag filter differential pressure switch"),
@@ -237,7 +237,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     ef: dps("AHU-01-DPS-05", "Extract fan differential pressure switch"),
   };
   const temp = (tag: string, desc: string) =>
-    marked(sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "NTC 10k" })] }), AHU), "other", "T");
+    marked(sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "Resistance" })] }), AHU), "other", "T");
   const TT = {
     intake: temp("AHU-01-TT-01", "Intake air temperature sensor"),
     offWheel: temp("AHU-01-TT-02", "Supply air off thermal wheel temperature sensor"),
@@ -253,8 +253,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
         addPlant(p, tag, desc, ["24V", "0V", "T", "H"], {
           points: [
             pt("Power", "supply-in", ["24V", "0V"], ["+v", "0v"]),
-            pt("Temperature", "analogue-out", ["T", "0V"], ["signal", "return"], { signal: "0–10 V" }),
-            pt("Humidity", "analogue-out", ["H", "0V"], ["signal", "return"], { signal: "0–10 V" }),
+            pt("Temperature", "analogue-out", ["T", "0V"], ["signal", "return"], { signal: "Voltage" }),
+            pt("Humidity", "analogue-out", ["H", "0V"], ["signal", "return"], { signal: "Voltage" }),
           ],
         }),
         AHU,
@@ -267,7 +267,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     marked(
       sys(
         addPlant(p, tag, desc, ["24V", "0V", "OUT"], {
-          points: [pt("Power", "supply-in", ["24V", "0V"], ["+v", "0v"]), pt("Value", "analogue-out", ["OUT", "0V"], ["signal", "return"], { signal: "0–10 V" })],
+          points: [pt("Power", "supply-in", ["24V", "0V"], ["+v", "0v"]), pt("Value", "analogue-out", ["OUT", "0V"], ["signal", "return"], { signal: "Voltage" })],
         }),
         AHU,
       ),
@@ -281,8 +281,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
         addPlant(p, tag, desc, ["SN", "SP", "Y", "X"], {
           points: [
             pt("Power", "supply-in", ["SP", "SN"], ["+v", "0v"]),
-            pt("Position", "analogue-in", ["Y", "SN"], ["signal", "return"], { signal: "0–10 V" }),
-            pt("Feedback", "analogue-out", ["X", "SN"], ["signal", "return"], { signal: "0–10 V" }),
+            pt("Position", "analogue-in", ["Y", "SN"], ["signal", "return"], { signal: "Voltage" }),
+            pt("Feedback", "analogue-out", ["X", "SN"], ["signal", "return"], { signal: "Voltage" }),
           ],
         }),
         s,
@@ -300,7 +300,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     sys(
       addPlant(p, tag, desc, ["R1", "R2", "F1", "F2"], {
         power: "others",
-        points: [pt("Run", "contact", ["R1", "R2"], ["common", "no"], { signal: "Volt-free" }), pt("Fault", "contact", ["F1", "F2"], ["common", "no"], { signal: "Volt-free" })],
+        points: [pt("Run", "contact", ["R1", "R2"], ["common", "no"]), pt("Fault", "contact", ["F1", "F2"], ["common", "no"])],
       }),
       AHU,
     );
@@ -314,8 +314,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
           power: "others",
           points: [
             pt("Enable", "dry-in", ["E1", "E2"], ["common", "input"]),
-            pt("Speed", "analogue-in", ["AI", "0V"], ["signal", "return"], { signal: "0–10 V" }),
-            pt("Fan fail", "contact", ["C", "NO"], ["common", "no"], { signal: "Volt-free" }),
+            pt("Speed", "analogue-in", ["AI", "0V"], ["signal", "return"], { signal: "Voltage" }),
+            pt("Fan fail", "contact", ["C", "NO"], ["common", "no"]),
           ],
         }),
         XF,
@@ -338,16 +338,16 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
       addPlant(p, tag, desc, ["C1", "S1", "C2", "S2", "C3", "BP"], {
         power: "others",
         points: [
-          pt("Source 1 available", "contact", ["C1", "S1"], ["common", "no"], { signal: "Volt-free" }),
-          pt("Source 2 available", "contact", ["C2", "S2"], ["common", "no"], { signal: "Volt-free" }),
-          pt("On bypass", "contact", ["C3", "BP"], ["common", "no"], { signal: "Volt-free" }),
+          pt("Source 1 available", "contact", ["C1", "S1"], ["common", "no"]),
+          pt("Source 2 available", "contact", ["C2", "S2"], ["common", "no"]),
+          pt("On bypass", "contact", ["C3", "BP"], ["common", "no"]),
         ],
       }),
       SUP,
     );
   const ATS = [ats("ATS-01", "Smoke vent supply 1 transfer switch (by others)"), ats("ATS-02", "Smoke vent supply 2 transfer switch (by others)")];
   const water = (tag: string, desc: string) =>
-    marked(sys(addPlant(p, tag, desc, ["1", "2"], { points: [pt("Pulse", "contact", ["1", "2"], ["common", "no"], { signal: "Volt-free" })] }), MET), "meter");
+    marked(sys(addPlant(p, tag, desc, ["1", "2"], { points: [pt("Pulse", "contact", ["1", "2"], ["common", "no"], { signal: "Pulse" })] }), MET), "meter");
   const WM = [
     water("WM-01", "Ground floor cold water meter"),
     water("WM-02", "Ground floor hot water meter"),
@@ -509,7 +509,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     if (boundary !== null) setBoundary(p, page.id, boundary);
     return page;
   };
-  const screen = (x: number, y: number, span: number, cable: string) => add("screen", x, y, { params: { span, cable, dashed: true } });
+  const screen = (x: number, y: number, span: number, cable: string) => add("screen", x, y, { params: { span, cable, screened: true } });
 
   // ===========================================================================
   // Sheet 1: cover, with the general notes.
@@ -1351,6 +1351,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is (the UPS's
   // battery out, its device saying nothing of what it gives).
   giveVoltages(p, { "UPS-01 Battery": "24 V DC" });
+  // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
+  syncSetBlocks(p);
   arrangeAsNet(p);
   return {
     project: p,

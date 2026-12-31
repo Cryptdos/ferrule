@@ -4,12 +4,14 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, terminalBlockSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, terminalBlockSchedule, plantPointsSchedule, pointsSchedule, terminalRows, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
   import { zipFiles } from "../../core/zip";
+  import { putOnStrips } from "../../core/renumber";
   import MarkerExportAs from "./MarkerExportAs.svelte";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import Icon from "./Icon.svelte";
+  import ShortGrid from "./ShortGrid.svelte";
   import SchedGrid from "./SchedGrid.svelte";
   import { colourCode } from "../../core/wirecolours";
   import { deviceLabels, LABEL_COLS } from "../../core/devicelabels";
@@ -30,7 +32,36 @@
   const cut = $derived(cutList(editor.project));
   /** Device labels (v0.9 E253): a row a device, for a label printer. */
   const labels = $derived(deviceLabels(editor.project));
-  const terms = $derived(terminalSchedule(editor.project));
+  const termRows = $derived(terminalRows(editor.project));
+  const terms = $derived(termRows.map((r) => r.row));
+  /**
+   * A terminal's strip, set from its schedule (E806, ruled 30 Dec 2026, 21:07: "Now we have GRID data entry it's easier to
+   * manage via the terminals schedule.. Can we update the strip from here?"): those set and no others.
+   */
+  const stripChoices = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const t of terms) n.set(t.strip, (n.get(t.strip) ?? 0) + 1);
+    let next = 1;
+    while (n.has(`X${next}`)) next++;
+    return [...[...n].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true })).map(([text, k]) => ({ text, says: `${k} terminal${k === 1 ? "" : "s"}` })), { text: `X${next}`, says: "a new strip" }];
+  });
+  const showTerminal = { label: "Go to it ↗", run: (id: string) => editor.goTo(id) };
+  const terminalEdit = $derived({
+    cols: ["strip"],
+    choices: () => ({ head: "The strip it's on, or type a new one's name", list: stripChoices }),
+    set: (sets: { id: string; value: string }[]) => void editor.apply((p) => putOnStrips(p, sets.map((s) => ({ id: s.id, strip: s.value })))),
+    undo: () => editor.undo(),
+    redo: () => editor.redo(),
+    others: {
+      terminal: { says: "Its number is Renumber's, by where it's drawn.", acts: [showTerminal] },
+      block: { says: "Its place on the rail is set in Terminals.", acts: [{ label: "Terminals…", run: (id: string) => editor.openStrips("", "", termRows.find((r) => r.id === id)?.row.strip ?? "") }] },
+      connection: { says: "Its place on the rail is set in Terminals.", acts: [{ label: "Terminals…", run: (id: string) => editor.openStrips("", "", termRows.find((r) => r.id === id)?.row.strip ?? "") }] },
+      where: { says: "Where it's drawn.", acts: [showTerminal] },
+      wire: { says: "The wire's number is Renumber's.", acts: [showTerminal] },
+      internal: { says: "Read from what's wired to it on its sheet.", acts: [showTerminal] },
+      external: { says: "Read from what's wired to it on its sheet.", acts: [showTerminal] },
+    },
+  });
   /** Field cables, one row a cable with its cores under it (v0.6 E43). */
   const cables = $derived(cableSchedule(editor.project));
   /** Cables named on wires and screens (v0.6 E48): patch leads and bus cables, beside the field cables. */
@@ -76,8 +107,11 @@
   // Each network's devices and interfaces; no settings or address columns (v0.9 E678, R58). *Interface*, not *Port*
   // (v0.9 E643): a port keeps its networking sense.
   const NET_COLS: [string, string][] = [["network", "Network"], ["protocol", "Protocol"], ["device", "Device"], ["description", "Description"], ["port", "Interface"]];
-  const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
-  const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
+  const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["type", "IO type"], ["signal", "Signal"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
+  const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["type", "IO type"], ["signal", "Signal"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
+
+  /** The systems in the order they're in on Equipment. */
+  const bySystem = (c: string, t: string) => (c === "system" ? (t ? ((editor.project.systems ?? []).indexOf(t) + 1 || 9998) : 9999) : undefined);
 
   function download(name: string, text: string) {
     const a = document.createElement("a");
@@ -244,6 +278,8 @@
       Printed on tape by a label printer: one a device, on the trunking above it, still there when the device is changed; with no trunking, on the backplate above it, or inside the door above a door device. Terminal strips have their markers. In the order they're fitted.
     {:else if tab === "bom"}
       Counted from the GA sheets: devices by the device picked from the device table (or their generic size), terminals each, label plates, and DIN rail and trunking by length.
+    {:else if tab === "terminals"}
+      Press Renumber first so terminals and wires have their numbers. <em>Strip</em> is set here too: typed, filled down, pasted, or several at once.
     {:else}
       Generated from the drawing. Press Renumber first so terminals and wires have their numbers.
     {/if}
@@ -252,17 +288,17 @@
        click and a drag, Shift and Ctrl as a spreadsheet's, Ctrl+C copying them with their column heads. -->
   {#if tab === "terminals"}
     <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
-    <SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]} label="Terminals" empty="No terminals yet." flash={editor.flash} />
+    <SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]} label="Terminals" empty="No terminals yet." flash={(s) => editor.flash(s)} freeze="terminal" idOf={(_, i) => termRows[i]!.id} go={{ col: "terminal", says: "Go to it on its sheet", run: (id) => editor.goTo(id) }} edit={terminalEdit} />
   {:else if tab === "markers"}
     {#if exportAs}<MarkerExportAs project={editor.project} table="wire" {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
     {#if grouped}
-      <SchedGrid cols={[["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]} parts={[{ key: "g", rows: groups }]} label="Wire markers, grouped" empty="No wire markers yet." flash={editor.flash} />
+      <SchedGrid cols={[["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]} parts={[{ key: "g", rows: groups }]} label="Wire markers, grouped" empty="No wire markers yet." flash={(s) => editor.flash(s)} />
     {:else}
-      <SchedGrid cols={[["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]} parts={[{ key: "w", rows: wires }]} label="Wire markers" empty="No wire markers yet." flash={editor.flash} swatch={{ col: "colour", code: colourCode }} />
+      <SchedGrid cols={[["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]} parts={[{ key: "w", rows: wires }]} label="Wire markers" empty="No wire markers yet." flash={(s) => editor.flash(s)} swatch={{ col: "colour", code: colourCode }} />
     {/if}
   {:else if tab === "termblocks"}
     <!-- Terminal blocks (v0.9 E564): a line a kind of block, its code first, then the strips' other parts. -->
-    <SchedGrid cols={TERM_BLOCK_COLS} parts={[{ key: "tb", rows: termBlocks }]} label="Terminal blocks" empty="No terminal strip laid on a rail yet." flash={editor.flash} />
+    <SchedGrid cols={TERM_BLOCK_COLS} parts={[{ key: "tb", rows: termBlocks }]} label="Terminal blocks" empty="No terminal strip laid on a rail yet." flash={(s) => editor.flash(s)} />
   {:else if tab === "termmarkers"}
     {#if exportAs}<MarkerExportAs project={editor.project} table="terminal" {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
     <!-- Terminal markers (v0.8 E317), a schedule of their own (v0.9 E482): a row a strip, its markers in the order they're fitted. -->
@@ -271,24 +307,25 @@
       parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), stripMarkerRow(s)]) }]}
       label="Terminal markers"
       empty="No terminal markers yet."
-      flash={editor.flash} />
+      flash={(s) => editor.flash(s)} />
   {:else if tab === "points"}
-    <SchedGrid cols={POINTS_COLS} parts={[{ key: "p", rows: points }]} label="Points" empty="No points in Design yet." flash={editor.flash} />
+    <SchedGrid cols={POINTS_COLS} parts={[{ key: "p", rows: points }]} label="Points" empty="No points in Design yet." flash={(s) => editor.flash(s)} freeze="tag" repeats={["system", "tag", "description"]} badge="type" rank={bySystem} />
   {:else if tab === "io"}
-    <SchedGrid cols={IO_COLS} parts={[{ key: "io", rows: io }]} label="IO points" empty="No controller yet (Design → Controller)." flash={editor.flash} />
+    <SchedGrid cols={IO_COLS} parts={[{ key: "io", rows: io }]} label="IO points" empty="No controller yet (Design → Controller)." flash={(s) => editor.flash(s)} freeze="module" repeats={["controller", "module"]} />
   {:else if tab === "plant"}
-    <SchedGrid cols={PLANT_COLS} parts={[{ key: "pl", rows: plantPts }]} label="Plant points" empty="No plant with points yet." flash={editor.flash} />
+    <SchedGrid cols={PLANT_COLS} parts={[{ key: "pl", rows: plantPts }]} label="Plant points" empty="No plant with points yet." flash={(s) => editor.flash(s)} freeze="device" repeats={["device", "description"]} />
   {:else if tab === "tests"}
-    <table>
-      <thead><tr><th>Sheet</th><th>A row for</th><th>Rows</th><th></th></tr></thead>
-      <tbody>
-        {#each tests as s (s.key)}
-          <tr><td>{s.title}</td><td>{s.about}</td><td>{s.rows.length}</td><td><button onclick={() => download(`${base} test sheet ${s.title.toLowerCase()}.csv`, testSheetCsv(editor.project, s))}>Download CSV</button></td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <div class="boxed">
+      <ShortGrid
+        readonly
+        groups={[{ key: "t", rows: tests.map((s) => ({ id: s.key, cells: { title: { text: s.title, strong: true }, about: { text: s.about }, rows: { text: String(s.rows.length) }, csv: { text: "", act: { text: "Download CSV", title: "Its rows, for a spreadsheet" } } } })) }]}
+        cols={[{ key: "title", label: "Sheet", w: 170 }, { key: "about", label: "A row for", w: 340 }, { key: "rows", label: "Rows", w: 70 }, { key: "csv", label: "", w: 130 }]}
+        label="Test sheets"
+        store="tests"
+        onact={(row) => { const s = tests.find((x) => x.key === row.id); if (s) download(`${base} test sheet ${s.title.toLowerCase()}.csv`, testSheetCsv(editor.project, s)); }} />
+    </div>
   {:else if tab === "network"}
-    <SchedGrid cols={NET_COLS} parts={[{ key: "n", rows: networkCsvRows(netSched) }]} label="Network" empty="No networks yet." flash={editor.flash} />
+    <SchedGrid cols={NET_COLS} parts={[{ key: "n", rows: networkCsvRows(netSched) }]} label="Network" empty="No networks yet." flash={(s) => editor.flash(s)} freeze="network" repeats={["network", "protocol"]} />
   {:else if tab === "cut"}
     <!-- The cut list (v0.8 E382): a row a section at a length, then each section's total. -->
     <!-- Each section's total after its rows, in bold, as the table had them. -->
@@ -297,12 +334,12 @@
       parts={cut.rows.length ? [{ key: "c", rows: [...cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), ...cut.totals.map((t) => ({ section: `Total ${t.section}`, length: t.length }))] }] : []}
       label="Cut list"
       empty="Nothing cut to length on a layout yet."
-      flash={editor.flash}
+      flash={(s) => editor.flash(s)}
       strong={(_, i) => i >= cut.rows.length} />
   {:else if tab === "labels"}
-    <SchedGrid cols={LABEL_COLS} parts={[{ key: "l", rows: labels }]} label="Device labels" empty="No device with a tag laid out on the panel yet." flash={editor.flash} />
+    <SchedGrid cols={LABEL_COLS} parts={[{ key: "l", rows: labels }]} label="Device labels" empty="No device with a tag laid out on the panel yet." flash={(s) => editor.flash(s)} />
   {:else if tab === "bom"}
-    <SchedGrid cols={[["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Qty"], ["unit", "Unit"], ["tags", "Tags"]]} parts={[{ key: "b", rows: bom }]} label="Bill of materials" empty="Nothing laid out on the panel yet." flash={editor.flash} />
+    <SchedGrid cols={[["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Qty"], ["unit", "Unit"], ["tags", "Tags"]]} parts={[{ key: "b", rows: bom }]} label="Bill of materials" empty="Nothing laid out on the panel yet." flash={(s) => editor.flash(s)} />
   {:else}
     <!-- A cable a heading (its plant, its cable and its cores' count), its cores its rows under it, folding as it did. -->
     <SchedGrid
@@ -310,7 +347,7 @@
       parts={cables.map((c, i) => ({ key: `c${i}`, head: { label: `${c.plant} · ${c.cable}`, sub: `${c.description ? `${c.description} · ` : ""}${c.cores.length} core${c.cores.length === 1 ? "" : "s"}` }, rows: c.cores }))}
       label="Cables"
       empty="No field plant wired yet."
-      flash={editor.flash} />
+      flash={(s) => editor.flash(s)} />
     <!-- Cables named on wires and screens (v0.6 E48): patch leads and bus cables. -->
     {#if named.length}
       <div class="tabs second">
@@ -323,7 +360,7 @@
         parts={named.map((c, i) => ({ key: `n${i}`, head: { label: c.cable, sub: `${c.where} · ${c.cores.length} core${c.cores.length === 1 ? "" : "s"}` }, rows: c.cores }))}
         label="Patch leads and bus cables"
         empty="No patch leads or bus cables yet."
-        flash={editor.flash} />
+        flash={(s) => editor.flash(s)} />
     {/if}
   {/if}
   </div>
@@ -331,6 +368,11 @@
 </Modal>
 
 <style>
+  .boxed {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
   /* A list and a page (v0.9 E332), as the Supplies window: the list stays in sight while the page scrolls. */
   .sview {
     display: grid;

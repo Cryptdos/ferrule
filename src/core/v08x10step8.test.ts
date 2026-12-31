@@ -19,7 +19,8 @@ describe("E240: Check's toast goes by itself; a toast is a card", () => {
   test("a card at the bottom right, just above the bottom bar (v0.8 E289): a heading by its tone, the message, its sheet, its button, a ✕, a time bar", () => {
     const style = view.slice(view.indexOf("  .toast {"));
     expect(style).toMatch(/\.toast \{[^}]*right: 12px;[^}]*bottom: 12px;/);
-    expect(style).toMatch(/\.toast \{[^}]*z-index: 40;/);
+    // Over every window since v0.9 E763.
+    expect(style).toMatch(/\.toast \{[^}]*z-index: var\(--z-popup\);/);
     for (const c of ["toast-head", "toast-msg", "toast-sheet", "toast-act", "toast-x", "toast-bar"]) expect(view).toContain(`class="${c}"`);
     expect(view).toContain('{#if editor.messageTimed}<div class="toast-bar" style:animation-duration="{TOAST_MS}ms"></div>{/if}');
     expect(got).toContain('heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`');
@@ -46,9 +47,10 @@ describe("E242: New is since the Check window was last open; each finding listed
   test("closing the window is the acknowledgement", () => {
     expect(checks).toContain("onDestroy(() => editor.checksClosed());");
   });
-  test("a finding under New isn't listed again in its group; its group's count still counts it", () => {
+  test("a finding under New isn't listed again in its group, and its group counts what it lists", () => {
     // Under its level since v0.9 E518, its level's count counting it.
     expect(checks).toContain("const listed = every.filter((f) => !editor.newFindings.has(findingKey(f)));");
-    expect(checks).toContain("{l.name} <span class=\"gn\">· {l.every.length}</span>");
+    // A level's count is what's listed under it (v0.9 E726, turning that round).
+    expect(checks).toContain("{l.name} <span class=\"gn\">· {l.listed.length}</span>");
   });
 });

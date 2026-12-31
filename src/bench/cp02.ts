@@ -75,6 +75,7 @@ import { arrangeAsNet, ensurePanel,
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { localGeometry, terminalPoint } from "../core/symbols";
+import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
@@ -152,7 +153,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     setPlantDesign(p, it.id, { mark, markText });
     return it;
   };
-  const contactPt = (name: string, a: string, b: string) => pt(name, "contact", [a, b], ["common", "no"], { signal: "Volt-free" });
+  const contactPt = (name: string, a: string, b: string) => pt(name, "contact", [a, b], ["common", "no"]);
   /** Points the panel's own circuits use, not a channel. */
   const panelOnly = (it: PlantItem, ...names: string[]) => {
     for (const q of it.points ?? []) if (names.includes(q.name)) q.goesTo = "panel";
@@ -249,7 +250,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     dps(`AHU-0${i + 1}-DPS-02`, `Air handling unit ${i + 1} supply bag filter switch`, SYS.air),
     dps(`AHU-0${i + 1}-DPS-03`, `Air handling unit ${i + 1} extract panel filter switch`, SYS.air),
   ]);
-  const EF1 = enabled("EF-01", "Toilet extract fan (by others)", SYS.extract, "fan", [pt("Speed", "analogue-in", ["5", "6"], ["signal", "return"], { signal: "0–10 V" })], ["5", "6"]);
+  const EF1 = enabled("EF-01", "Toilet extract fan (by others)", SYS.extract, "fan", [pt("Speed", "analogue-in", ["5", "6"], ["signal", "return"], { signal: "Voltage" })], ["5", "6"]);
   const EF = [EF1, enabled("EF-02", "Accessible toilet extract fan (by others)", SYS.extract, "fan"), enabled("EF-03", "Store extract fan (by others)", SYS.extract, "fan")];
   const EF_DP = EF.map((f, i) => dps(`EF-0${i + 1}-DPS`, `${f.description.replace(" (by others)", "")} airflow switch`, SYS.extract));
   const DC = enabled("DC-01", "Terrace door curtain (by others)", SYS.extract);
@@ -257,7 +258,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const TH = [th(1, "Roof"), th(2, "Accessible toilet"), th(3, "Toilet"), th(4, "Store")];
   const sb = (n: number) => sys(addPlant(p, `SB-0${n}`, `Incoming supply breaker ${n} status (by others)`, ["1", "2"], { points: [contactPt("Closed", "1", "2")] }), SYS.met);
   const SB = [sb(1), sb(2)];
-  const wm = (n: number, where: string) => marked(sys(addPlant(p, `WM-0${n}`, `${where} water meter`, ["1", "2"], { points: [contactPt("Pulse", "1", "2")] }), SYS.met), "usage-meter");
+  const wm = (n: number, where: string) => marked(sys(addPlant(p, `WM-0${n}`, `${where} water meter`, ["1", "2"], { points: [{ ...contactPt("Pulse", "1", "2"), signal: "Pulse" }] }), SYS.met), "usage-meter");
   const WM = [wm(1, "Toilet"), wm(2, "Accessible toilet"), wm(3, "Store")];
   const ATS = sys(
     addPlant(p, "ATS-04", "Lift 4 transfer switch (by others)", ["1", "2", "3", "4", "5", "6", "7", "8"], {
@@ -267,12 +268,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     SYS.lifts,
   );
   // Sensors on the universal inputs.
-  const temp = (tag: string, desc: string, s: string) => marked(sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "NTC 10k" })] }), s), "other", "T");
+  const temp = (tag: string, desc: string, s: string) => marked(sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "Resistance" })] }), s), "other", "T");
   const flow = (tag: string, desc: string) =>
     marked(
       sys(
         addPlant(p, tag, desc, ["+", "S", "0V"], {
-          points: [pt("Power", "supply-in", ["+", "0V"], ["+v", "0v"]), pt("Value", "analogue-out", ["S", "0V"], ["signal", "return"], { signal: "4–20 mA" })],
+          points: [pt("Power", "supply-in", ["+", "0V"], ["+v", "0v"]), pt("Value", "analogue-out", ["S", "0V"], ["signal", "return"], { signal: "Current" })],
         }),
         SYS.heat,
       ),
@@ -282,7 +283,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     marked(
       sys(
         addPlant(p, tag, desc, ["G", "G0", "S"], {
-          points: [pt("Power", "supply-in", ["G", "G0"], ["line", "neutral"]), pt("Value", "analogue-out", ["S", "G0"], ["signal", "return"], { signal: "0–10 V" })],
+          points: [pt("Power", "supply-in", ["G", "G0"], ["line", "neutral"]), pt("Value", "analogue-out", ["S", "G0"], ["signal", "return"], { signal: "Voltage" })],
         }),
         SYS.air,
       ),
@@ -1258,6 +1259,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   ensurePanel(p, { d: 400 });
   // Every power point given its voltage (v0.9 E611, required): its device's, as each one here has a device that says.
   giveVoltages(p);
+  // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
+  syncSetBlocks(p);
   arrangeAsNet(p);
   return {
     project: p,

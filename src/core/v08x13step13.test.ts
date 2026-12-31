@@ -40,15 +40,15 @@ describe("E301: a line a set", () => {
     const { project: p } = buildKs01(null);
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
     // Each set's addresses after it (*unit 10 to 15*) till v0.9 E678 (R58).
-    expect(blockLines(p, setGroups(p, bus)[0]!.id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller", "VAV-S-007 to VAV-S-010 · 4 · Room sensor", "Bus with sets · Modbus RTU"]);
+    expect(blockLines(p, setGroups(p, bus)[0]!.id)).toEqual(["VAV-S-001 to 006 · 6 · VAV controller", "VAV-S-007 to 010 · 4 · Room sensor", "Bus with sets · Modbus RTU"]);
   });
-  test("past eight sets, the first seven and how many more", () => {
+  test("every set a line, however many (v0.9 E771: the first seven and how many more before)", () => {
     const p = newProject("t");
     const net = addNetwork(p, "bus", "Modbus RTU");
     for (let i = 0; i < 10; i++) addNetSet(p, net.id, { device: "D", count: 1, tagFrom: `D-${i + 1}` });
     const lines = blockLines(p, setGroups(p, net)[0]!.id);
-    expect(lines.length).toBe(9);
-    expect(lines[7]).toBe("and 3 more sets");
+    expect(lines.length).toBe(11);
+    expect(lines[9]).toBe("D-10 · 1 · D");
   });
 });
 

@@ -27,14 +27,16 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
     expect(x30.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X30", "X30"]);
   });
   // A ring's block of three or four connections has each connection's number at its end since v0.9 E492
-  // (v09x13e492.test.ts), its one callout gone; X21's all read 3 since v0.9 E483, on two blocks of three since v0.9 E577.
+  // (v09x13e492.test.ts), its one callout gone; X21's are on two blocks of three since v0.9 E577, each its own number
+  // since v0.9 E804 (all *3* by v0.9 E483 before it).
   test("a ring's block: its connections' numbers at its ends, in place of its one callout (v0.9 E492)", () => {
     const bs = pic("X21").filter((q) => q.kinds.length);
     expect(bs).toHaveLength(2);
-    for (const b of bs) {
-      expect(b.callout).toBeUndefined();
-      expect(b.ends).toEqual({ field: ["3", "3"], panel: ["3"] });
-    }
+    for (const b of bs) expect(b.callout).toBeUndefined();
+    expect(bs.map((b) => b.ends)).toEqual([
+      { field: ["41-49", "41-53"], panel: ["41-45"] },
+      { field: ["41-57", "41-61"], panel: ["41-65"] },
+    ]);
   });
   test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");

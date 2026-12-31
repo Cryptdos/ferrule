@@ -625,7 +625,8 @@ function fieldLinksIn(project: Project, conds: Set<string>, condOf: Map<string, 
  * F2: a distribution whose conductors carry loads that nothing supplies:
  * *24DC feeds 14 parts and nothing supplies it.* A return (N, 0 V) is
  * supplied when a supply's return is on it. Only a drawn source supplies
- * anything (v0.8 E55).
+ * anything (v0.8 E55). Where its supply's Incoming supply is drawn, that's said with it (E802): a block or rail on a
+ * supply isn't joined to where it comes in by its name, as an isolator may go between, but by a wire.
  */
 export function distributionChecks(project: Project, c = compile(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
@@ -658,7 +659,10 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
     if (!comps.size || [...comps].some((x) => fed.has(x) || backFed.has(x))) continue;
     const loads = new Set(c.loads.filter((l) => comps.has(r.uf.find(l.a)) || comps.has(r.uf.find(l.b))).map((l) => l.el));
     if (!loads.size) continue;
-    out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it`, ids: [...loads].filter((x) => !/^plant:/.test(x)) });
+    const sup = project.supplies.find((x) => x.id === d.supply);
+    const ins = sup ? project.pages.filter((pg) => pg.elements.some((e) => e.symbol === "supply" && e.params.supply === sup.id)).map((pg) => pg.number) : [];
+    const how = ins.length ? `: ${sup!.name} comes in on sheet ${ins.join(", ")}, and no wire joins them` : "";
+    out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it${how}`, ids: [...loads].filter((x) => !/^plant:/.test(x)) });
   }
   return out;
 }

@@ -42,11 +42,6 @@ test("v0.9 E145: a tile's buttons are on its bar where there's room, in its ··
   expect(t).toContain('if (node.kind === "leaf" && !last) editor.closeTile(node.id);');
 });
 
-test("v0.9 E147: the Supplies window's Name column has a width of its own", () => {
-  const s = read("components/SuppliesDialog.svelte");
-  expect(s).toMatch(/col\.c-name \{\s*width: 7em;/);
-});
-
 test("v0.9 E149: the interface's font is one of a few faces, Ferrule's own to start and for anything else; a drawing's isn't touched", () => {
   expect(fontFamily("")).toBe(OWN_FONT);
   expect(fontFamily("Verdana")).toBe(`"Verdana", ${OWN_FONT}`);

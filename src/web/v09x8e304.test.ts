@@ -19,9 +19,4 @@ describe("v0.9 E304 (ruled on 0.9.123)", () => {
       expect(s).not.toMatch(/class="(primary|danger)"/);
     }
   });
-  test("while a point's rule is built, its Done is the blue one, the fly-out's plain until then", () => {
-    expect(read("RuleBuilder.svelte")).toContain('<button class="primary" disabled={!ready} onclick={save}>Done</button>');
-    expect(read("RuleSection.svelte")).toMatch(/if \(!building\) return;\s*ruleBusy\.n\+\+;\s*return \(\) => void ruleBusy\.n--;/);
-    expect(read("Flyout.svelte")).toContain('class="done" class:plain={ruleBusy.n > 0}');
-  });
 });

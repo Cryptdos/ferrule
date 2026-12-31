@@ -7,7 +7,7 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { addNetwork, interfaceName, leavesFromOptions, leavesFromValue, portDrawn, portShown, setLeavesFrom, updateNetwork } from "./network";
-import { netSub } from "./netgrid";
+import { netCell, netRows } from "./nettable";
 
 describe("v0.9 E675: the box it leaves from, its port the drawing's", () => {
   test("till it's wired, its port by its kind; wired, the port drawn", () => {
@@ -48,19 +48,14 @@ describe("v0.9 E675: the box it leaves from, its port the drawing's", () => {
     const fans = a.networks!.find((n) => n.name === "AHU fans bus")!;
     expect(() => setLeavesFrom(a, fans.id, "")).toThrow("AHU fans bus's port is the drawing's: it's moved on the drawing");
   });
-  test("the grid's heading: off the box · its port, the site's LAN the site's", () => {
+  test("the table's row: off the box · its port, the site's LAN by others", () => {
     const { project: k } = buildKs01(null);
     const mbus = k.networks!.find((n) => n.name === "M-Bus from the gateway")!;
-    expect(netSub(k, mbus)).toBe("M-Bus · Bus · off Gateway, Ethernet to M-Bus · M-Bus");
+    const says = (id: string) => { const r = netRows(k).find((x) => x.kind === "net" && x.net === id)!; return (["type", "plug", "protocol"] as const).map((c) => netCell(k, r, c).text); };
+    expect(says(mbus.id)).toEqual(["Bus", "Gateway, Ethernet to M-Bus · M-Bus", "M-Bus"]);
     const site = k.networks!.find((n) => n.sitsOn)!;
-    expect(netSub(k, site)).toBe("plain Ethernet · LAN · the site's");
+    expect(says(site.id)).toEqual(["Site LAN", "to the site WAN", "Plain Ethernet"]);
     updateNetwork(k, site.id, { sitsOn: false });
-    expect(netSub(k, site)).toBe("plain Ethernet · LAN · on no port yet");
-  });
-  test("the row: Leaves from, the box picked, read only once it's drawn (a step till v0.9 E652, its Properties since)", () => {
-    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
-    expect(props).toContain('label: "Leaves from",');
-    expect(props).toContain('editor: drawn ? { kind: "read" as const } : { kind: "select" as const, options: boxOptions(net) },');
-    expect(props).toContain('else if (id === "iface") setLeavesFrom(p, n, value);');
+    expect(says(site.id)).toEqual(["LAN", "", "Plain Ethernet"]);
   });
 });

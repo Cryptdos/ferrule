@@ -97,6 +97,7 @@ function nextName(kind: NetPortKind, taken: string[], connector?: FibreConnector
 export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]): void {
   const it = getPlant(project, id);
   if (!it.equipment) throw new OpError("That isn't network equipment");
+  if (it.equipment === "patch") ports = patchPair(ports, [...it.terminals, ...(it.ports ?? []).map((p) => p.key)]);
   // A patch point passes a cable straight through, port to port of one kind (E324): mixed kinds are allowed, each
   // passing to its own kind; nothing to refuse.
   const list = checkedPorts(ports, it.equipment === "switch");
@@ -130,9 +131,25 @@ export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]
   updatePlant(project, id, {});
 }
 
+/**
+ * **A patch point has two ports, one each side of the one cable, and never more or fewer** (E764, ruled 30 Dec 2026, 16:01):
+ * both of a kind. A list of more keeps its first two; of fewer, it's made up.
+ */
+function patchPair(ports: NetPort[], taken: readonly string[]): NetPort[] {
+  const first = ports[0];
+  const [kind, connector] = [first?.kind ?? "ethernet", first?.connector];
+  const out = ports.slice(0, 2).map((p) => (p.kind === kind ? p : { ...p, kind, name: "" }));
+  const more = portsAdded(out, new Set([...taken, ...ports.map((p) => p.key)]), kind, 2, connector).ports.slice(0, 2);
+  return more.map((p, i) => (p.name ? p : { ...p, name: nextName(kind, more.filter((_, k) => k !== i).map((x) => x.name), connector) }));
+}
+const PAIR = "A patch point has two ports, one each side of its cable: add another patch point for another cable";
+/** Whether how many ports it has is fixed: a patch point's two. */
+export const portsFixed = (it: Pick<PlantItem, "equipment">): boolean => it.equipment === "patch";
+
 /** *Add* several ports of one kind at the end (v0.8 E324): *8 × Ethernet*, named on. */
 export function addEquipmentPorts(project: Project, id: string, kind: NetPortKind, n = 1, connector?: FibreConnector): NetPort[] {
   const it = getPlant(project, id);
+  if (portsFixed(it) && (it.ports?.length ?? 0) >= 2) throw new OpError(PAIR);
   // Taken: its ports' own keys and every terminal it has (a serial port's cores are its key and a core).
   const { ports, added } = portsAdded(it.ports ?? [], new Set([...(it.ports ?? []).map((p) => p.key), ...it.terminals]), kind, n, connector);
   setEquipmentPorts(project, id, ports);
@@ -145,12 +162,18 @@ export function addEquipmentPorts(project: Project, id: string, kind: NetPortKin
  * name that's its connector's own (*SFP2*, *FX1*) follows a change of connector.
  */
 export function updateEquipmentPort(project: Project, id: string, key: string, patch: PortPatch): void {
-  setEquipmentPorts(project, id, portsPatched(getPlant(project, id).ports ?? [], key, patch));
+  const it = getPlant(project, id);
+  const ports = portsPatched(it.ports ?? [], key, patch);
+  // A patch point's two are of a kind: one changed, both are.
+  const now = ports.find((p) => p.key === key);
+  const both = portsFixed(it) && now && (patch.kind || patch.connector) ? ports.map((p) => (p === now ? p : { key: p.key, kind: now.kind, name: p.kind === now.kind ? p.name : nextName(now.kind, [now.name], now.connector), ...(now.connector ? { connector: now.connector } : {}) })) : ports;
+  setEquipmentPorts(project, id, both);
 }
 export function moveEquipmentPort(project: Project, id: string, key: string, to: number): void {
   setEquipmentPorts(project, id, portsMoved(getPlant(project, id).ports ?? [], key, to));
 }
 export function removeEquipmentPort(project: Project, id: string, key: string): void {
+  if (portsFixed(getPlant(project, id))) throw new OpError(PAIR);
   setEquipmentPorts(project, id, (getPlant(project, id).ports ?? []).filter((p) => p.key !== key));
 }
 
@@ -265,7 +288,9 @@ export function addEquipment(project: Project, kind: EquipmentKind): PlantItem {
     equipment: kind,
   } as PlantItem;
   project.plant.push(it);
-  return it;
+  // A patch point comes with its two (E764).
+  if (kind === "patch") setEquipmentPorts(project, it.id, []);
+  return project.plant.find((x) => x.id === it.id)!;
 }
 
 /**

@@ -185,8 +185,18 @@ export const FORMAT = "ferrule";
  *     (`pluggedInto`, v0.9 E668), unit loads (`unitLoad`, a network's `masterUL`), the site's `uplinks`, a set's tags as
  *     ranges (`pattern`, v0.9 E671), and which ports can be bridged, the mosts a ring and a chain take, a ring closed back
  *     and a set wired as a chain or a ring (`bridges`, `ringMost`, `chainMost`, `ringBack`, `wiredAs`, v0.9 E677 B).
+ * 140: v0.9.x16 PR 1, the QA of 0.9.172 (`design-qa172.md` §12). **A point:** an analogue one's `signal` what carries it, a
+ *     counted input's *Pulse*, a comms one's own protocol; `measures` and `sensorType` gone (v0.9 E797, E724, E733); which
+ *     of its device's points it is (`of`, v0.9 E719). **A device:** its points, its mark, its hidden numbers and what it is
+ *     (`points`, `mark`, `hideNumbers`, `has`, v0.9 E718, E719, E721), a plant's own answer to its numbers (`hideOwn`).
+ *     **A wire:** an earth's and a field core's own size and cable, *Show size*, and where it lands on a rail (`ownSize`,
+ *     `ownCable`, `showSize`, `tapBy`, v0.9 E680, E684, E687, E750). **On a sheet:** a cable's mark (`screened`, `size`,
+ *     `across` on `screen`), a bus block's cores (`cores`, `outs`, `rets`, `flex`), the site's LAN's box (`sitelan`), a
+ *     plant's view of some of its points, the map's IO (v0.9 E687, E771, E805, E772, E743, E742). **The rest:** a tag's
+ *     pattern with a part left out, a part taken apart, or no number (`skip`, `end.a`, v0.9 E722, E745, E753); *Suggest*'s
+ *     spare and *as listed* (v0.9 E731).
  */
-export const FORMAT_VERSION = 139;
+export const FORMAT_VERSION = 140;
 
 export type ParamValue = string | number | boolean;
 
@@ -285,6 +295,13 @@ export interface Segment {
   colourSet?: boolean;
   /** Print the core colour here. Unset: printed on a panel wire that has one, not on a field wire (v0.7 E11). */
   showColour?: boolean;
+  /** Print its size here (E684). Unset: once a sheet. */
+  showSize?: boolean;
+  /** An earth wire's or a field core's own size and cable (E680, E687): never the panel wire's it meets. */
+  ownSize?: string;
+  ownCable?: string;
+  /** How far along its rail from straight under its other end it lands, units, where it was put there by hand (E750). Unset: straight. */
+  tapBy?: number;
   /** Where its number (with its size and cable) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
   labelAt?: number;
   /**
@@ -809,6 +826,8 @@ export interface PlantItem {
   powerPoints?: string[];
   /** *Hide terminal numbers* (v0.7 E4): a terminal with an id shows its id alone. One with none still shows its number. */
   hideNumbers?: boolean;
+  /** Its own answer to that, and not its device's (E721): its device's changing leaves it alone. */
+  hideOwn?: true;
   /** The real device it is, from the project's device table (v0.5 A70): a module's model, a drive, a sensor. Picked in Design's Devices view. */
   device?: string;
   /** A small picture inside its view's box (v0.4.x M1): what kind of device it is. *Other* draws `markText` instead (v0.5 A66). */
@@ -952,7 +971,7 @@ export interface Network {
    * it, dashed where its addresses are by others. One network at most.
    */
   sitsOn?: true;
-  /** What's beyond it, typed (v0.8 E323): *to the site WAN, by others*. Nothing past it is drawn. */
+  /** Where the site's LAN comes from, printed under its name (E796): *Comms room, level 2*; unset, *by others*; empty, nothing. */
   beyond?: string;
 }
 
@@ -1054,8 +1073,10 @@ export interface Controller {
  */
 export interface SuggestAnswers {
   systems: string[];
-  within: "tag" | "description" | "type";
+  within: "listed" | "tag" | "description" | "type";
   fill: "together" | "order";
+  /** Where the spare wanted is kept (E731): counted *over* the controller, each kind of channel, or on each *module*. */
+  spare?: "over" | "module";
 }
 
 /** A place on the controller's rail: a module (a plant item's id) or a spare slot. */
@@ -1373,6 +1394,8 @@ export interface SupplyType {
 export interface IoPoint {
   /** Unique on its device. */
   name: string;
+  /** Which of its device's points it is (E719), where its own name is another. */
+  of?: string;
   form: PointForm;
   /** Its steps with a default, cleared to come back to (v0.9 E132): *goes*, *sim*. */
   todo?: string[];
@@ -1412,19 +1435,17 @@ export interface IoPoint {
    */
   maxA?: number;
   // Design (design-v0.4 §2, §4). A point made in Design may have no pins yet.
-  /** Its signal (v0.6 E41), from the list for its form (`signalsFor()`): Volt-free, 24 V DC, 0–10 V, NTC 10k. */
+  /**
+   * An analogue point's *Signal* (E797): *Voltage*, *Current* or *Resistance* where the controller reads it, *Voltage* or
+   * *Current* where it drives it; a power point's its voltage; a comms point's what it speaks. A digital point holds none,
+   * its form says it (`iotype.ts`), but for a digital input that's counted: *Pulse*.
+   */
   signal?: string;
   /**
    * What a plant's analogue output is as a sensor (v0.8 E341): a resistance the input excites, a powered one driving a
    * voltage or a current, or a 2-wire transmitter powered by its 4–20 mA loop. Unset, nothing is judged.
    */
   sensor?: SensorKind;
-  /**
-   * What a reading point measures, and the exact sensor it is (v0.9 E61): *Temperature*, *PT1000, class B*. For
-   * reference only, shown in the schedules; nothing reads them. A plant's analogue output only.
-   */
-  measures?: string;
-  sensorType?: string;
   /** Where it goes (§4). Unset: straight to a controller channel. */
   goesTo?: "relay" | "panel";
   /** The module channel it's allocated to: a module (plant id) and its point. Unset until allocated. */
@@ -1445,7 +1466,8 @@ export interface IoPoint {
 
 /**
  * A piece of a tag shape's description pattern (v0.9 E296): words, or a tag part by its place (`f0`, `f1`…, `unit`,
- * `end`, an ending's parts before its last `end2`, `end3`…, v0.9 E618), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
+ * `end`, an ending's parts before its last `end2`, `end3`…, v0.9 E618; a part's letters `end.a` and its number `end.n`,
+ * E722), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
  */
 export type DescSeg = { t: string } | { place: string; by: "value" | "meaning"; trim0?: true };
 /** A tag shape's description pattern (v0.9 E296): its pieces, and each place's codes' words (`words[place][code]`). */
@@ -1454,6 +1476,8 @@ export interface TagPattern {
   words: Record<string, Record<string, string>>;
   /** The plant whose description taught it (v0.9 E620): one description teaches a pattern, the rest are inferred from it. */
   from?: string;
+  /** The places it knows and leaves out (E753, ruled 30 Dec 2026, 14:43): anything fits there, and its descriptions don't say it. */
+  skip?: string[];
 }
 
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */
@@ -1468,14 +1492,6 @@ export const GOES_TO: { value: "channel" | "relay" | "panel"; label: string; hin
   { value: "relay", label: "Channel, via relay", hint: "The plant switches a relay; its contact switches the channel (or the reverse for outputs)" },
   { value: "panel", label: "Panel only", hint: "Used in the panel's own circuits; never reaches the controller" },
 ];
-
-/**
- * A point's signal (v0.6 E41) is picked from a list for its form, never
- * typed. The analogue lists go by the controller's side (ruled 29 Nov 2026):
- * what the controller reads, a plant's analogue output or a controller's AI,
- * and what it drives, a plant's analogue input or a controller's AO.
- */
-export const VOLT_FREE = "Volt-free";
 
 /**
  * A controller's digital output (v0.8 E338; v0.9 E61): a changeover relay (its terminals *IN*, *NO*, *NC*), a relay
@@ -1501,50 +1517,14 @@ export const SENSOR_KINDS: { value: SensorKind; label: string; hint: string }[] 
   { value: "loop", label: "Loop-powered", hint: "A 2-wire 4–20 mA transmitter, powered by its loop" },
 ];
 /**
- * A list's signals by family (v0.9 E61), picked from a list grouped so, each group ending with its *Other* so the list
- * never stops a designer: an *Other* is judged only as far as its family goes (a voltage, a current, a resistance).
+ * What an analogue point's *Signal* can be (E797, ruled 30 Dec 2026, 19:49, turning round v0.6 E41's lists and v0.9 E61's
+ * and E313's: a range and a curve did nothing on a drawing, and stopped what wasn't listed): how it's carried, no more.
+ * What the controller reads, a plant's analogue output or a controller's AI; and what it drives.
  */
-export interface SignalGroup {
-  label: string;
-  list: string[];
-}
-/** A digital point's voltage: a digital input or output (voltage). */
-export const DIGITAL_GROUPS: SignalGroup[] = [
-  { label: "DC", list: ["12 V DC", "24 V DC", "48 V DC", "Other DC"] },
-  { label: "AC", list: ["24 V AC", "110 V AC", "230 V AC", "Other AC"] },
-];
-/** What the controller reads: a plant's analogue output, a controller's AI. */
-/**
- * The curves controllers read, by name (v0.9 E313): the RTDs and the thermistors, a resistance sensor's curve, picked in a
- * point's *Sensor* step (E319), searchable. Names only: Ferrule draws and checks no curves. A maker's own code is *Other
- * resistance*, its exact type typed into *Sensor type* (R45: no maker's names, letters or codes here).
- */
-export const RESISTANCE_CURVES: SignalGroup[] = [
-  { label: "RTDs", list: ["PT100", "PT1000", "Ni1000", "Ni1000 TK5000"] },
-  { label: "Thermistors", list: ["NTC 10k", "NTC 20k", "10K3A1", "10K4A1", "20K6A1", "2.2K3A1", "3K3A1", "30K6A1", "50K6A1", "100K6A1"] },
-];
-export const READ_GROUPS: SignalGroup[] = [
-  { label: "Voltage", list: ["0–10 V", "2–10 V", "0–5 V", "Other voltage"] },
-  { label: "Current", list: ["4–20 mA", "0–20 mA", "Other current"] },
-  { label: "Resistance (passive)", list: [...RESISTANCE_CURVES.flatMap((g) => g.list), "Other resistance"] },
-  { label: "Potentiometer", list: ["Potentiometer", "Other potentiometer"] },
-];
-/** What the controller drives: a plant's analogue input, a controller's AO. */
-export const DRIVEN_GROUPS: SignalGroup[] = [
-  { label: "Voltage", list: ["0–10 V", "2–10 V", "Other voltage"] },
-  { label: "Current", list: ["4–20 mA", "0–20 mA", "Other current"] },
-  { label: "Pulse", list: ["PWM", "Other pulse"] },
-];
-/** A group's *Other* (v0.9 E61): held as *Other voltage*, shown in its group as *Other*. */
-export const isOtherSignal = (s: string): boolean => s.startsWith("Other ");
-const flat = (g: SignalGroup[]) => g.flatMap((x) => x.list);
-export const DIGITAL_SIGNALS = flat(DIGITAL_GROUPS);
-export const READ_SIGNALS = flat(READ_GROUPS);
-export const DRIVEN_SIGNALS = flat(DRIVEN_GROUPS);
-/** The named ones, for what a channel's device ticks: an *Other* is judged by its family, never ticked. */
-const DIGITAL_NAMED = DIGITAL_SIGNALS.filter((s) => !isOtherSignal(s));
-export const READ_NAMED = READ_SIGNALS.filter((s) => !isOtherSignal(s));
-export const DRIVEN_NAMED = DRIVEN_SIGNALS.filter((s) => !isOtherSignal(s));
+export const READ_SIGNALS = ["Voltage", "Current", "Resistance"];
+export const DRIVEN_SIGNALS = ["Voltage", "Current"];
+/** A digital input's contact that's counted, a meter's (ruled 30 Dec 2026, 21:50: a pulse is a DI, not an AO). */
+export const PULSE = "Pulse";
 /**
  * A digital input's voltage as typed (v0.9 E133): *12 V DC*, *24vac*, *5 dc*, held as *12 V DC*; nothing for what isn't a
  * voltage with AC or DC. Any voltage, as makers differ: 5 V on some controllers, 10 V on others.
@@ -1556,7 +1536,7 @@ export function digitalVoltage(typed: string): string | undefined {
 }
 export const isDigitalVoltage = (s: string): boolean => digitalVoltage(s) === s;
 /** Offered as it's typed, and ticked for what an input reads: the list's, and two more common on controllers. */
-export const DIGITAL_COMMON = ["5 V DC", "10 V DC", ...DIGITAL_NAMED];
+export const DIGITAL_COMMON = ["5 V DC", "10 V DC", "12 V DC", "24 V DC", "48 V DC", "24 V AC", "110 V AC", "230 V AC"];
 /** Voltages once each, DC then AC, each rising. */
 export function sortDigital(list: string[]): string[] {
   const at = (s: string) => (s.endsWith("AC") ? 1e6 : 0) + parseFloat(s);
@@ -1585,22 +1565,12 @@ export function voltageKind(s: string | undefined): "ac" | "dc" | "both" | undef
 }
 /** The forms given a voltage (v0.9 E611): *Power input*, *Power output*, *Power in/out* (a *Through* point carries one). */
 export const VOLTAGE_FORMS: ReadonlySet<PointForm> = new Set<PointForm>(["supply-in", "supply-out", "supply-io"]);
-/** Every signal on any list: what a file may hold, with any digital voltage (`isSignal`), and a power point's (v0.9 E611). */
-const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
-export const isSignal = (s: string): boolean => ALL_SIGNALS.has(s) || isDigitalVoltage(s) || isPowerVoltage(s);
-/** A signal's family (v0.9 E61): what its channel is judged by, an *Other* with its group. */
-export function signalFamily(s: string): "voltage" | "current" | "passive" | "pulse" | "digital" | "volt-free" | undefined {
-  if (s === VOLT_FREE) return "volt-free";
-  if (DIGITAL_SIGNALS.includes(s) || isDigitalVoltage(s)) return "digital";
-  if (s === "PWM" || s === "Other pulse") return "pulse";
-  if (/mA$/.test(s) || s === "Other current") return "current";
-  if (/ V$/.test(s) || s === "Other voltage") return "voltage";
-  if (READ_GROUPS[2]!.list.includes(s) || READ_GROUPS[3]!.list.includes(s)) return "passive";
-  return undefined;
-}
-/** What a reading point measures (v0.9 E61), offered as it's typed; anything else may be typed. */
-export const MEASURES = ["Temperature", "Humidity", "Pressure", "Differential pressure", "CO₂", "Air quality", "Flow", "Level", "Light", "Position"];
+/** What a point's `signal` may hold: an analogue one's, or a power point's voltage (v0.9 E611). */
+export const isSignal = (s: string): boolean => s === PULSE || READ_SIGNALS.includes(s) || DRIVEN_SIGNALS.includes(s) || isPowerVoltage(s);
 
+/** A lead from one thing to one other, no network (ruled 30 Dec 2026, 12:44): a USB port's. */
+export const LEADS = ["USB"];
+export const isLead = (protocol: string | undefined): boolean => !!protocol && LEADS.includes(protocol);
 /**
  * A plant's or a network's protocol (v0.6 E41): one of the common ones, or
  * anything else typed under *Other…*, compared by what's typed.

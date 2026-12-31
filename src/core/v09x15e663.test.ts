@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ifaceCols } from "./ifacegrid";
 import { newProject, netPortsOf, type NetPort } from "./model";
 import { parseProject } from "./validate";
 import { addProjectDevice, setDevices } from "./ops";
@@ -152,13 +153,10 @@ describe("v0.9 E663: what a two-way converter links up by", () => {
 describe("v0.9 E663: where it's set", () => {
   const read = (f: string) => readFileSync(join(import.meta.dir, "../web/components", f), "utf8");
   test("a device's Upstream in Devices, a converter's", () => {
-    expect(read("DeviceInterfaces.svelte")).toContain('<input type="checkbox" aria-label="Upstream" checked={port.upstream === true}');
+    // A tick in its interfaces' grid since v0.9 E817, asked where it's a converter's.
+    expect(read("DeviceInterfaces.svelte")).toContain("cols={ifaceCols(upstream)}");
+    expect(ifaceCols(true).map((c) => c.key)).toContain("upstream");
+    expect(ifaceCols(false).map((c) => c.key)).not.toContain("upstream");
     expect(read("DeviceProps.svelte")).toContain('upstream={deviceKind(dev) === "converter"}');
-  });
-  test("the equipment's own in its Interfaces window, and what it links up by in its Properties", () => {
-    // Its Upstream column only where it asks (v0.9 E653); *Links up by* a row (v0.9 E652).
-    expect(read("IfaceGrid.svelte")).toContain("const upCol = $derived(!!item && asksUpstream(item));");
-    const props = read("NetProps.svelte");
-    expect(props).toContain('label: "Links up by", value: it.upFrom ?? "", editor: { kind: "select", options: [{ value: "", label: `Worked out${worked ? `: ${kindLabel(worked)}` : ""}` }');
   });
 });

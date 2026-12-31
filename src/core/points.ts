@@ -3,32 +3,14 @@
  * each with a form. Shared by the plant editor, the plant view, the
  * simulator, checks and the MCP tools.
  */
+import { OTHER_WAY, isCommand } from "./iotype";
 import { isBlankKey, isPortKey, isWholeNumber, terminalLabel } from "./terminals";
-import {
-  ANALOGUE_FORMS,
-  INPUT_FORMS,
-  OUTPUT_FORMS,
-  POINT_FORMS,
-  POINT_ROLES,
-  DRAWN_ONLY,
-  VOLTAGE_FORMS,
-  digitalVoltage,
-  signalFamily,
-  type Condition,
-  type Element,
-  type Expectation,
-  type IoPoint,
-  type PinInfo,
-  type PinRole,
-  type PlantItem,
-  type PointForm,
-  type Project,
-  plantLabel,
-} from "./model";
+import { ANALOGUE_FORMS, INPUT_FORMS, OUTPUT_FORMS, POINT_FORMS, POINT_ROLES, DRAWN_ONLY, VOLTAGE_FORMS, type Condition, type Element, type Expectation, type IoPoint, type PinInfo, type PinRole, type PlantItem, type PointForm, type Project, plantLabel, type PortKind } from "./model";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { masterOf } from "./xref";
 import { contactKind } from "./symbols";
+import { columnOf } from "./geometry";
 import { pointLabel, viewsOf } from "./modules";
 import { isMains, pointVoltage } from "./voltage";
 
@@ -75,12 +57,28 @@ function roleWordsFor(form: PointForm): string {
   return w.length < 2 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} or ${w[w.length - 1]}`;
 }
 /**
+ * A point with these roles (E797, ruled 30 Dec 2026, 19:49). A digital output's *Signal* is *Relay* alone, so its terminals
+ * say which way it is: *Input* and *Common*, volt-free; *Signal* and *Return*, a voltage. Its form follows them, and its
+ * other terminals' roles go with it. `by`: the role just set, where one is; else the first of them that says.
+ */
+export function withRoles(p: IoPoint, roles: Record<string, PinRole>, by?: PinRole): IoPoint {
+  const { roles: _was, ...rest } = p;
+  let form = p.form;
+  let own = roles;
+  if (isCommand(form)) {
+    const says = [by, ...Object.values(roles)].find((r) => r && OTHER_WAY[r]);
+    if (says) form = says === "input" || says === "common" ? "dry-in" : "powered-in";
+    own = Object.fromEntries(Object.entries(roles).map(([t, r]) => [t, POINT_ROLES[form].some((x) => x.role === r) ? r : (OTHER_WAY[r] ?? r)]));
+  }
+  return { ...rest, form, ...(Object.keys(own).length ? { roles: own } : {}) };
+}
+/**
  * Why a role doesn't suit a form (v0.9 E340), with the fix: *NO doesn't suit an analogue output: use Signal or Return*;
  * nothing where it does.
  */
 export function roleMisfit(role: PinRole, form: PointForm): string | undefined {
-  if (POINT_ROLES[form].some((r) => r.role === role)) return undefined;
-  const words = roleWordsFor(form);
+  if (POINT_ROLES[form].some((r) => r.role === role) || (isCommand(form) && OTHER_WAY[role])) return undefined;
+  const words = isCommand(form) ? "Input and Common, or Signal and Return" : roleWordsFor(form);
   return `${ROLE_WORDS[role]} doesn't suit ${aOrAn(formLabel(form).toLowerCase())}: ${words ? `use ${words}` : "it has no roles"}`;
 }
 /**
@@ -88,11 +86,20 @@ export function roleMisfit(role: PinRole, form: PointForm): string | undefined {
  * role, where it has one. The import's *Terminals* column, and its run in the one line.
  */
 export function termsText(item: Pick<PlantItem, "pins">, p: IoPoint): string {
-  return p.pins.map((t) => `${shownPin(item, t)}${p.roles?.[t] ? `=${ROLE_WORDS[p.roles[t]!]}` : ""}`).join(" ");
+  return p.pins.map((t) => `${shownPin(item, t, p.form === "comms")}${p.roles?.[t] ? `=${ROLE_WORDS[p.roles[t]!]}` : ""}`).join(" ");
 }
-/** A terminal as the one line shows it: its id, else its number (a port's `~` kept). */
-function shownPin(item: Pick<PlantItem, "pins">, t: string): string {
-  return isPortKey(t) && !isBlankKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
+/** A terminal as the one line shows it: its id, else its number (a port's `~` kept, but on a comms point whose name says what port it is). */
+function shownPin(item: Pick<PlantItem, "pins">, t: string, comms = false): string {
+  if (!isPortKey(t) || isBlankKey(t)) return item.pins?.[t]?.id?.trim() || t;
+  const name = t.slice(1);
+  return comms && item.pins?.[t]?.shownAs && portNamed(name) === item.pins[t]!.shownAs ? name : t;
+}
+/** The port a name says it is (ruled 30 Dec 2026, 12:44): *ETH2* an Ethernet one, *USB-C* that; none for any other name. */
+export function portNamed(name: string): PortKind | undefined {
+  const n = name.trim().toLowerCase();
+  if (/^(eth|ethernet|rj45|lan)[ -]?\d*$/.test(n)) return "ethernet";
+  const usb = /^usb[ -]?(a|b|c|micro[ -]?b)(?:[ -]?\d+)?$/.exec(n)?.[1];
+  return usb ? (`usb-${usb.startsWith("micro") ? "micro-b" : usb}` as PortKind) : undefined;
 }
 
 /** A terminal key as printed: a port kept under its name without its `~`. */
@@ -115,9 +122,9 @@ const bare = (pin: string) => pin.split(".").pop()!.toUpperCase();
 function guessForm(name: string, pins: string[], roles: PinRole[] = []): PointForm {
   const byName = guessByName(name, pins);
   // Roles written in the line (v0.9 E340) weigh in: the guess where it has them all, else the first form that has.
-  if (!roles.length || roles.every((r) => !roleMisfit(r, byName))) return byName;
+  if (!roles.length || roles.every((r) => POINT_ROLES[byName].some((x) => x.role === r))) return byName;
   const order: PointForm[] = ["contact", "dry-in", "analogue-out", "powered-out", "powered-in", "analogue-in", "supply-in", "supply-out", "through"];
-  return order.find((f) => roles.every((r) => !roleMisfit(r, f))) ?? byName;
+  return order.find((f) => roles.every((r) => POINT_ROLES[f].some((x) => x.role === r))) ?? byName;
 }
 function guessByName(name: string, pins: string[]): PointForm {
   const names = pins.map(bare);
@@ -214,21 +221,17 @@ export const COMMON_ROLES: ReadonlySet<PinRole> = new Set<PinRole>(["common", "r
 
 /**
  * What a point is, as a common's sharing reads it (v0.9 E611, ruled 15:16, from what it already says, nothing new to set):
- * *mains*, a power point's voltage or a powered signal over 50 V AC or 120 V DC; *elv*, under them, an active or driven
- * analogue signal among them; *measurement*, a reading that goes back to the controller as its own pair (a passive
- * sensor's, a potentiometer's, a loop-powered transmitter's); none where it hasn't said yet, or a volt-free point.
+ * *mains*, a power point's voltage over 50 V AC or 120 V DC; *elv*, one under them, and an active or driven analogue
+ * signal; *measurement*, a reading that goes back to the controller as its own pair (a resistance's, a loop-powered
+ * transmitter's); none where it hasn't said yet, or a digital point (E797: its voltage isn't asked).
  */
 export function shareClass(project: Project, item: PlantItem, q: IoPoint): "mains" | "elv" | "measurement" | undefined {
   if (VOLTAGE_FORMS.has(q.form)) {
     const m = isMains(pointVoltage(project, item, q)?.text);
     return m === undefined ? undefined : m ? "mains" : "elv";
   }
-  if (q.form === "powered-in" || q.form === "powered-out") {
-    const m = isMains(q.signal && digitalVoltage(q.signal) ? q.signal : undefined);
-    return m === undefined ? undefined : m ? "mains" : "elv";
-  }
   if (q.form === "analogue-out" && !item.module) {
-    if (q.sensor === "passive" || q.sensor === "loop" || signalFamily(q.signal ?? "") === "passive") return "measurement";
+    if (q.sensor === "passive" || q.sensor === "loop" || q.signal === "Resistance") return "measurement";
     return q.signal ? "elv" : undefined;
   }
   if (q.form === "analogue-in") return q.signal ? "elv" : undefined;
@@ -259,6 +262,37 @@ export function commonsOffered(project: Project, item: PlantItem, p: IoPoint): M
     }
   }
   return out;
+}
+
+/**
+ * The terminal a name typed on a point means, where another of its plant's points has it already as its common (30 Dec
+ * 2026, 12:18): *Y=Signal G0=Return* on *Position* is the G0 *Power* has, shared. Only what may be (`commonsOffered`), and
+ * never a volt-free contact's: two relays often each have a *C* of their own, so theirs is offered, never taken.
+ */
+export function commonNamed(project: Project, item: PlantItem, p: IoPoint, name: string, role?: PinRole): string | undefined {
+  if (item.module || p.form === "contact" || (role && !COMMON_ROLES.has(role))) return undefined;
+  for (const [t, at] of commonsOffered(project, item, p))
+    if ((item.pins?.[t]?.id?.trim() || t).toLowerCase() === name.trim().toLowerCase() && item.points?.find((q) => q.name === at.point)?.form !== "contact") return t;
+  return undefined;
+}
+/** What a common is on a point it's shared with, where it isn't said: its form's own word for one (a *Return*, a *Common*). */
+export function commonRole(form: PointForm, there?: PinRole): PinRole | undefined {
+  const own = POINT_ROLES[form].map((r) => r.role).filter((r) => COMMON_ROLES.has(r));
+  return there && own.includes(there) ? there : own[0];
+}
+/**
+ * Where a terminal new to a point goes in its plant's list, so each point's stay together (30 Dec 2026, 12:18): after the
+ * last of the point's own; with none, after the last of the points' before it; else at the end.
+ */
+export function placeInList(item: Pick<PlantItem, "terminals" | "points">, point: string, terminals: string[] = item.terminals): number {
+  const list = item.points ?? [];
+  const at = list.findIndex((q) => q.name === point);
+  for (let i = at; i >= 0; i--) {
+    // One shared is with the first point that has it.
+    const own = list[i]!.pins.filter((t) => terminals.includes(t) && !list.slice(0, i).some((q) => q.pins.includes(t)));
+    if (own.length) return Math.max(...own.map((t) => terminals.indexOf(t))) + 1;
+  }
+  return at < 0 ? terminals.length : list.slice(at + 1).some((q) => q.pins.length) ? 0 : terminals.length;
 }
 
 /**
@@ -449,8 +483,7 @@ export function mergePoints(before: IoPoint[], after: IoPoint[], keep = false): 
     // Roles written in the line are its (v0.9 E340), a terminal there with no `=` none; a run with none written keeps
     // the roles it had, so a line typed without them takes nothing away.
     const kept = { ...old, pins: p.pins };
-    if (p.roles) kept.roles = { ...p.roles };
-    return tidyRoles(kept);
+    return tidyRoles(p.roles ? withRoles(kept, { ...p.roles }) : kept);
   });
   // Points with no pins yet (made in Design) aren't in a quick-entry line: they stay.
   const left = before.filter((x) => !after.some((p) => p.name === x.name) && (!x.pins.length || keep));
@@ -544,15 +577,17 @@ const ELEMENT_WORDS: Record<string, [string, string]> = {
   fuse: ["intact", "blown"],
 };
 
-/** Everything a condition or expectation can name, in sheet order: parts first, then points by device. */
 /**
  * A point as it's named wherever it's picked or named (v0.6 E15): its
  * plant's description, the point, then the tag in brackets, *Fan Speed
  * (U1-29)*; with no description, tag first, *U1-30 Speed*. A controller's
- * channel stays `A3-23:DI2`.
+ * channel stays `A3-23:DI2`, or before its module has a tag, its place on the rail: *slot 5 IO12* (30 Dec 2026, 13:48).
  */
 export function pointName(project: Project, item: PlantItem, point: IoPoint, views?: ReturnType<typeof viewsOf>): string {
-  if (item.module) return pointLabel(project, item, point, views);
+  if (item.module) {
+    const slot = item.tag ? 0 : (project.controllers ?? []).flatMap((c) => c.slots.map((s, i) => (s.module === item.id ? i + 1 : 0))).find(Boolean);
+    return slot ? `slot ${slot} ${point.name}` : pointLabel(project, item, point, views);
+  }
   const tag = plantLabel(item);
   const what = item.description.trim();
   return what ? `${what} ${point.name} (${tag})` : `${tag} ${point.name}`;
@@ -577,16 +612,27 @@ export function channelSaid(project: Project, item: PlantItem, point: IoPoint): 
  * then its tag in brackets, *Fan Run (R2-25)*; with no label, its tag. A
  * contact shares its coil's tag, and its label.
  */
+const blockName = (project: Project, el: Element): string | undefined => {
+  if (el.symbol !== "run" && el.symbol !== "sitelan") return undefined;
+  const net = project.networks?.find((n) => n.id === (el.symbol === "run" ? String(el.params.run ?? "").split("#")[0] : el.params.net));
+  return el.symbol === "run" ? `${net ? `${net.name}'s` : "the"} Networked Devices` : (net?.name ?? "the site's LAN");
+};
 export function elementName(project: Project, el: Element): string {
   const master = masterOf(project, el)?.el;
   const raw = el.label || master?.label || "";
   const label = raw ? resolveFields(raw, project).replace(/\s+/g, " ").trim() : "";
-  const tag = displayTag(el, project) || el.symbol;
+  const tag = displayTag(el, project) || (blockName(project, el) ?? el.symbol);
   return label ? `${label} (${tag})` : tag;
 }
 
+/**
+ * Everything a condition or expectation can name, in sheet order: parts first, then points by device. **No two by one name:**
+ * a relay's contacts are told from its coil, and from each other, by where they are, *K1 (R10-10) contact 11-5* (E810:
+ * the same line three times over in a list said nothing).
+ */
 export function things(project: Project): Thing[] {
   const out: Thing[] = [];
+  const at = new Map<Thing, { said: string; y: number }>();
   for (const pg of project.pages) {
     for (const el of pg.elements) {
       const w = ELEMENT_WORDS[el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol];
@@ -594,9 +640,20 @@ export function things(project: Project): Thing[] {
       const master = masterOf(project, el)?.el;
       const raw = el.label || master?.label || "";
       const desc = raw ? resolveFields(raw, project).replace(/\s+/g, " ").trim() : "";
-      out.push({ ref: el.id, name: elementName(project, el), onWord: w[0], offWord: w[1], page: pg.number, kind: "part", tag: displayTag(el, project) || el.symbol, desc });
+      const t: Thing = { ref: el.id, name: elementName(project, el), onWord: w[0], offWord: w[1], page: pg.number, kind: "part", tag: displayTag(el, project) || el.symbol, desc };
+      out.push(t);
+      if (el.symbol !== "coil") at.set(t, { said: `${el.symbol === "contact" ? "contact " : el.symbol === "isolator" && master ? "poles " : ""}${pg.number}-${columnOf(el.pos[0])}`, y: el.pos[1] });
     }
   }
+  const alike = (): Thing[][] => {
+    const named = new Map<string, Thing[]>();
+    for (const t of out) named.set(t.name, [...(named.get(t.name) ?? []), t]);
+    return [...named.values()].filter((same) => same.length > 1);
+  };
+  const say = (t: Thing, more: string, sep: string) => ((t.name += `${sep}${more}`), (t.point = t.point ? `${t.point}${sep}${more}` : more));
+  for (const same of alike()) for (const t of same) if (at.has(t)) say(t, at.get(t)!.said, " ");
+  // Two in the one column: which, from the top.
+  for (const same of alike()) same.sort((a, b) => (at.get(a)?.y ?? 0) - (at.get(b)?.y ?? 0)).forEach((t, i) => say(t, `${["1st", "2nd", "3rd"][i] ?? `${i + 1}th`} down`, ", "));
   for (const item of project.plant) {
     const views = viewsOf(project, item.id);
     for (const p of item.points ?? []) {

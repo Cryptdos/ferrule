@@ -42,10 +42,8 @@ describe("v0.9 E614: only a code to answer is still to set", () => {
     expect(itemMarks(p, []).get(s3.id)?.said).toContain("Description");
     expect(itemMarks(p, []).get(own.id)).toBeUndefined();
   });
-  test("the step: not set while a code's to answer, its dot naming each; no gap or line for a part its tag hasn't", () => {
-    const setup = src("PlantSetUp.svelte");
-    expect(setup).toContain('todo: !plant.description || descGaps(editor.project, plant).length > 0, todoSaid: descGaps(editor.project, plant).length ? ["Still to set:", ...descGaps(editor.project, plant)].join("\\n") : undefined');
-    expect(src("Steps.svelte")).toContain('<span class="pt-dot warning" title={s.todoSaid ?? "Still to set"}></span>');
+  test("its cell's dot while a code's to answer, naming each (v0.9 E705: a step's before); no gap or line for a part its tag hasn't", () => {
+    expect(readFileSync(new URL("./griddots.ts", import.meta.url), "utf8")).toContain('else if (gaps.length) out.description = { level: "todo", title: ["Still to set:", ...gaps].join("\\n") };');
     const step = src("DescFromTag.svelte");
     expect(step).not.toContain("the gap is left blank for you to type");
     expect(step).not.toContain('<span class="gap missing');

@@ -40,7 +40,7 @@ describe("v0.9 E566: the LAN block's ETH and OUT under its socket", () => {
     const e = textBounds(eth);
     const o = textBounds(out);
     expect(o.y).toBeGreaterThanOrEqual(e.y + e.h);
-    const first = g.prims.find((q) => q.t === "text" && /^RC-001 to RC-012/.test(q.text)) as Text;
+    const first = g.prims.find((q) => q.t === "text" && /^RC-001 to 012/.test(q.text)) as Text;
     expect(textBounds(first).y).toBeGreaterThanOrEqual(o.y + o.h);
   });
 
@@ -48,7 +48,7 @@ describe("v0.9 E566: the LAN block's ETH and OUT under its socket", () => {
     const lan = block("lan");
     const bus = block("bus");
     expect(lan.body.h - bus.body.h).toBeCloseTo(1.9, 6);
-    const firstOf = (g: typeof lan) => (g.prims.find((q) => q.t === "text" && /^RC-001 to RC-012/.test(q.text)) as Text).at[1];
+    const firstOf = (g: typeof lan) => (g.prims.find((q) => q.t === "text" && /^RC-001 to 012/.test(q.text)) as Text).at[1];
     expect(firstOf(lan) - firstOf(bus)).toBeCloseTo(1.9, 6);
     expect(textOf(bus, "OUT").at[1]).toBe(3.4);
     expect(textOf(bus, "+").at[1]).toBe(1.6);

@@ -37,8 +37,8 @@ describe("E349: Equipment's ops refuse a module, with one message", () => {
   test("what Controller edits a channel with is its own: updateChannel takes a module, and refuses plant", () => {
     const { p, m, fan } = project();
     const ch = m.points![0]!.name;
-    updateChannel(p, m.id, ch, { signal: "Volt-free" } as never);
-    expect(m.points![0]!.signal).toBe("Volt-free");
+    // Its signal is read from the point on it (v0.9 E788): its label's its own.
+    expect(() => updateChannel(p, m.id, ch, { signal: "Volt-free" } as never)).toThrow("read from the point on it");
     expect(() => updateChannel(p, fan.id, "RUN", {} as never)).toThrow("isn't a module");
   });
 
@@ -62,7 +62,6 @@ describe("E349: each of Design's views keeps its own pick", () => {
     expect(e).toMatch(/set designPick\(v: DesignPick\) \{\s*this\.designPicks\[this\.designPickView\] = v;/);
   });
   test("Equipment's page opens plant only; Check's Show on a module's finding lands on Controller", () => {
-    expect(web("components/PlantPage.svelte")).toContain("!!p && !p.module");
     const c = web("components/ChecksDialog.svelte");
     expect(c).toContain('if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";');
   });

@@ -5,15 +5,15 @@
 
   /**
    * A floating, see-through box over the drawing (properties, simulation).
-   * Drag it by its title bar; it stays where it was put for the session
-   * (per `store` key), not after a reload (v0.5 A73).
+   * Drag it by its title bar, and either side to make it wider or narrower (E769, 30 Dec 2026, 16:30); it stays where it
+   * was put for the session (per `store` key), not after a reload (v0.5 A73).
    */
   let {
     title,
     store,
     top = 162,
     right = 12,
-    width = 320,
+    width: given = 320,
     ask = 0,
     onclose,
     children,
@@ -35,6 +35,9 @@
   const saved = placeOf(KEY);
   let pos: { x: number; y: number } | null = $state(saved && saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : null);
   let min = $state(!!saved?.min);
+  let own: number | undefined = $state(saved?.w);
+  const width = $derived(own ?? given);
+  let wide: { cx: number; w: number; x: number; left: boolean } | null = null;
   let box: HTMLDivElement | undefined = $state();
   let drag: { cx: number; cy: number; x: number; y: number } | null = null;
 
@@ -43,7 +46,7 @@
   });
 
   function save() {
-    keepPlace(KEY, { ...(pos ?? {}), min });
+    keepPlace(KEY, { ...(pos ?? {}), ...(own !== undefined ? { w: own } : {}), min });
   }
 
   function clamp(p: { x: number; y: number }): { x: number; y: number } {
@@ -90,6 +93,28 @@
     if (!drag) return;
     pos = clamp({ x: drag.x + e.clientX - drag.cx, y: drag.y + e.clientY - drag.cy });
   }
+  function wdown(e: PointerEvent, left: boolean) {
+    if (!box) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    wide = { cx: e.clientX, w: box.offsetWidth, x: box.offsetLeft, left };
+    // Held by its left from here, so the side not dragged stays where it is.
+    pos = { x: box.offsetLeft, y: box.offsetTop };
+  }
+  function wmove(e: PointerEvent) {
+    const parent = box?.offsetParent as HTMLElement | null;
+    if (!wide || !parent) return;
+    const by = e.clientX - wide.cx;
+    const w = Math.max(260, Math.min(760, wide.left ? wide.w - by : wide.w + by, wide.left ? wide.x + wide.w : parent.clientWidth - wide.x));
+    own = Math.round(w);
+    if (wide.left) pos = { x: wide.x + wide.w - own, y: pos?.y ?? top };
+  }
+  function wup() {
+    if (!wide) return;
+    wide = null;
+    save();
+  }
   function up() {
     if (!drag) return;
     drag = null;
@@ -119,6 +144,9 @@
   </div>
   {#if !min}
     <div class="body">{@render children()}</div>
+    {#each [true, false] as left (left)}
+      <div class="side" class:left role="presentation" title="Drag to make it wider or narrower: double-click, its own width" onpointerdown={(e) => wdown(e, left)} onpointermove={wmove} onpointerup={wup} ondblclick={() => ((own = undefined), save())}></div>
+    {/each}
   {/if}
 </div>
 
@@ -169,7 +197,21 @@
   button.icon:hover {
     background: var(--hover);
   }
+  .side {
+    position: absolute;
+    top: 28px;
+    bottom: 0;
+    right: -4px;
+    width: 8px;
+    cursor: ew-resize;
+  }
+  .side.left {
+    right: auto;
+    left: -4px;
+  }
   .body {
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
     /* Never sideways (A61): what's in it wraps to the panel's width instead. */
     overflow-x: hidden;

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * Several devices ticked in the Devices window (v0.9 E514, ruled 26 Dec 2026, 21:25, on mock-ups 01 and 02: B with A's
-   * *What uses each*): their shared page in place of one device's. Its head says how many are ticked and of what kind,
-   * each ticked device a chip with ✕ to untick it; then their settings as one page, *(mixed)* where they differ and a
+   * Several devices picked in the Devices window (v0.9 E514, ruled 26 Dec 2026, 21:25, on mock-ups 01 and 02: B with A's
+   * *What uses each*): their shared page in place of one device's. Its head says how many are picked and of what kind,
+   * each a chip with ✕ to leave it out; then their settings as one page, *(mixed)* where they differ and a
    * change set on them all (E493's rule, one undo); then what uses each, by name, every part a link to it on the drawing
    * (the window folding to its bar, E527). Each device's rows and what a row sets are its own page's: a headless
    * `DeviceProps` a device lends them, so nothing here knows a device's rules.
@@ -18,30 +18,31 @@
   let {
     editor,
     rows,
-    ticked,
+    picked,
     tab,
     actions,
     users,
-    untick,
+    drop,
     goTo,
     targetOf,
   }: {
     editor: Editor;
     rows: DeviceRow[];
-    /** The ticked devices, in the list's order: each its id and name, and its kind. */
-    ticked: { id: string; name: string; kind: string }[];
+    /** The devices picked, in the grid's order: each its id and name, and its kind. */
+    picked: { id: string; name: string; kind: string }[];
     tab: "project" | "library";
     actions?: Snippet;
-    /** What uses a ticked device in this project (a library device's, its twin's). */
+    /** What uses one of them in this project (a library device's, its twin's). */
     users: (id: string) => DeviceRow[];
-    untick: (id: string) => void;
+    /** One left out of what's picked. */
+    drop: (id: string) => void;
     goTo: (id: string) => void;
     targetOf: (key: string) => string | undefined;
   } = $props();
 
-  /** One headless page a ticked device, lending its rows and what a row sets. */
+  /** One headless page a device picked, lending its rows and what a row sets. */
   let pages: ({ rowsNow: () => GridRow[]; changeIt: (id: string, value: string, merge?: string) => void } | undefined)[] = $state([]);
-  const kinds = $derived([...new Set(ticked.map((t) => t.kind))]);
+  const kinds = $derived([...new Set(picked.map((t) => t.kind))]);
   const kindLabel = (k: string) => SUITS.find((x) => x.key === k)?.label ?? "Anything";
   /**
    * Their shared rows: what every one of them has, *(mixed)* where they differ (`gridMerged`, as several parts'
@@ -49,7 +50,7 @@
    * pictures, its terminals, a held editor) isn't shared.
    */
   const shared = $derived.by((): GridRow[] => {
-    const each = ticked.map((_, i) => pages[i]?.rowsNow() ?? null);
+    const each = picked.map((_, i) => pages[i]?.rowsNow() ?? null);
     if (each.some((x) => !x)) return [];
     const readKind = (r: GridRow): GridRow => (r.id === "kind" ? { ...r, editor: { kind: "read" }, from: undefined } : r);
     return gridMerged(each.map((pg) => pg!.map(readKind)));
@@ -61,30 +62,30 @@
   }
 </script>
 
-{#each ticked as t, i (t.id)}
+{#each picked as t, i (t.id)}
   <DeviceProps headless bind:this={pages[i]} {editor} {rows} pick={tab === "project" ? { device: t.id } : { libDevice: t.id }} />
 {/each}
 
 <div class="dhead">
   <div class="dtitle">
-    <div class="dkind">{ticked.length} ticked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}</div>
-    <div class="dname">{ticked.length} devices</div>
-    <div class="quiet">A change here sets it on all {ticked.length}; <em>(mixed)</em> where they differ. The buttons act on the {ticked.length} named.</div>
+    <div class="dkind">{picked.length} picked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}</div>
+    <div class="dname">{picked.length} devices</div>
+    <div class="quiet">A change here sets it on all {picked.length}; <em>(mixed)</em> where they differ. The buttons act on the {picked.length} named.</div>
     <div class="chips">
-      {#each ticked as t (t.id)}
-        <span class="chip">{t.name}<button type="button" class="x" title="Untick {t.name}" aria-label="Untick {t.name}" onclick={() => untick(t.id)}>✕</button></span>
+      {#each picked as t (t.id)}
+        <span class="chip">{t.name}<button type="button" class="x" title="Leave {t.name} out" aria-label="Leave {t.name} out" onclick={() => drop(t.id)}>✕</button></span>
       {/each}
     </div>
   </div>
   {#if actions}<div class="acts">{@render actions()}</div>{/if}
 </div>
 <div class="devgrid">
-  <PropGrid rows={shared} onchange={change} label="Devices ticked" />
+  <PropGrid rows={shared} onchange={change} label="Devices picked" />
 </div>
-<!-- What uses each (A's part 4, ruled 21:25): each ticked device by name, with every part that uses it a link. -->
+<!-- What uses each (A's part 4, ruled 21:25): each by name, with every part that uses it a link. -->
 <div class="each">
   <div class="ehead">What uses each</div>
-  {#each ticked as t (t.id)}
+  {#each picked as t (t.id)}
     {@const list = users(t.id)}
     <div class="erow">
       <span class="ename" title={t.name}>{t.name}</span>
@@ -97,7 +98,7 @@
       </span>
     </div>
   {/each}
-  {#if tab === "project" && ticked.some((t) => users(t.id).length)}<p class="hint">Delete is refused while any of them is used; ticked ones nothing uses would go.</p>{/if}
+  {#if tab === "project" && picked.some((t) => users(t.id).length)}<p class="hint">Delete is refused while any of them is used; those nothing uses would go.</p>{/if}
 </div>
 
 <style>

@@ -59,6 +59,7 @@ import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
+import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
@@ -451,6 +452,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   ensurePanel(p, { d: 400 });
   // Every power point given its voltage (v0.9 E611, required): its device's, as each one here has a device that says.
   giveVoltages(p);
+  // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
+  syncSetBlocks(p);
   arrangeAsNet(p);
   return {
     project: p,

@@ -23,11 +23,6 @@ describe("v0.9 E661: the concept beside the diagram", () => {
     // Ferrule's own icons for the equipment (v0.9 E662), not the board's.
     expect(topo).toContain("equipmentIcon(");
   });
-  test("a two-way converter's *Links up by*: *Worked out: Fibre*, as the concept works it out (v0.9 E663, E668), in its Properties (v0.9 E652)", () => {
-    const props = readFileSync(join(import.meta.dir, "components/NetProps.svelte"), "utf8");
-    expect(props).toContain("const worked = linkUpKind(project, it);");
-    expect(props).toContain('{ value: "", label: `Worked out${worked ? `: ${kindLabel(worked)}` : ""}` }');
-  });
   test("a drag held in one place while it's on", () => {
     expect(read("netdrag.svelte.ts")).toContain("export const drag = $state<{ what: Dragged | null }>({ what: null });");
   });

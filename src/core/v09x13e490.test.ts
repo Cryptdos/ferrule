@@ -38,10 +38,9 @@ describe("v0.9 E490: shown wherever a block is named", () => {
     expect(page.find((r) => r.id === "code")).toMatchObject({ value: "P-2L-2C-2.5-FU/FT-BE", editor: { kind: "read" }, category: "The block it comes to" });
     // Beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
     expect(page.find((r) => r.id === "words")).toMatchObject({ value: "Push-in, fused / feed-through, 2.5 mm², beige", editor: { kind: "read" } });
-    const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
-    // Onto the next line whole where the column's narrow: a break before it, the chip itself unbroken.
-    expect(win).toContain(`{#if r.code}<wbr /><span class="code" title="{r.words} (v0.9 E490: its short code, worked out from its setup)">{r.code}</span>{/if}`);
-    expect(win).toMatch(/\.code \{\n    display: inline-block;/);
+    // Its code and its words on its *Kind*'s hover, in the table since v0.9 E774.
+    const table = readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8");
+    expect(table).toContain('title: r.words ? `${r.code ?? ""} · ${r.words}` : (r.note ?? ""),');
   });
   // Turned round by v0.9 E491 (ruled 26 Dec 2026, 12:07): the pack names a block by its words alone (v09x13e491.test.ts).
   test("the pack: every block's line and pick list line its words, no code (v0.9 E491)", () => {

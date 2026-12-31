@@ -34,12 +34,12 @@ describe("E282: Design's bar", () => {
     const at = bar.indexOf("<!-- Design's bar (v0.9 E42");
     const seg = bar.slice(at, bar.indexOf("{:else}", at));
     expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
-    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Import…", "Expectations…", "Devices"]);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Import / Export…", "Expectations…", "Devices"]);
     expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…/);
-    expect(seg).toContain(">Place as sheet</button>");
+    expect(seg).toContain(">Place sheets…</button>");
   });
-  test("Points schedule is Schedules, still opening on its Points tab; Duplicate ×n… is off the bar", () => {
-    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab}');
+  test("Points schedule is Schedules, still opening on its Points tab, and shut from it (v0.9 E790); Duplicate ×n… is off the bar", () => {
+    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules}');
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
@@ -61,12 +61,13 @@ describe("E283: Draft's bar", () => {
 describe("E280: To draw folds away while you place", () => {
   const td = web("components/ToDrawView.svelte");
   test("every place from it hides the window, kept where and as it was", () => {
-    expect(td.match(/startPlacing\(editor, [a-z.]+\)\) editor\.todrawAway = true|startPlacing\(editor, t\.item\) && \(editor\.todrawAway = true\)/g)?.length).toBe(2);
+    // A plant's, a piece of one's, the site's LAN's (v0.9 E772) and a run's block's.
+    expect(td.match(/if \(startPlacing(Site|Sets)?\(editor, [^)]+\)\) editor\.todrawAway = true/g)?.length).toBe(4);
     expect(bar).toContain("away={editor.todrawAway}");
     expect(web("components/Modal.svelte")).toMatch(/\.window\.away \{\s*visibility: hidden;/);
   });
   test("it comes back once the view is placed or the placing ends", () => {
-    expect(bar).toContain('if (editor.todrawAway && !(editor.tool === "place" && editor.placeSymbol === "plant-view")) editor.todrawAway = false;');
+    expect(bar).toContain('if (editor.todrawAway && !(editor.tool === "place" && ["plant-view", "run", "sitelan"].includes(editor.placeSymbol ?? ""))) editor.todrawAway = false;');
   });
 });
 

@@ -79,9 +79,8 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
     expect(String(a.params.show).split(",")).toEqual(ahu.terminals.slice(0, 3));
   });
 
-  test("one reading for To draw, Design's list and the plant's page; Place… beside what isn't drawn", () => {
-    // The Set up's Device step said it too, till v0.9 E531.
-    for (const f of ["PlantList", "PlantPage"]) expect(web(f)).toContain("notDrawn(editor.project, p");
+  test("one reading for To draw and Equipment's grid, and what's picked in it; Place… beside what isn't drawn", () => {
+    for (const f of ["PlantSheet", "RowsProps"]) expect(web(f)).toContain("notDrawn(editor.project, p");
     expect(web("ToDrawView")).toContain("lists.plant.filter((x) => x.left)");
     // A row of the grid (v0.9 E414): its section *not drawn yet: Place…*, an action in place.
     expect(web("Props")).toContain('value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }');

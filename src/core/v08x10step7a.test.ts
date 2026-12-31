@@ -77,7 +77,20 @@ describe("E260: one palette", () => {
       "--ant-l",
       "--ant-r",
       // A grid's column heads held in view as it scrolls, set on its scroll box from how far it's scrolled (v0.9 E591).
-      "--head-y"]);
+      "--head-y",
+      // A module's head and edge on Controller, each in its IO type's colour, in turn where it's of several, and its rows' (v0.9 E730).
+      "--ft",
+      "--ftb",
+      "--line-m",
+      "--head",
+      "--edge",
+      // A property list's label column, narrower on a module's card and in *Suggest* (v0.9 E730, E731).
+      "--label-w",
+      // A choice's own colour in a property list: an IO type's (v0.9 E736).
+      "--tone",
+      "--tone-bg",
+      // The columns a device sets, a shade lighter (v0.9 E765).
+      "--dev-tint"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

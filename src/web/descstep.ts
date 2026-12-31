@@ -3,7 +3,7 @@
  * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
  * component that draws it, so its words are tested here.
  */
-import { descGaps, descState, fits, patternOf, reviewOf, shapeKey, shapeName, tagParts, workOut } from "../core/descfromtag";
+import { descGaps, descState, baseOf, fits, patternOf, reviewOf, shapeKey, shapeName, unreadParts, workOut } from "../core/descfromtag";
 import type { PlantItem, Project, TagPattern } from "../core/model";
 
 /**
@@ -70,7 +70,11 @@ export function bandSaid(project: Project, plant: PlantItem): string {
 /** The colours a tag's parts are drawn in, in order (R47's palette). */
 export const PART_COLOURS = ["accent", "good", "violet", "warn"] as const;
 /** A part's place in its tag, in order: its family's parts, its unit, its qualifiers, its ending. */
-export const partRank = (place: string): number => (place === "unit" ? 900 : place === "end" ? 1000 : /^end\d+$/.test(place) ? 1001 - Number(place.slice(3)) : Number(place.slice(1)));
+export const partRank = (at: string): number => {
+  const place = baseOf(at);
+  const half = at === place ? 0 : at.endsWith(".a") ? 0.1 : 0.2;
+  return half + (place === "unit" ? 900 : place === "end" ? 1000 : /^end\d+$/.test(place) ? 1001 - Number(place.slice(3)) : Number(place.slice(1)));
+};
 /**
  * Each part's colour (v0.9 E615, as on the board): by its place in its pattern (its family's parts, its unit, its
  * ending), so every tag the pattern matches draws a part in the same colour, one short of a part too; by its own parts
@@ -90,9 +94,7 @@ export function partColours(patterns: (TagPattern | undefined)[], parts: { place
  */
 /** A tag's parts a pattern doesn't read (v0.9 E630, E625): nothing in its description says them. */
 export function unreadOf(pat: TagPattern | undefined, tag: string): { place: string; text: string }[] {
-  if (!pat) return [];
-  const read = new Set(pat.segs.flatMap((s) => ("t" in s ? [] : [s.place])));
-  return (tagParts(tag) ?? []).filter((x) => !read.has(x.place));
+  return pat ? unreadParts(pat, tag) : [];
 }
 /** How many of a shape fall outside a reading to review (v0.9 E630, its footnote's *31 fall outside it*). */
 export function reviewOutside(project: Project, key: string): number {
@@ -134,6 +136,18 @@ export function sameOnceSaved(project: Project, key: string): [string, PlantItem
 }
 /** A list in words: *A*, *A and B*, *A, B and C*. */
 export const listOf = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/** Tags that would read the same, or do, in a line; none, none. */
+export function sameSaid(same: [string, PlantItem[]][], start: string): string[] {
+  if (!same.length) return [];
+  const [t, xs] = same[0]!;
+  return [`${start} ${listOf(xs.slice(0, 3).map((x) => x.tag))}${xs.length > 3 ? ` and ${xs.length - 3} more` : ""} would ${xs.length === 2 ? "both" : "all"} read “${t}”${same.length > 1 ? `, and ${same.length - 1} more set${same.length === 2 ? "" : "s"} of ${name} would each read alike` : ""}.`];
+}
+/** What a shape's plant reads alike from the pattern it has (E753): said on the pattern, where a part's left out of it. */
+export function sameNow(project: Project, key: string): [string, PlantItem[]][] {
+  const by = new Map<string, PlantItem[]>();
+  for (const x of project.plant) if (!x.module && x.description && shapeKey(x.tag) === key) by.set(x.description, [...(by.get(x.description) ?? []), x]);
+  return [...by.entries()].filter(([, xs]) => xs.length > 1);
+}
 /**
  * What a reading leaves unread, said in its review (v0.9 E625, as on the board, 10:22): its tag's parts its description
  * doesn't say (or, read from a tag with fewer parts, the others' its shape has), what would then fall outside it, what
@@ -147,7 +161,11 @@ export function unreadWarning(project: Project, key: string, here: PlantItem): {
   const name = shapeName(key);
   const left = from ? unreadOf(rv, from.tag) : [];
   const shapeLeft = [...new Map(project.plant.filter((x) => !x.module && shapeKey(x.tag) === key).flatMap((x) => unreadOf(rv, x.tag)).map((x) => [x.text.toUpperCase(), x] as const)).values()];
-  if (!left.length && !shapeLeft.length) return undefined;
+  // Read or left out, every part of it (E753): what's still worth saying is any that would read alike.
+  if (!left.length && !shapeLeft.length) {
+    const lines = sameSaid(sameOnceSaved(project, key), "Saved as it is,");
+    return lines.length ? { codes: [], lines } : undefined;
+  }
   const codes = left.length ? left : shapeLeft;
   const them = (n: number) => (n === 1 ? "it" : "them");
   const lines: string[] = [];
@@ -155,10 +173,7 @@ export function unreadWarning(project: Project, key: string, here: PlantItem): {
   const out = reviewOutside(project, key);
   if (out) lines.push(`Saved as it is, the ${out} ${name} with ${them(codes.length)} fall${out === 1 ? "s" : ""} outside it, and ${out === 1 ? "isn't" : "aren't"} inferred from it.`);
   const same = sameOnceSaved(project, key);
-  if (same.length) {
-    const [t, xs] = same[0]!;
-    lines.push(`${out ? "And" : "Saved as it is,"} ${listOf(xs.slice(0, 3).map((x) => x.tag))}${xs.length > 3 ? ` and ${xs.length - 3} more` : ""} would ${xs.length === 2 ? "both" : "all"} read “${t}”${same.length > 1 ? `, and ${same.length - 1} more set${same.length === 2 ? "" : "s"} of ${name} would each read alike` : ""}.`);
-  }
-  lines.push(left.length ? `Type ${them(left.length)} into ${mine ? "its description" : `${from!.tag}'s description`} to read ${them(left.length)}, or save it as it is.` : "Teach it from a description that says them, or save it as it is.");
+  lines.push(...sameSaid(same, out ? "And" : "Saved as it is,"));
+  lines.push(left.length ? `Type ${them(left.length)} into ${mine ? "its description" : `${from!.tag}'s description`} to read ${them(left.length)}, or leave ${them(left.length)} out.` : "Teach it from a description that says them, or leave them out.");
   return { codes, lines };
 }

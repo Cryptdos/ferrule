@@ -15,16 +15,17 @@ const groupOf = (p: ReturnType<typeof ks>["project"]) => setGroups(p, busOf(p))[
 
 describe("E295: the Networked Devices block", () => {
   test("OUT and RETURN on a bus with its return in the panel; OUT alone untucked; one Ethernet port on a LAN", () => {
-    expect(blockTerminals(false, true)).toEqual(["O+", "O-", "OG", "R+", "R-", "RG"]);
-    expect(blockTerminals(false, false)).toEqual(["O+", "O-", "OG"]);
+    // A screen's terminal a side since v0.9 E771.
+    expect(blockTerminals(false, true)).toEqual(["O+", "O-", "OG", "OS", "R+", "R-", "RG", "RS"]);
+    expect(blockTerminals(false, false)).toEqual(["O+", "O-", "OG", "OS"]);
     expect(blockTerminals(true, true)).toEqual(["OE"]);
   });
   test("drawn with the terminals its network has, and its lines", () => {
     const { project, parts } = ks();
     const g = localGeometry(parts.runBlock!, elementTexts(parts.runBlock!, project));
-    expect(g.terminals.map((t) => t.name).sort()).toEqual(["O+", "O-", "OG", "R+", "R-", "RG"].sort());
+    expect(g.terminals.map((t) => t.name).sort()).toEqual(["O+", "O-", "OG", "OS", "R+", "R-", "RG", "RS"].sort());
     // A line a set since E301 (v0.8.x13), then the network; no addresses since v0.9 E678 (R58).
-    expect(blockLines(project, groupOf(project).id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller", "VAV-S-007 to VAV-S-010 · 4 · Room sensor", "Bus with sets · Modbus RTU"]);
+    expect(blockLines(project, groupOf(project).id)).toEqual(["VAV-S-001 to 006 · 6 · VAV controller", "VAV-S-007 to 010 · 4 · Room sensor", "Bus with sets · Modbus RTU"]);
   });
   test("the tick off takes RETURN and its wires; a LAN keeps one Ethernet port", () => {
     const { project, parts, sheets } = ks();

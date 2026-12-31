@@ -6,7 +6,7 @@ import { addPlant, updatePlant } from "./ops";
 import { duplicatePlant } from "./design";
 import { newProject } from "./model";
 import { describedByTag, fillFromPattern, learnPattern, notFollowing, refollow, relink, shapeKey, tagParts, teachWord, workOut, editPattern } from "./descfromtag";
-import { applyReview, decisionOf, reviewRows } from "./review";
+import { reviewSheet, takeSheet } from "./gridsheet";
 import { parseProject } from "./validate";
 
 /** The FCU tags' shape, as it's keyed (its family's first part since v0.9 E612). */
@@ -145,11 +145,11 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
   });
   test("import: a row with no description takes the pattern's; one with a description keeps the file's", () => {
     const { p } = start();
-    const rows = reviewRows(p, [
-      { line: 2, cells: { tag: "FCU-04-N-11-TT", point: "Value", form: "analogue output", type: "AI" } },
-      { line: 3, cells: { tag: "FCU-04-N-12-TT", description: "From the file", point: "Value", form: "analogue output", type: "AI" } },
+    const { rows } = reviewSheet(p, [
+      { line: 2, cells: { tag: "FCU-04-N-11-TT", point: "Value", type: "AI" } },
+      { line: 3, cells: { tag: "FCU-04-N-12-TT", description: "From the file", point: "Value", type: "AI" } },
     ]);
-    applyReview(p, rows, (r) => decisionOf(r, {}));
+    takeSheet(p, rows, () => true);
     const by = (t: string) => p.plant.find((x) => x.tag === t)!;
     expect(by("FCU-04-N-11-TT").description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 11");
     expect(by("FCU-04-N-11-TT").descByTag).toBe("worked");
