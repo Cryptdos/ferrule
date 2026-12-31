@@ -8,6 +8,7 @@ import { newProject, type Project } from "./model";
 import { addElement, addGaItem, addProjectDevice, ensurePanel, setLayoutRules, updateProjectDevice } from "./ops";
 import { PROUD, panel3d } from "./panel3d";
 import { parseProject } from "./validate";
+import { ruleOfThumbRows } from "./rulesrows";
 
 const src = (f: string) => readFileSync(`src/web/${f}`, "utf8");
 /** A panel with a lamp on its door, over a label plate or not. */
@@ -52,7 +53,7 @@ describe("E127: a door device stands proud by its own depth; the door is 2 mm th
     expect(at().v.door!.t).toBe(1.5);
     expect(layoutRules(parseProject(JSON.parse(JSON.stringify(p)))).doorThickness).toBe(1.5);
     expect(() => setLayoutRules(p, { doorThickness: 0 })).toThrow();
-    expect(src("components/PanelWindow.svelte")).toContain("Door thickness (mm)");
+    expect(ruleOfThumbRows(p).find((r) => r.id === "doorThickness")).toMatchObject({ label: "Door thickness", value: "1.5", editor: { kind: "number", unit: "mm" } });
   });
 });
 

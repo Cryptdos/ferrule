@@ -9,9 +9,8 @@ describe("v0.9 E388: What they share's rows aren't labels", () => {
   test("Parts' several are given one device at its right since v0.9 E473", () => {
     expect(src("PartPage.svelte")).toContain("<PartDevice {editor} keys={several.map((r) => r.key)} />");
   });
-  test("the same in Settings, the one other place a list's row was its label", () => {
-    const set = src("SettingsDialog.svelte");
-    expect(listLabels(set)).toEqual([]);
-    for (const k of ["theme", "font", "buttons", "paper"]) expect(set).toContain(`<label for="set-${k}">`);
+  test("the same in Settings, the one other place a list's row was its label: a property list since v0.9 E855", () => {
+    expect(listLabels(src("SettingsDialog.svelte"))).toEqual([]);
+    expect(src("SettingsDialog.svelte")).toContain("<PropGrid rows=");
   });
 });

@@ -5,7 +5,7 @@
   import { panOf, panSeats, seatOf } from "../../core/pan";
   import { canStand, isGeneric, standingOn, standsFor } from "../../core/stands";
   import { gaItemName, gaTurn, sheetPlaceOf } from "../../core/ga";
-  import FieldInput from "./FieldInput.svelte";
+  import RowField from "./RowField.svelte";
   import PropGrid from "./PropGrid.svelte";
   import CheckDot from "./CheckDot.svelte";
   import Icon from "./Icon.svelte";
@@ -685,16 +685,16 @@
   {#if one}
     {@const it = one}
     {#if r.id === "detailTitle"}
-      <span class="hed"><FieldInput {editor} fields={false} placeholder="e.g. SUPPLY FAN" value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} /></span>
+      <RowField {editor} fields={false} placeholder="e.g. SUPPLY FAN" value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} />
     {:else if r.id === "plateText"}
       <!-- With the picker (v0.8 E306): a field (its serial number, say) or a drafting character where the caret is. -->
-      <span class="hed"><FieldInput {editor} multiline value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} /></span>
+      <RowField {editor} multiline value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} />
     {:else if r.id === "legendWords"}
       <!-- Its legend's words (v0.9 E28): its part's label until typed over, here or in Draft. -->
       {@const lel = doorDevicePart(editor.project, it)?.el}
       {#if lel}
         {@const typed = typeof lel.params.legend === "string" && lel.params.legend.trim() ? lel.params.legend : ""}
-        <span class="hed"><FieldInput {editor} value={typed} placeholder={lel.label ? `as its label: ${lel.label}` : "as its label"} onchange={(v) => editor.apply((p) => updateElementAnywhere(p, lel.id, { params: { legend: v.trim() } }))} /></span>
+        <RowField {editor} value={typed} placeholder={lel.label ? `as its label: ${lel.label}` : "as its label"} onchange={(v) => editor.apply((p) => updateElementAnywhere(p, lel.id, { params: { legend: v.trim() } }))} />
       {/if}
     {:else if r.id === "textAt"}
       <!-- Where the text sits on the plate (v0.4.x T12), or split above and below its cut-out (v0.9 E287). -->
@@ -733,36 +733,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     overflow: hidden;
-  }
-  /* A held editor as the grid's own (ruled 06:46, WPF's): plain until hovered or edited. */
-  /* The box, and under it what its fields show (FieldInput's *Shows:*), so neither squeezes the other. */
-  .hed {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-  }
-  .hed :global(.field) {
-    min-width: 0;
-  }
-  .hed :global(.field input),
-  .hed :global(.field textarea) {
-    padding: 2px 4px;
-    font-size: 12px;
-    border-color: transparent;
-    background: transparent;
-  }
-  .hed :global(.field input) {
-    height: 22px;
-  }
-  :global(.row:hover) .hed :global(.field input),
-  :global(.row:hover) .hed :global(.field textarea) {
-    border-color: var(--line-strong);
-  }
-  .hed :global(.field input:focus),
-  .hed :global(.field textarea:focus) {
-    border-color: var(--accent);
-    background: var(--field);
   }
   /* Where its text sits (v0.4.x T12, v0.9 E287): the plate's nine places, then Split, a box round only the one picked. */
   .textat {

@@ -88,6 +88,7 @@
   import type { Editor } from "../editor.svelte";
   import { levelName, numberSeats, placedStrips } from "../../core/strips";
   import FieldInput from "./FieldInput.svelte";
+  import RowField from "./RowField.svelte";
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import PropGrid from "./PropGrid.svelte";
@@ -1145,10 +1146,10 @@
   {#if one}
     {#if r.id === "label"}
       <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
-      <span class="hed"><FieldInput {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} /></span>
+      <RowField {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} />
     {:else if r.id === "legend"}
       <!-- Its legend on the door (v0.8 E375): empty, it reads the label. -->
-      <span class="hed"><FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} /></span>
+      <RowField {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} />
     {:else if r.id === "device" && devKey}
       <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
       <DeviceBox {editor} bare noNew keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
@@ -1287,10 +1288,10 @@
   {#if r.id === "label"}
     {@const labels = sel.map((el) => el.label ?? "")}
     {@const alike = labels.every((x) => x === labels[0])}
-    <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
+    <RowField {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} />
   {:else if r.id === "legend"}
     <!-- Their legends on the door, set on them all (v0.9 E438). -->
-    <span class="hed"><FieldInput {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} /></span>
+    <RowField {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} />
   {:else if r.id === "device" && manyKind}
     <!-- Several alike given one device (v0.9 E225), its row in the grid (v0.9 E438), New… in its heading. -->
     <DeviceBox {editor} bare noNew keys={manyKeys.filter((k): k is string => !!k)} devices={manyDevices} kind={manyKind} />
@@ -1433,34 +1434,6 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     overflow: hidden;
-  }
-  /* A held editor as the grid's own (ruled 06:46, WPF's): plain until hovered or edited. */
-  /* The box, and under it what its fields show (FieldInput's *Shows:*), so neither squeezes the other. */
-  .hed {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-  }
-  .hed :global(.field) {
-    min-width: 0;
-  }
-  .hed :global(.field input) {
-    height: 22px;
-    padding: 0 4px;
-    font-size: 12px;
-    border-color: transparent;
-    background: transparent;
-  }
-  :global(.row:hover) .hed :global(.field input) {
-    border-color: var(--line-strong);
-  }
-  .hed :global(.field input:focus) {
-    border-color: var(--accent);
-    background: var(--field);
-  }
-  .hed :global(.chars) {
-    padding: 2px;
   }
   /* Said quietly on a line of its own words (v0.9 E201). */
   .quiet {

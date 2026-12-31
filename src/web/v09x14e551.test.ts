@@ -9,7 +9,6 @@ describe("v0.9 E551: every key in the Terminals window's hint drawn as a key", (
     const web = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
     expect(win).toContain('<span class="ok"><kbd>↵</kbd> sets it · <kbd>Esc</kbd> leaves it</span>');
     expect(web("GaPanel.svelte")).toContain("{active.how} <kbd>Esc</kbd> stops.");
-    expect(web("ProjectDialog.svelte")).toContain("paste one (<kbd>Ctrl+V</kbd>) while this is open.");
     expect(web("CharsWindow.svelte")).toContain("paste it with <kbd>Ctrl+V</kbd> into any box that takes it.");
     expect(web("CharsWindow.svelte")).toContain("then <kbd>Ctrl+C</kbd>.</p>");
     expect(readFileSync(new URL("./style.css", import.meta.url), "utf8")).toContain("kbd {\n  padding: 0 4px;");

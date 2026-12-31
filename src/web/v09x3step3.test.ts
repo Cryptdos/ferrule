@@ -7,7 +7,9 @@ describe("v0.9 E76: the hotbar in the interface", () => {
   test("Settings' Part keys list is gone; a tick shows the hotbar, on to start with", () => {
     const sd = src("./components/SettingsDialog.svelte");
     expect(sd).not.toContain("Part keys</h3>");
-    expect(sd).toContain("Show the hotbar");
+    // A line of its property list since v0.9 E855.
+    expect(sd).toContain("settingsRows({ settings,");
+    expect(src("./settingsrows.ts")).toContain('label: "Show the hotbar", value: tick(s.hotbar), editor: { kind: "tick" }');
     expect(src("./settings.svelte.ts")).toContain("bar: {}, hotbar: true");
   });
   test("the lists' parts and tools are dragged; the bar is over the sheet's tiles", () => {

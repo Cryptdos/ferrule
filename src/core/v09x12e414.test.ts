@@ -115,10 +115,11 @@ describe("v0.9 E414: Draft's Properties on the grid", () => {
     expect(props).not.toContain("import SharedProps");
   });
   test("a held box as the grid's own (06:46): plain until hovered; its field's preview under it, not beside it", () => {
-    for (const src of [props, ga]) {
-      expect(src).toContain("flex-direction: column;");
-      expect(src).toContain(":global(.row:hover) .hed :global(.field input)");
-    }
+    // One box for both since v0.9 E855.
+    const box = readFileSync(new URL("../web/components/RowField.svelte", import.meta.url), "utf8");
+    expect(box).toContain("flex-direction: column;");
+    expect(box).toContain(":global(.row:hover) .hed :global(.field input)");
+    for (const src of [props, ga]) expect(src).toContain("<RowField {editor}");
   });
 });
 

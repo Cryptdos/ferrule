@@ -652,15 +652,15 @@
   {:else if e.kind === "notes"}
     <textarea class="ed notes" rows="3" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}></textarea>
   {:else if e.kind === "pictures"}
-    <span class="pics">
+    <span class="pics" class:one={e.one} role="group" aria-label={r.label} ondragover={(ev) => onpicture && ev.preventDefault()} ondrop={(ev) => { const fs = [...(ev.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!onpicture || !fs.length) return; ev.preventDefault(); picked = r.id; onpicture(r.id, { add: e.one ? fs.slice(0, 1) : fs }); }}>
       {#each e.items as p (p.id)}
         <!-- Added and taken off only where the caller takes them (onpicture): elsewhere shown, and opened full size (v0.9 E414). -->
         <span class="pic" title={p.name}><a href={p.src} target="_blank" rel="noreferrer" aria-label="Open {p.name}"><img src={p.src} alt={p.name} /></a>{#if onpicture}<button type="button" class="off" title="Take {p.name} off" aria-label="Take {p.name} off" onfocus={() => (picked = r.id)} onclick={() => onpicture?.(r.id, { remove: p.id })}>×</button>{/if}</span>
       {/each}
       {#if onpicture}
-        <label class="add" title="Add pictures from files">
-          + Pictures…
-          <input type="file" accept="image/*" multiple onfocus={() => (picked = r.id)} onchange={(ev) => { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ""; if (fs.length) onpicture?.(r.id, { add: fs }); }} />
+        <label class="add" title={e.one ? "Choose a picture from a file, or drop one here" : "Add pictures from files, or drop them here"}>
+          {e.one ? (e.items.length ? "Change…" : "Choose…") : "+ Pictures…"}
+          <input type="file" accept="image/*" multiple={!e.one} onfocus={() => (picked = r.id)} onchange={(ev) => { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ""; if (fs.length) onpicture?.(r.id, { add: fs }); }} />
         </label>
       {/if}
     </span>
@@ -1023,6 +1023,16 @@
     border-radius: 3px;
     background: var(--raised);
     overflow: hidden;
+  }
+  /* One alone is as wide as it is (a logo), within reason. */
+  .pics.one .pic {
+    width: auto;
+    min-width: 48px;
+    max-width: 180px;
+  }
+  .pics.one .pic img {
+    width: auto;
+    max-width: 180px;
   }
   .pic a {
     display: flex;

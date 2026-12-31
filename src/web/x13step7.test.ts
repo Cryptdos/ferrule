@@ -14,8 +14,10 @@ describe("E306: one picker, Fields and Characters", () => {
   // E306's pop-up (a + with a Fields part and a Characters part) is replaced by v0.8 E334's window: see x15step4.test.ts.
   test("it's on a plate's lines, a part's label, a section's, a sheet's title, a plant's description and a project detail", () => {
     // A plate's text, held in its row of the grid (v0.9 E414).
-    expect(src("GaProps.svelte")).toMatch(/<FieldInput \{editor\} multiline value=\{it\.text/);
-    expect(src("Props.svelte").match(/<FieldInput/g)!.length).toBeGreaterThanOrEqual(2);
+    // The same box in a list's row, `RowField`, since v0.9 E855.
+    expect(src("RowField.svelte")).toContain("<FieldInput {...props} />");
+    expect(src("GaProps.svelte")).toMatch(/<RowField \{editor\} multiline value=\{it\.text/);
+    expect(src("Props.svelte").match(/<(FieldInput|RowField)/g)!.length).toBeGreaterThanOrEqual(5);
     expect(src("SheetProps.svelte")).toContain("<FieldInput");
     // A plant's description is typed in its Set up (v0.8 E348), in its Description step after its tag (v0.9 E296).
     // Its teacher's new words held in it while they're asked about since v0.9 E634.
