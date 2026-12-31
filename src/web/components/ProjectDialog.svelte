@@ -30,8 +30,8 @@
   /** A file's name, and its folder, from its path (Windows or anywhere else). */
   const fileOf = (path: string) => path.split(/[\\/]/).pop() ?? "";
   const folderOf = (path: string) => path.slice(0, Math.max(0, path.length - fileOf(path).length - 1));
-  /** The revisions, on the grid (E816): in their order, the next one's row at the foot. */
-  const REV_COLS: GCol[] = [{ key: "rev", label: "Issue", w: 60 }, { key: "date", label: "Date", w: 110, date: true }, { key: "drawnBy", label: "Drawn", w: 80 }, { key: "description", label: "Description", w: 260 }, { key: "status", label: "Status", w: 170, drop: true }];
+  /** The revisions, on the grid (E816): in their order, the next one's row at the foot; a long description gives way to the rest (E871). */
+  const REV_COLS: GCol[] = [{ key: "rev", label: "Issue", w: 60, least: 56 }, { key: "date", label: "Date", w: 110, least: 100, date: true }, { key: "drawnBy", label: "Drawn", w: 80, least: 70 }, { key: "description", label: "Description", w: 260, least: 140, gives: true }, { key: "status", label: "Status", w: 170, least: 150, drop: true }];
   const revs = $derived<GGroup[]>([{ key: "all", rows: editor.project.revisions.map((r, i) => ({ id: String(i), cells: Object.fromEntries(REV_COLS.map((c) => [c.key, { text: String(r[c.key as "rev"] ?? ""), ...(c.key === "rev" ? { strong: true } : {}) }])) })), empty: { hint: "", cols: Object.fromEntries(REV_COLS.map((c) => [c.key, "The next issue"])), ghost: { rev: "<next>" } } }]);
   const statusOf = (v: string) => REVISION_STATUSES.find((s) => s.toLowerCase() === v.trim().toLowerCase());
   /** Today, its year as short as the last one's has it. */

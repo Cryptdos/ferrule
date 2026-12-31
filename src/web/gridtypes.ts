@@ -91,6 +91,8 @@ export interface GCol {
   w: number;
   /** What it's never fitted narrower than, for what may yet be put in it (*COMMS*, *BACnet MS/TP*). */
   least?: number;
+  /** It has the room the others leave (E871), down to its `least`, so the grid fits its window: a revision's description. One set by hand stays. */
+  gives?: boolean;
   /** A drop-down column (Parts' *Device*, v0.9 E473, mock-up 09): each cell it can be set in shows its ▾. */
   drop?: boolean;
   /** A date: its cells have the calendar at their right (E776's), and are typed in as any. */

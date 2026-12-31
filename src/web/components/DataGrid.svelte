@@ -702,7 +702,13 @@
     }
     return Object.fromEntries(cols.map((c, k) => [c.key, want[k]!]));
   }
-  const widthOf = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
+  const ownWidth = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
+  /** A column that gives (E871) has what the others leave of the room, theirs shared where there's more than one. */
+  const widthOf = (c: GCol): number => {
+    if (!c.gives || widths[c.key] !== undefined || !boxW) return ownWidth(c);
+    const [mine, rest] = [cols.filter((x) => x.gives && widths[x.key] === undefined), cols.filter((x) => !x.gives || widths[x.key] !== undefined)];
+    return Math.max(c.least ?? 120, Math.floor((boxW - numW - markW - rest.reduce((a, x) => a + ownWidth(x), 0)) / mine.length));
+  };
   /** The columns to keep in sight, as asked; then how many are, where there's room past them, and how far in each one stands. */
   const keptTo = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
   const frozen = $derived(keptIn(keptTo, numW + cols.slice(0, keptTo).reduce((a, c) => a + widthOf(c), 0), boxW));
