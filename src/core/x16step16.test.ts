@@ -54,7 +54,7 @@ describe("E382: a cut list", () => {
     const sch = src("components/SchedulesDialog.svelte");
     // A row of the list since v0.9 E332 (a tab before).
     expect(sch).toContain('{ key: "cut", name: "Cut list"');
-    expect(sch).toContain("cut list.csv");
+    expect(sch).toContain('table("cut list", ');
     // A rail's number on screen in its place since v0.9 E17; the cut number is the cut list's alone.
     expect(src("components/GaLayer.svelte")).toContain(':global(body.printing) .ga .railno');
   });

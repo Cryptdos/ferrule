@@ -23,9 +23,9 @@ describe("v0.9 E424: Schedules as a read-only grid", () => {
     expect(dlg).toContain('swatch={{ col: "colour", code: colourCode }}');
     expect(grid).toContain("<Swatch code={cell.swatch} />");
     expect(dlg).toContain("strong={(_, i) => i >= cut.rows.length}");
-    // Each its words with no rows, and Download CSV kept.
+    // Each its words with no rows, and Download CSV kept (its table named in the one place both ways out read, v0.9 E845).
     for (const w of ["No plant with points yet.", "No controller yet (Design → Controller).", "No networks yet.", "Nothing cut to length on a layout yet.", "No field plant wired yet."]) expect(dlg).toContain(w);
-    expect(dlg.match(/>Download CSV</g)?.length).toBeGreaterThanOrEqual(10);
+    expect(dlg.match(/return table\(/g)?.length).toBeGreaterThanOrEqual(10);
   });
   test("cells picked as a spreadsheet's, Ctrl+C copying them with their column heads", () => {
     expect(sg).toContain('return [heads.map(clean).join("\\t"), ...p.rows.map((x) => p.cols.map((c) => clean(x.row.cells[c]?.text ?? "")).join("\\t"))].join("\\n");');

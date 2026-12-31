@@ -18,7 +18,7 @@ import { OpError } from "./ops";
 import type { RowKind } from "./review";
 import { tagsSaid, setTags } from "./runs";
 import { tagForm } from "./tagform";
-import type { XSheet } from "./xlsx";
+import type { WordSheet, XSheet } from "./xlsx";
 
 type Cells = Partial<Record<NCol, string>>;
 export interface NetLine {
@@ -56,7 +56,7 @@ export function networkSheetRows(project: Project): string[][] {
 }
 export const networkSheet = (project: Project): XSheet => ({ name: "Network", rows: networkSheetRows(project), cols: colsOf(NET_COLS) });
 /** *The template*: the table's columns with rows to follow, their names starting # so they're never taken, and what each column takes. */
-export function networkTemplate(): XSheet[] {
+export function networkTemplate(): WordSheet[] {
   const eg = (cells: Cells) => NET_TAKEN.map((c) => cells[c.key] ?? "");
   return [
     {

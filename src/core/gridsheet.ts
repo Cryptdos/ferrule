@@ -18,7 +18,7 @@ import { POWER_SIGNALS, SIGNALS } from "./iotype";
 import { PLANT_COLS, actualOf, cellOf, fillCell, gridPlant, rowsOfPlant, setCell, takeKept, type PCol, type PRow } from "./plantgrid";
 import type { RawRow, RowKind } from "./review";
 import { tagForm } from "./tagform";
-import type { XSheet } from "./xlsx";
+import type { WordSheet, XSheet } from "./xlsx";
 
 /** The sheet's columns: the grid's, but where it's drawn, which is Ferrule's to say. */
 export const SHEET_COLS = PLANT_COLS.filter((c) => c.key !== "drawn");
@@ -56,7 +56,7 @@ export const COL_SAYS: Record<PCol, [says: string, eg: string]> = {
   drawn: ["Where it's drawn, by sheet and column. Ferrule's to say: never read back", "1-24"],
 };
 /** *The template*: the grid's columns with three rows to follow, tagged # so they're never taken, and what each column takes. */
-export function equipmentTemplate(): XSheet[] {
+export function equipmentTemplate(): WordSheet[] {
   const eg = (cells: Partial<Record<PCol, string>>) => SHEET_COLS.map((c) => cells[c.key] ?? "");
   const rows = [
     SHEET_COLS.map((c) => c.label),

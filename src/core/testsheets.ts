@@ -17,6 +17,7 @@ import { columnOf } from "./geometry";
 import { isBar } from "./symbols";
 import { isEarthWire } from "./wires";
 import { displayTag } from "./tags";
+import type { XSheet } from "./xlsx";
 
 /** The columns every sheet ends with, left empty to fill in. */
 export const RESULT_COLUMNS = ["Pass / Fail", "Value", "Remarks"];
@@ -212,10 +213,15 @@ export function testSheets(project: Project): TestSheet[] {
 /** A sheet as a CSV: the head, then its columns and rows, the result columns empty. */
 export function testSheetCsv(project: Project, sheet: TestSheet): string {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return testSheetRows(project, sheet).rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
+}
+/** The same as an Excel workbook's sheet (v0.9 E845), its columns' headings kept in sight under its head. */
+export const testSheetXlsx = (project: Project, sheet: TestSheet): XSheet => ({ name: sheet.title, ...testSheetRows(project, sheet) });
+function testSheetRows(project: Project, sheet: TestSheet): { rows: string[][]; heads: number } {
   const head = testHead(project).map((h) => [h.label, h.value]);
   const cols = sheet.results ? [...sheet.columns, ...RESULT_COLUMNS] : sheet.columns;
   const body = sheet.rows.map((r) => (sheet.results ? [...r, ...RESULT_COLUMNS.map(() => "")] : r));
-  return [[sheet.title], ...head, [], ...(sheet.results ? [cols] : []), ...body].map((r) => r.map(esc).join(",")).join("\n") + "\n";
+  return { rows: [[sheet.title], ...head, [], ...(sheet.results ? [cols] : []), ...body], heads: sheet.results ? head.length + 2 : -1 };
 }
 
 /** The printed set (E35): one HTML document, A4 landscape, a sheet a section, each with the head and its table. */

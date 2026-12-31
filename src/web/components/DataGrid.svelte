@@ -2643,6 +2643,8 @@
     background: none;
     color: var(--accent);
     cursor: pointer;
+    /* Its cell's own size, the one its column's fitted by. */
+    font-size: inherit;
     /* Too long for its column, it's cut short: left whole, a button that doesn't fit isn't drawn at all. */
     max-width: 100%;
     overflow: hidden;

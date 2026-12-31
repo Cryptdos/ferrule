@@ -118,7 +118,7 @@ describe("v0.9 E824: where it is", () => {
     const s = web("SchedulesDialog.svelte");
     expect(s).toContain('{ group: "Drawing", rows: [{ key: "sheets", name: "Sheets"');
     expect(s).toContain("<SheetsGrid {editor} />");
-    expect(s).toContain("toCsv(sheetCsvRows(editor.project), SHEET_CSV as never)");
+    expect(s).toContain('table("sheets", sheetCsvRows(editor.project), SHEET_CSV as never)');
     expect(web("SheetTree.svelte")).toContain('editor.showSchedule("sheets")');
   });
   test("a paste that names the sheets there and adds more is one undo (E815)", () => {
