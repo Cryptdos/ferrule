@@ -2937,7 +2937,7 @@
 
 ### The characters window, 31 Dec 2026
 
-- [ ] **E840. A box to build in, in *Characters and fields*.** *Feature, ruled 31 Dec 2026, 14:27; in no build till a plan names it. `CharsWindow.svelte`; DR-72. Turns round the click that only copies (v0.8 E334).*
+- [x] **E840. A box to build in, in *Characters and fields*.** *Built: PR 625.* *Feature, ruled 31 Dec 2026, 14:27; in no build till a plan names it. `CharsWindow.svelte`; DR-72. Turns round the click that only copies (v0.8 E334).*
   - *Your words:* "when I click the character it would add it straight to the clipboard. Great. But one of the things I wanted really was that I wanted multiple symbols at a time, sometimes in a certain order … a lot of the time I like the A C and the D C symbols. So it'd be nice if I could have a little free text box somewhere where I click it, it puts it into the text box. With my thinking being I'd click the D C, it'd add it in, I'd go to put my cursor in the text box, put in a slash, and then I'd click the A C button … and I would build that text, and then there'd be a copy button or I could just highlight to select that text and copy it that way."
   - **Ruled:** a text box at the window's top. A click on a character, or on a field, puts it in where the cursor is; what's between is typed; *Copy*, or highlighted and `Ctrl+C`.
   - *As drafted:* every click copies what's in the box as well, so one character is as quick as it was: a click, then `Ctrl+V`. Once it's been used elsewhere the next click starts afresh, and a click in the box carries on with it. The last few built stay under the box, one click each.
