@@ -9,6 +9,7 @@ import { extname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { isSerial, newSerial, parseDeviceEntry, type DeviceEntry, type DeviceFile } from "../core/devices";
 import { StorageError, slugify } from "./storage";
+import { Turns } from "./turns";
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const FILE_RE = /^[\w][\w .()+-]{0,120}\.(png|jpe?g|webp|gif)$/i;
@@ -34,7 +35,13 @@ function parse(input: unknown, id?: string): DeviceEntry {
 
 export class DeviceLibrary {
   private cache: DeviceEntry[] | null = null;
+  /** One change at a time to the library's file (v0.9 E835): two at the same moment, and one was lost. */
+  private turns = new Turns();
   constructor(readonly dir: string) {}
+
+  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    return this.turns.take("", fn);
+  }
 
   private get file(): string {
     return join(this.dir, "devices.json");
@@ -91,7 +98,11 @@ export class DeviceLibrary {
     return e;
   }
 
-  async add(input: unknown): Promise<DeviceEntry> {
+  add(input: unknown): Promise<DeviceEntry> {
+    return this.inTurn(() => this.addNow(input));
+  }
+
+  private async addNow(input: unknown): Promise<DeviceEntry> {
     const list = await this.list();
     const e = parse(input);
     let id = slugify(`${e.name} ${e.part}`).slice(0, 60) || "device";
@@ -103,7 +114,11 @@ export class DeviceLibrary {
     return entry;
   }
 
-  async update(id: string, input: unknown): Promise<DeviceEntry> {
+  update(id: string, input: unknown): Promise<DeviceEntry> {
+    return this.inTurn(() => this.updateNow(id, input));
+  }
+
+  private async updateNow(id: string, input: unknown): Promise<DeviceEntry> {
     const list = await this.list();
     const old = await this.get(id);
     const e = parse({ ...old, ...(typeof input === "object" && input ? input : {}) }, id);
@@ -113,11 +128,13 @@ export class DeviceLibrary {
     return entry;
   }
 
-  async remove(id: string): Promise<void> {
-    const list = await this.list();
-    await this.get(id);
-    await this.write(list.filter((d) => d.id !== id));
-    await rm(join(this.dir, id), { recursive: true, force: true });
+  remove(id: string): Promise<void> {
+    return this.inTurn(async () => {
+      const list = await this.list();
+      await this.get(id);
+      await this.write(list.filter((d) => d.id !== id));
+      await rm(join(this.dir, id), { recursive: true, force: true });
+    });
   }
 
   private filePath(id: string, name: string): string {
@@ -126,7 +143,11 @@ export class DeviceLibrary {
     return join(this.dir, id, name);
   }
 
-  async addFile(id: string, name: string, data: Uint8Array): Promise<DeviceEntry> {
+  addFile(id: string, name: string, data: Uint8Array): Promise<DeviceEntry> {
+    return this.inTurn(() => this.addFileNow(id, name, data));
+  }
+
+  private async addFileNow(id: string, name: string, data: Uint8Array): Promise<DeviceEntry> {
     const entry = await this.get(id);
     if (data.byteLength > MAX_FILE) throw new StorageError("That file is over 25 MB");
     const clean = name.replace(/[^\w .()+-]/g, "_").replace(/^[^\w]+/, "") || "file";
@@ -142,13 +163,15 @@ export class DeviceLibrary {
     return this.setFiles(id, [...entry.files, file]);
   }
 
-  async removeFile(id: string, name: string): Promise<DeviceEntry> {
-    const entry = await this.get(id);
-    await unlink(this.filePath(id, name)).catch(() => {});
-    return this.setFiles(
-      id,
-      entry.files.filter((f) => f.name !== name),
-    );
+  removeFile(id: string, name: string): Promise<DeviceEntry> {
+    return this.inTurn(async () => {
+      const entry = await this.get(id);
+      await unlink(this.filePath(id, name)).catch(() => {});
+      return this.setFiles(
+        id,
+        entry.files.filter((f) => f.name !== name),
+      );
+    });
   }
 
   private async setFiles(id: string, files: DeviceFile[]): Promise<DeviceEntry> {

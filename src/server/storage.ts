@@ -20,6 +20,7 @@ import { parseDesignTemplate, parseProject, parseTemplate, ProjectFormatError } 
 import type { DesignTemplate, Template } from "../core/model";
 import { templateCounts, type Counts } from "../core/design";
 import { fileKey, fileNameProblem } from "../core/filenames";
+import { Turns } from "./turns";
 
 /** The project file extension. */
 const EXT = ".ferrule";
@@ -121,8 +122,8 @@ export class Storage {
   private watcher: FSWatcher | null = null;
   private fileWatchers = new Map<string, FSWatcher>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** Serialises read-modify-write edits per project (MCP tools). */
-  private locks = new Map<string, Promise<unknown>>();
+  /** A project's file is changed by one at a time: the app's saves, tools' edits, a rename, a delete (v0.9 E835). */
+  private turns = new Turns();
   /** Files opened from outside the projects folder: id → path. */
   private recent: { id: string; path: string; opened: string }[] = [];
 
@@ -222,17 +223,14 @@ export class Storage {
     this.fileWatchers.clear();
   }
 
-  /** Load, change and save a project, one edit at a time. */
-  async edit<T>(id: string, fn: (p: Project) => T | Promise<T>): Promise<T> {
-    const prev = this.locks.get(id) ?? Promise.resolve();
-    const run = prev.catch(() => {}).then(async () => {
+  /** Load, change and save a project, in its turn. */
+  edit<T>(id: string, fn: (p: Project) => T | Promise<T>): Promise<T> {
+    return this.turns.take(id, async () => {
       const project = await this.load(id);
       const out = await fn(project);
-      await this.save(id, project);
+      await this.put(id, project);
       return out;
     });
-    this.locks.set(id, run);
-    return run;
   }
 
   private inProjectsFolder(file: string): boolean {
@@ -336,6 +334,11 @@ export class Storage {
    * another's work.
    */
   async save(id: string, data: unknown, ifVersion?: string): Promise<Project> {
+    return this.turns.take(id, () => this.put(id, data, ifVersion));
+  }
+
+  /** The save itself, in its turn: what's changed since the version is looked for once whatever came first is done. */
+  private async put(id: string, data: unknown, ifVersion?: string): Promise<Project> {
     const project = parseProject(data);
     if (project.id !== id) throw new StorageError("Project id does not match the URL");
     const file = this.path(id);
@@ -499,7 +502,11 @@ export class Storage {
    * capitals alone is allowed. Refused while the project is open in an
    * editor, so a file isn't renamed out from under it. Returns the new id.
    */
-  async renameProject(id: string, name: string): Promise<string> {
+  renameProject(id: string, name: string): Promise<string> {
+    return this.turns.take(id, () => this.renameNow(id, name));
+  }
+
+  private async renameNow(id: string, name: string): Promise<string> {
     const file = this.path(id);
     if (!existsSync(file)) throw new StorageError(`No project "${id}"`, 404);
     if (this.isOpen(id)) throw new StorageError("It's open in an editor. Close it there, then rename it.", 409);
@@ -604,7 +611,11 @@ export class Storage {
    * folder inside the projects folder (nothing is destroyed); otherwise a
    * file opened from elsewhere is just taken off the recent list.
    */
-  async remove(id: string, deleteFile: boolean): Promise<void> {
+  remove(id: string, deleteFile: boolean): Promise<void> {
+    return this.turns.take(id, () => this.removeNow(id, deleteFile));
+  }
+
+  private async removeNow(id: string, deleteFile: boolean): Promise<void> {
     const file = this.path(id);
     if (deleteFile && existsSync(file)) {
       await mkdir(this.bin, { recursive: true });
