@@ -21,11 +21,12 @@
     quick = $bindable([]),
     panel = $bindable(true),
     onclear,
+    lead,
     tools,
     grid,
     side,
     wide = 380,
-  }: { store: string; /** Its panel's width, till it's dragged. */ wide?: number; tests: Quick[]; quick?: string[]; panel?: boolean; onclear: () => void; tools?: Snippet; grid: Snippet; side: Snippet } = $props();
+  }: { store: string; /** Its panel's width, till it's dragged. */ wide?: number; tests: Quick[]; quick?: string[]; panel?: boolean; onclear: () => void; /** At its bar's left, before its filters: a window's own tabs (v0.9 E876). */ lead?: Snippet; tools?: Snippet; grid: Snippet; side: Snippet } = $props();
 
   const KEY = `ferrule.gridShell.${untrack(() => store)}`;
   let w = $state(untrack(() => wide));
@@ -70,6 +71,7 @@
 />
 <div class="sheet">
   <div class="bar" role="group" aria-label="Show">
+    {@render lead?.()}
     {#each tests as t (t.key)}
       <button class="pt-chip" class:on={quick.includes(t.key)} aria-pressed={quick.includes(t.key)} title={t.title} onclick={() => flip(t.key)}>{t.label} {t.n}</button>
     {/each}

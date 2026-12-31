@@ -10,13 +10,14 @@ const many = src("DevicesMany.svelte");
 
 describe("v0.9 E514: their shared page in place of one device's", () => {
   test("two or more picked show their page (ticked till v0.9 E811); one or none, the picked device's", () => {
-    expect(win).toContain("<DevicesMany {editor} rows={deviceRows(editor.project)} picked={several} {tab} actions={pageActions} users={usersOf} drop={(id) => gridOf?.pickRows(picks.filter((x) => x !== id))} {goTo} {targetOf} />");
+    expect(win).toContain("<DevicesMany {editor} rows={deviceRows(editor.project)} picked={several} {tab} actions={pageActions} users={usersOf} drop={(id) => gridOf?.pickRows(picks.filter((x) => x !== id))} {goTo} fold={() => win?.fold()} />");
     // The buttons are one snippet, the picked device's page's and the shared page's.
     expect(win).toContain("{#snippet pageActions()}");
     expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>");
   });
   test("its head: how many picked and of what kind, each a chip with ✕ to leave it out", () => {
-    expect(many).toContain('{picked.length} picked · {kinds.length === 1 ? kindLabel(kinds[0]!) : "of several kinds"}');
+    expect(many).toContain('<div class="dname">{picked.length} devices</div>');
+    expect(many).toContain('<div class="quiet">{kinds.length === 1 ? kindLabel(kinds[0]!) : "Of several kinds"} · a change here');
     expect(many).toMatch(/onclick=\{\(\) => drop\(t\.id\)\}[^\n]*>✕<\/button>/);
   });
   test("their settings as one page, (mixed) where they differ, each device's rows its own page's", () => {
@@ -32,7 +33,9 @@ describe("v0.9 E514: their shared page in place of one device's", () => {
   });
   test("what uses each, by name, every part a link that goes to it, the window folding (E527)", () => {
     expect(many).toContain("{@const list = users(t.id)}");
-    expect(many).toContain("onclick={() => at && goTo(at)}");
+    // The one component since v0.9 E873: plant to its row in Design, with where it's drawn beside it.
+    expect(many).toContain("<UsedBy {editor} rows={list}");
+    expect(src("UsedBy.svelte")).toContain("onclick={() => at && goTo(at.id)}");
     expect(win).toContain("const goTo = (id: string) => (editor.goTo(id), win?.fold());");
   });
   test("what it suits is read on the shared page; a choice several differ on says (mixed)", () => {

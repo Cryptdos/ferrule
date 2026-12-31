@@ -22,7 +22,8 @@ describe("E266: every device, and the picked one's page", () => {
     // Its buttons one snippet since v0.9 E514, the picked device's page's and several's.
     expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>");
     // Its window folded as it goes there since v0.9 E527.
-    expect(win).toContain('onclick={() => at && goTo(at)}');
+    // One component since v0.9 E873, here and on several's page.
+    expect(win).toContain("<UsedBy {editor} rows={usedRows}");
     expect(win).toContain("const goTo = (id: string) => (editor.goTo(id), win?.fold());");
   });
   test("delete is refused while it's used, naming what has it", () => {
