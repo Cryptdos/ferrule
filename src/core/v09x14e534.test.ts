@@ -104,7 +104,8 @@ describe("v0.9 E534: Panel's Properties button goes; a surface's own settings to
   test("generic sizes under Rules of thumb, a card of their own", () => {
     const w = web("PanelWindow.svelte");
     expect(w).toContain("<strong>Generic sizes</strong>");
-    expect(w).toContain("editor.apply((p) => setGaSize(p, k, { w: num(e.currentTarget.value) }))");
+    // On the grid since v0.9 E820.
+    expect(w).toContain("onset={(sets) => figures(sets, (p, k, c, v) => setGaSize(p, k, { [c]: v }))}");
     expect(w.indexOf("<strong>Generic sizes</strong>")).toBeGreaterThan(w.indexOf("<strong>Rules of thumb</strong>"));
   });
 });
