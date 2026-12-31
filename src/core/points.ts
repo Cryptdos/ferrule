@@ -464,19 +464,10 @@ export function pointOfPin(item: Pick<PlantItem, "points">): Map<string, string>
 }
 
 /**
- * Points edited by quick entry keep what they had (form, what they follow,
- * distributions) where their name is unchanged; new ones take the guess.
+ * The points after a one-line edit: a point the line leaves out keeps everything set on it (v0.9 E292), its terminals
+ * gone, as one whose terminals are deleted does.
  */
-/** The points a line would delete (v0.9 E292): those with terminals before that the line doesn't name. */
-export function droppedByLine(before: readonly IoPoint[], after: readonly IoPoint[]): IoPoint[] {
-  return before.filter((x) => x.pins.length && !after.some((p) => p.name === x.name));
-}
-
-/**
- * The points after a one-line edit. `keep` (v0.9 E292): a point the line leaves out keeps everything set on it, its
- * terminals gone, as one whose terminals are deleted does; otherwise it goes.
- */
-export function mergePoints(before: IoPoint[], after: IoPoint[], keep = false): IoPoint[] {
+export function mergePoints(before: IoPoint[], after: IoPoint[]): IoPoint[] {
   const merged = after.map((p) => {
     const old = before.find((x) => x.name === p.name);
     if (!old) return p;
@@ -485,8 +476,7 @@ export function mergePoints(before: IoPoint[], after: IoPoint[], keep = false): 
     const kept = { ...old, pins: p.pins };
     return tidyRoles(p.roles ? withRoles(kept, { ...p.roles }) : kept);
   });
-  // Points with no pins yet (made in Design) aren't in a quick-entry line: they stay.
-  const left = before.filter((x) => !after.some((p) => p.name === x.name) && (!x.pins.length || keep));
+  const left = before.filter((x) => !after.some((p) => p.name === x.name));
   return [...merged, ...left.map((x) => (x.pins.length ? tidyRoles({ ...x, pins: [] }) : x))];
 }
 

@@ -90,29 +90,12 @@
   cursor: help;
 }
 
-/* A ··· menu's items (P5). */
-.pt-items.pt-items button {
-  text-align: left;
-  border: none;
-  background: none;
-}
-
 /* Check's mark on a row (P3): red for an error, amber for a warning (R36). */
 .pt-dot.pt-dot.error {
   background: var(--error);
 }
 .pt-dot.pt-dot.warning {
   background: var(--warn);
-}
-
-/* A pill's state. */
-.pt-pill.pt-pill.warn {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-.pt-pill.pt-pill.good {
-  background: var(--good-bg);
-  color: var(--good);
 }
 
 /* A window's close (P13's exception): a white cross in a red circle, easy to find in either theme (after v0.6). */

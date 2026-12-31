@@ -7,14 +7,6 @@ import { PLANT_MARKS, plantLabel, type PlantItem, type Project } from "./model";
 
 export type PlantSort = "tag" | "description" | "type" | "channel" | "yours";
 
-export const PLANT_SORTS: { key: PlantSort; label: string; hint: string }[] = [
-  { key: "tag", label: "Tag", hint: "By its tag, numbers as numbers" },
-  { key: "description", label: "Description", hint: "By its description, then its tag" },
-  { key: "type", label: "Type", hint: "By what kind of device it is, its mark (Fan, Pump, Valve…), then its tag" },
-  { key: "channel", label: "Channel", hint: "By controller and channel, the unwired ones first" },
-  { key: "yours", label: "Your order", hint: "As you've put them, by dragging" },
-];
-
 /** Text compared as a person reads it: numbers as numbers, case ignored. */
 export const natural = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 

@@ -23,7 +23,7 @@
     none?: string;
   } = $props();
   let adding = $state(false);
-  /** Its name box takes the keyboard as it shows, in a fly-out or a window alike (a window keeps its own focus). */
+  /** Its name box takes the keyboard as it shows, in a panel or a window alike (a window keeps its own focus). */
   function focusNow(node: HTMLInputElement) {
     setTimeout(() => node.focus(), 0);
   }

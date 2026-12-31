@@ -22,9 +22,9 @@ describe("E346: the steps still to set", () => {
     updateDesignPoint(p, sf.id, pt.name, { form: "analogue-out" });
     const q = sf.points!.find((x) => x.name === pt.name)!;
     const s = stepsLeft(p, sf, q);
-    // IO type, Signal, Channel, Terminals, In Simulate: how it's powered only where its signal leaves two (v0.9 E319),
-    // where it goes only of a digital one: an analogue one always goes straight to its channel (v0.9 E797).
-    expect(s.of).toBe(5);
+    // IO type, Signal, Channel, Terminals: how it's powered only where its signal leaves two (v0.9 E319),
+    // and never where it goes: it's its channel to start.
+    expect(s.of).toBe(4);
     expect(s.names).toEqual(["Signal", "Channel", "Terminals"]);
     updateDesignPoint(p, sf.id, pt.name, { form: "contact" });
     const names = () => stepsLeft(p, sf, sf.points!.find((x) => x.name === pt.name)!).names;

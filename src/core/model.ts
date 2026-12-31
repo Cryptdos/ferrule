@@ -793,8 +793,6 @@ export interface GaDimPoint {
 /** A piece of field equipment, defined once with all its terminals (DESIGN.md §6). */
 export interface PlantItem {
   id: string;
-  /** Its set-up's steps cleared to come back to (v0.9 E132, `steps.ts`), by key. */
-  todo?: string[];
   /**
    * Prefix + sheet-column of its first view, like every other tag
    * (SEF-3-13, U3-13), set by Renumber unless locked. Empty until then.
@@ -905,13 +903,6 @@ export interface PlantItem {
   /** Hardwired interlocks (design-v0.4 §6): each becomes a generated expectation. */
   interlocks?: Interlock[];
 }
-
-/** How a plant item connects to the controller (design-v0.4 §2). */
-export const CONNECTS: { value: "hardwired" | "comms" | "both"; label: string }[] = [
-  { value: "hardwired", label: "Hardwired" },
-  { value: "comms", label: "Comms" },
-  { value: "both", label: "Hardwired and comms" },
-];
 
 /**
  * "This point is never on while that condition holds" (design-v0.4 §6):
@@ -1397,8 +1388,6 @@ export interface IoPoint {
   /** Which of its device's points it is (E719), where its own name is another. */
   of?: string;
   form: PointForm;
-  /** Its steps with a default, cleared to come back to (v0.9 E132): *goes*, *sim*. */
-  todo?: string[];
   /** Pin numbers, in the device's order. */
   pins: string[];
   /** What each pin does (v0.6 E27), by pin, set by hand; a pin with none does nothing in Simulate. */
@@ -1565,8 +1554,6 @@ export function voltageKind(s: string | undefined): "ac" | "dc" | "both" | undef
 }
 /** The forms given a voltage (v0.9 E611): *Power input*, *Power output*, *Power in/out* (a *Through* point carries one). */
 export const VOLTAGE_FORMS: ReadonlySet<PointForm> = new Set<PointForm>(["supply-in", "supply-out", "supply-io"]);
-/** What a point's `signal` may hold: an analogue one's, or a power point's voltage (v0.9 E611). */
-export const isSignal = (s: string): boolean => s === PULSE || READ_SIGNALS.includes(s) || DRIVEN_SIGNALS.includes(s) || isPowerVoltage(s);
 
 /** A lead from one thing to one other, no network (ruled 30 Dec 2026, 12:44): a USB port's. */
 export const LEADS = ["USB"];

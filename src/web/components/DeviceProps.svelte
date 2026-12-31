@@ -1126,13 +1126,6 @@
     gap: 6px;
     width: 100%;
   }
-  .x {
-    border: none;
-    background: none;
-    color: var(--error);
-    cursor: pointer;
-    padding: 2px 6px;
-  }
   .link {
     border: 0;
     background: none;

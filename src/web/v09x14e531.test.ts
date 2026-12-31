@@ -10,7 +10,8 @@ const web = (f: string) => readFileSync(join(import.meta.dir, "components", f), 
 
 const card = web("PartDevice.svelte");
 
-describe("v0.9 E531: a plant's page shows its device, as Parts' does", () => {
+// A plant's is its *Device* line in Equipment's panel (v0.9 E705, E719).
+describe("v0.9 E531: a part's device, on Parts", () => {
   test("folded once it has a device: what fits behind ▸ Change device, open in full with none or where several differ", () => {
     expect(card).toContain("const folded = $derived(!!current && !mixed && !changing);");
     expect(card).toContain("▸ Change device</button>");
@@ -19,13 +20,8 @@ describe("v0.9 E531: a plant's page shows its device, as Parts' does", () => {
     // Folded afresh for each new pick.
     expect(card).toMatch(/void keys\.join\(","\);\s*kindPick = "";\s*changing = false;/);
   });
-  test("its words a plant's: New from plant…, as New from part… is a part's", () => {
-    expect(card).toContain('{ofPlant ? "New from plant…" : "New from part…"}</button>');
-    expect(card).toContain("None fits: New from plant… makes one from the plant as it's set up.");
-  });
-  test("Used by: each a link, a plant picking that plant; Take the device's where its terminals differ", () => {
-    expect(card).toContain("onclick={() => (onuser ? onuser(r.key) : (editor.designPick = { plant: [], row: r.key }))}");
-    expect(card).toContain(">Take the device's</button>");
+  test("Used by: each a link to its row", () => {
+    expect(card).toContain("onclick={() => (editor.designPick = { plant: [], row: r.key })}");
   });
   test("what Used by reads: every plant that has the device; New from plant… makes one from the plant and gives it", () => {
     const p = newProject("t");

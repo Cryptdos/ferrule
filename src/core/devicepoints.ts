@@ -6,7 +6,7 @@
 import { heldSignal } from "./iotype";
 import { protocolOf } from "./design";
 import type { DeviceTerminal, ProjectDevice } from "./devices";
-import { POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project } from "./model";
+import { POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, type IoPoint, type PinRole, type PlantItem, type PointForm } from "./model";
 
 /** What a plant keeps each of a device's terminals under: its number, or a port's name after a `~`. */
 export function terminalKeys(list: readonly DeviceTerminal[]): string[] {

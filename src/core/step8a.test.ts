@@ -46,7 +46,8 @@ describe("pins and points", () => {
     const running = item.points!.find((x) => x.name === "Running")!;
     expect(running.follows).toEqual([{ ref: pointRef(item.id, "Run"), on: true }]);
     expect(running.delay).toBe(5);
-    expect(item.points!.map((x) => x.name)).toEqual(["Mains", "Run", "Running", "Fault"]);
+    // One the line leaves out stays, with no terminals (v0.9 E292).
+    expect(item.points!.map((x) => [x.name, x.pins.length])).toEqual([["Mains", 3], ["Run", 2], ["Running", 3], ["Fault", 2], ["Speed 0-10V", 0]]);
     expect(formatQuickEntry(item)).toBe("Mains: L N PE | Run: 1 2 | Running: C NO NC | Fault: 5 6");
   });
 

@@ -5,13 +5,13 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
-import { channelRuns, giveChannelRoles, inPieces, inputsOf, isDigitalOut, moduleType, moduleTypeName, pointsLeft, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
+import { channelRuns, giveChannelRoles, inPieces, isDigitalOut, moduleType, moduleTypeName, pointsLeft, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
 import { onTag } from "./owntag";
 import { isLead } from "./model";
-import { PULSE, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, powerVoltage, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, clone, isOutputType, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
+import { PULSE, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, SENSOR_KINDS, clone, isOutputType, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
 import { SIGNALS, ownSignal, powerSignal, readSignal, ioTypeOf } from "./iotype";
 import { modulePorts } from "./moduleports";
-import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
+import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { isAnalogueForm, things, tidyRoles } from "./points";
 import type { ChannelCaps } from "./devices";
@@ -303,16 +303,6 @@ export function spareShares(project: Project, n = needsLine(project)): { type: k
 }
 
 /**
- * How near a kind's spare is to what's wanted (v0.9 E359): *near* once three quarters of what can be used before the
- * spare wanted is used, *past* once fewer are spare than wanted; "" with plenty, or nothing wanted.
- */
-export function spareLevel(sh: { spare: number; have: number; below: boolean }, wanted: number | undefined): "" | "near" | "past" {
-  if (wanted === undefined || !sh.have) return "";
-  // E710: the limit alone decides: amber below it, plain at or above.
-  return sh.below ? "near" : "";
-}
-
-/**
  * Put a point on a channel, or take it off (null). By hand only
  * (design-v0.4 §4): the channel must be a module's, able to serve the
  * point's type, and not already taken; a panel-only point takes none.
@@ -435,18 +425,6 @@ export function systemGroups(project: Project): { name: string; plant: PlantItem
   return out;
 }
 
-/**
- * Design's list's groups (v0.9 E676, as drafted, ruled 28 Dec 2026, 20:53; turning round in part v0.8 E324): the
- * systems' as `systemGroups` has them, with network equipment under a group of its own, *Network equipment*, after
- * *Panel*, so it's found by the list's search and its page opens as any part's. Its set-up stays the Network view's.
- */
-export function designGroups(project: Project): { name: string; plant: PlantItem[]; panel?: true; equipment?: true }[] {
-  const out: { name: string; plant: PlantItem[]; panel?: true; equipment?: true }[] = systemGroups(project);
-  const eq = fieldPlant(project).filter((p) => !!p.equipment);
-  if (eq.length) out.splice(out[0]?.panel ? 1 : 0, 0, { name: "Network equipment", plant: eq, equipment: true });
-  return out;
-}
-
 /** Add a system, named or the next free "System n"; returns its name. */
 export function addSystem(project: Project, name = ""): string {
   const list = project.systems ?? [];
@@ -490,46 +468,6 @@ export function deleteSystem(project: Project, name: string): void {
   tidyDesign(project);
 }
 
-/** A system's own plant (v0.9 E310), as the list shows it under its heading: not plant in the panel, not network equipment. */
-export const systemPlant = (project: Project, name: string): PlantItem[] => fieldPlant(project).filter((p) => !p.equipment && !p.inPanel && p.system === name);
-
-/**
- * What a system's *Delete its plant too* takes (v0.9 E310), said before it's done: its plant, how many views of them are
- * drawn and on which sheets. *14 plant, their points' channels freed, and 9 views of them drawn on sheets 3 and 4.*
- */
-export function systemTakes(project: Project, name: string): { plant: number; views: number; sheets: number[]; said: string } {
-  const plant = systemPlant(project, name);
-  const ids = new Set(plant.map((p) => p.id));
-  const sheets = new Set<number>();
-  let views = 0;
-  for (const pg of project.pages)
-    for (const el of pg.elements)
-      if (el.symbol === "plant-view" && ids.has(String(el.params.plant))) {
-        views++;
-        sheets.add(pg.number);
-      }
-  const list = [...sheets].sort((a, b) => a - b);
-  const onSheets = list.length === 1 ? `sheet ${list[0]}` : `sheets ${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-  const viewsSaid = views ? `, and ${views} view${views === 1 ? "" : "s"} of them drawn on ${onSheets}` : ", none of them drawn";
-  const channels = plant.some((p) => (p.points ?? []).some((q) => q.channel)) ? ", their points' channels freed" : "";
-  return { plant: plant.length, views, sheets: list, said: `${plant.length} plant${channels}${viewsSaid}` };
-}
-
-/** A system deleted with its plant (v0.9 E310): each plant with its views and its points' channels, then the system. */
-export function deleteSystemAndPlant(project: Project, name: string): void {
-  for (const p of systemPlant(project, name)) deletePlant(project, p.id);
-  deleteSystem(project, name);
-}
-
-/**
- * Plant moved into a system (v0.9 E315): by *Move to* with several picked, or dragged onto a system's header. Only its
- * system changes: a plant drawn on a sheet is untouched. "" is *No system*.
- */
-export function movePlantToSystem(project: Project, ids: string[], system: string): void {
-  if (system && !(project.systems ?? []).includes(system)) throw new OpError(`There's no system "${system}"`);
-  for (const id of ids) setPlantDesign(project, id, { system });
-}
-
 /**
  * A plant's place in your order (v0.9 E315): dragged up or down, put just before another plant, or at the end of its
  * system with none. The list shows it so under *Your order* (E297); nothing else reads the order.
@@ -546,16 +484,6 @@ export function placePlant(project: Project, id: string, before: string | null):
   }
   rest.splice(at, 0, it);
   project.plant = rest;
-}
-
-/** A system dragged in the list (v0.9 E315, in place of *Move up* and *Move down*): put just before another, or last. */
-export function placeSystem(project: Project, name: string, before: string | null): void {
-  const list = project.systems ?? [];
-  if (!list.includes(name) || name === before) return;
-  const rest = list.filter((s) => s !== name);
-  const at = before ? rest.indexOf(before) : -1;
-  rest.splice(at < 0 ? rest.length : at, 0, name);
-  project.systems = rest;
 }
 
 /** Move a system up (-1) or down (+1) in the table. */

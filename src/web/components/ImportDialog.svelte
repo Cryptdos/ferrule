@@ -189,13 +189,8 @@
     const before = new Set(editor.project.plant.map((p) => p.id));
     if (!editor.apply((p) => takeSheet(p, rs, (r) => decisionOf(r, ds) === "take", lib))) return;
     const ids = editor.project.plant.filter((p) => !before.has(p.id)).map((p) => p.id);
-    // What's imported is picked, its systems open.
-    editor.newPlant = null;
-    if (ids.length) {
-      editor.designPick = { plant: ids };
-      const systems = new Set(editor.project.plant.filter((p) => ids.includes(p.id)).map((p) => p.system ?? ""));
-      editor.designOpened = [...new Set([...editor.designOpened, ...systems])];
-    }
+    // What's imported is picked.
+    if (ids.length) editor.designPick = { plant: ids };
     editor.flash(`Imported: ${said}. Undo puts it all back.`);
     onclose();
   }

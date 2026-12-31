@@ -4,7 +4,7 @@ import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { refreshConductors } from "./conductors";
 import { newProject, type Element, type Project, type SupplySystem } from "./model";
-import { addElement, addSupply, addSwitchedLine, conductorLabel, conductorsOf, connect, nextSwitchedFrom, setSwitchedFrom, switchableFrom, updateDistribution, updateSupply } from "./ops";
+import { addElement, addSupply, addSwitchedLine, conductorLabel, conductorsOf, connect, setSwitchedFrom, switchableFrom, updateDistribution, updateSupply } from "./ops";
 import { renumber } from "./renumber";
 import { wireMarkers } from "./schedules";
 import * as sim from "./sim";
@@ -71,22 +71,16 @@ describe("E161: a switched neutral", () => {
     refreshConductors(p);
     expect(says(p)).toContain("Mains PAN_N comes from N, but nothing on the drawing joins them");
   });
-  test("a neutral can be, and no other return; each new one on three phase starts from the next, on controls from its line", () => {
+  test("a neutral can be, and no other return; its role that of what it's switched from", () => {
     const p = newProject("p");
     const of = (name: string, system: SupplySystem) => addSupply(p, { name, voltage: 24, system });
     const dc = of("DC", "dc");
     expect(switchableFrom(p, dc.id).map((d) => d.role)).toEqual(["dc+"]);
     expect(() => addSwitchedLine(p, conductorsOf(p, dc.id)[1]!.id)).toThrow("only a line or a neutral");
     const three = of("Three", "3ph-n");
-    const roles = Array.from({ length: 5 }, () => {
-      const from = nextSwitchedFrom(p, three.id)!;
-      addSwitchedLine(p, from.id);
-      return from.role;
-    });
-    expect(roles).toEqual(["l1", "l2", "l3", "neutral", "l1"]);
+    // Its lines and its neutral, each a row to add one from (v0.9 E766).
+    expect(switchableFrom(p, three.id).map((d) => d.role)).toEqual(["l1", "l2", "l3", "neutral"]);
     const ctl = of("Controls", "1ph");
-    addSwitchedLine(p, nextSwitchedFrom(p, ctl.id)!.id);
-    expect(nextSwitchedFrom(p, ctl.id)!.role).toBe("line");
     // Switched from a line or the neutral, its role is that one's.
     const x = addSwitchedLine(p, conductorsOf(p, ctl.id)[0]!.id);
     expect(setSwitchedFrom(p, x.id, conductorsOf(p, ctl.id)[1]!.id).role).toBe("neutral");

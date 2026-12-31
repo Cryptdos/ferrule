@@ -461,7 +461,7 @@ export function notFollowing(project: Project, key: string): PlantItem[] {
   return project.plant.filter((it) => !it.module && !it.descByTag && shapeKey(it.tag) === key);
 }
 
-/** The ops on a pattern, from the plant fly-out's *Description* (board 5): each one undo (the caller's). */
+/** The ops on a pattern, from *Patterns…* and a plant's *Description* (board 5): each one undo (the caller's). */
 const patternFor = (project: Project, key: string): TagPattern => {
   const p = project.tagPatterns?.[key];
   if (!p) throw new OpError(`No pattern for ${shapeName(key)}`);

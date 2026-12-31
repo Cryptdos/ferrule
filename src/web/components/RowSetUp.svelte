@@ -25,7 +25,6 @@
   import { natural } from "../../core/plantsort";
   import { roleNotices, formLabel } from "../../core/points";
   import { heldByDevice, heldCol, deviceDiffs, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
-  import { answerStep } from "../../core/steps";
   import { terminalLabel, terminalsWithoutId } from "../../core/terminals";
   import { pointVoltage } from "../../core/voltage";
   import { confirmWiring, wiringOf } from "../../core/wiring";
@@ -334,7 +333,6 @@
           was &&
           go((p) => {
             updateDesignPoint(p, plant.id, was, { goesTo: value as "channel" });
-            answerStep(p, plant.id, "goes", was);
             if (value === "panel" && point?.channel) allocate(p, plant.id, was, null);
           })
         );

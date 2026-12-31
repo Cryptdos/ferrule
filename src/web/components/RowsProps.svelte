@@ -7,7 +7,7 @@
   import type { GridOption, GridRow } from "../../core/grid";
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { type PlantItem } from "../../core/model";
-  import { needsChannel, notDrawn, setPlantDesign } from "../../core/design";
+  import { needsChannel, notDrawn } from "../../core/design";
   import { actualOf, optionsOf, setCell, protocolsBy, type PCol, type PRow } from "../../core/plantgrid";
   import { heldByDevice, heldCol, plantDiffersFromDevice, plantLabel, takeDeviceTerminals, tookAllText, updatePlant, type TookTerminals } from "../../core/ops";
   import { terminalsWithoutId } from "../../core/terminals";

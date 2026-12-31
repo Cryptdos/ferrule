@@ -4,9 +4,8 @@
    * *Parts*, *Controller* and *Network* (v0.8 E348, turning E265 round: Parts was a tab of Equipment's list), the
    * bar's tabs; they share the Needs line along the bottom.
    *
-   * Each view's own actions live with what they act on (v0.8 E348): its list's head (*New plant*, *New device*,
-   * *+ Module*, *+ Network*, *Suggest…*), or its page's (*Place sheets…*, *Export PDF*). The bar has the views, and
-   * *Check* and *Schedules*, and nothing else.
+   * Each view is one page (v0.9 E705, E730, E792): a grid, Controller's modules or Network's concept, with the picked
+   * thing's settings at its right, and its own actions with it (v0.8 E348).
    */
   import type { Snippet } from "svelte";
   import type { Editor } from "../editor.svelte";
@@ -22,62 +21,9 @@
     editor.checkBack = null;
     editor.open.checks = true;
   }
-
-  /**
-   * The lists' width (v0.9 E318): their bar's edge dragged wider, every Design view's list the one width (v0.9 E57),
-   * 280 px at least and room left for the page; remembered on this machine, as the sheet browser's is, never in the project.
-   */
-  const LIST_KEY = "ferrule.designList";
-  const LIST_LEAST = 280;
-  function loadW(): number {
-    try {
-      const v = Number(JSON.parse(localStorage.getItem(LIST_KEY) ?? "{}").w);
-      return Number.isFinite(v) && v >= LIST_LEAST ? v : 360;
-    } catch {
-      return 360;
-    }
-  }
-  let listW = $state(loadW());
-  /**
-   * Parts' grid's width (v0.9 E473): a width of its own, as its columns don't fit a list's, 760 px to start (mock-up 09),
-   * dragged by the same edge and kept on this machine apart from the lists'.
-   */
-  const GRID_KEY = "ferrule.partsGrid";
-  const GRID_LEAST = 480;
-  function loadGridW(): number {
-    try {
-      const v = Number(JSON.parse(localStorage.getItem(GRID_KEY) ?? "{}").w);
-      return Number.isFinite(v) && v >= GRID_LEAST ? v : 760;
-    } catch {
-      return 760;
-    }
-  }
-  let gridW = $state(loadGridW());
-  const parts = $derived(editor.designView === "parts");
-  let row: HTMLDivElement | undefined = $state();
-  function dragEdge(e: PointerEvent) {
-    e.preventDefault();
-    const left = row?.getBoundingClientRect().left ?? 0;
-    const least = parts ? GRID_LEAST : LIST_LEAST;
-    const most = () => Math.max(least, (row?.clientWidth ?? 1200) - 420);
-    const to = (m: PointerEvent) => Math.round(Math.min(most(), Math.max(least, m.clientX - left - 15)));
-    const move = (m: PointerEvent) => (parts ? (gridW = to(m)) : (listW = to(m)));
-    // On the window while it's dragged, so the edge never loses the pointer as it moves under it.
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      try {
-        localStorage.setItem(parts ? GRID_KEY : LIST_KEY, JSON.stringify({ w: parts ? gridW : listW }));
-      } catch {
-        /* storage may be unavailable */
-      }
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  }
 </script>
 
-<div class="design" style:--design-list="{listW}px" style:--parts-grid="{gridW}px">
+<div class="design">
   {#if editor.checkBack && !editor.open.checks}
     <!-- The finding Check's Show came from (v0.8 E348), beside the thing it picked, with Back. -->
     <div class="back {editor.checkBack.level}">
@@ -87,19 +33,17 @@
       <button class="x" title="Dismiss" onclick={() => (editor.checkBack = null)}>✕</button>
     </div>
   {/if}
-  <div class="vrow" bind:this={row}>
-  <!-- The lists' bar's edge (v0.9 E318): dragged wider, its width kept on this machine. -->
-  {#if editor.designView === "network"}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({parts ? gridW : listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
+  <div class="vrow">
   {#if editor.designView === "controller"}
     <!-- Controller is one page (E730): what's to allocate, every module a property list, the picked one's beside them. -->
-    <div class="views one"><div class="panel"><ControllerSheet {editor} actions={controllerActions} /></div></div>
+    <div class="views"><div class="panel"><ControllerSheet {editor} actions={controllerActions} /></div></div>
   {:else if editor.designView === "network"}
-    <div class="views one"><NetworkView {editor} /></div>
+    <div class="views"><NetworkView {editor} /></div>
   {:else if editor.designView === "parts"}
-    <div class="views one"><div class="panel"><DevicesView {editor} /></div></div>
+    <div class="views"><div class="panel"><DevicesView {editor} /></div></div>
   {:else}
     <!-- Equipment is a grid (E705): one table, its picked row's panel beside it. -->
-    <div class="views one"><div class="panel"><PlantSheet {editor} /></div></div>
+    <div class="views"><div class="panel"><PlantSheet {editor} /></div></div>
   {/if}
   </div>
   <div class="needs"><NeedsLine {editor} /></div>
@@ -162,39 +106,10 @@
   }
   .views {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
     min-height: 0;
-  }
-  .views.one {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* Two columns (v0.8 E265, E292): the list and the page. */
-  .views.equip {
-    grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);
-  }
-  /* Parts' grid (v0.9 E473): a width of its own, the picked part's device at its right. */
-  .views.equip.parts {
-    grid-template-columns: var(--parts-grid, 760px) minmax(0, 1fr);
-  }
-  /* The plant as a grid (v0.9 E419): the whole width. */
-  .views.equip.wide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* The lists' edge (v0.9 E318): in the gap between the list and the page, the whole height. */
-  .edge {
-    position: absolute;
-    top: 10px;
-    bottom: 10px;
-    width: 6px;
-    z-index: 4;
-    cursor: col-resize;
-    border-radius: 3px;
-  }
-  .edge:hover {
-    background: var(--accent);
-    opacity: 0.4;
   }
   .panel {
     display: flex;

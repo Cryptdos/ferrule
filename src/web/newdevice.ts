@@ -3,10 +3,10 @@
  * picked), and opened in the Devices window with its name ready to type over. And what a part is offered, read alike by
  * its *Device* box in Draft and Design's *Device* step: the project's devices and the library's of its kind.
  */
-import { deviceFrom, makeDeviceFor } from "../core/devicefrom";
+import { makeDeviceFor } from "../core/devicefrom";
 import { suitsKind, type DeviceEntry, type ProjectDevice } from "../core/devices";
 import type { Element, Project } from "../core/model";
-import { addProjectDevice, deviceKeySuits, setDevices, tookAllText, useLibraryDevice, type TookTerminals } from "../core/ops";
+import { deviceKeySuits, setDevices, tookAllText, useLibraryDevice, type TookTerminals } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 
 /** A device offered: the project's, or the library's, which comes into the project as it's given. */
@@ -40,13 +40,6 @@ export function giveOffer(editor: Editor, keys: string[], offer: Offer | null, l
     took = setDevices(p, keys, id);
   });
   if (took.length) editor.flash(tookAllText(took));
-}
-
-/** A new device for no part in particular, open to be named. */
-export function plainDevice(editor: Editor): string {
-  let id = "";
-  if (editor.apply((p) => void (id = addProjectDevice(p, deviceFrom(p, undefined)).id)) && id) editor.nameDevice(id);
-  return id;
 }
 
 /**

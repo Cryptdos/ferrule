@@ -81,8 +81,8 @@ describe("E267: giving a plant its device overwrites its terminals in order", ()
     expect(dev.terminals).toEqual([{ n: "1", id: "T1" }, { n: "2", id: "T2" }]);
     takeDeviceTerminals(p, item.id);
     expect(plantOf(p, item.id).pins?.["2"]?.id).toBe("T2");
-    // On its page's Device card since v0.9 E531 (its Set up's Device step since v0.8 E348 before).
-    expect(web("components/PartDevice.svelte")).toContain(">Take the device's</button>");
+    // On its *Device* line in Equipment's panel (v0.9 E705, E719).
+    expect(web("components/RowSetUp.svelte")).toContain('after: differs ? { label: "Take the device\'s", to: "take"');
   });
   test("KS-01's sensor takes T1 and T2", () => {
     const { project, plant } = buildKs01(null);

@@ -15,7 +15,6 @@ import { elementTexts } from "./tags";
 import { localGeometry } from "./symbols";
 import { confirmWiring, wiringOf } from "./wiring";
 import { placeNetworkSheet, addNetwork, deleteNetwork, devicesOn, moveOnNetwork, networkData, networkDiagram, putOnNetwork, updateNetwork } from "./network";
-import { describeInterlock } from "./interlocks";
 import { setExpectation, deleteExpectation } from "./ops";
 import { designChecks } from "./checks";
 import { POINTS_COLS, ioSchedule, pointsSchedule, toCsv } from "./schedules";
@@ -663,7 +662,6 @@ describe("interlocks (§6)", () => {
     const { p, p1, pu } = two();
     p.expectations.push({ id: "mine", kind: "never", when: [{ ref: `plant:${pu.id}:fault`, on: true }] });
     const il = addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    expect(describeInterlock(p, p1, il)).toBe("Pump enable (P1) never on while Pump fault (PU1)");
     const gen = () => p.expectations.filter((e) => e.interlock === il.id);
     expect(gen()).toEqual([{ id: `x_${il.id}_0`, kind: "never", when: [{ ref: `plant:${p1.id}:enable`, on: true }, { ref: `plant:${pu.id}:fault`, on: true }], join: "and", interlock: il.id }]);
     updateInterlock(p, p1.id, il.id, { when: { ref: `plant:${pu.id}:fault`, on: false } });

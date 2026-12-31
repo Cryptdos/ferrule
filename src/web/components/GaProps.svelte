@@ -611,8 +611,8 @@
     }
   }
   /**
-   * What a placed item is, for its head (v0.9 E430): its kind, and with a part's or a generic part's name after it as a
-   * fly-out's is (*Device: R1-30*, P9).
+   * What a placed item is, for its head (v0.9 E430): its kind, and a part's or a generic part's name after it
+   * (*Device: R1-30*, P9).
    */
   function headOf(it: GaItem): string {
     const kind = it.kind === "rail" ? `DIN rail ${railNumber(ip, it)}` : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "assembly" ? "Pan assembly" : it.kind === "label" ? "Label plate" : it.kind === "dim" ? "Dimension" : it.kind === "detail" ? `Detail ${it.letter ?? ""}` : it.kind === "frame" ? (it.surface ? "View" : "Detail frame") : it.part === "handle" ? "Door handle" : isGeneric(it) ? "Generic part" : "Device";

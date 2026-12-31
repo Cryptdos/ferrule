@@ -38,19 +38,3 @@ export function ownWords(project: Project, item: Pick<PlantItem, "id" | "tag">, 
   const from = wordsOf(project, item, description);
   return from ? onTag(description, from.tag, item.tag) : description;
 }
-/** The plant whose descriptions say another's tag, by the one they're copied from (Check's). */
-export function copiedWords(project: Project): { from: PlantItem; items: PlantItem[] }[] {
-  const by = new Map<string, { from: PlantItem; items: PlantItem[] }>();
-  for (const it of project.plant) {
-    if (it.module || it.descByTag) continue;
-    const from = wordsOf(project, it, it.description);
-    if (from) by.set(from.id, { from, items: [...(by.get(from.id)?.items ?? []), it] });
-  }
-  return [...by.values()];
-}
-/** Each its own tag in its words (Check's *Use their own*). How many. */
-export function useOwnTags(project: Project, fromId: string): number {
-  const found = copiedWords(project).find((x) => x.from.id === fromId);
-  for (const it of found?.items ?? []) it.description = onTag(it.description, found!.from.tag, it.tag);
-  return found?.items.length ?? 0;
-}

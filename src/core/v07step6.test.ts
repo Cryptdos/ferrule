@@ -1,7 +1,7 @@
 /** v0.7 step 6: Design (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject, type PinInfo } from "./model";
-import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
+import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, updatePlant } from "./ops";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
 import { PROTOCOL_FIELDS, networkSideChecks, networkCsvRows, networkMembers, networkSchedule, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting } from "./addresses";
@@ -14,9 +14,8 @@ import { addController, addModule } from "./controllers";
 /** A host with a serial port (COM A) and three meters on a Modbus RTU bus. */
 function bus() {
   const p = newProject("t");
-  const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A" }, "2": { id: "B", group: "COM A" } };
+  const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A", port: true }, "2": { id: "B", group: "COM A", port: true } };
   const host = addPlant(p, "A1", "Controller (host)", ["1", "2"], { pins });
-  setGroupPort(p, host.id, "COM A", true);
   const net = addNetwork(p, "bus", "Modbus RTU");
   updateNetwork(p, net.id, { port: { plant: host.id, group: "COM A" } });
   const meters = [1, 2, 3].map((i) => addPlant(p, `EM-0${i}`, `Energy meter ${i}`));

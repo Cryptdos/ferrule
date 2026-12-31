@@ -55,7 +55,7 @@ describe("E317: Spare IO wanted", () => {
     for (const f of ["ModuleSetUp", "SuggestPanel"]) expect(readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8")).toContain('label: "Spare IO wanted"');
     const needs = readFileSync(new URL("../web/components/NeedsLine.svelte", import.meta.url), "utf8");
     // Since v0.9 E359 the number carries the warning: amber below what's wanted (v0.9 E710), red where the points don't fit.
-    expect(needs).toContain('<span class="num {level(t)}" title={hint(t)}>{n.spare[t]}</span>');
-    expect(needs).toContain(".num.past {");
+    expect(needs).toContain('<span class="num" class:low={low(t)} title={hint(t)}>{n.spare[t]}</span>');
+    expect(needs).toContain(".num.short {");
   });
 });

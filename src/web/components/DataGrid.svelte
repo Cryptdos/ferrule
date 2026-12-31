@@ -166,7 +166,7 @@
     count?: string;
     /** How many rows there are before its owner's own filters: with fewer shown, its foot says so. */
     outOf?: number;
-    /** Beside it, its owner's fly-out. */
+    /** Beside it, its owner's panel. */
     aside?: Snippet;
     flash?: (said: string) => void;
     /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
@@ -596,7 +596,6 @@
   });
   /** The lines a cell can be picked on: rows and the empty rows, top to bottom. */
   const nav = $derived(lines.filter((l): l is Exclude<Line, { kind: "head" }> => l.kind !== "head"));
-  const total = $derived(cols.reduce((a, c) => a + c.w, 0));
   /** The row numbers' column, as wide as its longest number and no more (ruled 30 Dec 2026, 13:58): 26 px for a few rows, 46 for thousands. */
   const numW = $derived(18 + 7 * Math.max(1, String(groups.reduce((a, g) => a + g.rows.length, 0) + 1).length));
   /**
@@ -1865,7 +1864,7 @@
                       {/if}
 {/snippet}
 
-<!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
+<!-- A row, its column first: the grid and its foot, then its owner's panel. -->
 <div class="dgrid">
   <div class="gcol">
     {#if finding}

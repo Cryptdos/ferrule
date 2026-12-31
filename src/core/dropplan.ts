@@ -7,7 +7,6 @@ import type { ChannelRef, IoPoint, PlantItem, Project } from "./model";
 import { modulesOf } from "./modules";
 import { plantLabel } from "./model";
 import { aType } from "./points";
-import { channelText } from "./channeltext";
 
 export interface Carried {
   plant: string;

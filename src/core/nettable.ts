@@ -45,7 +45,6 @@ export const NET_COLS: { key: NCol; label: string; w: number; least?: number; de
   { key: "ret", label: "Returns to the panel", w: 120, rare: true },
   { key: "drawn", label: "Drawn", w: 84, read: true },
 ];
-export const netLabel = (c: NCol): string => NET_COLS.find((x) => x.key === c)!.label;
 
 export type NKind = "net" | "ctrl" | "equip" | "dev" | "set";
 /** A row: a network, or a thing on one (`net`), or on none ("" ). */

@@ -7,7 +7,7 @@ import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { signalsFor, updateDesignPoint } from "./design";
 import { deviceFrom } from "./devicefrom";
-import { POWER_VOLTAGES, VOLTAGE_FORMS, isSignal, newProject, type GaItem, type IoPoint, type Project } from "./model";
+import { POWER_VOLTAGES, VOLTAGE_FORMS, newProject, type GaItem, type IoPoint, type Project } from "./model";
 import { rolesFor } from "./modules";
 import { addElement, addPlant, addProjectDevice, addSupply, conductorsOf, connect, placePlantView, setDevices, updatePoint } from "./ops";
 import { fittedKind } from "./panel3d";
@@ -55,7 +55,6 @@ describe("v0.9 E611: a power point's voltage", () => {
     expect(it.points![1]!.signal).toBe("12 V AC/DC");
     expect(() => updateDesignPoint(p, it.id, "In", { signal: "wet" })).toThrow(/isn't a signal/);
     // Kept in the file.
-    expect(isSignal("110 V AC") && isSignal("24 V AC/DC")).toBe(true);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.plant[0]!.points!.map((q) => q.signal)).toEqual(["110 V AC", "12 V AC/DC"]);
   });

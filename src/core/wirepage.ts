@@ -6,7 +6,7 @@
  */
 import { supplyOf } from "./conductors";
 import type { GridOption, GridRow } from "./grid";
-import { WIRE_SIZES, type Conductor, type Page, type Project, type Segment } from "./model";
+import { WIRE_SIZES, type Page, type Project, type Segment } from "./model";
 import { autoColourOf } from "./ops";
 import { WIRE_COLOURS, colourName, coreParts, swatchCss } from "./wirecolours";
 import { fromIncomer, isDataCable, isEarthWire, isFieldWire, legLabels, legWire, railSays, showsColourByDefault, showsNumberByDefault } from "./wires";

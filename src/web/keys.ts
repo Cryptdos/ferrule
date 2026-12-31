@@ -51,10 +51,6 @@ export type KeyContext =
   | "layout-rail"
   | "sheet-list"
   | "window-title"
-  /** A fly-out holding the keyboard (v0.9 E338). */
-  | "fly-out"
-  /** A Design list holding the keyboard (v0.9 E337): its rows, and its group headers. */
-  | "design-list"
   /** The *Terminals* window's table holding the keyboard (v0.9 E400). */
   | "strip-table"
   /** A strip on its rail on Panel (v0.9 E410). */
@@ -149,15 +145,6 @@ export const KEYS = [
   { id: "dbl-strip", bench: ["layout"], on: ["layout-strip"], key: "Double-click", does: "open it in the Terminals window" },
   { id: "dbl-sheet", on: ["sheet-list"], key: "Double-click a sheet's name", does: "open its settings" },
   { id: "dbl-window", on: ["window-title"], key: "Double-click the title bar", does: "fold the window to its title, or open it again" },
-  // A fly-out (v0.9 E338): Tab goes through it, then on to the page; Shift+Tab back as anywhere.
-  { id: "fly-tab", on: ["fly-out"], key: "Tab", does: "through the fly-out, then on to the page beside it" },
-  { id: "fly-back", on: ["fly-out"], key: "Shift+Tab", does: "back through it", mods: ["shift"] },
-  // Design's lists (v0.9 E325, E337): picked as any Windows list is, and worked from the keyboard.
-  { id: "list-tick", on: ["design-list"], key: "Ctrl+click · Space", does: "tick or untick one", mods: ["ctrl"] },
-  { id: "list-range", on: ["design-list"], key: "Shift+click · Shift+↑ ↓", does: "tick the range from the last ticked", mods: ["shift"] },
-  { id: "list-move", on: ["design-list"], key: "↑ ↓ · Home · End", does: "move the pick, its page following" },
-  { id: "list-open", on: ["design-list"], key: "Enter · Esc", does: "open its set-up, and close it again" },
-  { id: "list-fold", on: ["design-list"], key: "← →", does: "fold and unfold a picked group" },
   // The Terminals window's table (v0.9 E400, 10:28): keys alongside clicks, seconds a block, for strips of 100 and more.
   { id: "strip-pick-add", on: ["strip-table"], key: "Ctrl+click", does: "add a row to the pick, or take it away", mods: ["ctrl"] },
   { id: "strip-pick-run", on: ["strip-table"], key: "Shift+click", does: "pick every row from the last picked to this one", mods: ["shift"] },

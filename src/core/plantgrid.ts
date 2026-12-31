@@ -7,7 +7,7 @@
  * may want Return*), Check counting it; Ctrl+C and Ctrl+V with a spreadsheet, a paste going through the import's review
  * first (v0.9 E422). Each change is one undo (the caller's). The list and its pages stay for everything else.
  */
-import { type IoType, POWER_SIGNALS, SIGNALS, ioTypeOf, powerSignal, readSignal, IO_TYPES } from "./iotype";
+import { POWER_SIGNALS, SIGNALS, ioTypeOf, readSignal, IO_TYPES } from "./iotype";
 import { LEADS, PORT_KINDS, PROTOCOLS, PLANT_MARKS, isLead, DRAWN_ONLY, POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, plantLabel, voltageKind, type IoPoint, type PinRole, type PlantItem, type PointForm, type Project, powerVoltage } from "./model";
 import { commsPoint, protocolOf, setProtocol, mightTake, moduleLabel, addDesignPlant, addDesignPoint, addSystem, allocate, pointOnChannel, pointType, renameSystem, setPlantDesign, systemGroups, updateDesignPoint, signalSaid } from "./design";
 import { pinWiredAt, viewsOf } from "./modules";

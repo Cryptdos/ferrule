@@ -3,8 +3,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { newProject } from "./model";
-import { addPlant, setGroupPort } from "./ops";
+import { newProject, type PinInfo } from "./model";
+import { addPlant } from "./ops";
 import { addNetwork, givenTag, netName, netNamed, networkData, putOnNetwork, updateNetwork } from "./network";
 import { netCell, netRows } from "./nettable";
 import { networkSideChecks } from "./addresses";
@@ -37,9 +37,8 @@ describe("v0.9 E672: names first, a tag once it's given", () => {
   });
   test("Check's network findings name by name, the tag after in brackets once given", () => {
     const p = newProject("t");
-    const pins = { "1": { id: "A", group: "COM A" }, "2": { id: "B", group: "COM A" } };
+    const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A", port: true }, "2": { id: "B", group: "COM A", port: true } };
     const host = addPlant(p, "A1", "Bus master", ["1", "2"], { pins });
-    setGroupPort(p, host.id, "COM A", true);
     const net = addNetwork(p, "bus", "Modbus RTU");
     updateNetwork(p, net.id, { port: { plant: host.id, group: "COM A" } });
     putOnNetwork(p, [addPlant(p, "EM-01", "Meter 1").id, addPlant(p, "EM-02", "Meter 2").id], net.id);

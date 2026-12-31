@@ -488,22 +488,6 @@
     gap: 4px;
     font-size: 13px;
   }
-  /* The test sheets' list, the one table left (v0.9 E424): a row a sheet, each with its own download. */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th {
-    text-align: left;
-    font-weight: normal;
-    color: var(--text-2);
-    border-bottom: 1px solid var(--line);
-  }
-  td {
-    border-bottom: 1px solid var(--line);
-    padding: 2px 4px 2px 0;
-  }
   .hint {
     font-size: 12px;
     color: var(--text-3);

@@ -1,7 +1,7 @@
 /**
- * A point's three dots (v0.8 E346), on its row's buttons and its fly-out's sections: *Set up* the steps still to set;
- * *Expectations* and *Interlocks* how many it has, and Check's worst on one of them (R36: red an error, CK-25; amber a
- * warning, CK-59; else blue, grey with none).
+ * A point's dots (v0.8 E346), on its tabs in Equipment's panel: *Expectations* and *Interlocks* how many it has, and
+ * Check's worst on one of them (R36: red an error, CK-25; amber a warning, CK-59; else blue, grey with none); and what's
+ * still to set of it, for its cells' dots and its channel's and module's marks.
  */
 import type { Finding } from "../core/checks";
 import { goesTo, pointType, sensorKindsFor } from "../core/design";
@@ -10,18 +10,17 @@ import { VOLTAGE_FORMS, type IoPoint, type PlantItem, type Project } from "../co
 import { pointVoltage } from "../core/voltage";
 import { plantLabel } from "../core/ops";
 import { descGaps } from "../core/descfromtag";
-import { plantTodo, pointTodo, type PlantStep } from "../core/steps";
-import { isOutputForm, pointRef } from "../core/points";
+import { pointRef } from "../core/points";
 import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots";
 
 export type Dot = { n: number; level: "error" | "warning" | "count" | "none"; said: string };
 
-/** One step of a point's set-up that counts (v0.9 E130): its key and name in the fly-out, and whether it's set. */
+/** One thing of a point's that's to be set (v0.9 E130): its key, its name, and whether it's set. */
 type PointStep = { key: string; label: string; set: boolean };
 
 /**
- * A point's set-up, step by step (v0.9 E130): the one place they're counted, read by its row's mark, its tip, the
- * fly-out's tab and the fly-out's own steps, so they agree.
+ * What a point's to be given (v0.9 E130): the one place it's counted, read by its cells' dots (`griddots.ts`), its
+ * channel's and its module's marks and their hovers, so they agree.
  */
 export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): PointStep[] {
   const formed = point.form !== "none";
@@ -36,12 +35,10 @@ export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): 
   else if (!plant.module && VOLTAGE_FORMS.has(point.form)) out.push({ key: "signal", label: "Voltage", set: !!pointVoltage(project, plant, point) });
   // Its sensor's kind only where its signal leaves more than one (a current: loop-powered or active); else it's set by itself.
   if (point.form === "analogue-out" && !plant.module && point.signal && sensorKindsFor(point.signal).length > 1) out.push({ key: "sensor", label: "Powered", set: !!point.sensor });
-  // An analogue point always goes straight to its channel (E797, ruled 19:49), so nothing's asked.
-  if (t && !holdsSignal(io)) out.push({ key: "goes", label: "Goes to", set: !pointTodo(point, "goes") });
+  // Where it goes has an answer to start, its channel, so nothing's asked.
   if (t && where !== "panel") out.push({ key: "channel", label: "Channel", set: !!point.channel });
   // A comms point's terminals have no roles, and an Ethernet port has none (E724).
   if (io !== "COMMS") out.push({ key: "terms", label: "Terminals", set: !!point.pins.length && point.pins.every((x) => !!point.roles?.[x]) });
-  if (isOutputForm(point.form)) out.push({ key: "sim", label: "In Simulate", set: !pointTodo(point, "sim") });
   return out;
 }
 
@@ -52,22 +49,6 @@ export function stepsLeft(project: Project, plant: PlantItem, point: IoPoint): {
   return { left: names.length, of: all.length, names };
 }
 
-const STEP_LABELS: Record<PlantStep, string> = {
-  device: "Device",
-  tag: "Tag",
-  desc: "Description",
-  system: "System",
-  connects: "Connects by",
-  protocol: "Protocol",
-  network: "Network",
-  mark: "Mark",
-  power: "Power",
-  info: "Information",
-  address: "Address",
-  inputs: "Inputs",
-  outputs: "Outputs",
-};
-
 /** Every plant's and module's mark (v0.9 E131), by its id: its points' steps left, a module's the points' on its channels; Check's findings on it. */
 export function itemMarks(project: Project, findings: Finding[]): Map<string, Mark> {
   const left = new Map<string, { n: number; said: string[] }>();
@@ -76,12 +57,9 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
     left.set(id, { n: was.n + n, said: [...was.said, said] });
   };
   for (const p of project.plant) {
-    // Its own steps cleared to come back to (v0.9 E132), a module's too; its *Description* while a code's still to answer
-    // (v0.9 E614).
-    const todo: string[] = plantTodo(p).map((k) => STEP_LABELS[k]);
-    if (!p.module && !todo.includes("Description") && descGaps(project, p).length) todo.push("Description");
-    if (todo.length) add(p.id, todo.length, leftSaid(todo, plantLabel(p)));
     if (p.module) continue;
+    // Its *Description*, while a code's still to answer (v0.9 E614).
+    if (descGaps(project, p).length) add(p.id, 1, leftSaid(["Description"], plantLabel(p)));
     for (const q of p.points ?? []) {
       const s = stepsLeft(project, p, q);
       if (!s.left) continue;

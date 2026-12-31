@@ -50,7 +50,6 @@
   import { builtExtent, placedStrips } from "../../core/strips";
   import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
-  import { newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
@@ -78,7 +77,6 @@
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
   import ImportDialog from "./ImportDialog.svelte";
-  import DeleteSystemDialog from "./DeleteSystemDialog.svelte";
   import { allocate } from "../../core/design";
   import { platesToMake } from "../../core/platemake";
   import Tiles from "./Tiles.svelte";
@@ -375,27 +373,6 @@
   const heldLine = (n: number) => `${n === 1 ? "A device on a rail" : `${n} devices on rails`} moved along ${n === 1 ? "its rail" : "their rails"} only`;
 
   /** + System: a new system, picked so it can be named at once. */
-  /**
-   * + Device (A70): a device made in this project, from the picked row as it's
-   * drawn, and given to it.
-   */
-  function newDevice() {
-    const key = editor.designPick.row;
-    // From the picked part as it's drawn, and given to it (v0.9 E225); with none picked, a plain one.
-    if (key) newDeviceOf(editor, [key]);
-    else plainDevice(editor);
-  }
-  /**
-   * Equipment's *New device* (v0.9 E389), as Parts' is: made from the picked plant as it's set up and given to it; with
-   * several picked, from the first, given to them all, as What they share gives one device and Draft's *New…* does
-   * (E225); with none, a plain one. Each takes its terminals, as a device given to plant does (v0.8 E267).
-   */
-  const pickedPlant = $derived(editor.designPick.plant.filter((id) => editor.project.plant.some((p) => p.id === id && !p.module)));
-  function newPlantDevice() {
-    const ids = pickedPlant;
-    if (ids.length) newDeviceOf(editor, ids.map((id) => `plant:${id}`));
-    else plainDevice(editor);
-  }
   /** The point picked in Design, when it's on a channel. */
   const pickedAllocated = $derived.by(() => {
     const pk = editor.designPick;
@@ -1057,10 +1034,6 @@
       <!-- Import (v0.9 E300): a window of its own, from the plant list's head or New plant's Start from. -->
       <ImportDialog {editor} onclose={() => (editor.open.designImport = false)} />
     {/if}
-    {#if bench === "design" && editor.systemToDelete}
-      <!-- A system's Delete, its plant asked about (v0.9 E310). -->
-      <DeleteSystemDialog {editor} name={editor.systemToDelete} onclose={() => (editor.systemToDelete = "")} />
-    {/if}
     {#if editor.linking}
       <div class="linkbar">
         Linking from {editor.linking.address}: click the link end to link to, or bare paper to carry the wire on there, on
@@ -1090,11 +1063,10 @@
        the sheet, the zoom and when it was last saved. Nothing on it is a button; a newer release is a link (v0.9 E80). -->
   <footer class="bottombar" aria-label="Status">
     <div class="bb-hints" role="note" aria-label="Keys">
-      <!-- In Design only a list's keys, while it holds the keyboard (v0.9 E337). -->
       {#if editor.over3d}
         <!-- The 3D view's controls while the pointer's over it (v0.9 E372). -->
         {#each VIEW3D_KEYS as r (r.key)}<span class="bb-row"><span class="bb-key">{r.key}</span> {r.does}</span>{/each}<span class="bb-row">Nothing is edited here</span>
-      {:else if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}
+      {:else if bench !== "design" && editor.bar?.rows.length}
         {#if editor.bar.title}<span class="bb-title">{editor.bar.title}</span>{/if}
         {#each editor.bar.rows as r (r.id)}<span class="bb-row" class:lit={r.lit}><span class="bb-key">{r.key}</span> {r.does}</span>{/each}
       {/if}
@@ -1140,7 +1112,7 @@
       {#if bench === "draft"}<TableView {editor} />{:else}<p class="hint">The table is for Draft.</p>{/if}
     </Modal>
   {:else if name === "checks"}
-    <!-- A window everywhere (v0.9 E41), Design too: over a fly-out, both usable. -->
+    <!-- A window everywhere (v0.9 E41), Design too. -->
     <ChecksDialog {editor} onclose={() => toggle("checks")} />
   {:else if name === "templates"}
     <TemplatesDialog {editor} onclose={() => toggle("templates")} />
@@ -1163,16 +1135,7 @@
     <TerminalsWindow {editor} onclose={() => toggle("strips")} />
   {/if}
 {/snippet}
-<!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. Templates and Import points are
-     New plant's Start from, and To draw the plant list's chip (Draft keeps its To draw). -->
-{#snippet partsActions()}
-  <!-- *Devices* went from here (v0.9 E389): it's on Design's bar (P22). -->
-  <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
-{/snippet}
-{#snippet plantActions()}
-  <!-- After New system and New plant (v0.9 E389). -->
-  <button onclick={newPlantDevice} title={pickedPlant.length > 1 ? "A device made from the first picked plant as it's set up, given to them all" : pickedPlant.length ? "A device made from the picked plant as it's set up, given to it" : "A device made in this project"}>New device</button>
-{/snippet}
+<!-- Controller's own buttons (v0.8 E348), at its page's head. -->
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />
   <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>

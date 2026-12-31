@@ -24,9 +24,6 @@ import { socketTakes } from "./sockets";
 import { compile, pinNode, type Circuit } from "./sim";
 import { UnionFind } from "./unionfind";
 
-/** The short list offered; any other can be typed. */
-export const SUPPLY_CHOICES = ["24 V AC", "24 V DC", "230 V AC", "400 V AC", "12 V DC"];
-
 /** "24 V DC", "24VDC", "230 V AC", "24vac" → a supply type; anything else → undefined. */
 export function parseSupply(text: string): SupplyType | undefined {
   const m = /^\s*(\d+(?:\.\d+)?)\s*v?\s*(ac|dc)\s*$/i.exec(text.replace(/\s+/g, " "));

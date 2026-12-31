@@ -2,9 +2,6 @@
 import type { Finding } from "../core/checks";
 import type { Editor } from "./editor.svelte";
 
-/** Whether there's anywhere to go. */
-export const canShow = (f: Finding): boolean => !!(f.expectation || f.devices || f.strip || f.design || f.ids.length);
-
 export function showFinding(editor: Editor, f: Finding): void {
   const design = editor.mode === "design";
   if (f.expectation) return void ((editor.expectationPick = f.expectation), (editor.open.expectations = true));

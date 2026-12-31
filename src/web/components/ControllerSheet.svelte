@@ -169,14 +169,14 @@
     if (e.button !== 0) return;
     again = "";
     if (ctrlHeld(e)) sel = new Set(sel.has(id) ? [...sel].filter((x) => x !== id) : [...[...sel].filter((x) => x.split("|")[0] === id.split("|")[0]), id]);
-    else if (held(e, "list-range") && anchor) {
+    else if (held(e, "grid-range") && anchor) {
       const all = orderOf(id);
       const [a, b] = [all.indexOf(anchor), all.indexOf(id)].sort((x, y) => x - y) as [number, number];
       if (a >= 0) sel = new Set(all.slice(a, b + 1));
     } else if (!sel.has(id)) sel = new Set([id]);
     // One of several pressed again is picked alone, once it's known it isn't being dragged.
     else if (sel.size > 1) again = id;
-    if (!held(e, "list-range")) anchor = id;
+    if (!held(e, "grid-range")) anchor = id;
     drag.press(e, carriedNow);
   }
   function clicked(id: string) {
@@ -332,7 +332,7 @@
     const all = channelIds.filter(passes);
     const to = all[all.indexOf(r.id) + (e.key === "ArrowDown" ? 1 : -1)];
     if (!to) return true;
-    if (held(e, "list-range")) sel = new Set([...sel, to]);
+    if (held(e, "grid-range")) sel = new Set([...sel, to]);
     else ((sel = new Set([to])), (anchor = to), pickTo(to));
     void tick().then(() => view?.querySelector<HTMLElement>(`[data-row="${CSS.escape(to)}"]`)?.focus());
     return true;

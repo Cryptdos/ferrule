@@ -9,7 +9,6 @@ describe("E325: several picked, Ctrl and Shift as any Windows list", () => {
   test("Parts: a grid since v0.9 E473, picked as the Table's and Equipment's grids pick, with no tick boxes", () => {
     const s = src("DevicesView.svelte");
     expect(s).toContain("<DataGrid bind:this={gridOf} groups={gridGroups}");
-    expect(s).not.toContain('held(e, "list-tick")');
     // A strip's row opens its page: no device is picked for it.
     expect(s).toContain('const t = k.startsWith("strip:") ? [] : [k];');
   });

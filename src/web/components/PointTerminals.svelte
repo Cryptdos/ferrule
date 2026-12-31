@@ -128,7 +128,7 @@
       e.preventDefault();
       keepName(t, e.currentTarget.value);
     } else if (e.key === "Escape") {
-      // Left as it was; the fly-out stays open (it closes on an Esc nothing else took).
+      // Left as it was; Esc goes no further.
       e.preventDefault();
       naming = null;
       symbols = false;

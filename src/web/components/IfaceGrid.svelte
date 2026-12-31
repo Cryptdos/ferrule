@@ -10,8 +10,8 @@
   import ShortGrid from "./ShortGrid.svelte";
   import DataGrid, { type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import type { Editor } from "../editor.svelte";
-  import { FIBRE_CONNECTORS, type NetPortKind, type Project } from "../../core/model";
-  import { NET_PORT_KINDS, SWITCH_PORT_KINDS, addEquipmentPorts, asksUpstream, deviceOfItem, moveEquipmentPort, portsFixed, removeEquipmentPort, updateEquipmentPort } from "../../core/equipment";
+  import { type NetPortKind, type Project } from "../../core/model";
+  import { SWITCH_PORT_KINDS, addEquipmentPorts, asksUpstream, deviceOfItem, moveEquipmentPort, portsFixed, removeEquipmentPort, updateEquipmentPort } from "../../core/equipment";
   import { OpError } from "../../core/ops";
   import { ifaceCells, ifaceChoices, ifaceCols, ifaceKind, ifaceKinds, ifacePatch } from "../../core/ifacegrid";
   import { settlePorts } from "../../core/nettopo";

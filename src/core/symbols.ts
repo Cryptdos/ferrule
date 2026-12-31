@@ -202,12 +202,6 @@ export interface SymbolDef {
 // ---------------------------------------------------------------------------
 // Drawing helpers
 
-/** A run's block's cores (v0.8 E295): RS-485's, on a bus; on a LAN, one Ethernet port (drawn as one, v0.9 E532) and no return. */
-export const RUN_CORES = [
-  { key: "+", label: "+" },
-  { key: "-", label: "−" },
-  { key: "G", label: "GND" },
-];
 /** How far an Ethernet socket drawn into an edge reaches in from it (`portPrims`, its outline 0.3 to 1.9 in). */
 const PORT_FOOT = 1.9;
 /** How much lower a LAN's block has its OUT and lines (v0.9 E566): ETH under its socket, as far below its foot as a label is below the block's top. */

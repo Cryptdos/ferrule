@@ -724,8 +724,6 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   plant: "Other",
   plugSocket: "Other",
 };
-/** The Devices window's category for a kind (v0.9 E141): its own (terminals have none since v0.9 E397). */
-export const deviceCategory = (kind: string): string => kind;
 /** A kind's heading (v0.9 E45); one not listed is *Other*. */
 export const suitGroup = (key: string): (typeof SUIT_GROUPS)[number] => SUIT_GROUP[key] ?? "Other";
 

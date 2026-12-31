@@ -6,7 +6,7 @@
  * panel's relays fits as well, the panel being what it's to. The forms' names stay as R40 has them; only how they're
  * reached changed.
  */
-import { POINT_FORMS, POINT_ROLES, POWER_VOLTAGES, PULSE, powerVoltage, type IoPoint, type PinRole, type PointForm } from "./model";
+import { POINT_ROLES, POWER_VOLTAGES, PULSE, powerVoltage, type IoPoint, type PinRole, type PointForm } from "./model";
 
 export type IoType = "AI" | "DI" | "DO" | "AO" | "PWR" | "COMMS";
 
@@ -130,8 +130,6 @@ export function heldSignal(form: PointForm, text: string): string {
   if (t === "AI" || t === "AO") return SIGNALS[t].some((x) => x.value === text) ? text : "";
   return form === "contact" && text === PULSE ? PULSE : "";
 }
-/** A point's form by name, for a file or a schedule that says it (*volt-free contact*). */
-export const formName = (f: PointForm): string => (POINT_FORMS.find((x) => x.value === f)?.label ?? "").toLowerCase();
 
 /** A digital output, either way: a contact across the plant's own terminals, or a voltage put on them. */
 export const isCommand = (f: PointForm): boolean => f === "dry-in" || f === "powered-in";

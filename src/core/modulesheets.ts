@@ -127,8 +127,6 @@ function mapSize(project: Project, ctrl: string, io: boolean): { w: number; h: n
   const el = { id: "", symbol: "ctrlmap", tag: "", label: "", pos: [0, 0], rot: 0, zone: "internal", links: [], params: { ctrl, width: MAP_W, io } } as Element;
   return localGeometry(el, { tag: "", modules: mapEntriesOf(project, el) }).body;
 }
-/** The modules it'd draw: every one of a controller's that isn't drawn, or isn't all drawn, in rail order. */
-export const modulesToPlace = (project: Project): Module[] => controllersInOrder(project).flatMap((c) => c.modules).filter((m) => !moduleDrawn(project, m)) as Module[];
 
 /** What *Place sheets* would make, a row a module's view, in rail order. */
 export function moduleSheets(project: Project, ask: SheetsAsk = {}): ModuleSheet[] {

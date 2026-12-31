@@ -31,8 +31,6 @@
     setLampTestFeed,
     setRotation,
     setConductorNumber,
-    setConductorCable,
-    setConductorSize,
     setConductorReleased,
     updateElement,
     takeDevice,
