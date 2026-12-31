@@ -10,6 +10,7 @@
    * the picked rows' plant. Each change is one undo.
    */
   import { ownWords, wordsOf } from "../../core/owntag";
+  import { plantById } from "../../core/elementindex";
   import { tick, untrack } from "svelte";
   import type { Dots } from "../griddots";
   import { heldByDevice, heldCol, deletePlant, updatePlant } from "../../core/ops";
@@ -86,7 +87,7 @@
   const grouped = false;
   const groups: G[] = $derived([{ key: "", label: "", system: "", plant }]);
 
-  const plantOf = (id: string) => editor.project.plant.find((p) => p.id === id);
+  const plantOf = (id: string) => plantById(editor.project, id);
   const prows = $derived(new Map(plant.flatMap(rowsOfPlant).map((r) => [r.id, r])));
   const prow = (row: GRow) => prows.get(row.id)!;
 

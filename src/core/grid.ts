@@ -298,6 +298,18 @@ export function keptByDevices(set: number, of: number): string {
 }
 
 /**
+ * A pick's two corners, the cursor's on a line that takes what's typed (v0.9 E467, E505): a column picked by its heading ends
+ * on the empty row, where a word typed made another row and set none of the column, and can start on one that's only read
+ * (the Earth). The first line picked that takes it is the cursor's then; what's left out of the pick over it takes nothing.
+ */
+export function ontoTaking<T extends { i: number; c: number }>(at: T | null, anchor: T | null, takes: (i: number) => boolean): { at: T | null; anchor: T | null } {
+  if (!at || !anchor || takes(at.i)) return { at, anchor };
+  const [from, to] = [Math.min(at.i, anchor.i), Math.max(at.i, anchor.i)];
+  for (let i = from; i <= to; i++) if (takes(i)) return { at: { ...at, i }, anchor: { ...anchor, i: to } };
+  return { at, anchor };
+}
+
+/**
  * The first value down the rest, or, where it ends in a figure, a series (*FAN 1* to *FAN 12*, *FAN 09* to *FAN 10* its
  * width kept): v0.9 E477's *Fill down*, now the grid's *Fill series* on its right-click menu (v0.9 E504, ruled 21:55).
  */

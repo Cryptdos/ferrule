@@ -23,6 +23,7 @@ import { setPointTerms } from "./pointterms";
 import { channelFor, channelText } from "./channeltext";
 import { onTag, ownWords, saidFront, wordsOf } from "./owntag";
 import { tagForm } from "./tagform";
+import { plantById } from "./elementindex";
 
 export type PCol = "mark" | "power" | "system" | "tag" | "description" | "point" | "type" | "signal" | "terminals" | "channel" | "device" | "network" | "drawn";
 /** The grid's columns (18:38), with *System* first where it isn't grouped by. */
@@ -85,7 +86,7 @@ export const gridPlant = (project: Project) => systemGroups(project).flatMap((g)
 /** Every row, ungrouped. */
 export const plantRows = (project: Project): PRow[] => plantGroups(project).flatMap((g) => g.rows);
 
-const plantOf = (project: Project, r: Pick<PRow, "plant">) => project.plant.find((p) => p.id === r.plant);
+const plantOf = (project: Project, r: Pick<PRow, "plant">) => plantById(project, r.plant);
 const pointOf = (p: PlantItem | undefined, r: Pick<PRow, "point">) => (r.point ? p?.points?.find((q) => q.name === r.point) : undefined);
 
 /** Whether a row is a plant's comms (E724): the comms point it's on its network by; or its one row where it was put on comms with no point. */
@@ -368,7 +369,7 @@ export function why(project: Project, p: PlantItem, q: IoPoint | undefined, c: P
       if (c === "system") { const m = near(opts); return m ? { says: `${t} is ${m}`, meant: m } : undefined; }
       const m = near(opts);
       if (m !== undefined && m === t) return undefined;
-      const what = c === "type" ? "an IO type" : c === "device" ? "one of the project's devices" : c === "network" ? "one of the project's networks" : "one of the project's systems";
+      const what = c === "type" ? "an IO type" : c === "power" ? "None, From the panel or By others" : c === "device" ? "one of the project's devices" : c === "network" ? "one of the project's networks" : "one of the project's systems";
       return { says: `${t} isn't ${what}`, ...(m ? { meant: m } : {}) };
     }
     case "terminals": {
