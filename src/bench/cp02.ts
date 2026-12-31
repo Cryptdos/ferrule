@@ -77,6 +77,7 @@ import { routePage } from "../core/routing";
 import { localGeometry, terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
+import { once } from "./once";
 
 type End = [Element, string];
 
@@ -111,7 +112,7 @@ const LAMP_DX = 12;
 const MB = 66;
 const MF = 74;
 
-export function buildCp02(avoid: Avoid | null): Cp02 {
+function build(avoid: Avoid | null): Cp02 {
   const p = newProject("cp-02", "Example Tower");
   updateProjectInfo(p, {
     panelName: "CP-02 PLANT ROOM CONTROL PANEL",
@@ -1285,3 +1286,6 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     },
   };
 }
+
+/** Built once a test run, each test given a copy (E851). */
+export const buildCp02 = once("cp02", build);

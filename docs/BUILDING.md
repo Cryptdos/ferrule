@@ -78,7 +78,7 @@ Projects go in a `projects` folder in the current folder. Options: `--port 4810`
 ```sh
 bun run dev        # server with reload on :4810, plus Vite on :5173 (open this one)
 bun run typecheck  # TypeScript and Svelte checks
-bun run test       # the test suite (no browser needed)
+bun run test       # the test suite, a worker to each processor (no browser needed)
 bun run bun:check  # the Bun that's fixed, and whether there's a newer one
 ```
 

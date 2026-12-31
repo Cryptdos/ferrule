@@ -1,6 +1,6 @@
 {
   "name": "ferrule",
-  "version": "0.9.181",
+  "version": "0.9.182",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.5.0",
@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "bun src/server/main.ts",
     "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json --threshold error",
-    "test": "bun test --timeout 30000",
+    "test": "bun test --timeout 30000 --parallel --no-isolate",
     "build:exe": "bun scripts/build-exe.ts",
     "bun:check": "bun scripts/bun-check.ts"
   },
