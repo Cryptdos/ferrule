@@ -22,6 +22,7 @@ import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 import { Steps } from "./steps";
+import { newView3d, type View3d } from "./view3d";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
@@ -76,7 +77,7 @@ export class Editor {
   /** Windows open, by name: floating, or in a tile when a tile shows them. */
   open: Record<string, boolean> = $state({});
   /** The 3D view's slider and its door (v0.9 E129): for the session, kept as it goes into a tile and out. */
-  view3d: { walls: number; open: boolean } = $state({ walls: 0.15, open: false });
+  view3d: View3d = $state(newView3d());
   /** Selected element ids on the current page. */
   selection: string[] = $state([]);
   /** The selection as a box last picked it: while it's unchanged, it has no first item to align to. */

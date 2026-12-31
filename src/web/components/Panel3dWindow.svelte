@@ -29,6 +29,7 @@
   import Modal from "./Modal.svelte";
   import { railView } from "../../core/termtable";
   import { pieceAt, pieceBox3d, railFrame } from "../railframe";
+  import { wallsKey } from "../view3d";
 
   let { editor, sim = null, onplace, onclose }: { editor: Editor; sim?: Simulator | null; onplace: (sheet: string, held: { asset: Asset; shot: Shot }) => void; onclose: () => void } = $props();
 
@@ -68,7 +69,9 @@
   $effect(() => {
     if (host && scene) scene.moveTo(host);
   });
-  $effect(() => scene?.setWalls(view.walls));
+  /** Its walls go solid as Simulate starts and the room's light goes down, and are as they were as it stops (v0.9 E884). */
+  const walls = $derived(wallsKey(!!sim));
+  $effect(() => scene?.setWalls(view[walls]));
   $effect(() => scene?.swing(view.open));
   $effect(() => {
     if (model) scene?.set(model);
@@ -172,7 +175,7 @@
           <button class:active={view.open} onclick={() => (view.open = true)}>Door open</button>
         </span>
       {/if}
-      <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view.walls} /></label>
+      <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view[walls]} /></label>
       {#if model}<button class:active={exporting} onclick={() => (exporting = !exporting)} title="A picture of the panel as it's shown here, saved as a PNG or put on a Layout sheet">Export picture…</button>{/if}
     </div>
     {#if exporting && model}
