@@ -1,6 +1,6 @@
 {
   "name": "ferrule",
-  "version": "0.9.178",
+  "version": "0.9.179",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.5.0",

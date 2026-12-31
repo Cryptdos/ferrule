@@ -260,6 +260,7 @@
         {choices}
         onset={(sets) => { const now = set(sets); return sets.length === 1 ? now.get(sets[0]!.row.id) : undefined; }}
         onpast={more}
+        together={(fn) => editor.together(fn)}
         {onempty}
         emptyChoices={(c) => (c === "of" ? { strict: true, list: thingsSay(list) } : undefined)}
         ondeleterows={remove}

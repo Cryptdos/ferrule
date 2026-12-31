@@ -61,6 +61,7 @@
     choices,
     onset,
     onpast,
+    together = (fn) => fn(),
     every,
     cutrows = false,
     oncommit: commitOwn,
@@ -143,6 +144,8 @@
      * one, or whole rows of a grid of its kind, wherever they're pasted. `own`: copied from this grid.
      */
     onpast?: (lines: Record<string, string>[], own: boolean) => void;
+    /** A paste that sets cells and adds rows too is one undo: its owner's way of making its two changes one. */
+    together?: (fn: () => void) => void;
     /** Every column it can have, those hidden too: what a paste's headings are found among. Unset, those it's given. */
     every?: { key: string; label: string }[];
     /** Its owner moves whole rows cut and pasted on one itself (Equipment: a plant with its points). */
@@ -235,9 +238,11 @@
     if (at.whole && !at.cut && onduplicate) return onduplicate(at.whole);
     const { sets, same, past, keys } = landing(at);
     const mine = sets.filter((s) => editable(s.row, s.col));
-    if (mine.length) onset!([...(at.cut ?? []).filter((s) => editable(s.row, s.col)), ...mine]);
     const lines = onpast ? (linesOf(past, keys) as Record<string, string>[]) : [];
-    if (lines.length) onpast!(lines, !!at.own);
+    together(() => {
+      if (mine.length) onset!([...(at.cut ?? []).filter((s) => editable(s.row, s.col)), ...mine]);
+      if (lines.length) onpast!(lines, !!at.own);
+    });
     if (!mine.length && !lines.length && !same) flash?.(`Nothing pasted: ${given.find((c) => c.key === at.col)?.label || "that column"} isn't set here`);
   }
   const footKeys = $derived(footOwn ?? (fitted ? [] : gridFootKeys({ readonly, duplicate: !!onduplicate, ticks: groups.some((g) => Object.values(g.rows[0]?.cells ?? {}).some((c) => c.tick !== undefined)) })));

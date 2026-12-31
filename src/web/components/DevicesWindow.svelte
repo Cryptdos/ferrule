@@ -468,6 +468,7 @@
         {choices}
         onset={set}
         onpast={more}
+        together={(fn) => editor.together(fn)}
         onempty={(_g, c, v) => (c === "name" && v.trim() ? make([{ name: v }]) : undefined)}
         onduplicate={(rs) => duplicate(lines.filter((l) => rs.some((r) => r.id === l.id)))}
         ondeleterows={(rs) => remove(lines.filter((l) => rs.some((r) => r.id === l.id)))}

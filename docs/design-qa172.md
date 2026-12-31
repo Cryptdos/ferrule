@@ -1,10 +1,10 @@
-# Design in rows and columns: the QA of 0.9.172, as ruled (v0.9 E680 to E823)
+# Design in rows and columns: the QA of 0.9.172, as ruled (v0.9 E680 to E824)
 
 *Written 30 Dec 2026 for the seventeenth build, from the day's rulings. This note puts the entries in one place, by what they're about. **The entries say what's wanted:** where this note and an entry disagree, the entry wins and this note is corrected. Each was built on the design board as it was ruled and tried there the same day, so where an entry is ruled* as on the board*, the board's code is what it means.*
 
 ## 1. What changed, in a line each
 
-- **Design is a spreadsheet with help** (E705, E715). Equipment, Parts, Network, the Devices window, Supplies, Schedules and the Terminals table are each one grid, the same component, the picked row's property list beside it. The lists, pages and fly-outs they had are gone.
+- **Design is a spreadsheet with help** (E705, E715). Equipment, Parts, Network, the Devices window, Supplies, Schedules, Sheets and the Terminals table are each one grid, the same component, the picked row's property list beside it. The lists, pages and fly-outs they had are gone.
 - **A point is said in one go** (E797, E724, E747): what it is to the controller (*IO type*), how it's carried (*Signal*), its terminals. Comms is an IO type.
 - **A device holds what's true of every one of it** (E718, E719, E732): its points, its terminals, its mark, what it's powered by. Its plant follows it.
 - **Controller is where IO is put** (E730, E731, E780): dragged, or suggested on the page itself, then its sheets placed.
@@ -18,7 +18,7 @@ One component for every table in Ferrule. Whoever owns it gives it columns, rows
 
 - **Moving and typing:** Enter keeps and goes down, Shift+Enter up, Tab across, Enter after a Tab back under where it began. An arrow leaves a cell typed straight into. Ctrl and an arrow to the edge of the data, Shift to pick, Page Up and Page Down, Shift+Space the row, Ctrl+Space the column.
 - **Setting several:** a value set with several cells of its column picked goes to them all. The square at a pick's corner fills down or up; Ctrl+D fills down. A figure at the end counts on, a tag counts on past those taken, a channel takes the next free, anything else repeats.
-- **Cut, copy, paste:** a block fills a bigger pick over and over. Past the last row it makes new rows. With its headings, its columns go by name. Whole columns copy with their headings. What's copied carries its cells as text, so a spreadsheet shows them as they read (E758).
+- **Cut, copy, paste:** a block fills a bigger pick over and over. Past the last row it makes new rows, and whole rows, copied by their numbers, are always rows. With its headings, its columns go by name. Whole columns copy with their headings. It goes in the order the grid shows, from the first cell picked, as one undo; a cell that says it already is left alone. What's copied carries its cells as text, so a spreadsheet, or another project, takes them as they read (E758).
 - **Rows:** picked by their numbers, dragged for several. Inserted, deleted, moved and duplicated from the right-click and by key; after a delete the row above is picked. On a whole row, *Delete* deletes it; on cells it clears them.
 - **Columns:** width dragged, or fitted by pressing twice; every one starts fitted to what's in it (E727). Dragged by their headings, hidden and shown in *Columns*, frozen from the left (*Freeze up to*). Each grid keeps its own on the machine.
 - **Sorting and filtering** from a column's heading. Typed, a filter shows the rows that contain the words, `!` leaving them out (E711); under it, the values to tick. **A sort or a filter stays put as cells are edited;** the heading pressed sorts again (E807).
@@ -114,6 +114,7 @@ One component for every table in Ferrule. Whoever owns it gives it columns, rows
 - **A strip** is set in the terminals schedule, for one or many, and typed on one in Draft is carried on at once to the ones after it (E806).
 - **Schedules** are on Equipment's grid (E807); test sheets and a device's interfaces are short grids (E817).
 - **Supplies** is one grid, a row a conductor (E812), opened at the part's own from its Properties (E777).
+- **Sheets** is a schedule that's typed (E824): *Title*, *Type*, *Boundary*, its number its row's; a set of them typed or pasted before there's anything to draw, moved, duplicated and deleted from here or the Browser alike.
 - **Renumber**'s preview, **Templates** and the project's **revisions** are grids (E813, E814, E816). Dates have a calendar (E776).
 - **Import / Export** is one page in the grid's own columns, out and back as Excel or CSV, reviewed on the grid (E767, E786).
 - **Windows** open clear under the bars (E791); what's refused is said in amber over every window (E763).
