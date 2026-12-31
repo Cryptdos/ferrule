@@ -951,8 +951,6 @@ export function currentFlow(c: Circuit, s: SimState, own = false): { edges: Flow
       }
     }
   };
-  for (const x of live) for (const p of x.phases) if (!dist.has(p) && near.has(p)) dist.set(p, 0);
-  spread(dist, near);
   // On the return side of the loads, current runs towards the return (v0.7 E17): what's
   // reached from a supply's return without passing through a load is counted back from
   // the return, so its direction never depends on how many parts another load has on its
@@ -967,9 +965,15 @@ export function currentFlow(c: Circuit, s: SimState, own = false): { edges: Flow
     }
   }
   const phases = new Set(live.flatMap((x) => x.phases));
+  // On the line side too no load is passed through (v0.9 E882): round by another load and the return, a feed with more
+  // contacts in it than that way has was counted from its own far end, and drawn running back up from its load.
+  for (const p of phases) if (near.has(p)) dist.set(p, 0);
+  spread(dist, back);
   const fromReturn = new Map<string, number>();
   for (const x of live) for (const r of x.ret) if (!fromReturn.has(r) && near.has(r) && !phases.has(r)) fromReturn.set(r, 0);
   spread(fromReturn, back, phases);
+  // What's between loads in series is counted on from the line side, through them.
+  spread(dist, near, new Set([...dist.keys(), ...fromReturn.keys()]));
   for (const [v, n] of fromReturn) dist.set(v, RETURN_COUNT - n);
   return { edges, dist, lines: live.map((x) => ({ el: x.el, phases: x.phases })) };
 }
