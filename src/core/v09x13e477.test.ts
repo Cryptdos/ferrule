@@ -56,7 +56,8 @@ describe("v0.9 E477: wires and cables kinds in it (16:45)", () => {
   });
   test("a wire's colour, size, cable and kind set on several at once; Auto gives the colour back", () => {
     const p = fresh();
-    const two = ofKind(p, WIRES).filter((t) => t.kind === "wire" && t.legs.length === 1).slice(0, 2);
+    // Two that take it, whichever come first: one off an incoming supply is a field core always, one with a stripe keeps it.
+    const two = ofKind(p, WIRES).filter((t) => t.kind === "wire" && t.legs.length === 1 && !t.legs[0]!.colourSet && !!tableCell(p, t, "wkind").edit).slice(0, 2);
     setColumn(p, two, "colour", "Bu");
     setColumn(p, two, "cable", "Cat6");
     setColumn(p, two, "wkind", "field");
