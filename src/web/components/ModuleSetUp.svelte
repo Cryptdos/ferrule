@@ -8,7 +8,7 @@
   import type { GridOption, GridRow } from "../../core/grid";
   import { OUTPUT_TYPES, type Controller, type IoPoint, type ModuleType, type OutputType, type PlantItem } from "../../core/model";
   import { MODULE_TYPES, inputsOf, moduleType, outputLimit, slotAddress, viewsOf } from "../../core/modules";
-  import { plantLabel, setDevices, updatePlant, updatePoint } from "../../core/ops";
+  import { plantLabel, setDevices, terminalsLine, updatePlant, updatePoint } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
   import { formLabel, termsText } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -57,6 +57,8 @@
   const devRow = $derived(module ? deviceRows(editor.project).find((r) => r.key === `plant:${module.id}`) : undefined);
   const suits = $derived(devRow ? (editor.project.devices ?? []).filter((d) => deviceSuits(d, devRow) || d.id === device?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
   const inputs = $derived(module ? inputsOf(editor.project, module) : undefined);
+  /** How its terminals stand, against its device's (v0.9 E395). */
+  const terms = $derived(module ? terminalsLine(editor.project, module) : undefined);
   const moduleRows = $derived.by((): GridRow[] => {
     const m = module!;
     const info = m.module!;
@@ -80,7 +82,7 @@
       ...(ins.length ? [read("inputs", "Digital inputs", [inputs?.wets ? `volt-free at ${inputs.wets}` : "", inputs?.reads?.length ? `reads ${inputs.reads.join(", ")}` : ""].filter(Boolean).join("; ") || "Not said", `The voltage it puts on a volt-free contact, and those it reads, for its ${ins.length} digital inputs. ▸ has them`, { sub: inputLines })] : []),
       ...(shared.length > 1 ? [{ id: "commons", category: "", label: "Commons", value: info.commons?.length ? "1" : "0", editor: { kind: "choices" as const, options: [opt("1", "Linked inside", "one return carries them all"), opt("0", "Each its own")] }, why: `Its ${shared.length} commons, ${shared.map((t) => terminalLabel(m, t)).join(", ")}: joined inside the module as its data sheet has it, or each a terminal of its own`, ...(said ? { off: "Its device says", shown: said === "linked" ? "Linked inside" : "Each its own" } : {}) }] : []),
       ...(others.length ? [read("others", "Its other points", others.map((q) => q.name).join(", "), "Its power, a 24 V it gives, a port: points that aren't channels", { sub: others.map((q) => read(`other:${q.name}`, q.name, `${q.form === "none" ? "No form yet" : formLabel(q.form)}${q.pins.length ? `, ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}`, "What it is and the terminals it's on: Terminals… sets them")) })] : []),
-      read("terms", "Terminals", String((m.terminals ?? []).length || "None yet"), "Made from its channels, or typed", { after: { label: "Terminals…", to: "terminals", title: "Every one, in its window" } }),
+      read("terms", "Terminals", m.terminals.length ? terms!.said : "None yet", "Made from its channels, or typed, and held against its device's", { after: { label: "Terminals…", to: "terminals", title: "Every one, in its window" }, ...(m.terminals.length && terms!.says ? { warn: true, hint: terms!.says } : {}) }),
       read("drawn", "Drawn", v ? `Sheet ${v.page.number}` : "Not yet", "Its view on a sheet: To draw, in Draft, places it", v ? { after: { label: "Go to it ↗", to: "go" } } : {}),
     ];
   });

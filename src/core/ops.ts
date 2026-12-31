@@ -5208,19 +5208,18 @@ function terminalsDiffer(item: PlantItem, dev: Pick<ProjectDevice, "terminals"> 
 }
 
 /**
- * How a plant item's terminals stand, for the line at its page's foot (v0.8 E320; a module's the same since v0.9 E395,
- * a module being a plant item): how many; against its device's, where its device has terminals (*the same as its
- * device's*, *not as its device's*); and *a point has none* where one does. Amber, and open by itself, when either is so.
+ * How a module's terminals stand, for its *Terminals* line on Controller (v0.9 E395; a plant's are its points' lines):
+ * how many; against its device's, where its device has any (*the same as its device's*, *not as its device's*), kept in
+ * the device's model (`module`, v0.6); and *a point has none* where one does. Amber, `says` why, when either is so.
  */
-export function terminalsLine(project: Project, item: PlantItem): { said: string; warn: boolean; auto: boolean } {
+export function terminalsLine(project: Project, item: PlantItem): { said: string; says?: string } {
   const dev = item.device ? devicesOf(project).find((d) => d.id === item.device) : undefined;
-  // A module's device keeps its terminals in its model (`module`, saved from it, v0.6): those are its device's.
-  const model = item.module ? dev?.module : undefined;
-  const has = item.module ? !!model?.terminals.length : !!dev?.terminals?.length;
-  const differs = has && (model ? moduleDiffersFromDevice(item, model) : plantDiffersFromDevice(item, dev));
-  const pointBare = (item.points ?? []).some((q) => q.form !== "none" && !q.pins.length);
-  const said = `${item.terminals.length}${has ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}`;
-  return { said, warn: differs || pointBare, auto: differs || pointBare };
+  const model = dev?.module?.terminals.length ? dev.module : undefined;
+  const differs = !!model && moduleDiffersFromDevice(item, model);
+  const bare = (item.points ?? []).filter((q) => q.form !== "none" && !q.pins.length).map((q) => q.name);
+  const said = `${item.terminals.length}${model ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${bare.length ? " · a point has none" : ""}`;
+  const says = [...(differs ? [`${dev!.name} has them otherwise: their count, order, ids or groups`] : []), ...(bare.length ? [`None on ${bare.join(", ")}`] : [])].join(". ");
+  return { said, ...(says ? { says } : {}) };
 }
 
 /** A module against its device's model (v0.9 E395): its terminals in order, and each one's id, group and *shown as*. */
