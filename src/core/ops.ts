@@ -1268,6 +1268,10 @@ export function deletePage(project: Project, pageId: string): void {
     }
   }
   detachDims(project, new Set((gone.gaItems ?? []).map((it) => it.id)));
+  // What was tied to a part on it, a contact to its coil, a link end to its other, is tied to nothing (v0.9 E829), as where
+  // the part's deleted itself: it stayed tied to one that isn't there, so it couldn't be joined up again or tagged.
+  const parts = new Set(gone.elements.map((e) => e.id));
+  for (const pg of project.pages) for (const el of pg.elements) if (el.links.some((l) => parts.has(l))) el.links = el.links.filter((l) => !parts.has(l));
   // A surface gone (v0.9 E1): its views go with it, from every layout sheet.
   if (gone.surface) for (const p of project.pages) if (p.gaItems?.some((it) => it.surface === pageId)) p.gaItems = p.gaItems.filter((it) => it.surface !== pageId);
   renumberPages(project);
@@ -1276,6 +1280,8 @@ export function deletePage(project: Project, pageId: string): void {
   refreshConductors(project);
   // A layout sheet gone with views on it: each surface's labels follow its first view now (v0.9 E534).
   syncSurfaceScales(project);
+  // A picture only it had goes with it.
+  pruneAssets(project);
 }
 
 export function renamePage(project: Project, pageId: string, title: string): void {
