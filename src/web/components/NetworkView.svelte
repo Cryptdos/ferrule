@@ -543,7 +543,7 @@
   .dtools button.on {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   /* Its zoom at its foot (v0.9 E648). */
   .zoombar {

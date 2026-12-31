@@ -431,7 +431,7 @@
   .chip.on {
     border-color: var(--accent);
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   /* At its cap on another terminal (v0.9 E611): greyed, still clickable, a click moving it here. */
   .chip.full {

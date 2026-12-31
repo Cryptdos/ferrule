@@ -550,7 +550,7 @@
   .counts button.active {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .counts .n {
     font-weight: 600;

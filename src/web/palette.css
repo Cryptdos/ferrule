@@ -16,6 +16,7 @@
  *   text-3       quiet text: hints, placeholders, counts
  *   accent       links, what's active, selection, handles and outlines over the sheet
  *   picked       a picked row's or button's ground
+ *   on-picked    words and icons on that ground, a picked button's or chip's (v0.9 E844): the accent, or as near it as reads
  *   on-accent    text on the accent, or on a tone (a badge)
  *   fill, on-fill    a filled button's ground (a primary action, a segment on) and its text (v0.8 E288)
  *   button       a button's ground
@@ -44,6 +45,7 @@ html[data-theme="light"] {
   --text-3: #6f7581;
   --accent: #1e6ee6;
   --picked: #e8f0fd;
+  --on-picked: var(--accent);
   --on-accent: #ffffff;
   --fill: var(--accent);
   --on-fill: var(--on-accent);
@@ -84,6 +86,7 @@ html[data-theme="dark"] {
   --text-3: #a6a6a6; /* input.placeholderForeground, tab.inactiveForeground */
   --accent: #3794ff; /* textLink.foreground */
   --picked: #04395e; /* list.activeSelectionBackground */
+  --on-picked: var(--accent);
   --on-accent: #1e1e1e;
   --fill: #0e639c; /* button.background */
   --on-fill: #ffffff; /* button.foreground */
@@ -109,7 +112,8 @@ html[data-theme="dark"] {
 
 
 /* Solarized Light and Solarized Dark (v0.8 E260): the published Solarized colours (base03 to base3 and the eight
-   accents), and grounds mixed from them where a theme needs a tint (a picked row, an error's ground). */
+   accents), and grounds mixed from them where a theme needs a tint (a picked row, an error's ground). Its blue on its blue's
+   tint is under 3 to 1, so what's read on one is that blue darkened or lightened by the same colours (v0.9 E844). */
 html[data-theme="solarized-light"] {
   color-scheme: light;
   --desk: #eee8d5;
@@ -123,6 +127,7 @@ html[data-theme="solarized-light"] {
   --text-3: #657b83;
   --accent: #268bd2;
   --picked: color-mix(in srgb, #268bd2 16%, #fdf6e3);
+  --on-picked: color-mix(in srgb, #268bd2 60%, #002b36);
   --on-accent: #fdf6e3;
   --fill: var(--accent);
   --on-fill: var(--on-accent);
@@ -157,7 +162,8 @@ html[data-theme="solarized-dark"] {
   --text-2: #93a1a1;
   --text-3: #839496;
   --accent: #268bd2;
-  --picked: color-mix(in srgb, #268bd2 30%, #073642);
+  --picked: color-mix(in srgb, #268bd2 24%, #073642);
+  --on-picked: color-mix(in srgb, #268bd2 50%, #fdf6e3);
   --on-accent: #fdf6e3;
   --fill: var(--accent);
   --on-fill: var(--on-accent);

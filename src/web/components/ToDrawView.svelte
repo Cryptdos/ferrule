@@ -747,6 +747,7 @@
   }
   .pt-chip.io.di.on {
     background: var(--picked);
+    color: var(--on-picked);
   }
   .pt-chip.io.do.on {
     background: var(--warn-bg);

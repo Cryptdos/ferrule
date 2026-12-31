@@ -602,7 +602,7 @@
   }
   .chip.counts {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
     border-color: var(--accent);
     font-weight: 600;
   }

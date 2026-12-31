@@ -154,7 +154,7 @@
   }
   .list button.on {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .code {
     margin-left: auto;

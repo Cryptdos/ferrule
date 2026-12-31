@@ -246,7 +246,7 @@
   .chip.on {
     border-color: var(--accent);
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .list {
     max-height: 58vh;

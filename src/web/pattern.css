@@ -24,7 +24,7 @@
 .pt-chip.pt-chip.on {
   background: var(--picked);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--on-picked);
 }
 
 /* Icon tiles only on heads (v0.8 E348, P4, P6): accent on picked. */
@@ -35,7 +35,7 @@
   height: 30px;
   border-radius: 6px;
   background: var(--picked);
-  color: var(--accent);
+  color: var(--on-picked);
   flex: none;
 }
 .pt-tile.pt-tile.sm {

@@ -98,7 +98,7 @@
   .chars.active {
     background: var(--picked);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .preview {
     font-size: 11px;

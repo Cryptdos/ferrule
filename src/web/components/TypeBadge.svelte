@@ -20,7 +20,7 @@
     border: 1px solid;
   }
   .di {
-    color: var(--accent);
+    color: var(--on-picked);
     background: var(--picked);
     border-color: var(--accent);
   }

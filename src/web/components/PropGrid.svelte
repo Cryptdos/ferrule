@@ -854,7 +854,7 @@
   }
   .icon.on {
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
     border-color: var(--accent);
   }
   .find {
@@ -1500,7 +1500,7 @@
   }
   /* An IO type in its chip's own colour, the one it is filled as its chip is. */
   [data-tone="di"] {
-    --tone: var(--accent);
+    --tone: var(--on-picked);
     --tone-bg: var(--picked);
   }
   [data-tone="do"] {

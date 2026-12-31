@@ -40,7 +40,7 @@ describe("E260: one palette", () => {
   test("about twenty names, each theme a value for every one", () => {
     const names = [...new Set(NAMES)];
     expect(names.length).toBeGreaterThanOrEqual(20);
-    expect(names.length).toBeLessThanOrEqual(32); // cyan and its ground since v0.9 E198
+    expect(names.length).toBeLessThanOrEqual(33); // cyan and its ground since v0.9 E198, words on a picked ground E844
     expect(THEMES.map((t) => t.name)).toEqual(expect.arrayContaining(["light", "dark"]));
     for (const t of THEMES) for (const n of names) expect(t.body, `${t.name} ${n}`).toMatch(new RegExp(`${n}:\\s*[^;]+;`));
   });

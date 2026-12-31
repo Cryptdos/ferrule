@@ -91,7 +91,7 @@
     border-radius: 6px;
     font-size: 13px;
     background: var(--picked);
-    color: var(--accent);
+    color: var(--on-picked);
   }
   .back.error {
     background: var(--error-bg);
