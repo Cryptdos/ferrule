@@ -18,7 +18,7 @@ import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, type Finding } from "../core/checks";
-import { api, ConflictError } from "./api";
+import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 
@@ -29,6 +29,8 @@ export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string;
 
 const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
+/** How long after a save that failed it's tried again (v0.9 E831). */
+const SAVE_AGAIN_MS = 4000;
 /** How long editing has to pause before Check is worked out again (v0.6 E31). */
 const CHECK_DELAY_MS = 700;
 /** How long a toast that goes by itself shows (v0.8 E240): its time bar runs down over it. */
@@ -933,18 +935,24 @@ export class Editor {
     this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_DELAY_MS);
   }
 
+  /** A save has failed, and none has gone in since. */
+  private failed = false;
   async saveNow(): Promise<void> {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     if (this.saving) await this.saving;
-    this.saveState = "saving";
+    // One tried again says so only once it's in (v0.9 E831): it stood at *Save failed* until something else was edited.
+    const again = this.saveState === "error";
+    if (!again) this.saveState = "saving";
     const project = this.project;
     this.saving = api
       .save(project, this.version, this.projectJson())
       .then((v) => {
         this.version = v;
         this.savedAt = Date.now();
-        if (this.saveState === "saving") this.saveState = "saved";
+        if (this.saveState === "saving" || (again && this.saveState === "error")) this.saveState = "saved";
+        if (this.failed) this.flash("Saved");
+        this.failed = false;
       })
       .catch(async (e: Error) => {
         if (e instanceof ConflictError) {
@@ -953,8 +961,13 @@ export class Editor {
           );
           return;
         }
-        this.saveState = "error";
-        this.flash(`Save failed: ${e.message}`);
+        // Said once, then tried again by itself until it's in: Ferrule started again, or whatever held its file let go.
+        if (!this.failed) this.flash(e instanceof NotRunningError ? "Not saved: Ferrule isn't running. Start it again, with this left open, and it's saved" : `Save failed: ${e.message}`, undefined, { tone: "error" });
+        this.failed = true;
+        if (this.saveState !== "pending") {
+          this.saveState = "error";
+          this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_AGAIN_MS);
+        }
       })
       .finally(() => {
         this.saving = null;
@@ -978,8 +991,8 @@ export class Editor {
         this.remoteSeen = v;
         return;
       }
-      // Unsaved local edits will meet the conflict when they save.
-      if (this.saveState === "pending") return;
+      // Unsaved local edits will meet the conflict when they save, those a save failed on too.
+      if (this.saveState === "pending" || this.saveState === "error") return;
       void this.reloadFromServer("Updated with changes made elsewhere.");
     });
   }
