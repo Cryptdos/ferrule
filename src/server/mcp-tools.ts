@@ -308,6 +308,7 @@ async function edit<T>(ctx: ToolContext, projectId: string, fn: (p: Project) => 
     // A strip's numbers follow the schematic (v0.9 E397): one gone comes off its connection.
     syncStripNumbers(p);
     syncDoorDevices(p);
+    op.titleModuleViews(p);
     return out;
   });
 }

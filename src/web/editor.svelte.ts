@@ -9,7 +9,7 @@ import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
 import { type PanelView, inView } from "../core/panelview";
-import { OpError, ensurePanel } from "../core/ops";
+import { OpError, ensurePanel, titleModuleViews } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { syncDetailFrames, syncDoorDevices } from "../core/ga";
@@ -590,6 +590,7 @@ export class Editor {
       // Door devices at their devices' sizes (v0.8 E189).
       syncDoorDevices(draft);
       syncDetailFrames(draft);
+      titleModuleViews(draft);
     } catch (e) {
       // Refused or failed: the copy is dropped and the project is as it was.
       if (e instanceof OpError) {

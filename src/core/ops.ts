@@ -20,7 +20,7 @@ import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } fr
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
-import { locatedById, plantById } from "./elementindex";
+import { locatedById, plantById, withElementIndex } from "./elementindex";
 import { tidiedLater } from "./tidying";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, snapVec } from "./geometry";
@@ -1239,7 +1239,25 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
 /** Sheets first, then the panel's surfaces (v0.9 E1), each in their order; numbered by place. */
 function renumberPages(project: Project): void {
   project.pages = [...project.pages.filter((p) => !p.surface), ...project.pages.filter((p) => p.surface)];
-  project.pages.forEach((p, i) => (p.number = i + 1));
+  let moved = false;
+  project.pages.forEach((p, i) => {
+    if (p.number && p.number !== i + 1) moved = true;
+    p.number = i + 1;
+  });
+  if (moved) titleModuleViews(project);
+}
+/**
+ * Each module view's title, kept on it: *A16-7 (17-7) · Module 3 · UIO-16 · part of A15-21, …*. Brought up to date after
+ * every change (v0.9 E830), as it says what's kept elsewhere: where its other views are, its place on the rail, its
+ * controller and its device's part. A sheet put in, a view moved, a spare slot added or a part number typed left it as it was.
+ */
+export function titleModuleViews(project: Project): void {
+  const modules = new Set(project.plant.filter((p) => p.module).map((p) => p.id));
+  if (!modules.size) return;
+  const views = project.pages.flatMap((page) => page.elements.filter((el) => el.symbol === "plant-view" && modules.has(String(el.params.plant))));
+  if (!views.length) return;
+  const titles = withElementIndex(project, () => views.map((el) => moduleTitle(project, el)));
+  views.forEach((el, i) => el.params.ptitle !== titles[i] && (el.params.ptitle = titles[i]!));
 }
 
 /** Add a blank sheet after `afterId` (or at the end of the sheets: after a surface, the last sheet, v0.9 E1). */
