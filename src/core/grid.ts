@@ -103,6 +103,11 @@ export type GridEditor =
    */
   | { kind: "fields"; fields: ValueFields & { save?: HeldFields["save"] }; placeholder?: string };
 
+/** More choices than this and a list opens with a box to narrow it in (v0.9 E879): any longer and it's looked through, not looked at. */
+export const LONG_LIST = 12;
+/** Whether a row's list of choices is a long one. */
+export const isLongList = (e: GridEditor): boolean => (e.kind === "select" || e.kind === "colour") && e.options.length > LONG_LIST;
+
 /** A picture in a pictures editor: what it's called, and what draws it. */
 export interface GridPicture {
   id: string;

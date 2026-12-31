@@ -10,7 +10,7 @@
    * *(mixed)* where they differ.
    */
   import { tick, untrack, type Snippet } from "svelte";
-  import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, onceEach, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
+  import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, onceEach, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups, isLongList } from "../../core/grid";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, copyText } from "../heldcopy";
   import { keepIn, popAt } from "../popat";
@@ -190,7 +190,7 @@
   }
   function rowKey(e: KeyboardEvent, r: GridRow) {
     if (onrowkey?.(r, e)) return;
-    if ((r.editor.kind === "pick" || r.editor.kind === "many") && e.target === e.currentTarget && !r.off && !r.lock && (e.key === "Enter" || e.key === "F2" || (e.key.length === 1 && e.key !== " " && plainKey(e)))) {
+    if (picks(r) && e.target === e.currentTarget && !r.off && !r.lock && (e.key === "Enter" || e.key === "F2" || (e.key.length === 1 && e.key !== " " && plainKey(e)))) {
       e.preventDefault();
       return openPick(r, e.currentTarget as HTMLElement, e.key.length === 1 ? e.key : "");
     }
@@ -338,6 +338,8 @@
     active = r.editor.kind === "select" ? picksOf(r).findIndex((o) => o.value === r.value) : -1;
     if (active >= 0) seeActive(r);
   }
+  /** A row whose list opens with a box to narrow it in: one of many by name, several of a list, and any drop-down of more than a dozen (v0.9 E879). */
+  const picks = (r: GridRow) => r.editor.kind === "pick" || r.editor.kind === "many" || (r.editor.kind === "select" && isLongList(r.editor));
   /** A long list, opened to find one in: what's typed narrows it by its name and what it says; ↑ ↓, Enter, Esc. */
   let pickFor = $state("");
   let pickQ = $state("");
@@ -349,12 +351,14 @@
     return pickAll.filter((o) => words.every((w) => `${o.label} ${o.says ?? ""} ${o.group ?? ""}`.toLowerCase().includes(w)));
   });
   function openPick(r: GridRow, from: HTMLElement, q = "") {
-    if (r.editor.kind !== "pick" && r.editor.kind !== "many") return;
+    if (!picks(r)) return;
     if (pickFor === r.id) return void (pickFor = "");
     picked = r.id;
-    pickAll = r.editor.kind === "pick" ? onceEach(r.editor.from(), (o) => o.value) : [];
-    [pickQ, pickAt, pickAnchor] = [q, 0, (from.closest(".row")?.querySelector(".value") as HTMLElement | null) ?? from];
+    pickAll = r.editor.kind === "pick" ? onceEach(r.editor.from(), (o) => o.value) : r.editor.kind === "many" ? [] : optionsOf(r);
+    // Opened with nothing typed, it's at the one it has.
+    [pickQ, pickAt, pickAnchor] = [q, q || r.mixed ? 0 : Math.max(0, pickAll.findIndex((o) => o.value === r.value)), (from.closest(".row")?.querySelector(".value") as HTMLElement | null) ?? from];
     pickFor = r.id;
+    if (pickAt) void tick().then(() => document.getElementById(`${comboId(r)}-p${pickAt}`)?.scrollIntoView({ block: "nearest" }));
   }
   /** Those ticked of a list of several, and one ticked or unticked, kept in the list's order. */
   const manyOf = (r: GridRow) => r.value.split(", ").filter(Boolean);
@@ -451,12 +455,16 @@
    * can't draw, under its headings; on the page's body and kept in the window (E436), closed by a pick, Esc or a click off it.
    */
   let swOpen = $state("");
+  /** What's typed to narrow a long one (v0.9 E879): any words of a conductor's name or its supply's. */
+  let swQ = $state("");
+  const swShown = (r: GridRow) => { const words = swQ.toLowerCase().split(/\s+/).filter(Boolean); return optionsOf(r).filter((o) => words.every((w) => `${o.label} ${o.group ?? ""}`.toLowerCase().includes(w))); };
   let swAnchor = $state<HTMLElement | undefined>();
   let swList = $state<HTMLElement | undefined>();
   function openSw(r: GridRow, from: HTMLElement) {
     picked = r.id;
     if (swOpen === r.id) return void (swOpen = "");
     swAnchor = from;
+    swQ = "";
     swOpen = r.id;
   }
   /** A bar's step while it's dragged (v0.9 E443): its value shown beside it as it goes, set when it's let go. */
@@ -563,6 +571,14 @@
       <input class="in pickonly" type="text" readonly id={comboId(r)} value={r.mixed ? "(mixed)" : optionLabel(r)} title={whole(r)} aria-label={r.label} role="combobox" aria-expanded={dropped === r.id} aria-controls="{comboId(r)}-list" aria-activedescendant={dropped === r.id && active >= 0 ? `${comboId(r)}-${active}` : undefined}
         onfocus={() => (picked = r.id)} onclick={(ev) => { picked = r.id; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); }} onkeydown={(ev) => listKey(ev, r)} onblur={() => leave(r)} />
       <button type="button" class="drop" class:open={dropped === r.id} tabindex="-1" title="Pick from its list" aria-label="{r.label}: pick from its list" onmousedown={(ev) => ev.preventDefault()} onclick={(ev) => { picked = r.id; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); document.getElementById(comboId(r))?.focus(); }}>▾</button>
+    </span>
+  {:else if e.kind === "select" && isLongList(e)}
+    <!-- More than a dozen (v0.9 E879, 31 Dec 2026, 19:27: "text filter on this dropdown?"): its list narrows as it's typed in. -->
+    <span class="box">
+      <button type="button" class="swbtn" title={whole(r)} aria-label={r.label} aria-haspopup="listbox" aria-expanded={pickFor === r.id} onfocus={() => (picked = r.id)} onclick={(ev) => openPick(r, ev.currentTarget)} onkeydown={(ev) => ev.key.length === 1 && ev.key !== " " && plainKey(ev) && (ev.preventDefault(), ev.stopPropagation(), openPick(r, ev.currentTarget, ev.key))}>
+        <span class="swtxt">{r.mixed ? "(mixed)" : (e.options.find((o) => o.value === r.value)?.label ?? r.value)}</span>
+        <span class="caret">▾</span>
+      </button>
     </span>
   {:else if e.kind === "select"}
     <span class="box">
@@ -683,7 +699,7 @@
     data-row={r.id}
     data-of={of}
     onpointerdown={(e) => onrowdown?.(r, e)}
-    ondblclick={(e) => (r.editor.kind === "pick" || r.editor.kind === "many") && !r.off && !r.lock && pickFor !== r.id && !(e.target as HTMLElement).closest("button") && openPick(r, e.currentTarget)}
+    ondblclick={(e) => picks(r) && !r.off && !r.lock && pickFor !== r.id && !(e.target as HTMLElement).closest("button") && openPick(r, e.currentTarget)}
     onclick={(e) => ((picked = r.id), !(e.target as HTMLElement).closest("button") && onrowclick?.(r, e))}
     onkeydown={(e) => rowKey(e, r)}
     oncontextmenu={(e) => onRowMenu(e, r)}
@@ -694,9 +710,9 @@
     <span class="label" role="rowheader" ondblclick={() => hasMore(r) && toggle(r)} title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : bare && r.why ? `${r.label}: ${r.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} role="img" title="" aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"} use:dotSays={{ said: r.check.why, level: r.check.level }}></span>{/if}{r.label}{#if r.icon}<span class="licon" title={r.icon.says} role="img" aria-label={r.icon.says}><Icon name={r.icon.name as IconName} size={14} /></span>{/if}</span>
     <span class="value" role="gridcell" title={r.off ?? undefined}>{@render value(r)}</span>
   </div>{/if}
-  {#if r.editor.kind === "pick" && pickFor === r.id}
+  {#if r.editor.kind !== "many" && pickFor === r.id}
     <div class="combolist" role="listbox" aria-label="{r.label}: its list" style={popAt(pickAnchor, 320)} data-keep-edit use:portal use:keepIn use:dismiss={{ isOpen: () => pickFor === r.id, close: () => (pickFor = "") }}>
-      <input class="findq" type="text" placeholder={r.editor.find ?? "Find…"} bind:value={pickQ} oninput={() => (pickAt = 0)} onkeydown={(e) => pickKey(e, r)} use:focusIt aria-label="Find in its list" />
+      <input class="findq" type="text" placeholder={r.editor.kind === "pick" ? (r.editor.find ?? "Find…") : "Type to narrow it"} bind:value={pickQ} oninput={() => (pickAt = 0)} onkeydown={(e) => pickKey(e, r)} use:focusIt aria-label="Find in its list" />
       {#each pickList as o, i (o.value)}
         {#if o.group && o.group !== pickList[i - 1]?.group}<div class="swgroup">{o.group}</div>{/if}
         <button type="button" role="option" id="{comboId(r)}-p{i}" aria-selected={o.value === r.value} class:on={!!o.value && o.value === r.value} class:active={i === pickAt} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onclick={() => takePick(r, o)}><span class="lb">{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
@@ -728,7 +744,8 @@
   {/if}
   {#if r.editor.kind === "colour" && swOpen === r.id}
     <div class="swlist" role="listbox" aria-label="{r.label}: its list" style={popAt(swAnchor, 320)} use:portal use:keepIn bind:this={swList}>
-      {#each optionGroups(r.editor.options) as g, gi (gi)}
+      {#if isLongList(r.editor)}<input class="findq" type="text" placeholder="Type to narrow it" bind:value={swQ} onkeydown={(ev) => { ev.stopPropagation(); const first = swShown(r).find((o) => !o.off); if (ev.key === "Escape") swOpen = ""; else if (ev.key === "Enter" && first) ((swOpen = ""), commit(r, first.value)); }} use:focusIt aria-label="Find in its list" />{/if}
+      {#each optionGroups(isLongList(r.editor) ? swShown(r) : r.editor.options) as g, gi (gi)}
         {#if g.name}<div class="swgroup">{g.name}</div>{/if}
         {#each g.options as o (o.value)}
           <button type="button" role="option" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:sub={!!g.name} disabled={!!o.off} title={o.off ?? o.label} onclick={() => ((swOpen = ""), commit(r, o.value))}>
@@ -736,6 +753,7 @@
           </button>
         {/each}
       {/each}
+      {#if isLongList(r.editor) && !swShown(r).length}<span class="nomatch">Nothing matches</span>{/if}
     </div>
   {/if}
   {#if r.editor.kind === "held" && r.editor.wide}
@@ -1091,10 +1109,12 @@
   .combolist .findq {
     grid-column: 1 / -1;
   }
-  .combolist .findq {
+  .combolist .findq,
+  .swlist .findq {
     position: sticky;
     top: -3px;
     z-index: 1;
+    flex: none;
     height: 24px;
     margin-bottom: 3px;
     font-size: 12px;
