@@ -321,7 +321,7 @@
       // The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's.
       c = "Generic part";
       add({ id: "genName", category: c, label: "Name", value: it.text ?? "", editor: { kind: "text" }, ...here(it.text), why: "Its name on the bill of materials" });
-      add({ id: "genTag", category: c, label: "Tag", value: it.tag ?? "", editor: { kind: "text", placeholder: "e.g. HMI1", tag: true }, ...here(it.tag), why: "Printed on it: capitals, a space a hyphen" });
+      add({ id: "genTag", category: c, label: "Tag", value: it.tag ?? "", editor: { kind: "text", placeholder: "e.g. HMI1", tag: true }, ...here(it.tag), why: "Printed on it. Letters go to capitals, and a space to a hyphen" });
       // An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it.
       add({ id: "genCutout", category: c, label: "Cut-out", value: it.cutout ?? "", editor: { kind: "text", placeholder: "e.g. 186 x 138" }, ...here(it.cutout), why: "In mm: 22.3 round, 92 x 92, or 120 x 40 oval" });
       add(mm("genDepth", c, "Depth", it.depth, { ...here(it.depth), why: "How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over" }, { min: 1, step: 1, placeholder: "Not set" }));

@@ -807,7 +807,7 @@
       {:else if pickedRow.from === "here"}<p class="from">Set here{#if resettable(pickedRow)}<button type="button" class="reset" title="Put it back to what it would be if it weren't set here" onclick={() => onreset?.(pickedRow.id)}>Reset</button>{/if}</p>{/if}
       {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else}
-      <p class="cat-of">Pick a row: what it's for shows here.</p>
+      <p class="cat-of">Pick a line: what it's for shows here.</p>
     {/if}
   </div>
   {/if}

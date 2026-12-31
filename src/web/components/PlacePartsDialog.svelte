@@ -133,7 +133,7 @@
     if (!fits(c)) return;
     editor.tool = "select";
     editor.gaPlace = picked === key(c) ? null : asPlace(c);
-    if (editor.gaPlace) editor.flash(`Click on the sheet to place ${c.label}; Alt and click places it and picks up the next. Devices snap onto a DIN rail.`);
+    if (editor.gaPlace) editor.flash(`Click on the surface to place ${c.label}; Alt and click places it and picks up the next. Devices snap onto a DIN rail.`);
   }
 </script>
 
@@ -146,7 +146,7 @@
   {#if !page.ga}
     <p class="hint">Open the panel to place parts on it.</p>
   {:else if view === "door-front" && page.ga.of}
-    <p class="hint">This sheet shows a door laid out on another sheet: place its devices there.</p>
+    <p class="hint">This surface shows a door laid out on another: place its devices there.</p>
   {/if}
   {#if view !== "detail" && page.ga && !(view === "door-front" && page.ga.of)}
     <p class="count"><b>{KIND_NAME[view ?? "backplate"]}</b> {here.length} left of {total} <span class="other">{otherLeft}</span></p>
@@ -169,14 +169,14 @@
     <div class="list" bind:this={listEl}>
       <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:opened noun="parts" columns={["Tag · label", "Colour", view === "door-front" || view?.startsWith("side") ? "Cut-out" : "Size", "Device"]} widths={["40px", "96px", "minmax(0, 120px)"]} />
       {#if !listGroups.length}
-        <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : filter === "left" ? "Nothing more from the schematic goes on this sheet." : filter === "placed" ? "Nothing placed on this sheet yet." : filter === "nodevice" ? "Every part here has a device." : "Nothing from the schematic goes on this sheet."}</p>
+        <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : filter === "left" ? "Nothing more from the schematic goes on this surface." : filter === "placed" ? "Nothing placed on this surface yet." : filter === "nodevice" ? "Every part here has a device." : "Nothing from the schematic goes on this surface."}</p>
       {/if}
     </div>
     <p class="foot">
       {#if pickedRow}
         <b>Picked up {pickedRow.label}.</b> Click places it. {nextRow ? `Alt+click places it and picks up ${nextRow.label}.` : "It's the last left to place: Alt+click picks up nothing more."}
       {:else}
-        Pick a part, then click on the sheet to place it. Alt+click places it and picks up the next in the list.
+        Pick a part, then click on the surface to place it. Alt+click places it and picks up the next in the list.
       {/if}
     </p>
   {/if}

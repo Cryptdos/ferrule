@@ -163,7 +163,7 @@
       case "system":
         return [cell("system", "System", { kind: "combo", options: [opt("", "None"), ...(editor.project.systems ?? []).map((s) => opt(s, s, says("system", s)))], placeholder: "None" }, "The system it's in. Typed, a new one is made. Its own typed again in other capitals renames it for all its plant", plant.inPanel ? { off: "In the panel, so it's listed under Panel" } : { after: { label: "Systems…", to: "systems", title: "Every system: rename one, or put them in order" } })];
       case "tag":
-        return [cell("tag", "Tag", plant.tag || !nextTags.length ? { kind: "text", tag: true, placeholder: "Type it" } : { kind: "combo", options: nextTags.map((t) => opt(t)), placeholder: "Type it, or pick the next free" }, "Its tag, as it prints: capitals, a space a hyphen")];
+        return [cell("tag", "Tag", plant.tag || !nextTags.length ? { kind: "text", tag: true, placeholder: "Type it" } : { kind: "combo", options: nextTags.map((t) => opt(t)), placeholder: "Type it, or pick the next free" }, "Letters go to capitals, and a space to a hyphen")];
       case "description": {
         // Inferred reads as anything inherited does, *From its pattern*; typed over, it's set here, and Reset follows it again.
         const is = descState(editor.project, plant);
