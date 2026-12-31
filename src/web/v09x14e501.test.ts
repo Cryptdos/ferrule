@@ -20,7 +20,9 @@ describe("v0.9 E501: undo and redo from a window's grid", () => {
     expect(held(ev({ ctrl: true, shift: true }), "grid-redo")).toBe(true);
   });
   test("every grid that edits passes the editor's undo and redo; a schedule's where it's edited (v0.9 E806)", () => {
-    for (const g of ["TableView", "DevicesView", "PlantGrid", "NetSheet", "TermsGrid", "TermTable", "IfaceGrid", "SuppliesDialog", "ExpectationsDialog"]) expect([g, src(`${g}.svelte`).includes("undo={() => editor.undo()}")]).toEqual([g, true]);
+    for (const g of ["TableView", "DevicesView", "PlantGrid", "NetSheet", "TermTable", "IfaceGrid", "SuppliesDialog", "ExpectationsDialog"]) expect([g, src(`${g}.svelte`).includes("undo={() => editor.undo()}")]).toEqual([g, true]);
+    // A library device's terminals aren't the project's to undo (v0.9 E719).
+    expect(src("TermsGrid.svelte")).toContain("undo={undoes ? () => editor.undo() : undefined}");
     expect(src("SchedGrid.svelte")).toContain("{...edit ? { onsetmany: set, onpaste, undo: edit.undo, redo: edit.redo } : {}}");
   });
 });

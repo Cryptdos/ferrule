@@ -18,9 +18,9 @@
   import type { GridOption } from "../../core/grid";
   import { sizeKey } from "../../core/termrules";
   import { inkOn } from "../../core/termdraw";
-  import { parseTsv } from "../../core/plantgrid";
   import { OpError } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
+  import type { PasteAt } from "../pastecells";
   import { plainKey, type KeyRow } from "../keys";
   import DataGrid, { type GCell, type GChoices, type GCol, type GPick, type GRow } from "./DataGrid.svelte";
   import type { MenuItem } from "./ContextMenu.svelte";
@@ -245,27 +245,39 @@
     if (!CONN.has(c)) return void insert("copy", rows.map(pieceOf).filter(Boolean).pop() ?? null);
     return ok ? made : undefined;
   }
-  /** Numbers or settings pasted down from a cell; past the last row, numbers a block each, copies of the last. */
-  function onpaste(text: string, at: { row?: GRow; col: string; shown?: GRow[] }) {
-    const lines = parseTsv(text);
-    const keys = COLS.map((x) => x.key);
-    const c0 = keys.indexOf(at.col);
-    const from = at.row ? rows.findIndex((r) => r.key === at.row!.id) : rows.length;
-    if (c0 < 0 || !lines.length) return;
+  /**
+   * Numbers or settings pasted down from a cell, by the rows as they're seen, those that take none passed over; past the
+   * last row, numbers a block each, copies of the last. A row's its place on the rail, so whole rows are their settings.
+   */
+  function onpaste(_text: string, at: PasteAt) {
+    const { lines, keys: named } = at.read;
+    const c0 = at.columns.indexOf(at.picked?.cols[0] ?? at.col);
+    const keys = at.read.placed ? named : at.columns.slice(Math.max(0, c0));
+    const first = at.picked?.rows[0]?.row ?? at.row;
+    const from = first ? at.shown.indexOf(first) : at.shown.length;
+    const numbers = CONN.has(keys[0] ?? "");
     // Down the rows that take it, as a block's four connections are only on some.
-    const takers = rows.slice(from).filter((r) => r.block && (CONN.has(at.col) ? r.cells : true));
+    const takers = at.shown.slice(Math.max(0, from)).filter((g) => { const r = byKey.get(g.id); return r?.block && (numbers ? r.cells : true); });
+    // One line fills every row picked; a block of them, over and over.
+    const picked = new Set(at.picked?.rows.map((x) => x.row.id));
+    const over = takers.filter((g) => picked.has(g.id)).length;
+    const tall = over > lines.length && over % lines.length === 0 ? over : lines.length;
     let more = 0;
     editor.apply((p) => {
+      for (const c of at.cut ?? []) { const r = byKey.get(c.row.id); if (r && editable(c.row, c.col)) setOne(p, r, c.col, c.value); }
       const left: string[] = [];
-      lines.forEach((l, i) => {
-        const r = takers[i];
-        if (!r) return void (l[0]?.trim() && CONN.has(at.col) && left.push(l[0].trim()));
+      for (let i = 0; i < tall; i++) {
+        const l = lines[i % lines.length]!;
+        const g = takers[i];
+        if (!g) {
+          if (l[0]?.trim() && numbers) left.push(l[0].trim());
+          continue;
+        }
         l.forEach((v, k) => {
-          const c = keys[c0 + k];
-          const g = groups[0]!.rows.find((x) => x.id === r.key);
-          if (c && g && editable(g, c) && v.trim()) setOne(p, r, c, v);
+          const c = keys[k];
+          if (c && editable(g, c) && v.trim()) setOne(p, byKey.get(g.id)!, c, v);
         });
-      });
+      }
       if (left.length) {
         const all = stripNumbers(p, strip);
         const ids = left.map((t) => {

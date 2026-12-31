@@ -202,10 +202,16 @@
     void run(async () => { for (const f of named) { const e = await api.devices.add({ w: 18, h: 90, ...f }); deviceLibrary.put(e); pick(e.id); } });
     return undefined;
   }
-  /** Lines pasted past the last row: a new device each, those with a name. */
+  /**
+   * Lines pasted that are more rows: a new device each, those with a name. A row has its name, kind, maker and part number
+   * alone, so what it hasn't, the rest of a device copied elsewhere, is said, and what brings one whole.
+   */
   function more(lines: Record<string, string>[]) {
     const list = lines.filter((l) => l.name).map((l): Fields => ({ name: l.name, ...(l.maker ? { maker: l.maker } : {}), ...(l.part ? { part: l.part } : {}), ...(l.kind && kindFrom(l.kind) ? { kind: kindFrom(l.kind) } : {}) }));
-    if (list.length) make(list);
+    if (!list.length) return editor.flash("Nothing pasted: a new device starts with its name");
+    const odd = lines.find((l) => l.name && l.kind && kindFrom(l.kind) === undefined)?.kind;
+    make(list);
+    editor.flash(`${list.length} device${list.length === 1 ? "" : "s"} added, by name, kind, maker and part number: a row hasn't the rest, ${list.length === 1 ? "its" : "their"} terminals and figures.${useLib ? " The library brings one whole: To library, then Use in this project." : ""}${odd ? ` ${odd} isn't a kind here: pick one from its list` : ""}`, undefined, { heading: "Pasted" });
   }
 
   // --- Picking --------------------------------------------------------------------------------------------

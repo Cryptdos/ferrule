@@ -1,4 +1,4 @@
-# v0.9's seventeenth build: Design in rows and columns, the QA of 0.9.172 (E680 to E823, five PRs, one build)
+# v0.9's seventeenth build: Design in rows and columns, the QA of 0.9.172 (E680 to E824, seven PRs, one build)
 
 *Written 30 Dec 2026, 22:5x, on the user's word that evening: sweep, validate and verify what's going in, write it up, and build it in the same session (22:45 to 22:49). The entries were ruled through the day on a design board, Ferrule's own code run out of band, each one built there, tried by him and corrected before the next. This build brings that code into Ferrule with its tests and its specification, then builds what was left for after it.*
 
@@ -20,13 +20,13 @@
 
 ### How the PRs go
 
-- **Five PRs.** The first is the board's code, whole; the rest are small, as any build's.
+- **Seven PRs.** The first is the board's code, whole; the rest are small, as any build's. The last two were added on 31 Dec 2026, before the release: PR 6 for faults found testing the build, PR 7 for E824, asked for that morning (08:26).
 - **Two of `CLAUDE.md`'s rules are turned round for the first PR alone,** on his word (30 Dec 2026, 22:49):
   - *A board's code is read, never brought in.* This board was Ferrule's own source with its changes in it, so its source comes in as Ferrule's. What was the board's own never does: its shell, its stand-in for the server, its projects, its build file.
   - *Each entry is a commit of its own.* Its later rounds rewrote its earlier ones, so its entries can't be taken apart: the PR's commits go **by area**, each with its tests. A fault is traced through the board's own history, kept in the folder. The trade, said to him at 22:52: one area can't be taken out on its own afterwards; it's put right in the next build.
 - **From PR 2 on** an entry is a commit of its own again, named for it, with its tests, its specification and its KS-01 case.
 - PRs are merged with a **merge commit**. The whole test run is done once before each PR goes up.
-- **The version** goes on from `0.9.172`: PR 1 is `0.9.173`, the build `v0.9.177`.
+- **The version** goes on from `0.9.172`: PR 1 is `0.9.173`, the build `v0.9.179`.
 - **An entry another took in** has no code of its own: it's ticked with its PR, its line saying which took it in.
 
 ### Rules
@@ -68,6 +68,8 @@
 | 3. The last tables on the grid | 0.9.175 | E818, E819, E820 | None |
 | 4. Every setting says what it's for | 0.9.176 | E821 | None |
 | 5. What nothing uses goes | 0.9.177 | E822 | None |
+| 6. Rows from one project to another | 0.9.178 | E815 and E812 put right, with E714 and E654 | None |
+| 7. The set as a schedule | 0.9.179 | E824 | None |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -220,6 +222,27 @@ Calls: none that stop the build.
 - **Clicks and typing at random in the real app,** on copies of the examples and of that project, found one more, and a bad one: **a point's *Terminals* list could stop Equipment's grid** (E705, since a common one of another point is offered first). A valve's command set the usual way (*Sig=Signal Ret=Return*), then its feedback's list opened: the shared set and the usual one read the same, and a list with two alike threw, the grid answering nothing till the page was loaded again. The shared one is there once. *Mark*'s list did it too where someone's own letters are a mark's (*ΔP*, on BMS-01). Every list, the grids' and the properties', has each of its choices once now.
 - **Made-up projects,** some 60,000 random steps of plant, devices, channels, modules and networks, each saved, read back and gone through by Check: nothing else found.
 - **Seen, not built, for you to pick:** rows pasted on Equipment's empty row with a tag on a plant's first line alone are plant of their own with no tag; *Import* has them as that plant's next points. And the *Needs* line says *No controller yet* till it has a module (as in v0.9.172).
+
+### PR 6
+
+*Found 31 Dec 2026, testing the build for the as-is review asked for that morning (07:56): "one being the casual import and export from any project now". Copying rows from one project into another was tried grid by grid, and half of them didn't do it. The publish job was stopped for it, before anything was released.*
+
+- **What was wrong,** each made to fail first in the built app:
+  - **Pasted on the empty row** (Supplies, Devices, a device's interfaces, Expectations, the revisions), the first line was lost and the rest written over the rows at the top. Three devices pasted into a project renamed two in use there.
+  - **Supplies' conductors by their place,** so a switched line took the neutral's, and *Mains* or a 0 V was gone.
+  - **Whole rows, or anything pasted over a pick,** started from its end: eight of Panel data's rows were unticked by a paste of eight more. A whole device's row pasted on another's renamed it.
+  - **Sorted or filtered,** Parts, the Table, a device's points and terminals, interfaces and Panel data went by their own order, not the rows on the screen: two labels of three went to the wrong breakers.
+  - **What isn't a value was copied as one:** Panel data's greyed examples (63 A, 10 kA 1 s, IP54: ratings nobody had set), Parts' dash for no label, a plant's *?* for no tag.
+  - **A column with gaps** closed up; a label on several lines lost them; a table's headings, copied in one project, were the first row in the next; plant in the panel came out as plant with no system.
+- **One reading and one landing,** in place of nine. `pastecells.ts` reads a paste and says where it goes, and every window takes that; a test holds that none works it out for itself again. Then each grid's cells were copied and pasted back on themselves, on CP-02 and the kitchen sink: nothing changes. And each grid's rows taken to an empty project and to one with some: what was there is untouched.
+- **As drafted, for you to say otherwise:**
+  - A supply that's here already is left as it is and said, not updated: there's no review for Supplies as Equipment has.
+  - A copy of whole rows is a row wherever it's pasted, as you ruled for the network (E654); on Equipment a whole row pasted on one cell of another set its cells before.
+  - Whole rows cut where rows have no order of their own (Supplies, Devices, Parts) are copied, and it says so.
+  - `Delete` clears a cell whose list is only offered (a size, a colour), as typing it empty does.
+- **A device doesn't go by its row:** a row has its name, kind, maker and part number, and the message says the rest hasn't come. The library is what brings one whole, as you said (31 Dec 2026, 08:32).
+- **`Ctrl+Z` in a library device's points or terminals** (E719) took back the drawing's last change, out of sight behind the window. It's the project's undo on a project's device alone now; and a device's interfaces, which had none, have it (E817).
+- **A test that failed one run in twenty** (E477's, since v0.9.145): it picked two wires as they came, and one off an incoming supply is a field core always.
 
 ## 7. What follows
 

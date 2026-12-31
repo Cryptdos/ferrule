@@ -12,7 +12,7 @@
   import type { GRow } from "./DataGrid.svelte";
   import ShortGrid from "./ShortGrid.svelte";
 
-  let { ports, switchOnly = false, passive = false, upstream = false, onset, onerror }: { ports: NetPort[]; switchOnly?: boolean; passive?: boolean; upstream?: boolean; onset: (list: NetPort[]) => void; onerror: (message: string) => void } = $props();
+  let { ports, switchOnly = false, passive = false, upstream = false, onset, onerror, undo, redo }: { ports: NetPort[]; switchOnly?: boolean; passive?: boolean; upstream?: boolean; onset: (list: NetPort[]) => void; onerror: (message: string) => void; undo?: () => void; redo?: () => void } = $props();
 
   const kinds = $derived(ifaceKinds(switchOnly));
   let addCount = $state(1);
@@ -37,7 +37,8 @@
       lines.reduce((l, x) => {
         const { ports: next, added } = add(l, ifaceKind(x.kind ?? "") ?? "ethernet");
         key = added[0]!.key;
-        return Object.entries(x).reduce((a, [c, v]) => (v && c !== "kind" ? portsPatched(a, key, ifacePatch(c, v, switchOnly)) : a), next);
+        // A name that's taken is left as its own, as a box's is.
+        return Object.entries(x).reduce((a, [c, v]) => (v && c !== "kind" && !(c === "name" && a.some((p) => p.key !== key && p.name === v.trim())) ? portsPatched(a, key, ifacePatch(c, v, switchOnly)) : a), next);
       }, ports),
     );
     return ok ? key : undefined;
@@ -59,6 +60,8 @@
     onempty={(_g, c, v) => (v.trim() ? more([{ [c]: v }]) : undefined)}
     ondeleterows={(rs) => void set(() => ports.filter((p) => !rs.some((r) => r.id === p.key)))}
     onmoverows={(rs, before) => void set(() => { const ids = rs.map((r) => r.id); const rest = ports.filter((p) => !ids.includes(p.key)); const at = before ? rest.findIndex((p) => p.key === before.id) : rest.length; return [...rest.slice(0, at), ...ports.filter((p) => ids.includes(p.key)), ...rest.slice(at)]; })}
+    {undo}
+    {redo}
     onmove={(rs, dir) => rs.length === 1 && void set(() => portsMoved(ports, rs[0]!.id, ports.findIndex((p) => p.key === rs[0]!.id) + dir))} />
   <div class="add">
     <input type="number" min="1" max="48" bind:value={addCount} aria-label="How many" />

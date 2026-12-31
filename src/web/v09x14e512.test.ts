@@ -33,7 +33,8 @@ describe("v0.9 E512: every grid's keys and marks the same", () => {
   test("every grid that edits passes its undo and redo, and sets several cells at once", () => {
     for (const g of EDITS) {
       const s = src(`${g}.svelte`);
-      expect([g, /undo=\{\(\) => editor\.undo\(\)\}\s+redo=\{\(\) => editor\.redo\(\)\}/.test(s)]).toEqual([g, true]);
+      // A library device's terminals aren't the project's to undo (v0.9 E719).
+      expect([g, /undo=\{(undoes \? )?\(\) => editor\.undo\(\)( : undefined)?\}\s+redo=\{(undoes \? )?\(\) => editor\.redo\(\)( : undefined)?\}/.test(s)]).toEqual([g, true]);
       expect([g, /\{onsetmany\}|onsetmany=\{|\bonset=\{/.test(s)]).toEqual([g, true]);
     }
   });

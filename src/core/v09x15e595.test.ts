@@ -61,7 +61,9 @@ describe("v0.9 E595: Parts' Label edited in its cell, as the Table's", () => {
     expect(parts).toContain("if (keys.length) editor.apply((p) => keys.forEach((k) => updateElementAnywhere(p, k.slice(3), { label })));");
   });
   test("pasted into every part picked or down from the cell, and cleared, replaced or filled", () => {
-    expect(parts).toContain('if (at.col !== "device" && at.col !== "label") return editor.flash("Nothing pasted: only a part\'s Label and Device are set here");');
+    expect(parts).toContain('if (!all.some((x) => x.col === "device" || x.col === "label")) return landed?.same ? undefined : editor.flash("Nothing pasted: only a part\'s Label and Device are set here");');
+    // Labels and devices together, one undo (E815).
+    expect(parts).toContain("if (labels.length || gives.length) giveOffers(editor, gives,");
     expect(parts).toContain('const labels = sets.filter((x) => x.col === "label" && labelled(x.row.id));');
   });
   test("a strip's, a pan assembly's, an earth bar's, a module's and a plant's rows have no label of their own to edit", () => {

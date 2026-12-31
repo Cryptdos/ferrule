@@ -23,7 +23,9 @@ describe("E240: Check's toast goes by itself; a toast is a card", () => {
     expect(style).toMatch(/\.toast \{[^}]*z-index: var\(--z-popup\);/);
     for (const c of ["toast-head", "toast-msg", "toast-sheet", "toast-act", "toast-x", "toast-bar"]) expect(view).toContain(`class="${c}"`);
     expect(view).toContain('{#if editor.messageTimed}<div class="toast-bar" style:animation-duration="{TOAST_MS}ms"></div>{/if}');
-    expect(got).toContain('heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`');
+    expect(got).toContain('const heading = fresh.length === 1 ? "New error" : `${fresh.length} new errors`;');
+    // What the same edit said stays, Check's after it (v0.9 E815).
+    expect(got).toContain("told ? `${told} ${heading}: ${said}` : said,");
   });
   test("in its tone's colour (R36): red for an error, amber for a warning", () => {
     expect(view).toContain(".toast.tone-error {\n    border-left-color: var(--error);");

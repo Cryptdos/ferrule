@@ -27,7 +27,7 @@ describe("v0.9 E411: Design's Parts, a row a strip", () => {
   test("the grid (v0.9 E473, E705): a row each, *Terminal strip* its kind, no device in its device's place; its page with Terminals…", () => {
     const list = src("../web/components/DevicesView.svelte");
     expect(list).toContain('kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }');
-    expect(list).toContain('device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" }');
+    expect(list).toContain('device: { text: "", ghost: "–", title: "No device: its blocks are set up in the Terminals window" }');
     const page = src("../web/components/PartPage.svelte");
     expect(page).toContain('<span class="pt-sub">Terminal strip · {stripPlacedSaid(s)}</span>');
     expect(page).toContain("editor.openStrips(s.rails[0]?.page.id ?? \"\", s.rails[0]?.rail.id ?? \"\", s.strip)");

@@ -17,10 +17,10 @@
    */
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, gridFootKeys, type KeyRow } from "../keys";
-  import { landing, type PasteAt } from "../pastecells";
+  import { landing, linesOf, readPaste, type PasteAt } from "../pastecells";
   import type { GCell, GChoices, GCol, GGroup, GPick, GRow } from "../gridtypes";
+  import { asCell } from "../../core/plantgrid";
   import type { HeldFields } from "../../core/valuefields";
-  import { parseTsv } from "../../core/plantgrid";
   import DatePick from "./DatePick.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
@@ -30,7 +30,7 @@
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
-  import { holdHeaded, withoutHeads, clipboardText, holdCopy } from "../heldcopy";
+  import { cellsCopied, clipboardText, holdCells, holdCopy, withoutHeads } from "../heldcopy";
   import { putCells } from "../cellsclip";
   import ValuesWindow from "./ValuesWindow.svelte";
   import Modal, { floatNextAt } from "./Modal.svelte";
@@ -61,6 +61,8 @@
     choices,
     onset,
     onpast,
+    every,
+    cutrows = false,
     oncommit: commitOwn,
     oncommitmany: commitManyOwn,
     onempty,
@@ -136,8 +138,15 @@
      * change moved it. The rest below are for an owner that must tell them apart.
      */
     onset?: (sets: { row: GRow; col: string; value: string }[]) => string | void;
-    /** Lines pasted past the last row, each its cells by column: more rows, where its owner makes them. */
-    onpast?: (lines: Record<string, string>[]) => void;
+    /**
+     * Lines pasted that are more rows, each its cells by column, where its owner makes them: past the last row, on the empty
+     * one, or whole rows of a grid of its kind, wherever they're pasted. `own`: copied from this grid.
+     */
+    onpast?: (lines: Record<string, string>[], own: boolean) => void;
+    /** Every column it can have, those hidden too: what a paste's headings are found among. Unset, those it's given. */
+    every?: { key: string; label: string }[];
+    /** Its owner moves whole rows cut and pasted on one itself (Equipment: a plant with its points). */
+    cutrows?: boolean;
     /** A cell committed: the id of the row to pick after (a rename moves it), or none. */
     oncommit?: (row: GRow, col: string, value: string) => string | void;
     /**
@@ -156,7 +165,8 @@
     onrowfold?: (row: GRow) => void;
     /** A copy's text: the owner's; by default the cells' words, a line a row, a tab between. */
     copy?: (pick: GPick) => string;
-    onpaste?: (text: string, at: { row?: GRow; group: GGroup; col: string; picked?: GPick; shown?: GRow[]; whole?: GRow[]; cut?: { row: GRow; col: string; value: string }[]; /** Copied from this grid. */ own?: true }) => void;
+    /** A paste its owner takes itself: where, and what, read as every grid's is (`read`). */
+    onpaste?: (text: string, at: PasteAt) => void;
     onduplicate?: (rows: GRow[]) => void;
     /** Delete with whole rows picked: its owner takes them away; without it, their cells are emptied. */
     ondeleterows?: (rows: GRow[]) => void;
@@ -216,20 +226,27 @@
   const oncommitmany = $derived(commitManyOwn ?? (onset ? (rows: GRow[], col: string, value: string) => void onset(rows.map((row) => ({ row, col, value }))) : undefined));
   const onsetmany = $derived(setManyOwn ?? (onset ? (sets: { row: GRow; col: string; value: string }[]) => void onset(sets) : undefined));
   const onpaste = $derived(pasteOwn ?? (onset ? pasted : undefined));
-  /** A spreadsheet's lines where they land (`landing`): what's cut emptied, the cells that take one set, the rest said. */
-  function pasted(text: string, at: PasteAt) {
-    const { sets, past, keys } = landing(parseTsv(text), at, cols.map((c) => c.key));
+  /**
+   * A paste, where its owner has the one way to set cells: rows of its own copied whole are a copy of each, where it
+   * duplicates; whole rows from anywhere, and lines on the empty one, are more rows, never written over what's there (E714);
+   * the rest land as cells do (`landing`), what's cut emptied, what runs past the last row more rows.
+   */
+  function pasted(_text: string, at: PasteAt) {
+    if (at.whole && !at.cut && onduplicate) return onduplicate(at.whole);
+    const { sets, same, past, keys } = landing(at);
     const mine = sets.filter((s) => editable(s.row, s.col));
     if (mine.length) onset!([...(at.cut ?? []).filter((s) => editable(s.row, s.col)), ...mine]);
-    const lines = onpast ? past.map((l) => Object.fromEntries(keys.map((k, i) => [k, (l[i] ?? "").trim()]))).filter((l) => Object.values(l).some(Boolean)) : [];
-    if (lines.length) onpast!(lines);
-    if (!mine.length && !lines.length) flash?.(`Nothing pasted: ${given.find((c) => c.key === at.col)?.label || "that column"} isn't set here`);
+    const lines = onpast ? (linesOf(past, keys) as Record<string, string>[]) : [];
+    if (lines.length) onpast!(lines, !!at.own);
+    if (!mine.length && !lines.length && !same) flash?.(`Nothing pasted: ${given.find((c) => c.key === at.col)?.label || "that column"} isn't set here`);
   }
   const footKeys = $derived(footOwn ?? (fitted ? [] : gridFootKeys({ readonly, duplicate: !!onduplicate, ticks: groups.some((g) => Object.values(g.rows[0]?.cells ?? {}).some((c) => c.tick !== undefined)) })));
 
   /** Its columns as they've been put: dragged into another order, and wider or narrower. */
   /** `2`: widths kept from when a fit was kept as one set by hand are let go (30 Dec 2026, 12:53). */
   const KEEP = $derived(store ? `ferrule.grid2.${store}` : "");
+  /** What it's a grid of, for a copy pasted in another of its kind, in any project. */
+  const KIND = $derived(store || label);
   let order: string[] = $state([]);
   let widths: Record<string, number> = $state({});
   /** The last column kept in sight, picked by hand; "" for none; unset, its owner's. */
@@ -893,6 +910,8 @@
    * them, so a pick isn't to be found again from where the old lines were (it landed on the empty row, or on none).
    */
   const ofLinesNow = () => void (lastIds = nav.map(lineId));
+  /** The keyboard given to it, as its window opens on a cell that's picked. */
+  export const takeKeys = () => focusGrid();
   /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
   export function pickRow(id: string, sameCol = false) {
     unhide([id]);
@@ -1218,7 +1237,7 @@
     const p = picked();
     untrack(() => onpick?.(p));
   });
-  const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => asCell(x.row.cells[c]?.text ?? "")).join("\t")).join("\n");
   /**
    * What's copied, marked in the grid till it's pasted (v0.9 E502, as drafted): ringed with a moving dashed line in the
    * grid's accent till Esc, an edit or the next copy; a paste leaves it, so it can be pasted again. Held by row and column,
@@ -1266,15 +1285,21 @@
       cutOf = null;
       const p = picked();
       if (!p.rows.length) return;
-      const heads = (withHeads || byColumns()) && e.type !== "cut";
-      const text = heads ? headedText(p) : (copy ?? plainCopy)(p);
+      const asked = (withHeads || byColumns()) && e.type !== "cut";
+      const text = asked ? headedText(p) : (copy ?? plainCopy)(p);
       holdCopy(text);
-      if (heads) holdHeaded(text);
+      // What it is, for the grid it's pasted in, in this window or another project's: an owner's own copy can have its
+      // names first (a schedule's), or its system before the rest (Equipment's, across systems).
+      const names = p.cols.map((k) => cols.find((c) => c.key === k)!.label);
+      const first = text.split("\n", 1)[0]!.split("\t");
+      const heads = asked || first.slice(-names.length).join("\t") === names.join("\t");
+      const whole = p.cols.length === cols.length;
+      holdCells(text, { grid: KIND, cols: first.length > names.length ? ["system", ...p.cols] : p.cols, ...(whole ? { whole } : {}), ...(heads ? { heads } : {}) });
       putCells(e.clipboardData, text);
       e.preventDefault();
       markCopied(p);
       lastCopy = evenly(text);
-      wholeCopy = p.cols.length === cols.length ? { text: evenly(text), rows: p.rows.map((x) => x.row) } : null;
+      wholeCopy = whole ? { text: evenly(text), rows: p.rows.map((x) => x.row) } : null;
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}${p.cols.length === cols.length ? "" : `, ${p.cols.length} column${p.cols.length === 1 ? "" : "s"}`}${heads ? ", with their headings" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -1290,6 +1315,8 @@
       const p = picked();
       onCopy(e);
       if (!p.rows.length) return;
+      // Whole rows are moved by it only where their order is theirs to have.
+      if (p.cols.length === cols.length && !onmoverows && !cutrows) return flash?.(onmove ? "Copied, not cut: Alt+↑ and Alt+↓ move rows here" : "Copied, not cut: rows aren't moved here");
       cutOf = { text: evenly(e.clipboardData?.getData("text/plain") ?? ""), cells: new Set(p.rows.flatMap((x) => p.cols.map((c) => cellKey(x.row.id, c)))), sets: p.rows.flatMap((x) => p.cols.flatMap((col) => { const v = clearTo(x.row, col); return v === null ? [] : [{ row: x.row, col, value: v }]; })) };
       flash?.(p.cols.length === cols.length ? "Cut: paste on a row to move it above" : "Cut: paste to move it");
     };
@@ -1377,10 +1404,41 @@
     const g = l?.g ?? groups[groups.length - 1];
     if (!g) return;
     const p = picked();
-    const cut = cutOf && cutOf.text === evenly(text) ? cutOf.sets : undefined;
+    const own = evenly(text);
+    const cut = cutOf?.text === own ? cutOf.sets : undefined;
+    const whole = wholeCopy?.text === own ? wholeCopy.rows : undefined;
     cutOf = null;
     if (cut) clearCopied();
-    onpaste(withoutHeads(text), { ...(cut ? { cut } : {}), ...(lastCopy && lastCopy === evenly(text) ? { own: true } : {}), ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key, picked: p, ...(wholeCopy && wholeCopy.text === evenly(text) && (l?.kind !== "row" || p.cols.length === cols.length) ? { whole: wholeCopy.rows } : {}), shown: nav.filter((x) => x.kind === "row").map((x) => (x as { r: GRow }).r) });
+    // Whole rows cut are moved: above the one they're pasted on, or to the end.
+    // From the first of what's picked: the cursor's on its end, where it was dragged to.
+    const row = p.rows[0]?.row ?? (l?.kind === "row" ? l.r : undefined);
+    if (cut && whole && onmoverows) return sortCol ? flash?.("Sorted: clear the sort to move rows") : onmoverows(whole, row ?? null);
+    const col = p.cols[0] ?? cols[at?.c ?? 0]!.key;
+    onpaste(withoutHeads(text), {
+      ...(cut ? { cut } : {}),
+      ...(lastCopy && lastCopy === own ? { own: true } : {}),
+      ...(row ? { row } : {}),
+      group: g,
+      col,
+      picked: p,
+      ...(whole ? { whole } : {}),
+      shown: nav.flatMap((x) => (x.kind === "row" ? [x.r] : [])),
+      columns: cols.map((c) => c.key),
+      read: readPaste(text, KIND, every ?? given, cols.map((c) => c.key), { col, empty: !row, grows: groups.some((x) => !!x.empty) }, cellsCopied(text)),
+    });
+  }
+  /**
+   * Cells pasted in the empty row's box with nothing typed in it yet are rows, as on the row itself: a window with nothing in
+   * its grid opens with that box ready to type in. Words are typed, as in any box.
+   */
+  function pasteInBox(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (!edit || edit.value.trim() || !onpaste || !/[\t\n]/.test(text.trim())) return;
+    e.preventDefault();
+    e.stopPropagation();
+    edit = null;
+    box?.focus({ preventScroll: true });
+    pasteText(text);
   }
 
   /**
@@ -1454,21 +1512,21 @@
     box?.focus({ preventScroll: true });
   }
   function onEmptyMenu(e: MouseEvent, i: number, c: number) {
-    if (!emptyItems || readonly) return;
+    if (readonly || !(emptyItems || onpaste)) return;
     e.preventDefault();
     if (edit) commit(edit.value);
     pick(i, c);
     menuAt = { x: e.clientX, y: e.clientY, i, c, on: "empty" };
     box?.focus({ preventScroll: true });
   }
-  /** A cell that can be cleared: one typed in, or a drop-down with an empty or *none* choice. */
+  /** A cell that can be cleared: one that's typed in, its list only offered (a size, a colour), or a drop-down with an empty or *none* choice. */
   function clearTo(r: GRow, k: string): string | null {
     // A value of several isn't cleared (v0.9 E568): it's set in its Values window.
     if (readonly || !editable(r, k) || r.cells[k]?.fields) return null;
-    const list = choices?.(r, k)?.list;
-    if (!list) return "";
-    const none = list.find((o) => o.text === "" || /^none/i.test(o.text));
-    return none ? none.text : null;
+    const c = choices?.(r, k);
+    if (!c?.list) return "";
+    const none = c.list.find((o) => o.text === "" || /^none/i.test(o.text));
+    return none ? none.text : c.strict ? null : "";
   }
   const cellsPicked = () => {
     const p = picked();
@@ -1561,7 +1619,7 @@
   const menuList = $derived.by((): MenuItem[] => {
     if (!menuAt) return [];
     if (menuAt.on === "col") return colMenu(menuAt.c);
-    if (menuAt.on === "empty") return emptyItems?.() ?? [];
+    if (menuAt.on === "empty") return [...(onpaste ? [{ label: "Paste", key: "Ctrl+V", run: () => void menuPaste(), title: "Rows copied from a spreadsheet, or from another project's" }] : []), ...(emptyItems?.() ?? [])];
     const whole = menuAt.on === "row";
     const l = nav[menuAt.i];
     const c = cols[menuAt.c];
@@ -2048,7 +2106,7 @@
                   {@const isAt = !!at && at.i === l.i && at.c === ci}
                   <td class="cell {c.key}" class:dev={c.device} class:fz={ci < frozen} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} data-i={l.i} data-c={ci} onpointerenter={() => enter(l.i, ci)} oncontextmenu={(e) => onEmptyMenu(e, l.i, ci)} class:at={isAt} class:first={ci === 0 && !l.g.empty?.ghost} class:ro={!canEdit(l, c.key)} onpointerdown={(e) => down(e, l.i, ci)} ondblclick={() => void startEdit()}>
                     {#if edit && edit.i === l.i && edit.c === ci}
-                      <input class="ed" bind:this={input} value={edit.value} placeholder={l.g.empty?.cols[c.key] ?? ""} oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true, hi: strictFirst(nav[edit.i], cols[edit.c]!.key, e.currentTarget.value) ? 0 : -1 })} onkeydown={onInputKey} onblur={() => edit && edit.i === l.i && edit.c === ci && commit(edit.value)} aria-label={l.g.empty?.cols[c.key] ?? c.label} />
+                      <input class="ed" bind:this={input} value={edit.value} placeholder={l.g.empty?.cols[c.key] ?? ""} oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true, hi: strictFirst(nav[edit.i], cols[edit.c]!.key, e.currentTarget.value) ? 0 : -1 })} onkeydown={onInputKey} onpaste={pasteInBox} onblur={() => edit && edit.i === l.i && edit.c === ci && commit(edit.value)} aria-label={l.g.empty?.cols[c.key] ?? c.label} />
                       {@render dropList()}
                     {:else if l.g.empty?.ghost}
                       <span class="ghost">{l.g.empty.ghost[c.key] ?? ""}</span>

@@ -4,11 +4,52 @@
  */
 let held = "";
 
-/** The last copy here that took its columns' names with it (30 Dec 2026, 12:56): pasted back in a grid, they're never its first row. */
-let headed = "";
+/**
+ * What a grid's last copy was (E815, ruled 30 Dec 2026, 12:56): the grid, its columns, and whether it's whole rows or has
+ * its columns' names first. Kept for every window of Ferrule's on this machine, so rows copied in one project are rows in
+ * the next. Known by the very text copied: changed in a spreadsheet, it's a spreadsheet's.
+ */
+export interface Copied {
+  grid: string;
+  cols: string[];
+  whole?: true;
+  heads?: true;
+}
+const COPIED = "ferrule.copied";
 const even = (t: string) => t.replace(/\r\n?/g, "\n").trimEnd();
-export const holdHeaded = (text: string): void => void (headed = even(text));
-export const withoutHeads = (text: string): string => (headed && even(text) === headed ? text.replace(/\r\n?/g, "\n").split("\n").slice(1).join("\n") : text);
+/** A text's own mark: how long it is, and a number made of its letters. */
+function mark(text: string): string {
+  const t = even(text);
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  return `${t.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+let last: (Copied & { of: string }) | null = null;
+export function holdCells(text: string, c: Copied): void {
+  last = { ...c, of: mark(text) };
+  try {
+    localStorage.setItem(COPIED, JSON.stringify(last));
+  } catch {
+    /* storage may be unavailable: known in this window alone */
+  }
+}
+export function cellsCopied(text: string): Copied | undefined {
+  const of = mark(text);
+  if (last?.of === of) return last;
+  try {
+    const there = JSON.parse(localStorage.getItem(COPIED) ?? "null") as (Copied & { of: string }) | null;
+    if (there?.of === of && typeof there.grid === "string" && Array.isArray(there.cols)) return there;
+  } catch {
+    /* none */
+  }
+  return undefined;
+}
+/** A copy's text without its columns' names, where it's one that took them: pasted back in a grid, they're never its first row. */
+export const withoutHeads = (text: string): string => (cellsCopied(text)?.heads ? text.replace(/^[^\r\n]*(?:\r\n?|\n)/, "") : text);
 
 /** What a menu's *Copy* or a grid's `Ctrl+C` copied last here. */
 export const heldCopy = (): string => held;

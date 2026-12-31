@@ -9,7 +9,7 @@
   import { gridMerged } from "../../core/grid";
   import { SUPPLY_SYSTEMS, VOLTAGES_OFFERED, EARTH_DIST, WIRE_SIZES, roleSwitches } from "../../core/model";
   import { addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateElement } from "../../core/ops";
-  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, pasteSupplies, readColour, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, pasteSupplies, readColour, suppliesPastedSaid, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
   import { coreChoices } from "../../core/wirepage";
   import { changeDistributionColour } from "../colourask";
   import type { Editor } from "../editor.svelte";
@@ -110,6 +110,15 @@
     editor.suppliesAt = null;
     return id;
   }
+  /** Lines pasted that are more rows: supplies, whole (`pasteSupplies`). */
+  function more(lines: Record<string, string>[], own: boolean) {
+    let got: ReturnType<typeof pasteSupplies> | undefined;
+    if (!lines.some((l) => l.supply)) return editor.flash("Nothing pasted: a new supply starts with its name");
+    if (!editor.apply((p) => void (got = pasteSupplies(p, lines, own))) || !got) return;
+    const did = got;
+    editor.flash(suppliesPastedSaid(editor.project, did), undefined, did.left.length ? { tone: "warning" } : {});
+    if (did.made.length) void tick().then(() => gridOf?.pickRows(rows.filter((r) => did.made.some((id) => byId.get(id)?.supply.id === r.supply.id)).map((r) => r.id)));
+  }
   function remove(rs: GRow[]) {
     const ids = rs.map((r) => r.id).filter((id) => id !== EARTH_DIST);
     let did: ReturnType<typeof deleteSupplyRows> | undefined;
@@ -152,7 +161,7 @@
     void tick().then(() => {
       const first = rows.find((r) => r.supply.id === at?.id) ?? rows[0];
       if (at?.add || !rows.length) gridOf?.toEmpty("supply");
-      else if (first) gridOf?.pickCell(first.id, "supply");
+      else if (first) (gridOf?.pickCell(first.id, "supply"), gridOf?.takeKeys());
     });
   });
   $effect(() => {
@@ -178,7 +187,7 @@
         {editable}
         {choices}
         onset={set}
-        onpast={(lines) => lines.some((l) => l.supply) && editor.apply((p) => void pasteSupplies(p, lines))}
+        onpast={more}
         onempty={(_g, c, v) => (c === "supply" && v.trim() ? make(v) : undefined)}
         onplus={(row) => switched(row.id)}
         ondeleterows={remove}

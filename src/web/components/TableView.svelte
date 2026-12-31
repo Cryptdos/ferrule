@@ -12,6 +12,7 @@
   import { offersOf, type Offer } from "../newdevice";
   import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
+  import { landing, type PasteAt } from "../pastecells";
   import type { Page } from "../../core/model";
   import DataGrid, { type GCell, type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import FoldAllButton from "./FoldAllButton.svelte";
@@ -180,18 +181,20 @@
   };
   /** A device given to the rows picked (the project's, or the library's brought in as it's given), one undo. */
   function giveDevice(ids: string[], name: string) {
+    const give = given(ids, name);
+    if (give) editor.apply(give);
+  }
+  /** A device by its name for these rows, as a change to make: none where it suits none of them, said. */
+  function given(ids: string[], name: string): ((p: typeof editor.project) => void) | undefined {
     const keys = ids.flatMap((id) => {
       const r = lineOf(id);
       return r && r.t.kind === "el" ? (deviceKey(editor.project, r.t.el) ?? []) : [];
     });
-    if (!keys.length) return;
+    if (!keys.length) return undefined;
     const none = !name.trim() || /^none( yet)?$/i.test(name.trim());
     const o = none ? null : offers(ids[0]!).find((x) => x.d.name.toLowerCase() === name.trim().toLowerCase());
-    if (!none && !o) return editor.flash(`No device that suits it is called “${name.trim()}”`);
-    editor.apply((p) => {
-      const id = o && (o.lib ? useLibraryDevice(p, deviceLibrary.get(o.id)!).id : o.id);
-      setDevices(p, keys, id ?? null);
-    });
+    if (o === undefined) return void editor.flash(`No device that suits it is called “${name.trim()}”`);
+    return (p) => void setDevices(p, keys, o && (o.lib ? useLibraryDevice(p, deviceLibrary.get(o.id)!).id : o.id));
   }
   /** A value set in a column on rows at once (v0.9 E467, E477): what each takes, as several picked take it; one undo. */
   function setOn(ids: string[], col: string, typed: string) {
@@ -236,10 +239,11 @@
   /** Several cells set at once, each its own value (a replace, a fill, a clear): one undo. */
   function setMany(sets: { row: GRow; col: string; value: string }[]) {
     const devs = sets.filter((x) => x.col === "device");
+    const gives = [...new Set(devs.map((x) => x.value))].flatMap((name) => given(devs.filter((x) => x.value === name).map((x) => x.row.id), name) ?? []);
     editor.apply((p) => {
       for (const x of sets) if (x.col !== "device") setColumn(p, thingsIn(p, [x.row.id]), x.col, x.value);
+      for (const give of gives) give(p);
     });
-    for (const name of [...new Set(devs.map((x) => x.value))]) giveDevice(devs.filter((x) => x.value === name).map((x) => x.row.id), name);
   }
   /** *Fix tags* or *Unfix* on the rows picked: a part's tag, a wire's number. */
   function lockAll(on: boolean) {
@@ -261,8 +265,7 @@
    * skipped): it gives that device where it fits the part, as its drop-down would offer it; the toast says how many
    * weren't taken and why.
    */
-  function paste(clip: string, at: { row?: GRow; col: string }) {
-    const lines = clip.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
+  function paste(_clip: string, at: PasteAt) {
     const sets: { id: string; col: string; v: string }[] = [];
     const devs: { id: string; name: string }[] = [];
     let refused = 0;
@@ -274,19 +277,14 @@
       if (v === null) refused++;
       else sets.push({ id, col, v });
     };
-    const order = shown.map((r) => r.id);
-    if (lines.length === 1 && lines[0]!.length === 1) {
-      for (const c of settable) for (const id of ids) take(id, c.key, lines[0]![0]!);
-    } else if (at.row) {
-      const r0 = order.indexOf(at.row.id);
-      const c0 = cols.findIndex((c) => c.key === at.col);
-      lines.forEach((line, i) =>
-        line.forEach((word, j) => {
-          const id = order[r0 + i];
-          const col = cols[c0 + j]?.key;
-          if (id && col) take(id, col, word);
-        }),
-      );
+    const { lines } = at.read;
+    for (const x of at.cut ?? []) take(x.row.id, x.col, x.value);
+    // One value into every cell picked that takes it; a block as any grid's lands, by the rows as they're seen.
+    if (lines.length === 1 && lines[0]!.length === 1) for (const c of settable) for (const id of ids) take(id, c.key, lines[0]![0]!);
+    else {
+      const { sets: landed, same } = landing(at);
+      for (const x of landed) take(x.row.id, x.col, x.value);
+      if (same && !sets.length && !devs.length && !refused) return;
     }
     // A device by its name, where it suits the part (its drop-down's list); *none yet* takes it off.
     const gives: { ids: string[]; o: Offer | null }[] = [];

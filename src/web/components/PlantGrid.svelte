@@ -15,7 +15,7 @@
   import { heldByDevice, heldCol, deletePlant, updatePlant } from "../../core/ops";
   import { terminalsWithoutId } from "../../core/terminals";
   import { isLead, type PlantItem } from "../../core/model";
-  import { addDesignPlant, addDesignPoint, commsPoint, protocolOf, deleteDesignPoint, duplicateAsTagged, placePlant } from "../../core/design";
+  import { addDesignPlant, addDesignPoint, commsPoint, protocolOf, deleteDesignPoint, duplicateAsTagged, placePlant, setPlantDesign } from "../../core/design";
   import { tagForm } from "../../core/tagform";
   import { nextTagFree } from "../../core/tagnext";
   import { PLANT_MARKS, plantLabel } from "../../core/model";
@@ -25,7 +25,7 @@
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { newNetworkHere } from "../networkhere";
   import { heldSays, noMore } from "../heldsays";
-  import { PLANT_COLS, addFromEmpty, cellOf, copyRows, fillCell, meantWord, optionsOf, parseTsv, rowsOfPlant, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
+  import { PLANT_COLS, addFromEmpty, cellOf, copyRows, fillCell, meantWord, optionsOf, rowsOfPlant, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
   import { fits, followAgainAll, patternOf } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import { suitsKind } from "../../core/devices";
@@ -34,7 +34,7 @@
   import { deviceLibrary } from "../devices.svelte";
   import type { RvRow } from "./ReviewTable.svelte";
   import { gridFootKeys } from "../keys";
-  import { headed, landing, type PasteAt } from "../pastecells";
+  import { landing, type PasteAt } from "../pastecells";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { newDevice as newDeviceOf } from "../newdevice";
@@ -385,16 +385,16 @@
    * Onto rows that are there, cells are set as they're typed, one undo: one cell or a block fills what's picked, over and
    * over where it's bigger; what runs past the last row is new rows.
    */
-  function pasteCells(lines: string[][], at: PasteAt): boolean {
-    if (!at.row || !at.shown) return false;
-    const { sets, past, keys } = landing(lines, at, columnsNow());
+  function pasteCells(at: PasteAt): boolean {
+    if (!at.row) return false;
+    const { sets, same, past, keys } = landing<PCol>(at);
     // A plant's tag once, on whichever of its rows comes first.
     const tagged = new Set<string>();
     // Plant with no point yet takes a line's point whole: its first.
     const first = (row: GRow) => !prow(row).point && !!plantOf(prow(row).plant);
     const ok = sets.filter((x) => (editable(x.row, x.col) || (first(x.row) && POINTS.includes(x.col as PCol))) && !(x.col === "tag" && (tagged.has(prow(x.row).plant) || !tagged.add(prow(x.row).plant))));
     const kept = sets.filter((x) => x.row.cells[x.col]?.lock && x.value !== x.row.cells[x.col]!.text).length;
-    if (!ok.length && !past.length) return editor.flash(kept ? "Those are their device's: change them on it, or drop it here" : "Nothing there takes it"), true;
+    if (!ok.length && !past.length) return same && !kept ? undefined : editor.flash(kept ? "Those are their device's: change them on it, or drop it here" : "Nothing there takes it"), true;
     // Others first, a point's name after: a row is found by its point's name. Its device last, to match what's there.
     const late = (c: string) => (c === "device" ? 2 : c === "point" ? 1 : 0);
     ok.sort((a, b) => late(a.col) - late(b.col));
@@ -425,7 +425,7 @@
           if (!mine && first(x.row) && POINTS.includes(x.col as PCol)) continue;
           fillCell(p, { ...prow(x.row), ...(mine ? { point: mine } : {}) }, x.col as PCol, x.value);
         }
-        made = addLines(p, past, keys, prow(at.shown![at.shown!.length - 1]!)?.plant).length;
+        made = addLines(p, past, keys, prow(at.shown[at.shown.length - 1]!)?.plant).length;
       })
     )
       editor.flash(`${at.cut ? "Moved" : "Pasted"} into ${ok.length} cell${ok.length === 1 ? "" : "s"}${made ? `, ${made} plant added` : ""}${kept ? `. ${kept} left as their device has them` : ""}${said}`);
@@ -446,7 +446,6 @@
   }
   /** The columns as they're shown, and from one on: the grid's own order. */
   const columnsNow = (): PCol[] => (grid?.columns() ?? cols) as PCol[];
-  const keysFrom = (c: PCol): PCol[] => columnsNow().slice(Math.max(0, columnsNow().indexOf(c)));
   const POINTS: PCol[] = ["type", "signal", "terminals", "channel", "network"];
   /** Lines put in as new plant: a line whose tag is the line above's (or already here) is another point on it. */
   function addLines(p: typeof editor.project, lines: string[][], keys: PCol[], above?: string): string[] {
@@ -465,6 +464,8 @@
         made.push(it.id);
         last = it.id;
         for (const k of ["tag", "system", "description", "mark", "power"] as PCol[]) if (v[k]) fillCell(p, { id: "", plant: it.id, first: true }, k, v[k]!);
+        // *Panel* in its *System* is what plant in the panel says there, as the import reads it.
+        if (v.system === "Panel") setPlantDesign(p, it.id, { inPanel: true });
       }
       if (v.device) devices.set(it.id, v.device);
       if (!v.point && !POINTS.some((k) => v[k])) continue;
@@ -477,19 +478,19 @@
   function pickMade(ids: string[]) {
     void tick().then(() => grid?.pickRows(editor.project.plant.filter((p) => ids.includes(p.id)).flatMap(rowsOfPlant).map((r) => r.id)));
   }
-  function onpaste(text: string, at: PasteAt) {
+  function onpaste(_text: string, at: PasteAt) {
     if (at.whole && at.cut && at.row) return moveRows(at.whole, at.row);
     if (at.whole && !at.cut && pasteRowsCopied(at.whole, at.picked)) return;
-    const lines = parseTsv(text);
-    if (!lines.length) return;
-    const h = headed(lines, PLANT_COLS);
-    if (!h && pasteCells(lines, at)) return;
-    const [rows, keys] = h ? [h.rest, h.keys] : [lines, keysFrom(at.col as PCol)];
+    const { read } = at;
+    const [rows, keys] = [read.lines.filter((l) => l.some((x) => x.trim())), read.keys as PCol[]];
+    if (!rows.length) return;
     const t = keys.indexOf("tag");
+    // Whole rows, or a table with its tags, are plant; anything else pasted on a row is its cells.
+    if (!read.rows && !(read.named && t >= 0) && pasteCells(at)) return;
     const here = new Set(editor.project.plant.map((p) => p.tag).filter(Boolean));
     let said = "";
     // Copied from here, or tags alone: more plant, each tag that's taken the next one free, a plant's points kept together.
-    if (t >= 0 && !h && (at.own || rows.every((l) => l.length === 1))) {
+    if (t >= 0 && !read.named && (at.own || rows.every((l) => l.length === 1))) {
       const firsts = [...new Set(rows.map((l) => tagForm(l[t] ?? "")).filter(Boolean))].map((value) => ({ was: value, value }));
       said = countOn(firsts, new Set());
       const to = new Map(firsts.map((x) => [x.was, x.value]));
@@ -681,6 +682,8 @@
   ondeleterows={(rows) => remove(rows.map((r) => r.id))}
   {copy}
   {onpaste}
+  every={PLANT_COLS}
+  cutrows
   store="plant"
   freeze="tag"
   {series}

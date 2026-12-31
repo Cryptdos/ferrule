@@ -33,7 +33,6 @@
   } from "../../core/nettable";
   import { needsReview, netReviewChoices, pasteNetwork, reviewNetwork, takeNetwork, type NetLine, type NetReviewRow } from "../../core/netsheet";
   import { setDevice } from "../../core/nettopo";
-  import { parseTsv } from "../../core/plantgrid";
   import { setBlockAt, setGroups, setTagList, siteBlock } from "../../core/runs";
   import { nextTagFree } from "../../core/tagnext";
   import { deviceLibrary } from "../devices.svelte";
@@ -43,7 +42,7 @@
   import { gridFootKeys } from "../keys";
   import { netDots, type NetDots, type NetFinding } from "../netdots";
   import { newDevice as newDeviceOf } from "../newdevice";
-  import { headed, landing, type PasteAt } from "../pastecells";
+  import { landing, type PasteAt } from "../pastecells";
   import { startPlacing, startPlacingSets, startPlacingSite } from "../placing";
   import ColumnsMenu from "./ColumnsMenu.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
@@ -364,10 +363,10 @@
   let paste: NetLine[] | null = $state(null);
   /** The paste as it'd leave the project: what a cell of its review can be set to is read from it. */
   let pasted: ReturnType<typeof reviewNetwork> | undefined;
-  function onpaste(text: string, at: PasteAt) {
-    if (at.whole && at.cut && at.row) return onmoverows(at.whole, at.row);
-    const lines = parseTsv(text);
-    if (!lines.length) return;
+  function onpaste(_text: string, at: PasteAt) {
+    const { read } = at;
+    const list = read.lines.filter((l) => l.some((x) => x.trim()));
+    if (!list.length) return;
     // Whole rows copied from here are more of them.
     if (at.whole && !at.cut) {
       const rs = at.whole.map(rowOf).filter((r): r is NRow => !!r && r.kind !== "net" && r.kind !== "ctrl");
@@ -379,14 +378,14 @@
       }
       return;
     }
-    const h = headed(lines, NET_COLS);
-    if (!h && at.row && at.shown) {
-      const { sets, past, keys } = landing(lines, at, columnsNow());
+    // Whole rows, or a table with its names, are things of the network; anything else pasted on a row is its cells.
+    if (!read.rows && !(read.named && read.keys.includes("name")) && at.row) {
+      const { sets, same, past, keys } = landing<NCol>(at);
+      if (same && !sets.length && !past.length) return;
       setAll([...(at.cut ?? []), ...sets], past.length ? (p) => { const r = pasteNetwork(p, past.map((l) => Object.fromEntries(keys.map((k, i) => [k, (l[i] ?? "").trim()]))), library); return `${r.ids.length} added${r.said ? `. ${r.said}` : ""}`; } : undefined);
       return;
     }
-    const [list, keys] = h ? [h.rest, h.keys] : [lines, columnsNow().slice(Math.max(0, columnsNow().indexOf(at.col as NCol)))];
-    const cells = list.map((l) => Object.fromEntries(keys.map((k, i) => [k, (l[i] ?? "").trim()])) as NetLine["cells"]);
+    const cells = list.map((l) => Object.fromEntries(read.keys.map((k, i) => [k, (l[i] ?? "").trim()])) as NetLine["cells"]);
     // Things that are here already, or that can't go in as they are: shown first.
     const raw = cells.map((c, i): NetLine => ({ line: i + 1, cells: c }));
     if (needsReview(project, raw, library)) return void (paste = raw);
@@ -449,6 +448,7 @@
       onpick={onpickGrid}
       {ondeleterows}
       {onpaste}
+      every={NET_COLS}
       {series}
       ondetails={() => (panel = !panel)}
       onact={(g) => { const r = rowOf(g); if (r) place(r); }}

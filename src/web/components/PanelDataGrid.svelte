@@ -16,6 +16,7 @@
   import type { Project } from "../../core/model";
   import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
+  import { landing, linesOf, type PasteAt } from "../pastecells";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
 
   let { editor }: { editor: Editor } = $props();
@@ -32,8 +33,8 @@
     const text = panelValueText(editor.project, r);
     // What it says on hover is its control's, as each said it (v0.9 E457, E488, E191, E190).
     const title = panelValueTitle(editor.project, r);
-    // Its example greyed where nothing's typed, as its box showed it (v0.8 E150).
-    if (!text && !r.setting) return { text: r.example, grey: true, editValue: "", ...(title ? { title } : {}) };
+    // Its example stands in it where nothing's typed (v0.8 E150), and is never its value: not copied, found or sorted by.
+    if (!text && !r.setting) return { text: "", ...(r.example ? { ghost: r.example } : {}), ...(title ? { title } : {}) };
     // The Enclosure's size a value of three (v0.9 E568): set in its Values window, saved back as one change.
     const size = r.setting === "enclosure" ? enclosureFields(editor.project) : undefined;
     if (size) return { text, ...(title ? { title } : {}), fields: { ...size, save: (v) => void editor.apply((p: Project) => setEnclosureSize(p, v)) } };
@@ -64,9 +65,9 @@
     return list ? { list: list.map((text) => ({ text })) } : undefined;
   }
   /** Cells set as one change: each through `setPanelCell`, then the rows written back once. */
-  function setCells(sets: { key: string; col: string; value: string }[]): boolean {
+  function setCells(sets: { key: string; col: string; value: string }[], from?: PanelDataRow[]): boolean {
     return editor.apply((p: Project) => {
-      let rs = panelRows(p);
+      let rs = from ?? panelRows(p);
       for (const x of sets) rs = setPanelCell(p, rs, x.key, x.col as PanelCol, x.value);
       setPanelData(p, rs);
     });
@@ -84,28 +85,37 @@
     const next = addPanelDataRow(rows, value.trim());
     if (editor.apply((p) => setPanelData(p, next))) return next.at(-1)!.key;
   }
-  /** A paste: from the cell picked, a line a row and a tab a column, each cell set as typing it would; one undo. */
-  function onpaste(text: string, at: { row?: GRow; group: GGroup; col: string }) {
-    const from = rows.findIndex((r) => r.key === at.row?.id);
-    if (from < 0) return editor.flash("Pick a cell to paste into: the rows here are the panel's, a row of your own added with + Row");
-    const c0 = PANEL_COLS.findIndex((c) => c.key === at.col);
+  /**
+   * A paste: cells land as any grid's do (`landing`), each set as typing it would. **Rows with their names,** copied whole
+   * here or in another project, or from a spreadsheet with its headings, each go to the row of that name, a name that isn't
+   * here a row of your own; what they've nothing in is left as it is. One undo.
+   */
+  function onpaste(_text: string, at: PasteAt) {
+    const { read } = at;
+    const landed = landing<PanelCol>(read.placed && read.keys.includes("name") ? { ...at, read: { ...read, rows: true } } : at);
+    const named = linesOf(landed.past, landed.keys).filter((l) => l.name);
+    if (!landed.sets.length && !named.length) return landed.same ? undefined : editor.flash("Pick a cell to paste into: the rows here are the panel's, a row of your own added with + Row");
     const sets: { key: string; col: string; value: string }[] = [];
     let left = false;
-    text
-      .replace(/\r?\n$/, "")
-      .split(/\r?\n/)
-      .forEach((line, i) => {
-        const r = rows[from + i];
-        if (!r) return;
-        line.split("\t").forEach((v, k) => {
-          const col = PANEL_COLS[c0 + k];
-          // The Enclosure's size is left by a paste across rows (v0.9 E568): it's set in its Values window, or pasted into alone.
-          if (col?.key === "value" && r.setting === "enclosure") return void (left = true);
-          if (col && (col.key !== "name" || r.own)) sets.push({ key: r.key, col: col.key, value: v });
-        });
-      });
-    if (sets.length && setCells(sets) && left) editor.flash(`Pasted, but ${ENCLOSURE_ROW}: it's set in its Values window, or its three values pasted into it alone`);
-    else if (!sets.length && left) editor.flash(`${ENCLOSURE_ROW} is set in its Values window: double-click it, or paste its three values into it alone`);
+    // The Enclosure's size is left by a paste across rows (v0.9 E568): it's set in its Values window, or pasted into alone.
+    const put = (r: PanelDataRow, col: string, value: string) => {
+      if (col === "value" && r.setting === "enclosure") left = true;
+      else if (col !== "name" || r.own) sets.push({ key: r.key, col, value });
+    };
+    for (const x of [...(at.cut ?? []), ...landed.sets]) put(byKey.get(x.row.id)!, x.col, x.value);
+    let next = rows;
+    let added = 0;
+    for (const l of named) {
+      const its = l.name!.toLowerCase();
+      let r = next.find((x) => [x.name, ...(x.setting === "enclosure" ? [ENCLOSURE_ROW] : [])].some((n) => n.toLowerCase() === its));
+      if (!r) (next = addPanelDataRow(next, l.name!)), (r = next.at(-1)!), added++;
+      for (const c of ["value", "build", "panel"] as const) if (l[c]) put(r, c, l[c]!);
+    }
+    if (!sets.length && !added) return left ? editor.flash(`${ENCLOSURE_ROW} is set in its Values window: double-click it, or paste its three values into it alone`) : undefined;
+    if (setCells(sets, added ? next : undefined)) {
+      const said = [named.length ? `${named.length} row${named.length === 1 ? "" : "s"} set by name${added ? `, ${added} of them new` : ""}` : "", left ? `Pasted, but ${ENCLOSURE_ROW}: it's set in its Values window, or its three values pasted into it alone` : ""].filter(Boolean);
+      if (said.length) editor.flash(said.join(". "));
+    }
   }
   /** What's picked, for the head's buttons: its rows, in their order. */
   let picked: string[] = $state([]);

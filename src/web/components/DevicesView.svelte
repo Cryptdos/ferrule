@@ -10,13 +10,14 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { newDevice as newDeviceOf } from "../newdevice";
-  import { giveOffer, offersOf, type Offer } from "../newdevice";
+  import { giveOffer, giveOffers, offersOf, type Offer } from "../newdevice";
   import { setTagLocks, updateElementAnywhere } from "../../core/ops";
   import { gridFootKeys } from "../keys";
   import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
+  import { landing, type PasteAt } from "../pastecells";
   import GridShell from "./GridShell.svelte";
   import GroupBy from "./GroupBy.svelte";
   import PartPage from "./PartPage.svelte";
@@ -112,10 +113,10 @@
     id: r.key,
     cells: {
       // A fixed tag's flag before it (v0.9 E507), as the Table's.
-      tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}), ...checkDot(r) },
+      tag: { text: r.tag, ...(r.tag ? {} : { ghost: "–" }), strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}), ...checkDot(r) },
       kind: { text: r.type },
       // Edited in its cell (v0.9 E595), as the Table's: its editor starts with the label as it's kept.
-      label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }), ...(ownLabels.has(r.key) && ownLabels.get(r.key) !== labelOf(r) ? { editValue: ownLabels.get(r.key) } : {}) },
+      label: { text: labelOf(r), ...(labelOf(r) ? {} : { ghost: "–" }), ...(ownLabels.has(r.key) && ownLabels.get(r.key) !== labelOf(r) ? { editValue: ownLabels.get(r.key) } : {}) },
       // An earth bar needs none (v0.9 E213): its size is worked out.
       device: r.device ? { text: r.device.name, go: `Go to ${r.device.name}, in the Devices window`, ...(differs(r) ? { dot: { level: "differs" as const, title: [`Not as ${r.device.name} has it now:`, ...diffsOf(r), "Its Properties take the device's"].join("\n") } } : {}) } : rowLeft(r) ? { text: "", dot: { level: "todo", title: "No device yet: pick one, or New device…" } } : { text: "by its size", grey: true, title: "Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own" },
       drawn: drawnAt(r.key) ? { text: drawnAt(r.key)!.n, go: "Go to it on the drawing" } : { text: "" },
@@ -125,7 +126,7 @@
   });
   const stripRow = (st: StripPlaced): GRow => ({
     id: `strip:${st.strip}`,
-    cells: { tag: { text: st.strip, strong: true }, kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }, device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" } },
+    cells: { tag: { text: st.strip, strong: true }, kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }, device: { text: "", ghost: "–", title: "No device: its blocks are set up in the Terminals window" } },
     ...gmark(markOf(stripLeft(st), stripLeft(st) ? [`${stripLeft(st)} of its numbers on no block yet: place them in Terminals`] : [])),
   });
   const gridGroups = $derived<GGroup[]>([{ key: "", rows: [...list.map(partRow), ...stripsShown.map(stripRow)] }]);
@@ -156,12 +157,17 @@
   const choices = (row: GRow, col: string): GChoices | undefined => (col === "device" ? { extra: { ...(rowOf(row.id)?.device ? { also: { text: `Go to ${rowOf(row.id)!.device!.name}`, says: "In the Devices window", run: () => editor.goToDevice(rowOf(row.id)!.device!.id) } } : {}), text: "New device…", says: pickedKeys.length > 1 ? `for the ${pickedKeys.length} picked` : "from this part", run: () => newDeviceOf(editor, pickedKeys.includes(row.id) ? pickedKeys : [row.id]) }, list: [{ text: "none yet" }, ...offers(row.id).map((o) => ({ text: o.d.name, ...(o.lib ? { says: "library" } : {}) }))] } : undefined);
   /** A device given in its cell, to the rows picked with it too (E467): the project's or the library's, one undo. */
   function giveTo(ids: string[], name: string) {
+    const g = offered(ids, name);
+    if (g) giveOffer(editor, g.keys, g.offer, (id) => deviceLibrary.get(id));
+  }
+  /** What a device's name is, for the parts of these that take one: *none yet* takes it off; one that suits none is said. */
+  function offered(ids: string[], name: string): { keys: string[]; offer: Offer | null } | undefined {
     const keys = ids.filter((id) => !!rowOf(id) && rowNeedsDevice(rowOf(id)!));
-    if (!keys.length) return;
+    if (!keys.length) return undefined;
     const none = !name.trim() || /^none( yet)?$/i.test(name.trim());
     const o = none ? null : offers(keys[0]!).find((x) => x.d.name.toLowerCase() === name.trim().toLowerCase());
-    if (!none && !o) return editor.flash(`No device that suits it is called “${name.trim()}”`);
-    giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));
+    if (o === undefined) return void editor.flash(`No device that suits it is called “${name.trim()}”`);
+    return { keys, offer: o };
   }
   /**
    * A device's name pasted into its *Device* cells (v0.9 E511, as the Table's): one name into every part picked, or a
@@ -169,25 +175,22 @@
    * saying how many weren't taken and why. A label pasted into *Label* cells the same way (v0.9 E595).
    */
   let pickedKeys: string[] = [];
-  function onpaste(text: string, at: { row?: GRow; col: string }) {
-    if (at.col !== "device" && at.col !== "label") return editor.flash("Nothing pasted: only a part's Label and Device are set here");
-    const names = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => (l.split("\t")[0] ?? "").trim());
-    const order = gridGroups.flatMap((g) => (g.folded ? [] : g.rows.map((r) => r.id)));
-    const targets: { id: string; name: string }[] =
-      names.length === 1 ? pickedKeys.map((id) => ({ id, name: names[0]! })) : at.row ? names.map((name, i) => ({ id: order[order.indexOf(at.row!.id) + i] ?? "", name })).filter((t) => t.id) : [];
-    // A label pasted (v0.9 E595): into every part picked, or down from the cell pasted at, as the Table's; one undo.
-    if (at.col === "label") {
-      const sets = targets.filter((t) => labelled(t.id));
-      if (!sets.length) return editor.flash("Nothing pasted: no part picked takes a label");
-      editor.apply((p) => sets.forEach((t) => updateElementAnywhere(p, t.id.slice(3), { label: t.name })));
-      return editor.flash(`Pasted into ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
-    }
+  function onpaste(_text: string, at: PasteAt) {
+    const { lines } = at.read;
+    const one = lines.length === 1 && lines[0]!.length === 1 ? lines[0]![0]!.trim() : undefined;
+    // One name into every part picked; a column, or both, as any grid's lands, by the rows as they're seen.
+    const landed = one === undefined ? landing(at) : undefined;
+    const sets = one !== undefined ? pickedKeys.flatMap((id) => (at.picked?.cols ?? [at.col]).map((col) => ({ id, col, name: one }))) : landed!.sets.map((x) => ({ id: x.row.id, col: x.col as string, name: x.value }));
+    const all = [...(at.cut ?? []).map((x) => ({ id: x.row.id, col: x.col, name: x.value })), ...sets];
+    if (!all.some((x) => x.col === "device" || x.col === "label")) return landed?.same ? undefined : editor.flash("Nothing pasted: only a part's Label and Device are set here");
+    // A label pasted (v0.9 E595), as the Table's; then the devices, each where it fits its part.
+    const labels = all.filter((x) => x.col === "label" && labelled(x.id));
     const gives = new Map<string, { o: Offer | null; ids: string[] }>();
     let notFit = 0;
-    for (const t of targets) {
-      const r = rowOf(t.id);
+    for (const t of all) {
+      const r = t.col === "device" ? rowOf(t.id) : undefined;
       if (!r || !rowNeedsDevice(r)) continue;
-      const none = !t.name || /^none( yet)?$/i.test(t.name);
+      const none = !t.name || /^(none( yet)?|–)$/i.test(t.name);
       const o = none ? null : (offers(t.id).find((x) => x.d.name.toLowerCase() === t.name.toLowerCase()) ?? undefined);
       if (o === undefined) {
         notFit++;
@@ -196,18 +199,18 @@
       const k = o?.id ?? "";
       gives.set(k, { o, ids: [...(gives.get(k)?.ids ?? []), t.id] });
     }
-    for (const g of gives.values()) giveOffer(editor, g.ids, g.o, (id) => deviceLibrary.get(id));
-    const n = [...gives.values()].reduce((a, g) => a + g.ids.length, 0);
+    if (labels.length || gives.size) giveOffers(editor, [...gives.values()].map((g) => ({ keys: g.ids, offer: g.o })), (id) => deviceLibrary.get(id), (p) => labels.forEach((t) => updateElementAnywhere(p, t.id.slice(3), { label: t.name })));
+    const n = labels.length + [...gives.values()].reduce((a, g) => a + g.ids.length, 0);
     const why = notFit ? `${notFit} not taken: no device by that name suits ${notFit === 1 ? "it" : "them"}` : "";
     editor.flash(n ? `Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}` : `Nothing pasted${why ? `: ${why}` : ": no part picked takes it"}`);
   }
   /** Several cells set at once (v0.9 E528's *Clear*, a replace, a fill): each label its own, each device given to its rows. */
   function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
-    // Labels each their own (a replace, a fill, a clear: v0.9 E595), one undo; then the devices.
+    // Labels each their own (a replace, a fill, a clear: v0.9 E595), and the devices: one undo.
     const labels = sets.filter((x) => x.col === "label" && labelled(x.row.id));
-    if (labels.length) editor.apply((p) => labels.forEach((x) => updateElementAnywhere(p, x.row.id.slice(3), { label: x.value })));
     const devs = sets.filter((x) => x.col === "device");
-    for (const v of [...new Set(devs.map((x) => x.value))]) giveTo(devs.filter((x) => x.value === v).map((x) => x.row.id), v);
+    const gives = [...new Set(devs.map((x) => x.value))].flatMap((v) => offered(devs.filter((x) => x.value === v).map((x) => x.row.id), v) ?? []);
+    if (labels.length || gives.length) giveOffers(editor, gives, (id) => deviceLibrary.get(id), (p) => labels.forEach((x) => updateElementAnywhere(p, x.row.id.slice(3), { label: x.value })));
   }
   /** Its right-click menu's own items (v0.9 E528, as the Table's): *Fix tag* and *Unfix* for the parts picked. */
   const menuItems = (p: GPick) => {

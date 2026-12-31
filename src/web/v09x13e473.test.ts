@@ -36,7 +36,7 @@ describe("v0.9 E473: Parts as a data grid, its picked part's device at its right
     expect(view).toContain('const editable = (row: GRow, col: string) => (col === "device" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!)) || (col === "label" && labelled(row.id));');
     expect(view).toMatch(/const choices = \(row: GRow, col: string\)[^\n]*col === "device"[^\n]*"none yet"[^\n]*offers\(row\.id\)/);
     expect(view).toContain('const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : col === "label" ? labelTo(rs.map((r) => r.id), value) : undefined);');
-    expect(view).toContain("giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));");
+    expect(view).toContain("giveOffer(editor, g.keys, g.offer, (id) => deviceLibrary.get(id));");
     // Its ▾, as drawn: pressed, the list opens.
     expect(grid).toContain('{#if c.drop && canEdit(l, c.key)}<button type="button" class="dd" tabindex="-1"');
   });
