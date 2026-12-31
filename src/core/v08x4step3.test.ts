@@ -43,7 +43,7 @@ describe("v0.8 E89: any sides, and breaks only on free edges", () => {
     const { p, v } = meter({ pbo: true });
     expect(new Set(viewLayout(v).terms.map((t) => t.side))).toEqual(new Set(["top", "right"]));
     expect(breaks(v, p)).toEqual(["left"]);
-    expect(words(v, p).every((x) => x.t === "text" && x.anchor === "end" && !x.rating)).toBe(true);
+    expect(words(v, p).every((x) => x.t === "text" && x.vertical && x.anchor === "middle" && !x.rating)).toBe(true);
   });
 
   test("groups on all four sides: no break; POWER BY OTHERS a block of its own, dragged by itself and put back", () => {

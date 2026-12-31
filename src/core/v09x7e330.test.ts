@@ -37,13 +37,10 @@ describe("E330: a module's commons", () => {
     // Kept in the file with the device.
     expect(parseProject(JSON.parse(JSON.stringify(p))).devices!.find((d) => d.id === dev.id)!.commons).toBe("linked");
   });
-  test("Commons, a step of its own; the views' link in the page head's line", () => {
-    const props = src("ControllerProps.svelte");
-    expect(props).toContain('{ key: "commons", label: "Commons", hint: "joined inside it, or each its own"');
-    expect(props).toContain(">Linked inside</button>");
-    expect(props).toContain(">Each its own</button>");
-    expect(props).not.toContain("Commons linked inside");
-    expect(src("ControllerView.svelte")).toContain('{#each viewsOf(editor.project, m.id) as v (v.el.id)}{" · "}<button class="link"');
+  test("Commons, a line of the module's own (v0.9 E730), its device's read", () => {
+    const props = src("ModuleSetUp.svelte");
+    expect(props).toContain('{ id: "commons", category: "", label: "Commons"');
+    expect(props).toContain('options: [opt("1", "Linked inside", "one return carries them all"), opt("0", "Each its own")]');
     // A category of its page's grid since v0.9 E415, with its note.
     expect(src("DeviceProps.svelte")).toContain('add({ id: "commons", category: "Commons"');
   });

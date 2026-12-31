@@ -40,7 +40,7 @@ describe("v0.9 E421, with v0.9 E678: tags alone", () => {
     const { p, id } = rig();
     const it = p.plant.find((x) => x.id === id)!;
     const s = copiesAsSet(p, p.networks![0]!, it, ["RC-002", "RC-003", "RC-004"]);
-    expect(setTags(s)).toBe("RC-002 to RC-004");
+    expect(setTags(s)).toBe("RC-002 to 004");
     expect(s.firstAddress).toBeUndefined();
     expect(p.plant).toHaveLength(1);
     const named = copiesAsSet(p, p.networks![0]!, it, ["RC-010", "RC-012"]);

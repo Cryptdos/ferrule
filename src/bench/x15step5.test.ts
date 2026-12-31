@@ -31,7 +31,7 @@ describe("E336: CP-01's meters as sets", () => {
   });
   test("the diagram: two stacked boxes on the meters bus, eight devices", () => {
     const run = networkData(p).buses.find((n) => n.net.id === meters.id)!;
-    expect(run.runs!.flatMap((r) => r.sets.map((x) => x.tags))).toEqual(["HM-01 … HM-04", "EM-01 … EM-04"]);
+    expect(run.runs!.flatMap((r) => r.sets.map((x) => x.tags))).toEqual(["HM-01 to 04", "EM-01 to 04"]);
     expect(run.port).toBe("COM B");
   });
 });

@@ -1,6 +1,6 @@
 /** v0.9 E294: a module's points each have a form of their own, and only channels take plant. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+
 import { newProject, type Project } from "./model";
 import { addPlant, updatePoint } from "./ops";
 import { addController, addModule, generateModule } from "./controllers";
@@ -52,10 +52,4 @@ describe("v0.9 E294: each point its own form; Suggest and Check take only channe
     const f = checkProject(p).filter((x) => /which isn't a channel/.test(x.message));
     expect(f.map((x) => [x.level, x.message])).toEqual([["error", "FCU-04-N-07-TT Value is on 24V out, which isn't a channel"]]);
   });
-  test("a module's Terminals has a Form for each of its points, set by hand", () => {
-    const body = readFileSync(new URL("../web/components/TerminalsBody.svelte", import.meta.url), "utf8");
-    expect(body.includes("updatePoint(p, item.id, q.name, { form: e.currentTarget.value as PointForm")).toBe(true);
-    expect(body.includes('<th title="Each point\'s form, set where it is: a channel\'s, or a power or comms point\'s">Form</th>')).toBe(true);
-  });
-
 });

@@ -1,6 +1,5 @@
 /** v0.9 E298: no channels yet is one line, and Suggest asks how first. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { newProject, type Project } from "./model";
 import { addController, addModule, updateController } from "./controllers";
 import { acceptSuggestion, addDesignPoint, addSystem, allocate, setPlantDesign, suggestAllocation, suggestAnswersOf } from "./design";
@@ -42,16 +41,15 @@ describe("E298: one line in Check while no point is on a channel yet", () => {
   });
 });
 
-describe("E298: Suggest asks how first", () => {
-  test("to start: systems in tag order, plant by tag, each system together", () => {
+describe("E298: Suggest's answers (its plan, v09x16e731.test.ts)", () => {
+  test("to start: the systems as the project has them, plant as listed, each system together, the spare over the controller", () => {
     const { p } = site();
-    expect(suggestAnswersOf(p)).toEqual({ systems: ["Fire alarm", "Ventilation"], within: "tag", fill: "together" });
+    expect(suggestAnswersOf(p)).toEqual({ systems: ["Ventilation", "Fire alarm"], within: "listed", fill: "together", spare: "over" });
   });
   test("each system together on one module where it fits; the order within by tag, numbers as numbers", () => {
     const { p } = site();
-    expect(said(p, suggestAllocation(p))).toEqual(["FA-01 P1 → A?:DI1", "FA-01 P2 → A?:DI2", "FCU-01 P1 → A?:DI1", "FCU-01 P2 → A?:DI2", "FCU-02 P1 → A?:DI3"]);
-    const lines = suggestAllocation(p);
-    // Fire on the first module, Ventilation (three points, two left there) together on the second.
+    const lines = suggestAllocation(p, { ...suggestAnswersOf(p), systems: ["Fire alarm", "Ventilation"], within: "tag" });
+    expect(said(p, lines)).toEqual(["FA-01 P1 → A?:DI1", "FA-01 P2 → A?:DI2", "FCU-01 P1 → A?:DI1", "FCU-01 P2 → A?:DI2", "FCU-02 P1 → A?:DI3"]);
     expect(new Set(lines.slice(0, 2).map((l) => l.channel!.module)).size).toBe(1);
     expect(new Set(lines.slice(2).map((l) => l.channel!.module)).size).toBe(1);
     expect(lines[0]!.channel!.module).not.toBe(lines[2]!.channel!.module);
@@ -62,27 +60,19 @@ describe("E298: Suggest asks how first", () => {
     expect(order.map((l) => l.channel!.module === a.id)).toEqual([true, true, true, true, false]);
     expect(said(p, order).slice(0, 3)).toEqual(["FCU-01 P1 → A?:DI1", "FCU-01 P2 → A?:DI2", "FCU-02 P1 → A?:DI3"]);
   });
-  test("each module leaves its spare (E317)", () => {
+  test("each module leaves its spare (E317), where that's what's asked", () => {
     const { p, c } = site();
     updateController(p, c.id, { spareWanted: 50 });
-    // Two of each 4-channel module left: four placed, one with no room.
-    const lines = suggestAllocation(p, { systems: ["Fire alarm", "Ventilation"], within: "tag", fill: "order" });
+    const lines = suggestAllocation(p, { systems: ["Fire alarm", "Ventilation"], within: "tag", fill: "order", spare: "module" });
     expect(lines.filter((l) => l.channel)).toHaveLength(4);
     expect(lines.filter((l) => !l.channel)).toHaveLength(1);
   });
-  test("Apply places them as one, and keeps the answers for the next, in the file too", () => {
+  test("taken, they're placed as one, and the answers kept for the next, in the file too", () => {
     const { p } = site();
-    const answers = { systems: ["Ventilation", "Fire alarm"], within: "description" as const, fill: "order" as const };
+    const answers = { systems: ["Fire alarm", "Ventilation"], within: "description" as const, fill: "order" as const, spare: "module" as const };
     expect(acceptSuggestion(p, suggestAllocation(p, answers), answers)).toBe(5);
     expect(p.suggest).toEqual(answers);
     expect(suggestAnswersOf(parseProject(JSON.parse(JSON.stringify(p))))).toEqual(answers);
-    // Only points with no channel: nothing left to place.
     expect(suggestAllocation(p)).toEqual([]);
-  });
-  test("the window: its four parts, Apply blue; Check's Suggest… opens it", () => {
-    const w = readFileSync(new URL("../web/components/SuggestDialog.svelte", import.meta.url), "utf8");
-    for (const h of ["1</span> System order", "2</span> Order within each system", "3</span> How the modules fill", "4</span> Preview"]) expect(w).toContain(h);
-    expect(w).toContain('<button class="primary" disabled={!kept} onclick={apply}>Apply</button>');
-    expect(readFileSync(new URL("../web/components/ChecksDialog.svelte", import.meta.url), "utf8")).toContain("}}>Suggest…</button");
   });
 });

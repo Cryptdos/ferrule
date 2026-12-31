@@ -15,9 +15,10 @@ describe("E330: kinds", () => {
     const p = newProject("t");
     for (const k of EQUIPMENT_KINDS) {
       const it = addEquipment(p, k.value);
-      expect(it.ports).toBeUndefined();
+      // A patch point's two ports are its own from the start (v0.9 E764).
+      expect(it.ports?.length).toBe(k.value === "patch" ? 2 : undefined);
       expect(it.description).toBe(`${k.label} 1`);
-      expect(it.terminals).toEqual(k.value === "patch" ? [] : ["1", "2"]);
+      expect(it.terminals).toEqual(k.value === "patch" ? ["~P1", "~P2"] : ["1", "2"]);
     }
   });
 });
@@ -70,9 +71,11 @@ describe("E330: PoE", () => {
     updateEquipmentPort(p, it.id, a!.key, { powers: true });
     setEquipmentKind(p, it.id, "patch");
     expect(it.ports![0]!.powers).toBeUndefined();
-    expect(it.terminals).toEqual([a!.key]);
+    // Its two ports, one each side of its cable (v0.9 E764).
+    expect(it.ports).toHaveLength(2);
+    expect(it.terminals[0]).toBe(a!.key);
     setEquipmentKind(p, it.id, "switch");
-    expect(it.terminals).toEqual(["1", "2", a!.key]);
+    expect(it.terminals.slice(0, 3)).toEqual(["1", "2", a!.key]);
   });
 });
 

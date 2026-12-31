@@ -55,7 +55,7 @@ describe("v0.9 E621: the codes grid on the step", () => {
     expect(step).toContain('<button class="pgx" tabindex="-1" disabled title="{code} is on the tag that taught it: its description says it"');
   });
   test("the codes found on its tags, dashed with how many, and a new code at the foot, no +", () => {
-    expect(step).toContain('<span class="chip found {colourOf(c.place)}" title="{code}: on {n} of its tags, not read by it yet">{code}</span><span class="cnt"');
+    expect(step).toContain('<span class="chip found {colourOf(c.place)}" title={asIs(p, c.place) ? `${code}: on ${n} of its tags, read as it is` : `${code}: on ${n} of its tags, not read by it yet`}>{code}</span><span class="cnt"');
     expect(step).toContain('<input class="ncode {colourOf(c.place)}" use:fit data-ncode="{c.place}|{k}"');
     expect(step).not.toContain(">+</button>");
     expect(step).toContain("savePattern(p, key!, { text, codes, add, drop });");

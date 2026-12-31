@@ -7,6 +7,7 @@
  * A module is a plant item with `module` set, so it's wired, scheduled and
  * simulated like any plant; its controller lists it in rail order.
  */
+import { COMMAND_ROLES, isCommand, ownSignal } from "./iotype";
 import { columnOf } from "./geometry";
 import { POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, plantLabel, sortDigital } from "./model";
 import { narrowKind, notOffered } from "./voltage";
@@ -103,6 +104,18 @@ export function outputLimit(project: Project, item: PlantItem, pt: IoPoint): { t
   return { ...(type ? { type } : {}), ...(maxA ? { maxA } : {}), typeFromDevice: !!devType, maxFromDevice: !!devMax, power };
 }
 
+/** What switches an output, in a word. */
+const SWITCHED: Record<OutputType, string> = { relay: "Relay", "relay-no": "Relay", transistor: "Transistor", triac: "Triac", ssr: "Solid-state relay" };
+/**
+ * What a channel's line says after its point (E789, his words of 30 Dec 2026, 18:49): an output by what switches it, as its
+ * module says, a *Relay* where it doesn't (E797); anything else by its point's *Signal*. *Volt-free* is said of an input
+ * alone, where the contact's the plant's.
+ */
+export function channelSays(project: Project, module: PlantItem, ch: IoPoint, point: Pick<IoPoint, "form" | "signal">): string {
+  const type = outputLimit(project, module, ch)?.type;
+  return ownSignal(point) === "Relay" && type ? SWITCHED[type] : ownSignal(point);
+}
+
 /**
  * The roles a point's terminals are offered (v0.9 E61): its form's, but a controller module's relay-like digital output
  * (a contact) as its kind has them: *IN* (its Common: the panel's supply goes in), *NO* (out to the plant) and *NC* on a
@@ -116,6 +129,8 @@ export function rolesFor(project: Project | undefined, item: PlantItem | undefin
     const gone = notOffered(narrowKind(project, item, { form: pt.form, signal: pt.signal, roles: pt.roles }));
     return all.filter((r) => !gone.has(r.role));
   }
+  // A plant's digital output, both ways round (E797): what's picked says which it is.
+  if (item && !item.module && isCommand(pt.form)) return COMMAND_ROLES;
   if (!item?.module || pt.form !== "contact") return all;
   const kind = type ?? (project ? outputLimit(project, item, pt as IoPoint)?.type : pt.outType);
   const words: Partial<Record<PinRole, [string, string]>> = {
@@ -381,6 +396,60 @@ export function channelItems(item: PlantItem, view: Element, label: (t: string) 
 export function ownPins(item: PlantItem, pt: IoPoint): string[] {
   const own = pt.pins.filter((t) => !(item.points ?? []).some((q) => q !== pt && q.pins.includes(t)));
   return own.length ? own : [...pt.pins];
+}
+
+/** The form a channel has for each a plant's point can have: what faces it. */
+const FACING: Partial<Record<PointForm, PointForm>> = { contact: "dry-in", "powered-out": "powered-in", "analogue-out": "analogue-in", "analogue-in": "analogue-out", "dry-in": "contact", "powered-in": "powered-out" };
+/** What each form calls the terminal its signal's on, and its return. */
+const ENDS: Partial<Record<PointForm, [PinRole, PinRole]>> = { "dry-in": ["input", "common"], contact: ["no", "common"], "powered-in": ["signal", "return"], "powered-out": ["signal", "return"], "analogue-in": ["signal", "return"], "analogue-out": ["signal", "return"] };
+/** Whether a channel is a universal one: a UIO module's, or one made so on a host. */
+export const isUniversal = (module: PlantItem, ch: IoPoint): boolean => module.module?.type === "uio" || !!ch.universal;
+/**
+ * A module's channels as they're used (E746, ruled 30 Dec 2026, 13:56): a universal one is what the point on it makes it, a
+ * sensor's an analogue input, a contact's a dry one, whatever form it starts with. One with no point on it, any other
+ * channel, and a plant's points, are as they are. What's wired to it is judged, and simulated, by this.
+ */
+export function pointsAsUsed(project: Project, item: PlantItem): IoPoint[] {
+  const all = item.points ?? [];
+  if (!item.module || !all.some((q) => isUniversal(item, q))) return all;
+  const on = new Map<string, IoPoint>();
+  for (const p of project.plant) if (!p.module) for (const q of p.points ?? []) if (q.channel?.module === item.id) on.set(q.channel.point, q);
+  return all.map((q) => {
+    if (!isUniversal(item, q) || !ENDS[q.form]) return q;
+    const form = FACING[on.get(q.name)?.form ?? "none"];
+    if (!form || form === q.form) return q;
+    const to = ENDS[form]!;
+    const roles = Object.fromEntries(Object.entries(q.roles ?? {}).map(([t, r]) => [t, r === "input" || r === "signal" || r === "no" ? to[0] : r === "common" || r === "return" ? to[1] : r])) as Record<string, PinRole>;
+    return { ...q, form, roles };
+  });
+}
+
+/** Names a terminal that's a channel's return has, on a datasheet and in Ferrule's own patterns. */
+const RETURNS = /^(C|CO|COM|COMMON|RET|RETURN|⊥|0V|GND|AGND|M|G0|-)$/i;
+/**
+ * What each of a module's channels' terminals does, where none of it's been said (E747, ruled 30 Dec 2026, 13:59: *it
+ * wants me to manually set this up for every IO*): its own terminal its signal, the one it shares with others or that's
+ * named as a return its common, a contact's by *NO* and *NC*. Only a channel with nothing said, and only where it comes
+ * out whole: one set by hand, or that can't be told, is left as it is.
+ */
+export function giveChannelRoles(item: PlantItem): void {
+  if (!item.module) return;
+  const all = item.points ?? [];
+  const uses = new Map<string, number>();
+  for (const q of all) for (const t of q.pins) uses.set(t, (uses.get(t) ?? 0) + 1);
+  for (const q of all) {
+    const ends = ENDS[q.form];
+    if (!ends || q.pins.length < 2 || Object.keys(q.roles ?? {}).length) continue;
+    const said = (t: string) => (item.pins?.[t]?.id ?? "").trim();
+    const back = q.pins.filter((t) => RETURNS.test(said(t)) || uses.get(t)! > 1);
+    const rest = q.pins.filter((t) => !back.includes(t));
+    if (back.length !== 1) continue;
+    const roles: Record<string, PinRole> = { [back[0]!]: ends[1] };
+    if (q.form === "contact" && rest.every((t) => /^N[OC]$/i.test(said(t)))) for (const t of rest) roles[t] = said(t).toLowerCase() as PinRole;
+    else if (rest.length === 1) roles[rest[0]!] = ends[0];
+    else continue;
+    q.roles = roles;
+  }
 }
 
 /** Is a channel shown on a view: by its own pins, not a common it shares (v0.8 E60). */
@@ -814,9 +883,94 @@ export function viewSections(project: Project, item: PlantItem): Map<string, Pla
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// A plant's pieces (E743, ruled 30 Dec 2026, 13:41, turning round R28): a view shows the points ticked for it, so a
+// point that goes straight to a channel is drawn under that channel and the rest on a sheet of its own. Each terminal is
+// still drawn once, so there's one place to wire to, and each view says where the others are.
+
+/** The points a view is ticked for, by name; null where it shows the whole plant, or its Power or its Controls. */
+export function viewPoints(el: Element): string[] | null {
+  const s = String(el.params.shows ?? "");
+  if (!s.startsWith("[")) return null;
+  try {
+    const v = JSON.parse(s) as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+  } catch {
+    return null;
+  }
+}
+/** Whether a plant is drawn by its points: a view of it is ticked for some. */
+export const inPieces = (project: Project, item: PlantItem): boolean => !item.module && viewsOf(project, item.id).some((v) => viewPoints(v.el));
+
+/**
+ * The terminals each view of a plant draws: each terminal once, on the first view (in drawing order) that asks for it.
+ * Those of no point go with the first of its pieces, so none is lost.
+ */
+export function viewTerminals(project: Project, item: PlantItem): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const claimed = new Set<string>();
+  const power = powerTerminals(item);
+  const pts = item.points ?? [];
+  const loose = item.terminals.filter((t) => !pts.some((q) => q.pins.includes(t)));
+  for (const v of viewsOf(project, item.id)) {
+    const names = viewPoints(v.el);
+    const shows = String(v.el.params.shows ?? "");
+    const mine = names ? new Set([...loose, ...pts.filter((q) => names.includes(q.name)).flatMap((q) => q.pins)]) : undefined;
+    const asks = (t: string) => (mine ? mine.has(t) : power && shows === "power" ? power.has(t) : power && shows === "controls" ? !power.has(t) : true);
+    const got = item.terminals.filter((t) => asks(t) && !claimed.has(t));
+    for (const t of got) claimed.add(t);
+    out.set(v.el.id, got);
+  }
+  return out;
+}
+
+/** The view that draws a point, by its own terminals (not one it shares), leaving out one view. */
+export function viewOfPoint(project: Project, item: PlantItem, point: IoPoint, drawn = viewTerminals(project, item), except?: string): ViewAt | undefined {
+  const own = ownPins(item, point);
+  return viewsOf(project, item.id).find((v) => v.el.id !== except && (drawn.get(v.el.id) ?? []).some((t) => own.includes(t)));
+}
+/** A plant's points on no sheet yet; one with no terminals has nothing to draw. */
+export function pointsLeft(project: Project, item: PlantItem): IoPoint[] {
+  const drawn = viewTerminals(project, item);
+  return (item.points ?? []).filter((q) => q.pins.length && !viewOfPoint(project, item, q, drawn));
+}
+
+/** The points that go with one: itself, and any that shares a terminal with it, or with one that does (a common). */
+export function goesWith(item: PlantItem, point: IoPoint): IoPoint[] {
+  const out = [point];
+  for (let i = 0; i < out.length; i++) for (const q of item.points ?? []) if (!out.includes(q) && q.pins.some((t) => out[i]!.pins.includes(t))) out.push(q);
+  return (item.points ?? []).filter((q) => out.includes(q));
+}
+
+/** What a view of a plant in pieces says of the rest of it: each other view, its points and its place; and any on none. */
+export function otherPieces(project: Project, el: Element): { points: string[]; at?: ViewAt }[] {
+  if (el.symbol !== "plant-view" || el.params.pmod) return [];
+  const item = project.plant.find((x) => x.id === el.params.plant);
+  if (!item || !inPieces(project, item)) return [];
+  const drawn = viewTerminals(project, item);
+  const by = new Map<string, string[]>();
+  const left: string[] = [];
+  for (const q of item.points ?? []) {
+    if (!q.pins.length) continue;
+    const v = viewOfPoint(project, item, q, drawn);
+    if (!v) left.push(q.name);
+    else if (v.el.id !== el.id) by.set(v.el.id, [...(by.get(v.el.id) ?? []), q.name]);
+  }
+  return [...viewsOf(project, item.id).flatMap((v) => (by.has(v.el.id) ? [{ points: by.get(v.el.id)!, at: v }] : [])), ...(left.length ? [{ points: left }] : [])];
+}
+
 /** Where each section is drawn, leaving out one view (the one being changed). */
 export function sectionsDrawn(project: Project, item: PlantItem, except?: string): Map<PlantSection, ViewAt> {
   const out = new Map<PlantSection, ViewAt>();
+  if (inPieces(project, item)) {
+    const mine = viewTerminals(project, item);
+    for (const s of ["power", "controls"] as const) {
+      const its = new Set(sectionTerminals(item, [s]));
+      const v = viewsOf(project, item.id).find((x) => x.el.id !== except && (mine.get(x.el.id) ?? []).some((t) => its.has(t)));
+      if (v) out.set(s, v);
+    }
+    return out;
+  }
   const drawn = viewSections(project, item);
   for (const v of viewsOf(project, item.id)) {
     if (v.el.id === except) continue;
@@ -827,6 +981,11 @@ export function sectionsDrawn(project: Project, item: PlantItem, except?: string
 
 /** The sections no view draws yet (both, for a plant with no Power section, count as one); one with no terminals isn't there. */
 export function freeSections(project: Project, item: PlantItem): PlantSection[] {
+  // In pieces, a section's still to draw while any of its points is.
+  if (inPieces(project, item)) {
+    const left = new Set(pointsLeft(project, item).flatMap((q) => ownPins(item, q)));
+    return (["power", "controls"] as PlantSection[]).filter((s) => (powerTerminals(item) || s === "controls") && sectionTerminals(item, [s]).some((t) => left.has(t)));
+  }
   const drawn = sectionsDrawn(project, item);
   const split = !!powerTerminals(item);
   return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s) && (!split || sectionTerminals(item, [s]).length > 0));
@@ -836,6 +995,7 @@ export function freeSections(project: Project, item: PlantItem): PlantSection[] 
 export const SECTION_NAMES: Record<PlantSection, string> = { power: "Power", controls: "Controls" };
 /** The section a plant still has to draw (v0.9 E221), the other on a sheet: undefined where both are drawn, or neither. */
 export function sectionLeft(project: Project, item: PlantItem): PlantSection | undefined {
+  if (inPieces(project, item)) return undefined;
   const free = item.module ? [] : freeSections(project, item);
   return free.length === 1 && viewsOf(project, item.id).length ? free[0] : undefined;
 }
@@ -848,7 +1008,7 @@ export function sectionLeft(project: Project, item: PlantItem): PlantSection | u
 export function otherSection(project: Project, el: Element): { other: PlantSection; at?: ViewAt } | null {
   if (el.symbol !== "plant-view" || el.params.pmod) return null;
   const item = project.plant.find((x) => x.id === el.params.plant);
-  if (!item || item.module || !powerTerminals(item)) return null;
+  if (!item || item.module || !powerTerminals(item) || inPieces(project, item)) return null;
   const mine = viewSections(project, item).get(el.id) ?? [];
   if (mine.length !== 1) return null;
   const other: PlantSection = mine[0] === "power" ? "controls" : "power";
@@ -893,9 +1053,10 @@ export interface PointDrawn {
 export function pointsDrawn(project: Project, item: PlantItem): PointDrawn[] {
   const power = powerTerminals(item);
   const drawn = sectionsDrawn(project, item);
+  const pieces = inPieces(project, item) ? viewTerminals(project, item) : undefined;
   return (item.points ?? []).map((point) => {
     const section: PlantSection | undefined = power ? (point.pins.length && point.pins.every((t) => power.has(t)) ? "power" : "controls") : undefined;
-    const view = point.pins.length ? drawn.get(section ?? "controls") : undefined;
+    const view = !point.pins.length ? undefined : pieces ? viewOfPoint(project, item, point, pieces) : drawn.get(section ?? "controls");
     const out: PointDrawn = { point };
     if (section) out.section = section;
     if (view) out.at = placeOf(view);
@@ -913,6 +1074,10 @@ export function pointsDrawn(project: Project, item: PlantItem): PointDrawn[] {
 /** Why another view of plant or a module isn't placed (v0.8 E88, E112, v0.9 E227): where it's drawn. */
 export function plantDrawnOnce(project: Project, item: PlantItem): string {
   if (item.module) return moduleDrawnWhere(project, item);
+  if (inPieces(project, item)) {
+    const mine = viewTerminals(project, item);
+    return `${plantLabel(item)} is all drawn: ${viewsOf(project, item.id).map((v) => ({ v, its: (item.points ?? []).filter((q) => q.pins.length && viewOfPoint(project, item, q, mine)?.el.id === v.el.id) })).filter((x) => x.its.length).map((x) => `${x.its.map((q) => q.name).join(", ")} on ${x.v.address}`).join("; ")}`;
+  }
   const drawn = sectionsDrawn(project, item);
   const power = drawn.get("power");
   const controls = drawn.get("controls");

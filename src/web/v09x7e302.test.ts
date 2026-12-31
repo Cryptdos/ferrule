@@ -14,14 +14,16 @@ describe("E302: New system… where a system's picked", () => {
     expect(s).toContain("if (systems.includes(n)) onpick(n, e);");
     expect(s).toContain("else onnew(n, e);");
   });
-  test("the System step makes it and puts the plant in it, as one undo, and moves on", () => {
-    const s = src("PlantSetUp.svelte");
-    expect(s).toContain("editor.apply((p) => (addSystem(p, name), setPlantDesign(p, plant.id, { system: name })))");
+  test("typed in its cell or its line (v0.9 E705), it's made and the plant's in it, as one undo", () => {
     const p = newProject("t");
     const it = addPlant(p, "SEF-1", "Supply fan");
-    addSystem(p, "Ventilation");
     setPlantDesign(p, it.id, { system: "Ventilation" });
     expect(p.plant[0]!.system).toBe("Ventilation");
+    expect(p.systems).toEqual(["Ventilation"]);
+    // One it has isn't made again.
+    addSystem(p, "Heating");
+    setPlantDesign(p, it.id, { system: "Heating" });
+    expect(p.systems).toEqual(["Ventilation", "Heating"]);
   });
   test("Duplicate: Put copies in, to start the original's; a new one made with the copies", () => {
     const s = src("DuplicateDialog.svelte");

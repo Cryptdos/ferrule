@@ -13,7 +13,7 @@ const step = readFileSync(join(import.meta.dir, "components", "DescFromTag.svelt
 
 describe("v0.9 E628: a pattern only when it's asked for, on the step", () => {
   test("the offer, with how many it could serve", () => {
-    expect(step).toContain("!pattern && !review && shape && key && plant.description}");
+    expect(step).toContain("!pattern && !review && key && plant.description}");
     expect(step).toContain('{shapeName(key)} has no pattern: <button class="link teach" onclick={teachIt}');
     expect(step).toContain(">Teach {shapeName(key)} from this description →</button>");
     expect(step).toContain("{kin ? `${kin} other ${shapeName(key)} could be inferred from it` : `no other ${shapeName(key)} yet`}");

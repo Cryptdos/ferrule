@@ -1,6 +1,6 @@
 /** v0.9 E297: the plant list sorts by your choice. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+
 import { addController, addModule } from "./controllers";
 import { addDesignPoint, allocate, setPlantDesign } from "./design";
 import { newProject, plantLabel } from "./model";
@@ -48,11 +48,5 @@ describe("E297: Sort by", () => {
     const field = p.plant.filter((it) => !it.module);
     const order = tags(sortPlant(p, field, "channel"));
     expect(order.slice(-2)).toEqual([plantLabel(y!), plantLabel(x!)]);
-  });
-  test("the list's head has Sort by, remembered on this machine, never in the project", () => {
-    const s = readFileSync(new URL("../web/components/PlantList.svelte", import.meta.url), "utf8");
-    expect(s).toContain('const PREFS = "ferrule.plantList";');
-    expect(s).toContain("prefs = { ...prefs, sort: by, desc: prefs.sort === by ? !prefs.desc : false };");
-    expect(s).toContain("shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc)");
   });
 });

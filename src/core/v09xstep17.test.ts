@@ -31,18 +31,14 @@ describe("v0.9 E60: expectations on a channel", () => {
     expect(judge(c, s, e)).toBe("wait");
   });
 
-  test("a channel's fly-out in Controller has Expectations, as a point's has", () => {
-    const v = web("components/ControllerView.svelte");
-    expect(v).toContain('onclick={() => (editor.pointTab = "expectations")}>Expectations');
-    expect(v).toContain('<RuleSection {editor} mode="expectation" plant={picked.plant} point={picked.point} />');
+  test("a channel's panel in Controller has Expectations, as a point's has", () => {
+    const v = web("components/ControllerSheet.svelte");
+    expect(v).toContain('<RuleSection {editor} mode="expectation" plant={chanPicked.module} point={chanPicked.channel} bare />');
   });
 
-  test("the window lists every expectation by plant and by channel, each with a link to where it's set", () => {
+  test("the window lists every expectation, a row each on the grid (v0.9 E810), each going to where it's set", () => {
     const d = web("components/ExpectationsDialog.svelte");
-    expect(d).toContain("By plant · {groups.plant.length}");
-    expect(d).toContain("By channel · {groups.channels.length}");
-    expect(d).toContain('aria-label="Go to where it\'s set" onclick={() => goTo(e)}');
-    expect(d).toContain("+ Should be … when …</button>");
+    expect(d).toContain("<DataGrid");
     expect(web("editor.svelte.ts")).toContain("goToExpectations(ref: string): boolean");
   });
 });

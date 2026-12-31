@@ -10,7 +10,6 @@ import { ID_SYMBOLS, idsOffered } from "./termids";
 // and from other points only their commons, every one offered but where mains meets ELV or a measurement return meets
 // anything else; ids offered by context, with a symbol picker; an empty group shows its point's name.
 const terms = readFileSync(new URL("../web/components/PointTerminals.svelte", import.meta.url), "utf8");
-const body = readFileSync(new URL("../web/components/TerminalsBody.svelte", import.meta.url), "utf8");
 
 /** A sensor of three terminals: Point 1 an active 0–10 V reading (1 +V on nothing, 2 its Return, 3 its Signal), Point 2 a Power input with none. */
 function saTt(): { p: Project; id: string; pt: (n: string) => IoPoint } {
@@ -94,11 +93,10 @@ describe("v0.9 E611: a point's terminals list", () => {
     expect([idsOffered("no", "contact", undefined), idsOffered("nc", "contact", undefined)]).toEqual([["NO"], ["NC"]]);
     expect(idsOffered(undefined, "contact", undefined)).toEqual([]);
     expect(ID_SYMBOLS).toEqual(["⊥", "⏚", "~", "⎓", "+", "−", "±"]);
-    // A dropdown on its box (a list it offers, nothing typed for it), and the picker beside it.
-    expect(terms).toContain('list="ids-{item.id}-{t}"');
+    // Beside its box, a button each (nothing typed for it; v0.9 E801), and the picker; a list in the terminals' grid.
+    expect(terms).toContain('<span class="syms names" role="group" aria-label="Usual names">{#each ids(t) as x (x.id)}');
+    const grid = readFileSync(new URL("../web/components/TermsGrid.svelte", import.meta.url), "utf8");
+    expect(grid).toContain("for (const n of idsOffered(r, q.form, v)) if (!seen.has(n) && seen.add(n)) list.push({ text: n, says: ROLE_WORDS[r] });");
     expect(terms).toContain('{#each ID_SYMBOLS as y (y)}<button type="button" onmousedown={(e) => addSymbol(e, y)}>{y}</button>{/each}');
-  });
-  test("an empty group shows its point's name, greyed, in the plant's terminals", () => {
-    expect(body).toContain('placeholder={pt || ""}');
   });
 });

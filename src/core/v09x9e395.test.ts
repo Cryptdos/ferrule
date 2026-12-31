@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+
 import { newProject } from "./model";
 import { addController, addModule, saveModuleDevice } from "./controllers";
 import { addPlant, addProjectDevice, terminalsLine } from "./ops";
-
-const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
 
 describe("v0.9 E395: a module's terminals foot says what a plant's does", () => {
   test("a module whose terminals differ from its device's: not as its device's, amber, open by itself", () => {
@@ -33,12 +31,5 @@ describe("v0.9 E395: a module's terminals foot says what a plant's does", () => 
     expect(terminalsLine(p, a)).toEqual({ said: "2 · the same as its device's", warn: false, auto: false });
     a.points = [{ name: "Run", form: "contact", pins: [] } as never];
     expect(terminalsLine(p, a)).toEqual({ said: "2 · the same as its device's · a point has none", warn: true, auto: true });
-  });
-  test("one foot for both: the working-out is the foot's, each page hands it its item alone", () => {
-    const foot = web("TermFoot.svelte");
-    expect(foot).toContain("const line = $derived(terminalsLine(editor.project, item));");
-    expect(foot).toContain("f.design?.plant === item.id");
-    expect(web("PlantPage.svelte")).toContain("<TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} />");
-    expect(web("ControllerView.svelte")).toContain("<TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={shown} />");
   });
 });

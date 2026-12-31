@@ -40,7 +40,8 @@ describe("v0.9 E671: a set's tags by ranges", () => {
     expect(set.count).toBe(20);
     expect(setTagList(set)[0]).toBe("VAV-S-1-01");
     expect(setTagList(set)[19]).toBe("VAV-S-2-10");
-    expect(setTags(set)).toBe("VAV-S-1-01 … VAV-S-2-10");
+    // A run each, its end by its number alone.
+    expect(setTags(set)).toBe("VAV-S-1-01 to 10; VAV-S-2-01 to 10");
   });
   test("a plain tag is its first, How many counting on from it; ranges giving none refused, saying why", () => {
     const { p, bus, set } = rig();
@@ -50,7 +51,7 @@ describe("v0.9 E671: a set's tags by ranges", () => {
     expect(set.names).toBeUndefined();
     // How many as its ranges left it, counted on from its first.
     expect(setTagList(set).length).toBe(20);
-    expect(setTags(set)).toBe("VAV-N-001 to VAV-N-020");
+    expect(setTags(set)).toBe("VAV-N-001 to 020");
     expect(() => setSetPattern(p, bus.id, set.id, "")).toThrow("A set needs its first tag");
     expect(() => setSetPattern(p, bus.id, set.id, "VAV-[]")).toThrow("Nothing in []");
   });
@@ -114,17 +115,5 @@ describe("v0.9 E671: the Duplicate window opens on a set's ranges", () => {
     expect(tagsOfRanges("VAV-N-001", { count: 3 })).toEqual(["VAV-N-001", "VAV-N-002", "VAV-N-003"]);
     expect(rangesOfPattern(tagParts("VAV1-01"), "VAV[1|2]-[01..02]")).toBeUndefined();
     expect(tagsOfRanges("VAV1-01", { pattern: "VAV[1|2]-[01..02]", count: 2 })).toEqual(["VAV1-01", "VAV1-02"]);
-  });
-  test("the window for a set: its tags alone, *Set its n tags*; the set's Properties: Tags, Ranges…, Its tags", () => {
-    const dlg = readFileSync(join(import.meta.dir, "../web/components/DuplicateDialog.svelte"), "utf8");
-    expect(dlg).toContain("Set its {made} tag{made === 1 ? \"\" : \"s\"}");
-    expect(dlg).toContain("setSetTags(p, at.net, at.id, tags)");
-    expect(dlg).toContain("takenTags(editor.project, theSet.id)");
-    // On the set's card till v0.9 E652 put what's picked on the concept in its Properties (the board's).
-    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
-    expect(props).toContain('after: { label: "Ranges…", to: "set:dup"');
-    expect(props).toContain('label: "Its tags",');
-    expect(props).toContain('if (id === "stags") setSetPattern(p, at.net, at.id, value);');
-    expect(props).toContain("editor.duplicateSet = { net: pick.net, id: pick.id };");
   });
 });

@@ -144,7 +144,7 @@ describe("v0.6 step 5: E27, each terminal's role is set by hand", () => {
     expect(item.points![0]!.roles).toEqual({ "1": "signal", "2": "return" });
     updatePoint(p, item.id, "Run", { roles: { "1": "" } });
     expect(item.points![0]!.roles).toEqual({ "2": "return" });
-    expect(() => updatePoint(p, item.id, "Run", { roles: { "1": "no" } })).toThrow(/isn't a role a digital input \(voltage\) has: Signal, Return/);
+    expect(() => updatePoint(p, item.id, "Run", { roles: { "1": "no" } })).toThrow(/isn't a role a digital input \(voltage\) has: Input, Common/);
     expect(() => updatePoint(p, item.id, "Run", { roles: { "3": "signal" } })).toThrow(/no terminal 3/);
   });
 
@@ -421,7 +421,8 @@ describe("v0.6 step 5: E24, a host's own inputs and outputs", () => {
     updatePlant(p, ad.id, { terminals: ["1", "2"], points: [{ name: "In", form: "dry-in", pins: ["1", "2"] }] });
     expect(channelTypes(ad, ad.points![0]!)).toEqual([]);
     const uio = addModule(p, ctrl.id, { type: "uio", channels: 2 });
-    expect(channelTypes(uio, uio.points![0]!)).toEqual(["DI", "DO", "AI", "AO"]);
+    // Not a digital output unless its device says so (v0.9 E696).
+    expect(channelTypes(uio, uio.points![0]!)).toEqual(["DI", "AI", "AO"]);
     updatePlant(p, uio.id, { terminals: [...uio.terminals, "P1", "P2"], points: [...uio.points!, { name: "Power", form: "supply-in", pins: ["P1", "P2"] }] });
     expect(channelTypes(uio, uio.points!.find((q) => q.name === "Power")!)).toEqual([]);
   });
@@ -471,45 +472,42 @@ describe("v0.6 step 5: E15, a point reads as its plant's description, then its t
 });
 
 describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () => {
-  test("a point's signal is a fixed list for its form; the analogue lists go by the controller's side", () => {
+  test("a point's signal is a fixed list for its form, how it's carried and no more (v0.9 E797); the analogue lists go by the controller's side", () => {
     const { p } = sheet();
     const dev = addPlant(p, "U1", "Device", [], {
       points: (["contact", "dry-in", "powered-in", "powered-out", "analogue-out", "analogue-in", "supply-in", "comms"] as PointForm[]).map((form) => ({ name: form, form, pins: [] })),
     });
     const sigs = (f: string) => signalsFor(dev, dev.points!.find((q) => q.name === f)!);
-    expect(sigs("contact")).toEqual(["Volt-free"]);
-    expect(sigs("dry-in")).toEqual(["Volt-free"]);
-    // By family since v0.9 E61, each group ending with its Other.
-    expect(sigs("powered-in")).toEqual(["12 V DC", "24 V DC", "48 V DC", "Other DC", "24 V AC", "110 V AC", "230 V AC", "Other AC"]);
-    // A plant's analogue output is what the controller reads: a sensor's PT100 or NTC, a potentiometer (v0.9 E61).
-    // The resistance curves controllers read since v0.9 E313, RTDs then thermistors.
-    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PT100", "PT1000", "Ni1000", "Ni1000 TK5000", "NTC 10k", "NTC 20k", "10K3A1", "10K4A1", "20K6A1", "2.2K3A1", "3K3A1", "30K6A1", "50K6A1", "100K6A1", "Other resistance", "Potentiometer", "Other potentiometer"]);
+    // A digital point's form says it: volt-free, a voltage or a relay. A contact can be counted, a pulse.
+    expect(sigs("contact")).toEqual(["Pulse"]);
+    expect(sigs("dry-in")).toEqual([]);
+    expect(sigs("powered-in")).toEqual([]);
+    // A plant's analogue output is what the controller reads.
+    expect(sigs("analogue-out")).toEqual(["Voltage", "Current", "Resistance"]);
     // Its analogue input is what the controller drives.
-    expect(sigs("analogue-in")).toEqual(["0–10 V", "2–10 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PWM", "Other pulse"]);
+    expect(sigs("analogue-in")).toEqual(["Voltage", "Current"]);
     // A power point's voltage since v0.9 E611: a fixed list, never the project's supplies.
     expect(sigs("supply-in")).toEqual(["24 V DC", "24 V AC", "24 V AC/DC", "230 V AC", "400 V AC"]);
     expect(sigs("comms")).toEqual([]);
-    // A controller's AI reads; its AO drives.
+    // A controller's channel has none to pick: its signal is its point's (v0.9 E788).
     const ctrl = addController(p, "Controller");
     const ai = addModule(p, ctrl.id, { type: "ai", channels: 1 });
     const ao = addModule(p, ctrl.id, { type: "ao", channels: 1 });
-    expect(signalsFor(ai, ai.points![0]!)).toContain("PT1000");
-    expect(signalsFor(ao, ao.points![0]!)).toContain("PWM");
-    expect(signalsFor(ao, ao.points![0]!)).not.toContain("PT1000");
+    expect(signalsFor(ai, ai.points![0]!)).toEqual([]);
+    expect(signalsFor(ao, ao.points![0]!)).toEqual([]);
   });
 
-  test("picked from the list, never typed; a form that hasn't it clears it; a file keeps only listed ones", () => {
+  test("held as the list has it, whatever it's typed as (v0.9 E797); a form that hasn't it clears it; a file keeps only listed ones", () => {
     const { p } = sheet();
     const fan = addPlant(p, "SF1", "Fan", [], { points: [{ name: "Speed", form: "analogue-in", pins: [] }] });
-    updateDesignPoint(p, fan.id, "Speed", { signal: "0–10 V" });
-    expect(() => updateDesignPoint(p, fan.id, "Speed", { signal: "0-10V" })).toThrow(/0-10V isn't a signal for Speed: 0–10 V, 2–10 V/);
-    expect(() => updateDesignPoint(p, fan.id, "Speed", { signal: "PT100" })).toThrow(/isn't a signal for Speed/);
+    updateDesignPoint(p, fan.id, "Speed", { signal: "0-10V" });
+    expect(fan.points![0]!.signal).toBe("Voltage");
+    expect(() => updateDesignPoint(p, fan.id, "Speed", { signal: "Resistance" })).toThrow(/isn't a signal for Speed/);
     const raw = JSON.parse(JSON.stringify(p));
     raw.plant[0].points[0].signal = "0..10 VDC";
     expect(parseProject(raw).plant[0]!.points![0]!.signal).toBeUndefined();
-    // A form with one signal is given it (v0.9 E61: a step left with one choice is set and skipped).
     updateDesignPoint(p, fan.id, "Speed", { form: "dry-in" });
-    expect(fan.points![0]!.signal).toBe("Volt-free");
+    expect(fan.points![0]!.signal).toBeUndefined();
   });
 
   /** A fan's speed on its PCB's output, plant to plant. */
@@ -523,12 +521,12 @@ describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () =
     const b = placePlantView(p, pg, fan.id, [90, 70]);
     connect(p, pg, [a.id, "CTRL"], [b.id, "Y"]);
     connect(p, pg, [a.id, "COM"], [b.id, "0V"]);
-    return designChecks(p).map((f) => f.message).filter((m) => /takes|driven/.test(m));
+    return designChecks(p).map((f) => f.message).filter((m) => /takes|gives/.test(m));
   }
 
   test("Check compares the two ends of a signal: said only when they differ", () => {
-    expect(speed("0–10 V", "0–10 V")).toEqual([]);
-    expect(speed("0–10 V", "4–20 mA")).toEqual(["Fan Speed (U1-28) takes 4–20 mA; it's driven by Fan PCB Signal (U1-42), 0–10 V"]);
+    expect(speed("Voltage", "Voltage")).toEqual([]);
+    expect(speed("Voltage", "Current")).toEqual(["Fan Speed (U1-28) takes a current; Fan PCB Signal (U1-42), wired to it, gives a voltage"]);
   });
 
   test("a plant on a network whose protocol differs is a warning; Other compares by what's typed", () => {

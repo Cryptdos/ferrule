@@ -1,6 +1,5 @@
 /** v0.9.x4 step 24: E161, a switched neutral; E162, a conductor's *Number by terminal*. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { refreshConductors } from "./conductors";
@@ -10,6 +9,7 @@ import { renumber } from "./renumber";
 import { wireMarkers } from "./schedules";
 import * as sim from "./sim";
 import { switchings } from "./supplies";
+import { SUPPLY_COLS, fedThrough } from "./supplygrid";
 import { parseProject } from "./validate";
 
 const ks = buildKs01(null);
@@ -108,15 +108,13 @@ describe("E162: Number by terminal", () => {
     const feed = pg.segments.find((s) => s.from[1] === "8")!;
     const tag = String(pan[3]!.tag);
     expect([numberOf(p, drop), numberOf(p, feed)]).toEqual([tag, tag]);
-    // Its plain terminal numbered by its supply too, off (v0.9 E483).
-    expect(n.tag).toBe(tag);
+    // Its plain terminal numbered by where it is all the same (v0.9 E804).
+    const own = n.tag;
+    expect(own).toMatch(/^\d+-\d+$/);
     updateDistribution(p, pan[3]!.id, { numberByTerminal: true });
-    // Nothing renumbers by itself: the terminal and its wire keep the supply's number till Renumber gives the terminal
-    // its own and the wire takes it (the terminal still saying the supply's, Check has nothing to say: v0.9 E483 ruled
-    // no Check for it).
-    expect(numberOf(p, drop)).toBe(tag);
+    // The terminal keeps its own, and its wire takes it.
     renumber(p);
-    expect(n.tag).not.toBe(tag);
+    expect(n.tag).toBe(own);
     expect([numberOf(p, drop), numberOf(p, feed)]).toEqual([n.tag, tag]);
     expect(says(p).some((m) => m.includes("Renumber to match"))).toBe(false);
     // Its markers agree, both ends, and its colour and size are still the supply's.
@@ -149,9 +147,10 @@ describe("E162: Number by terminal", () => {
   });
 });
 
-test("the Supplies window has both", () => {
-  const s = readFileSync("src/web/components/SuppliesDialog.svelte", "utf8");
-  expect(s).toContain("Number by terminal</th>");
-  expect(s).toContain("nextSwitchedFrom(editor.project, s.id)");
-  expect(s).toContain("Fed straight from");
+test("the Supplies grid has both (v0.9 E812)", () => {
+  expect(SUPPLY_COLS.map((c) => c.label)).toEqual(expect.arrayContaining(["Number by terminal", "Fed through"]));
+  // A pan's neutral through its board switch; nothing's warned of a neutral fed straight.
+  const { project } = buildKs01(null);
+  const pan = project.distributions.find((d) => d.name === "PAN_N")!;
+  expect(fedThrough(project).get(pan.id)).toMatchObject({ text: expect.stringContaining("neutral") });
 });

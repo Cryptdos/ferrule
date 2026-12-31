@@ -24,19 +24,19 @@ describe("E120: each section says where the other is", () => {
     expect(power.other).toBe("controls");
     expect(power.at!.el.id).toBe(parts.fan!.id);
     expect(controls.at!.el.id).toBe(parts.fanPower!.id);
-    expect(words(p, parts.fanPower!)).toEqual(["CONTROLS", `ON ${power.at!.address}`]);
-    expect(words(p, parts.fan!)).toEqual(["POWER", `ON ${controls.at!.address}`]);
+    expect(words(p, parts.fanPower!).join(" ")).toBe(`CONTROLS ON ${power.at!.address}`);
+    expect(words(p, parts.fan!).join(" ")).toBe(`POWER ON ${controls.at!.address}`);
     expect(power.at!.address).toMatch(/^5-\d+$/);
     expect(controls.at!.address).toMatch(/^1-\d+$/);
     expect(breaks(p, parts.fanPower!)).toBe(1);
     expect(breaks(p, parts.fan!)).toBe(1);
   });
   test("one view moved a column: the other's words follow", () => {
-    const before = words(p, parts.fanPower!)[1];
+    const before = words(p, parts.fanPower!).join(" ");
     moveElements(p, sheets.views.id, [parts.fan!.id], [2, 0]);
-    const after = words(p, parts.fanPower!)[1];
+    const after = words(p, parts.fanPower!).join(" ");
     expect(after).not.toBe(before);
-    expect(after).toBe(`ON ${otherSection(p, parts.fanPower!)!.at!.address}`);
+    expect(after).toBe(`CONTROLS ON ${otherSection(p, parts.fanPower!)!.at!.address}`);
   });
 });
 
@@ -46,7 +46,7 @@ describe("E120: while the other isn't drawn, and with both on one view", () => {
     deleteElements(k.project, k.sheets.views.id, [k.parts.fan!.id]);
     const power = k.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === k.parts.fanPower!.id)!;
     expect(otherSection(k.project, power)).toEqual({ other: "controls" });
-    expect(words(k.project, power)).toEqual(["CONTROLS", "NOT DRAWN"]);
+    expect(words(k.project, power).join(" ")).toBe("CONTROLS NOT DRAWN");
   });
   test("a view showing both sections: no break and no words", () => {
     const k = build();

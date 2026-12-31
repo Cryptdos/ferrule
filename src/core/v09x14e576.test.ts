@@ -13,16 +13,17 @@ const lines = (s: string): StripLine[] => buildPack(ks).filter((pg) => pg.strip?
 describe("v0.9 E576: a fitting line split, what to get, then what to do with it", () => {
   test("a block: its part, then its markers with their side, its fuse, its flash cover and its note, each a line", () => {
     const x22 = lines("X22");
-    expect(x22.find((l) => l.marker === "4 / 41-25")).toMatchObject({
+    // Each terminal its own number since v0.9 E804: *4* before, the bar's.
+    expect(x22.find((l) => l.marker === "41-25A / 41-25")).toMatchObject({
       part: "Push-in, fused / feed-through, 2.5 mm², beige",
-      do: ["Markers in on the field side: 4 on the lower level, 41-25 on the upper", "A 5×20 mm 2 A fuse in"],
+      do: ["Markers in on the field side: 41-25A on the lower level, 41-25 on the upper", "A 5×20 mm 2 A fuse in"],
     });
-    expect(x22.find((l) => l.marker === "16")!.do).toEqual(["Marker in on the field side: 16"]);
+    expect(x22.find((l) => l.marker === "41-16")!.do).toEqual(["Marker in on the field side: 41-16"]);
     // X30 marked on both sides (v0.9 E556); its last block's flash cover.
     const x30 = lines("X30");
     expect(x30.filter((l) => /^Push-in/.test(l.part)).at(-1)!.do).toEqual(["Blank marker in on both sides", "Its flash cover on"]);
     // X21's ring blocks with their note for the builder (v0.9 E484), two since v0.9 E577.
-    expect(lines("X21").find((l) => l.marker === "3")!.do.at(-1)).toBe("Note: Door and panel 24 V rings: run them from these two blocks");
+    expect(lines("X21").filter((l) => l.do.at(-1) === "Note: Door and panel 24 V rings: run them from these two blocks")).toHaveLength(2);
   });
   test("no click it on anywhere; the first piece says where it's clipped on, from the rail's left end", () => {
     for (const s of ["X0", "X5", "X19", "X22", "X30", "X33"]) expect(lines(s).some((l) => /click it on|tight against/i.test(l.what))).toBe(false);
@@ -39,7 +40,7 @@ describe("v0.9 E576: a fitting line split, what to get, then what to do with it"
     expect(x19.some((l) => /^Leave /.test(l.what))).toBe(false);
   });
   test("its rows: the part's first, then what to do's; a jumper's part and what to do", () => {
-    const l = lines("X22").find((q) => q.marker === "4 / 41-25")!;
+    const l = lines("X22").find((q) => q.marker === "41-25A / 41-25")!;
     expect(l.rows.slice(0, l.partRows).join(" ")).toBe(l.part);
     expect(l.rows.slice(l.partRows).join(" ")).toBe(l.do.join(" "));
     expect(lines("X22").find((q) => q.jumper && /2 way/.test(q.part))!.do[0]).toBe("Into 41-25, 41-28, before the fuse, channel 1");

@@ -35,10 +35,11 @@ describe("v0.9 E213: an earth bar isn't asked for a device", () => {
     expect(deviceRows(p).filter(rowLeft).length).toBe(1);
     expect(noDevice(p)[0]!.message).toMatch(/^1 of 1 thing has no device yet/);
   });
-  test("Design's chip, its group heads and Check go by the one function", () => {
+  test("Design's marks and Check go by the one function", () => {
     const view = read("web/components/DevicesView.svelte");
     expect(view).not.toMatch(/filter\(\(r\) => !rowHasDevice\(r\)\)/);
-    expect(view.match(/filter\(rowLeft\)/g)?.length).toBe(3);
+    // Its row's one mark since v0.9 E705, its chip counting them.
+    expect(view).toContain("return markOf(rowLeft(r) ? 1 : 0,");
     expect(read("core/checks.ts")).toContain("rows.filter(rowLeft)");
   });
   test("on the bill by its size, with nothing after it", () => {

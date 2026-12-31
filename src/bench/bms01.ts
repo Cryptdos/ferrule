@@ -58,6 +58,7 @@ import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
+import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
@@ -166,12 +167,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const DMP2 = damper("AHU-01-DMP-02", "Extract air shutoff damper actuator");
 
   // Sensors, a valve and the airflow switches. Long tags, on purpose.
-  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "NTC 10k" })] }), AHU);
+  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "Resistance" })] }), AHU);
   const TT1 = sensor("AHU-01-TT-01", "Supply air temperature sensor");
   const TT2 = sensor("AHU-01-TT-02", "Extract air temperature sensor");
   const TT3 = sensor("AHU-01-TT-03", "Outside air temperature sensor");
   const HT1 = sensor("AHU-01-HT-01", "Extract air humidity sensor");
-  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], ["common", "no"], { signal: "Volt-free" })] }), AHU);
+  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], ["common", "no"])] }), AHU);
   const DPS1 = dps("AHU-01-DPS-25-44", "Supply fan airflow pressure switch");
   const DPS2 = dps("AHU-01-DPS-25-45", "Extract fan airflow pressure switch");
   const FLT = dps("AHU-01-DPS-25-46", "Supply filter dirty pressure switch");
@@ -179,7 +180,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     // Numbered 1 to 3 as the maker numbers them; 24, 0 and Y are what's printed beside them (v0.7 E4).
     addPlant(p, "AHU-01-VLV-01", "Heating coil valve actuator", ["1", "2", "3"], {
       pins: { "1": { id: "24" }, "2": { id: "0" }, "3": { id: "Y" } },
-      points: [pt("Power", "supply-in", ["1", "2"], ["line", "neutral"]), pt("Position", "analogue-in", ["3", "2"], ["signal", "return"], { signal: "0–10 V" })],
+      points: [pt("Power", "supply-in", ["1", "2"], ["line", "neutral"]), pt("Position", "analogue-in", ["3", "2"], ["signal", "return"], { signal: "Voltage" })],
     }),
     AHU,
   );
@@ -720,6 +721,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   ensurePanel(p, { d: 300 });
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is.
   giveVoltages(p, { "BAT-01": "24 V DC" });
+  // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
+  syncSetBlocks(p);
   arrangeAsNet(p);
   return {
     project: p,

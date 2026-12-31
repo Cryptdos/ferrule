@@ -62,7 +62,7 @@ describe("step 6a: a supply's tag", () => {
   });
 
   // The terminal takes the supply's number too since v0.9 E483 (turning round "the terminal keeps its own").
-  test("a supply wire landing on a plain terminal keeps the supply's number, and its markers say it; the terminal takes it too", () => {
+  test("a supply wire landing on a plain terminal keeps the supply's number, and its markers say it; the terminal keeps its own (v0.9 E804)", () => {
     const { p, pg } = sheet();
     // Not simulated: the rails alone, so the markers are the one wire's.
     const { cct } = controlBusbars(p, pg, 10, 60, 140, true);
@@ -71,7 +71,7 @@ describe("step 6a: a supply's tag", () => {
     renumber(p);
     const tag = String(p.distributions.find((d) => d.name === "CCT")!.tag);
     expect(numberAt(p, t.id, "1")).toBe(tag);
-    expect(t.tag).toBe(tag);
+    expect(t.tag).toBe("1-16");
     expect(wireMarkers(p).map((m) => m.text)).toEqual([tag, tag]);
     // Not reported as a wire whose number disagrees with its terminal, nor as one number on many wires.
     expect(checkProject(p).some((f) => /lands on terminal|is on \d+ wires/.test(f.message))).toBe(false);

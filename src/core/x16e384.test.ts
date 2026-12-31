@@ -58,10 +58,8 @@ describe("v0.8 E384: with terminal numbers hidden, every terminal has an id", ()
     expect(v.params.phide).toBeUndefined();
     expect(hiddenNumberChecks(p)[0]!.message).toContain("terminal 1 has no id");
   });
-  test("Terminals greys the tick while any terminal has no id, saying which", () => {
-    const src = readFileSync(new URL("../web/components/TerminalsBody.svelte", import.meta.url), "utf8");
-    expect(src).toContain("const noId = $derived(item ? terminalsWithoutId(item) : []);");
-    expect(src).toContain("disabled={noId.length > 0 && !item.hideNumbers}");
-    expect(src).toMatch(/has" : "have"\} no id<\/span>/);
+  test("its line is greyed while any terminal has no name, saying how many (v0.9 E721)", () => {
+    const src = readFileSync(new URL("../web/components/RowSetUp.svelte", import.meta.url), "utf8");
+    expect(src).toContain('...(bare && !plant.hideNumbers ? { off: `${bare} of its terminals ${bare === 1 ? "has" : "have"} no name yet: with numbers hidden, a terminal shows its name alone` }');
   });
 });

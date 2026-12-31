@@ -34,7 +34,8 @@ describe("E295: sets on a network", () => {
     expect(ds.length).toBe(17);
     expect(ds[16]!.tag).toBe("VAV-S-017");
     expect(ds[16]!.address.unit).toBe("26");
-    expect(setTags(set)).toBe("VAV-S-001 to VAV-S-017");
+    // To its number alone since v0.9 E771: every run said, the front of it once.
+    expect(setTags(set)).toBe("VAV-S-001 to 017");
     // Its addresses as a line (*unit 10 to 26*) till v0.9 E678 (R58): held in the file, shown nowhere.
     expect(p.plant.length).toBe(0);
     // A second set goes on from the first.
@@ -102,7 +103,7 @@ describe("E295: Check and the schedule", () => {
     addNetSet(p, net.id, { ...dev, count: 17, tagFrom: "VAV-S-001", firstAddress: "10", description: "South" });
     const rows = networkSchedule(p).rows;
     expect(rows.length).toBe(1);
-    expect(rows[0]!.device).toBe("VAV-S-001 to VAV-S-017");
+    expect(rows[0]!.device).toBe("VAV-S-001 to 017");
     expect(rows[0]!.description).toBe("17 × VAV controller · South");
     // Its *Unit id* column, *unit 10 to 26*, till v0.9 E678 (R58).
     expect(rows[0]).not.toHaveProperty("fields");

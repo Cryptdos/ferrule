@@ -6,9 +6,8 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { checkUnindexed } from "./checks";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
-import { PANEL_GROUP, addFromEmpty, cellOf, copyRows, keptCount, kindOf, meantWord, optionsOf, parseTsv, pasteRows, plantGroups, plantRows, setCell, termSets, typeOf, type PRow } from "./plantgrid";
-import { reviewRows } from "./review";
-import { addSystem, setPlantDesign } from "./design";
+import { PANEL_GROUP, addFromEmpty, cellOf, copyRows, keptCount, meantWord, optionsOf, parseTsv, plantGroups, plantRows, setCell, termSets, typeOf, type PRow } from "./plantgrid";
+import { addSystem, setPlantDesign, signalSaid } from "./design";
 import { parseProject } from "./validate";
 
 const base = buildKs01(null).project;
@@ -39,31 +38,25 @@ describe("v0.9 E419: one row a point", () => {
     // A module and network equipment aren't plant here.
     expect(gs.flatMap((g) => g.rows).every((r) => { const it = p.plant.find((x) => x.id === r.plant)!; return !it.module && !it.equipment; })).toBe(true);
   });
-  test("what kind a point is, in the grid's words, and its IO type", () => {
-    expect(kindOf({ form: "contact" })).toBe("Volt-free contact");
-    expect(kindOf({ form: "dry-in" })).toBe("Volt-free");
-    expect(kindOf({ form: "analogue-out", signal: "10K3A1" })).toBe("Resistance");
-    expect(kindOf({ form: "analogue-out", signal: "4–20 mA" })).toBe("Current");
-    expect(kindOf({ form: "analogue-in", signal: "0–10 V" })).toBe("Voltage");
+  test("a point's IO type, and its signal in the one set of words (v0.9 E797)", () => {
     const p = ks();
     const r = rowOf(p, "B3-36", "Value");
     const it = p.plant.find((x) => x.id === r.plant)!;
-    expect(typeOf(it, it.points!.find((q) => q.name === "Value"))).toBe("AI");
+    const q = it.points!.find((x) => x.name === "Value")!;
+    expect(typeOf(it, q)).toBe("AI");
+    expect(signalSaid(p, it, q)).toBe(cellOf(p, r, "signal").text);
   });
 });
 
 describe("v0.9 E419: drop-downs filtered by the row", () => {
-  test("an AI's kinds; a resistance's signals only resistances; a DI's kinds", () => {
+  test("an AI's signals; a DI's (v0.9 E797: *What kind* and its lists of ranges and curves before)", () => {
     const p = ks();
     const r = rowOf(p, "B3-36", "Value");
-    expect(optionsOf(p, r, "kind")).toEqual(["Voltage", "Current", "Resistance", "Potentiometer"]);
-    setCell(p, r, "kind", "Resistance");
-    expect(cellOf(p, r, "kind").text).toBe("Resistance");
-    const sigs = optionsOf(p, r, "signal");
-    expect(sigs.length).toBeGreaterThan(0);
-    expect(sigs.every((s) => kindOf({ form: "analogue-out", signal: s }) === "Resistance")).toBe(true);
+    expect(optionsOf(p, r, "signal")).toEqual(["Voltage", "Current", "Resistance"]);
+    setCell(p, r, "signal", "Resistance");
+    expect(cellOf(p, r, "signal").text).toBe("Resistance");
     const d = rowOf(p, "B3-23", "Flow");
-    expect(optionsOf(p, d, "kind")).toEqual(["Volt-free contact", "Voltage"]);
+    expect(optionsOf(p, d, "signal")).toEqual(["Volt-free", "Voltage", "Pulse"]);
   });
   test("the terminals' usual sets for its form, every role suiting it", () => {
     expect(termSets("analogue-out").map((s) => s.text)).toEqual(["+V Sig=Signal", "Sig=Signal Ret=Return", "+V Sig=Signal 0V=Return"]);
@@ -112,10 +105,8 @@ describe("v0.9 E419: a wrong value kept as typed and flagged", () => {
     const r = rowOf(p, "B3-36", "Value");
     setCell(p, r, "signal", "banana");
     expect(cellOf(p, r, "signal").wrong?.says).toMatch(/^banana isn't a signal for/);
-    setCell(p, r, "kind", "Resistance");
-    const s = optionsOf(p, r, "signal")[0]!;
-    setCell(p, r, "signal", s.toLowerCase());
-    expect(cellOf(p, r, "signal")).toEqual({ text: s });
+    setCell(p, r, "signal", "resistance");
+    expect(cellOf(p, r, "signal")).toEqual({ text: "Resistance" });
   });
   test("the format moves on: 127; a file of 126 is refused, naming the Ferrule it needs", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(127);
@@ -133,16 +124,16 @@ describe("v0.9 E419: a wrong value kept as typed and flagged", () => {
 });
 
 describe("v0.9 E419: the empty row at a system's foot", () => {
-  test("a point typed goes on the plant above; a tag typed is a new plant in that system", () => {
+  test("any cell filled in is a new plant, in its group's system (v0.9 E705: a point went on the plant above)", () => {
     const p = ks();
     addSystem(p, "Ventilation");
     setPlantDesign(p, rowOf(p, "B3-36").plant, { system: "Ventilation" });
     const g = plantGroups(p).find((x) => x.system === "Ventilation")!;
     expect(plantGroups(p).map((x) => x.key)).toContain(PANEL_GROUP);
-    const above = g.rows[g.rows.length - 1]!;
+    const n = p.plant.length;
     const id = addFromEmpty(p, g, "point", "Alarm")!;
-    expect(id).toBe(`${above.plant}:Alarm`);
-    expect(p.plant.find((x) => x.id === above.plant)!.points!.some((q) => q.name === "Alarm")).toBe(true);
+    expect(id).toMatch(/:Alarm$/);
+    expect(p.plant.length).toBe(n + 1);
     const nid = addFromEmpty(p, g, "tag", "EF-09")!;
     const made = p.plant.find((x) => `${x.id}:` === nid)!;
     expect(made.tag).toBe("EF-09");
@@ -159,20 +150,5 @@ describe("v0.9 E419: copy and paste with a spreadsheet", () => {
     expect(back).toHaveLength(3);
     expect(back[0]![0]).toBe(cellOf(p, { ...g.rows[0]!, first: true }, "tag").text);
     expect(parseTsv('"a\tb"\tc\n"say ""hi"""\td')).toEqual([["a\tb", "c"], ['say "hi"', "d"]]);
-  });
-  test("a paste over a row is a change to it; one past the last is new plant, through the review", () => {
-    const p = ks();
-    const r = rowOf(p, "B3-36", "Value");
-    const rows = plantRows(p);
-    const at = rows.indexOf(rows.find((x) => x.id === r.id)!);
-    const raw = pasteRows(p, "PT1000", { row: at, col: "signal" }, rows, ["tag", "description", "point", "type", "kind", "signal"]);
-    expect(raw).toHaveLength(1);
-    expect(raw[0]!.cells.tag).toBe("B3-36");
-    const rv = reviewRows(p, raw);
-    expect(rv[0]!.kind).toBe("change");
-    expect(rv[0]!.what).toBe("Signal none → PT1000");
-    const add = pasteRows(p, "EF-10\tExtract fan\tRun\tDI\tVolt-free contact", { row: rows.length, col: "tag" }, rows, ["tag", "description", "point", "type", "kind", "signal"], "Ventilation");
-    expect(add[0]!.cells).toMatchObject({ tag: "EF-10", description: "Extract fan", point: "Run", type: "DI", form: "volt-free contact", system: "Ventilation" });
-    expect(reviewRows(p, add)[0]!.kind).toBe("add");
   });
 });

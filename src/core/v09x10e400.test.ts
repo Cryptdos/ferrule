@@ -122,6 +122,6 @@ describe("v0.9 E400: adding without going back to the top, taking out, dragging 
     const bs = stripBlocks(strip(p, "X0").rs);
     const j = addStripJumper(p, w.page, w.rail, "X0", [bs[0]!.id, bs[1]!.id], 0);
     moveStripPieces(p, w.page, w.rail, "X0", [bs[1]!.id], bs[0]!.id);
-    expect(strip(p, "X0").rs.jumpers!.find((x) => x.id === j.id)).toMatchObject({ from: bs[0]!.id, to: bs[1]!.id });
+    expect(strip(p, "X0").rs.jumpers!.find((x) => x.id === j.id)).toMatchObject({ from: bs[1]!.id, to: bs[0]!.id });
   });
 });
