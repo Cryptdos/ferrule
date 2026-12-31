@@ -67,8 +67,9 @@ describe("E151: parts don't print their terminal markings", () => {
 
 describe("E154: a coil's table names poles, not terminals", () => {
   test("rows in pole order, each its pole, kind and place; a spare pole where the device says its poles", () => {
-    expect(contactTable(p, parts.relay!).map((r) => `${r[0]} ${r[1]}`.trim())).toEqual(["/1 NO", "/2 NC", "/3 CO", "/4"]);
-    expect(contactTable(p, parts.relay!)[3]![2]).toBe("SPARE");
+    // Its pole 1 twice: the case of two contacts on one pole (v0.9 E880).
+    expect(contactTable(p, parts.relay!).map((r) => `${r[0]} ${r[1]}`.trim())).toEqual(["/1 NO", "/1 NC", "/2 NC", "/3 CO", "/4"]);
+    expect(contactTable(p, parts.relay!)[4]![2]).toBe("SPARE");
     // A coil with no device lists the contacts drawn.
     // Its two main contacts first (v0.8 E362, E369, KS-01 sheet 8), then its contacts.
     expect(contactTable(p, parts.contactor!).map((r) => r[0] || r[1])).toEqual(["Main", "Main", "/1", "/2", "/3"]);
