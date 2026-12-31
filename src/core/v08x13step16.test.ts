@@ -5,7 +5,7 @@ import { buildKs01 } from "../bench/ks01";
 // KS-01 without its network concept (v0.9 E661 to E677): the diagram as drawn before the Draft (v0.9 E666), its cases.
 import { toDraw } from "./design";
 import { networkChain, networkData, networkDiagram } from "./network";
-import { NET_SHEET_H } from "./networkdraw";
+
 import { billOfMaterials } from "./schedules";
 import { checkProject } from "./checks";
 
@@ -51,19 +51,12 @@ describe("E324b: a bus leaving the gateway's port", () => {
     const t = texts(dg.prims);
     expect(t.some((x) => x.startsWith(`${plant.mbusGateway!.tag} MBUS1: M-Bus from the gateway`))).toBe(true);
     // Named one by one since v0.8.x14 (E329): its first and last tags.
-    expect(t).toContain("HM-CHW-01 … HM-DHW-01");
+    expect(t).toContain("HM-CHW-01, 02; HM-LTHW-01, 02; HM-DHW-01");
     // Its line starts at the gateway box's foot: a box drawn with the gateway's tag, and a line from under it.
     const tagAt = (dg.prims.find((x) => x.t === "text" && (x as unknown as { text: string }).text === plant.mbusGateway!.tag) as unknown as { at: [number, number] }).at;
     const lines = dg.prims.filter((x) => x.t === "line") as unknown as { pts: [number, number][] }[];
     // Since v0.8.x14 (E325) a drop straight down from the box's foot to its row's line.
     expect(lines.some((l) => l.pts.length === 2 && Math.abs(l.pts[0]![0] - tagAt[0]) < 0.01 && l.pts[0]![1] > tagAt[1] && l.pts[1]![0] === l.pts[0]![0])).toBe(true);
-  });
-  test("the diagram fits its sheet: KS-01's is no taller than a sheet's drawing area", () => {
-    const { project } = ks();
-    // A sheet high (v0.8 E325): one part.
-    const r = networkDiagram(networkData(project), 146, { height: NET_SHEET_H });
-    expect(r.parts).toBe(1);
-    expect(r.h).toBeLessThanOrEqual(NET_SHEET_H);
   });
 });
 

@@ -32,6 +32,8 @@ type Wired =
   | { kind: "half"; missing: string; relay?: string }
   | { kind: "confirmed" }
   | { kind: "review" }
+  /** Nothing's wired to it at all (E808): said so, never as wired wrong. */
+  | { kind: "unwired" }
   | { kind: "not-drawn" }
   | { kind: "no-channel" };
 
@@ -153,7 +155,8 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
       return !missing ? { kind: "via", ...said } : confirmed() ? { kind: "confirmed" } : { kind: "half", missing, relay: via.relay };
     }
   }
-  return confirmed() ? { kind: "confirmed" } : { kind: "review" };
+  if (confirmed()) return { kind: "confirmed" };
+  return project.conductors.some((c) => c.terminals.length > 1 && a.has(nets.find(c.id))) ? { kind: "review" } : { kind: "unwired" };
 }
 
 /**

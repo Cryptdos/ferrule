@@ -12,6 +12,7 @@
     rows: given,
     dx = 0,
     dy = 0,
+    aids = false,
   }: {
     el: Element;
     project: Project;
@@ -20,9 +21,11 @@
     rows?: ReturnType<typeof contactTable>;
     dx?: number;
     dy?: number;
+    /** In Draft on screen: its helps to wire by, drawn faint (E771). */
+    aids?: boolean;
   } = $props();
 
-  const geom = $derived(localGeometry(el, texts ?? elementTexts(el, project)));
+  const geom = $derived(localGeometry(el, texts ?? elementTexts(el, project), aids));
   const table = $derived.by(() => {
     if (!isMaster(el)) return [];
     const rows = given ?? contactTable(project, el);

@@ -5,7 +5,7 @@
   import { paletteItems, pickItem } from "../partkeys";
   import { sheetCount } from "../../core/panel";
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
-  import { placeSetBlock } from "../../core/runs";
+  import { lineUp, placeSetBlock, placeSite } from "../../core/runs";
   import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
@@ -32,7 +32,9 @@
     moveElements,
     placePlantView,
     setBoundary,
+    keepLanding,
     setManualRoute,
+    setTapRoute,
     updateCloud,
     cloudsOn,
     addAsset,
@@ -77,9 +79,10 @@
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
   import { benchOf, canFlip, canRotate, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
-  import { otherSection } from "../../core/modules";
+  import { otherPieces, otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
+  import { ownLive } from "../../core/sim";
   import {
     GA_ORIGIN,
     CAPTION_MM,
@@ -114,7 +117,7 @@
   import { dropRails, levelAcross, panelPicture, type PlacedSurface } from "../../core/panelview";
   import { alignElements, alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
   import { sheetMenu, type MenuFacts, type SheetMenuItem } from "../sheetmenu";
-  import { pasteHeld } from "../copying";
+  import { cutBy, pasteHeld } from "../copying";
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
@@ -122,7 +125,8 @@
   import { doorOwner, detailAround, railNumber, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
-  import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
+  import { railTap } from "../../core/routing";
+  import { distanceToRoute, dragLeg, dragTapLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, PlantItem, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
   import type { Editor, GaPlace } from "../editor.svelte";
@@ -173,7 +177,7 @@
     | { kind: "pan"; client: Vec; start: { x: number; y: number } }
     | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[]; drop?: string; /** A loose wire's end over what it would join (v0.9 E233). */ over?: Pending | null }
     | { kind: "wireend"; seg: string; end: "from" | "to"; start: Vec; at: Vec; over: Pending | null; moved: boolean }
-    | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[]; drop?: string }
+    | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[]; tap?: boolean; drop?: string }
     | { kind: "band"; start: Vec; cur: Vec; add: boolean; ga?: true; hit?: string }
     | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean; shot?: boolean }
     | { kind: "secmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
@@ -1185,6 +1189,8 @@
         return void (ids.length && editor.apply((p) => rotateElements(p, pageId, ids)));
       case "flip":
         return void (el && editor.apply((p) => setFlip(p, pageId, [el.id], !el.flip)));
+      case "cut":
+        return cutBy(() => document.execCommand("copy"));
       case "copy":
         // As Ctrl+C does it: the page's own copy, so whichever was copied last is what's pasted (v0.9 E230).
         document.execCommand("copy");
@@ -1869,6 +1875,7 @@
       let segId = "";
       const ok = editor.apply((p) => {
         segId = wire(p, editor.pageId, start.end, target.end).id;
+        keepLanding(p, editor.pageId, segId);
       });
       pending = null;
       if (ok) editor.selection = [segId];
@@ -1881,7 +1888,7 @@
       const segId = wt.getAttribute("data-wiretext")!;
       const seg = page.segments.find((x) => x.id === segId);
       if (seg) {
-        const part = wt.getAttribute("data-role") === "colour" ? "colour" : "number";
+        const part = wt.getAttribute("data-role") === "number" ? "number" : "colour";
         gesture = { kind: "wiretext", seg: seg.id, f: fractionAlong(routeOf(page, seg), pt), part };
         editor.selection = [seg.id];
         return;
@@ -2182,7 +2189,12 @@
       g.at = g.over?.at ?? clampToArea(snapVec(pointer));
     } else if (g.kind === "leg") {
       const d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
-      g.points = dragLeg(g.original, g.leg, d);
+      // The leg that lands on a rail takes its landing along it (E750); any other keeps the wire on both its ends.
+      const seg = page.segments.find((s) => s.id === (g as { seg: string }).seg);
+      const tap = seg && railTap(page, seg);
+      const lands = tap && g.leg === (tap.end === "to" ? g.original.length - 2 : 0);
+      g.points = lands ? dragTapLeg(g.original, tap.end === "to", d) : dragLeg(g.original, g.leg, d);
+      g.tap = !!lands;
     } else if (g.kind === "band") {
       g.cur = pointer;
     } else if (g.kind === "secnew") {
@@ -2516,7 +2528,7 @@
       // Back where it was: nothing done, and no undo step.
       const [was, term] = seg[g.end];
       if ("terminal" in to && to.terminal[0] === was && to.terminal[1] === term) return;
-      editor.apply((p) => moveWireEnd(p, editor.pageId, g.seg, g.end, to));
+      editor.apply((p) => (moveWireEnd(p, editor.pageId, g.seg, g.end, to), keepLanding(p, editor.pageId, g.seg)));
       return;
     }
     if (g.kind === "drag" && g.over && (g.delta[0] || g.delta[1])) {
@@ -2542,7 +2554,7 @@
     } else if (g.kind === "leg") {
       const pts = simplifyRoute(g.points);
       if (JSON.stringify(pts) !== JSON.stringify(simplifyRoute(g.original))) {
-        editor.apply((p) => setManualRoute(p, editor.pageId, g.seg, pts));
+        editor.apply((p) => (g.tap ? setTapRoute : setManualRoute)(p, editor.pageId, g.seg, pts));
       }
     } else if (g.kind === "secnew" && g.shot) {
       // A picture of the 3D view in the box drawn (v0.9 E159), as large as it goes.
@@ -2795,6 +2807,11 @@
     return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key, ...(d.params ? { params: d.params } : {}) } : null;
   }
 
+  /** Where what's held goes: a network's block lines up under what it's wired to (`lineUp`); anything else is at the pointer. */
+  const placeAt = (p: typeof editor.project, symbol: string, at: Vec): Vec => {
+    const pg = symbol === "sitelan" || symbol === "run" ? p.pages.find((x) => x.id === editor.pageId) : undefined;
+    return pg ? lineUp(p, pg, symbol, editor.placeParams, at) : at;
+  };
   /** The part held, placed at `pt` (a click, or a part dropped from the list, v0.9 E76). */
   function placeHeld(pt: Vec, e: MouseEvent) {
     if (!editor.placeSymbol) return;
@@ -2802,17 +2819,19 @@
     const params = { ...editor.placeParams };
     let id = "";
     editor.apply((p) => {
-      const at = clampToArea(snapVec(pt));
+      const at = placeAt(p, symbol, clampToArea(snapVec(pt)));
       // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369,
       // v0.9 E602): placed with the settings its preview shows.
       if (symbol === "isolator" && params.poles === undefined) params.poles = placingParams(p, symbol, params).poles!;
       id =
         symbol === "plant-view"
           ? // Plant shows what of it isn't drawn (v0.8 E88, E112), and so does a module (v0.9 E227).
-            placePlantView(p, editor.pageId, String(params.plant), at).id
+            placePlantView(p, editor.pageId, String(params.plant), at, undefined, editor.placePoints ?? undefined).id
           : symbol === "run"
             ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
               placeSetBlock(p, editor.pageId, String(params.run), at).id
+          : symbol === "sitelan"
+            ? placeSite(p, editor.pageId, String(params.net), at).id
             : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
       // Dropped on a wire with two of its terminals on its run, it's cut into it (v0.9 E393), as one undo with its
       // placing; with Alt, it's placed as before, the wire jogging out of its way.
@@ -2825,10 +2844,14 @@
     // Place one, then back to Select (note 72), unless the setting says keep placing or
     // Alt is held: each Alt+click keeps the part for the next (A14, v0.8 E206; it was Ctrl). A plant view is always
     // placed once.
-    if (symbol === "plant-view" || symbol === "run" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
+    if (symbol === "plant-view" || symbol === "run" || symbol === "sitelan" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
       editor.tool = "select";
       editor.placeSymbol = null;
       editor.placeParams = {};
+      // To draw's next one, where it's going one after another (E744).
+      const next = id && symbol === "plant-view" ? editor.afterPlaced : null;
+      editor.afterPlaced = null;
+      next?.();
     }
   }
 
@@ -2929,14 +2952,16 @@
   function breakWordsAt(el: Element, pt: [number, number]): string | null {
     if (el.symbol !== "plant-view") return null;
     const away = otherSection(editor.project, el);
-    if (!away?.at) return null;
+    // Or on a line under a piece's tag, saying where another of its pieces is (E743).
+    const rest = away?.at ? [] : otherPieces(editor.project, el);
+    if (!away?.at && !rest.some((x) => x.at)) return null;
     const g = geoms.get(el.id);
-    const on = g?.prims.some((x) => {
+    const hit = g?.prims.find((x) => {
       if (x.t !== "text" || !x.breakWords) return false;
       const b = textBounds(x);
       return !!b && pt[0] >= el.pos[0] + b.x - 0.3 && pt[0] <= el.pos[0] + b.x + b.w + 0.3 && pt[1] >= el.pos[1] + b.y - 0.3 && pt[1] <= el.pos[1] + b.y + b.h + 0.3;
     });
-    return on ? away.at.el.id : null;
+    return hit?.t !== "text" ? null : (away?.at ?? rest[hit.piece ?? -1]?.at)?.el.id ?? null;
   }
 
   // Centre whatever we've jumped to (a part, a wire or a GA item), at the
@@ -3242,7 +3267,7 @@
       symbol: editor.placeSymbol,
       tag: "",
       label: "",
-      pos: clampToArea(snapVec(pointer)),
+      pos: placeAt(editor.project, editor.placeSymbol, clampToArea(snapVec(pointer))),
       rot: editor.placeRot,
       zone: "internal",
       // Made the way it'll be placed (v0.9 E602): its settings tidied as placing tidies them, and an isolator's poles
@@ -3305,7 +3330,8 @@
 
   // Live, as drawn (v0.8 E202): a supply's line side and its return side alike, each in its own colour: mains brown and
   // blue, controls red and black. Dead is what reaches neither.
-  const simLive = $derived(sim ? new Set([...sim.state.live, ...sim.state.returns]) : null);
+  // A volt-free input's own loop too, both sides of it, while what reads it is powered (E801).
+  const simLive = $derived(sim ? new Set([...sim.state.live, ...sim.state.returns, ...ownLive(sim.circuit, sim.state)]) : null);
   /** The live wires on this sheet: each by its node, its conductor or its piece beside an openable terminal (v0.8 E80). */
   const simLiveWires = $derived(sim && simLive ? new Set(page.segments.filter((x) => simLive.has(sim.circuit.wireNode.get(x.id) ?? x.conductor)).map((x) => x.id)) : null);
   /** Wires carrying current now, and which way (v0.6 E17): dashes move along them. */
@@ -3536,6 +3562,7 @@
     {around}
     {simParts}
     focus={live || page.ga ? null : bench}
+    faint={editor.cut?.page === page.id ? editor.cut.ids : undefined}
     {litLamps}
     textAt={wireTextAt}
     colourTextAt={wireColourAt}

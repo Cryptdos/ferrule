@@ -61,12 +61,12 @@ describe("E153: a wire's number is upright", () => {
     const none = blocked({ x: 0, y: 0, w: 100, h: 100 });
     expect(wireTexts(bent, { number: "17-38", room: none })).toEqual(wireTexts(bent, { number: "17-38" }));
   });
-  test("a size or a cable, which can run long, still reads up the wire", () => {
+  test("a cable and a size read across on its colour's side, in the order a cable's chosen (v0.9 E684: up the wire before)", () => {
     const t = wireTexts(down, { number: "1", size: "120mm²", cable: "4C 120" });
     expect(t.map((x) => [x.role, x.vertical])).toEqual([
       ["number", false],
-      ["size", true],
-      ["cable", true],
+      ["cable", false],
+      ["size", false],
     ]);
   });
   test("each kept clear of the text already placed on the sheet", () => {

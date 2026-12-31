@@ -76,7 +76,9 @@ describe("v0.8 E49: a module's spare channels are one info line", () => {
     const fv = placePlantView(p, pg, fs.id, [20, 70]);
     refreshConductors(p);
     let f = checkProject(p);
-    expect(f.filter((x) => /isn't wired straight to its channel/.test(x.message)).length).toBe(1);
+    // Said once, by where it's to go, since v0.9 E808.
+    expect(f.filter((x) => /isn't wired to anything yet: its channel is/.test(x.message)).length).toBe(1);
+    expect(f.some((x) => /isn't wired straight to its channel/.test(x.message))).toBe(false);
     expect(f.find((x) => /^Spare:/.test(x.message))?.message).toBe("Spare: 6 controller channels");
     connect(p, pg, [fv.id, "NO"], [mv.id, "1"]);
     refreshConductors(p);

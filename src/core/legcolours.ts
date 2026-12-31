@@ -23,6 +23,10 @@
  * legs on it but doesn't join them to each other, and so does an Incoming
  * supply's arrow, its conductor's colour (v0.8 E29).
  *
+ * **A leg on a block, a rail or an arrow is that supply's** (E803, his question of 30 Dec 2026, 20:30): it takes its
+ * colour, whatever's carried to its other end through a contact or a field wire. So a signal goes out in its own colour,
+ * and what comes back from the contact straight onto 0 V is 0 V's.
+ *
  * A field wire (set as field by hand, or with an end outside the panel
  * boundary) takes no colour by itself, its *Auto* is none (v0.8 E16, E92), but the panel's colour is
  * carried through it (v0.8 E43): it joins its two ends, as a tee does, and is
@@ -227,10 +231,14 @@ function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { 
         take.push([s, EARTH_AUTO]);
         continue;
       }
+      // On a block, a rail or an arrow, its supply's colour, over any carried to its other end (E803).
+      const on = new Set([...new Set(g.ends.get(id)!)].flatMap((e) => g.given.get(e) ?? []));
+      if (on.size) {
+        if (on.size === 1) take.push([s, [...on][0]!]);
+        continue;
+      }
       const cs = new Set<string>();
       for (const e of new Set(g.ends.get(id)!)) {
-        const c = g.given.get(e);
-        if (c) cs.add(c);
         for (const o of g.legsAt.get(e) ?? []) {
           // An earth wire passes no colour on (v0.9 E609): the rest of its conductor keeps its own.
           const oc = o === id || g.earth.has(o) ? "" : colourOf(g.legs.get(o)!);
@@ -301,6 +309,20 @@ export function refollow(project: Project, seed: ColourSeed, from: string): stri
   }
   for (const id of cleared) delete g.legs.get(id)!.colour;
   fillColours(project, { legs: [...cleared, ...seedLegs], bars: seed.bars }, { barsFirst: true });
+  // A block or rail given its supply after its wires were drawn (E803): an *Auto* leg on it that took another colour from
+  // its far end takes the supply's, and what had that colour through it follows.
+  if (seedBars.size) {
+    const other = new Map<string, string[]>();
+    for (const [grp, b] of g.barAt) {
+      const c = seedBars.has(b) ? g.given.get(grp) : undefined;
+      if (!c) continue;
+      for (const id of g.legsAt.get(grp) ?? []) {
+        const s = g.legs.get(id)!;
+        if (!s.colourSet && s.colour && s.colour !== c && !g.earth.has(id)) other.set(s.colour, [...(other.get(s.colour) ?? []), id]);
+      }
+    }
+    for (const [was, legs] of other) for (const id of refollow(project, { legs }, was)) cleared.add(id);
+  }
   return [...cleared];
 }
 

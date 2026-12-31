@@ -12,7 +12,7 @@ import { requireSymbol } from "./symbols";
 /** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
 export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
   const out = new Map<string, 1 | -1>();
-  const flow = currentFlow(c, s);
+  const flow = currentFlow(c, s, true);
   const dist = flow.dist;
   if (!flow.edges.length) return out;
   // A closed openable terminal carrying current (v0.8 E80) joins its two pieces again: drawn as the one

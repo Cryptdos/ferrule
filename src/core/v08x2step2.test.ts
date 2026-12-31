@@ -43,7 +43,7 @@ describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can b
     expect(confirmed()).toHaveLength(1);
     const [line] = confirmed();
     expect(line).toMatchObject({ level: "info", unconfirm: { plant: fs.id, point: "flow" }, design: { plant: fs.id, point: "flow" } });
-    expect(line!.message).toBe("Flow switch flow (FS1) to A?:DI1: confirmed by hand");
+    expect(line!.message).toBe("Flow switch flow (FS1) to slot 1 DI1: confirmed by hand");
     expect(line!.ids).toEqual([fv.id]);
   });
 

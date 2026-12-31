@@ -17,14 +17,13 @@
  * design, and where it falls short it's fixed.
  *
  * A wire on a supply (a block or rail assigned one with a tag) carries the
- * supply's number, ahead of every other rule (v0.5 A23), and so does a
- * plain terminal it passes through (v0.9 E483). Contacts
- * linked to a coil take its tag and get pole numbers 1, 2, 3… (13/14,
+ * supply's number, ahead of every other rule (v0.5 A23); the terminals it
+ * passes through are numbered by where they are (E804). Contacts linked to a coil take its tag and get pole numbers 1, 2, 3… (13/14,
  * 21/22, 33/34…).
  */
 import { fitBlock } from "./blocks";
 import { feeds } from "./feed";
-import { refreshConductors, markingSupply, numberingTerminal, supplyTerminals } from "./conductors";
+import { refreshConductors, markingSupply, numberingTerminal } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
 import { supplyMark, type Element, type Page, type Project } from "./model";
@@ -32,8 +31,9 @@ import { assignAddresses, collisionSuffix, type Placed } from "./numbering";
 import { requireSymbol, terminalPoint } from "./symbols";
 import { tagPrefix } from "./tags";
 import { lettered } from "./designations";
-import { plantTag, syncPlantViews } from "./ops";
-import { controllerMapEntries } from "./modules";
+import { OpError, plantTag, syncPlantViews } from "./ops";
+import { mapEntriesOf } from "./ctrlmap";
+import { viewsOf } from "./modules";
 import { controllerMapSlots } from "./symbols";
 import { isMaster, masterOf, slavesOf, switchPoles } from "./xref";
 
@@ -90,14 +90,8 @@ function assign(
  * terminal keeps its strip.
  */
 export function stripsFollowOn(project: Project): void {
-  const terms: { el: Element; page: number }[] = [];
-  for (const page of project.pages) {
-    if (page.ga) continue;
-    for (const el of page.elements) if (el.symbol === "terminal") terms.push({ el, page: page.number });
-  }
-  terms.sort((a, b) => a.page - b.page || a.el.pos[0] - b.el.pos[0] || a.el.pos[1] - b.el.pos[1]);
   let strip = "X1";
-  for (const { el } of terms) {
+  for (const el of terminalsInOrder(project)) {
     const typed = el.params.stripAuto !== true;
     if (typed) {
       strip = String(el.params.strip ?? "X1").trim() || "X1";
@@ -108,16 +102,72 @@ export function stripsFollowOn(project: Project): void {
   }
 }
 
+/** Every terminal in the order strips follow on: by sheet, then left to right, then top down. */
+function terminalsInOrder(project: Project): Element[] {
+  const terms: { el: Element; page: number }[] = [];
+  for (const page of project.pages) {
+    if (page.ga) continue;
+    for (const el of page.elements) if (el.symbol === "terminal") terms.push({ el, page: page.number });
+  }
+  return terms.sort((a, b) => a.page - b.page || a.el.pos[0] - b.el.pos[0] || a.el.pos[1] - b.el.pos[1]).map((x) => x.el);
+}
+const typedStrip = (el: Element) => el.params.stripAuto !== true;
+const stripName = (el: Element) => String(el.params.strip ?? "X1").trim() || "X1";
+
+/**
+ * Terminals put on strips, those and no others (E806, ruled 30 Dec 2026, 21:07): from the Terminals schedule, or several
+ * picked at once. One after them that would have followed them at the next Renumber (NU-12) is kept on the strip it's
+ * shown on, so what's shown is what stays; one placed since, on none yet, goes on following the one it would have.
+ */
+export function putOnStrips(project: Project, sets: { id: string; strip: string }[]): void {
+  const to = new Map(sets.map((s) => [s.id, s.strip.trim()]));
+  if ([...to.values()].some((v) => !v)) throw new OpError("A terminal is always on a strip: type its name, X2");
+  let was = "X1";
+  let now = "X1";
+  for (const el of terminalsInOrder(project)) {
+    const typed = typedStrip(el);
+    if (typed) was = stripName(el);
+    const strip = to.get(el.id);
+    if (strip !== undefined) {
+      el.params.strip = strip;
+      delete el.params.stripAuto;
+      now = strip;
+    } else if (typed) now = stripName(el);
+    else if (!keepsTag(project, el)) {
+      const its = el.tag ? stripName(el) : was;
+      if (its === now) continue;
+      el.params.strip = its;
+      delete el.params.stripAuto;
+      now = its;
+    }
+  }
+}
+/**
+ * A strip typed on one terminal in Draft carries the ones after it at once (NU-12, E806: at the next Renumber before): up
+ * to the next one given a strip of its own. Those it moved, by id.
+ */
+export function carryStrip(project: Project, id: string): string[] {
+  const all = terminalsInOrder(project);
+  const from = all.findIndex((el) => el.id === id);
+  const moved: string[] = [];
+  if (from < 0) return moved;
+  for (const el of all.slice(from + 1)) {
+    if (typedStrip(el)) break;
+    if (keepsTag(project, el) || stripName(el) === stripName(all[from]!)) continue;
+    el.params.strip = stripName(all[from]!);
+    moved.push(el.id);
+  }
+  return moved;
+}
+
 export function renumber(project: Project): RenumberResult {
   const result: RenumberResult = { tags: 0, terminals: 0, wires: 0, plant: 0 };
   stripsFollowOn(project);
 
   // --- Component tags and terminals --------------------------------------
-  // A plain terminal a supply passes through is numbered by it (v0.9 E483, ruled 25 Dec 2026, 20:22, turning round NU-5's
-  // "the terminal keeps its own number either way"): `3`, or its conductor's name where it's ticked *Mark with name*, as
-  // its wires are. It takes no sheet-column, so none of its neighbours' is lettered round it; a locked one keeps its own.
+  // Every terminal by where it is, whatever supply it's on (E804, ruled 30 Dec 2026, 20:51: "it still needs a physical
+  // location and mapping to a schematic location, so it should still keep its own tag", v0.9 E483 withdrawn).
   refreshConductors(project);
-  const bySupply = supplyTerminals(project);
   const tagItems: Item[] = [];
   const termItems: Item[] = [];
   const takenTags = new Set<string>();
@@ -138,12 +188,8 @@ export function renumber(project: Project): RenumberResult {
       };
       if (el.symbol === "terminal") {
         it.group = String(el.params.strip ?? "X1");
-        const d = bySupply.get(el.id);
         if (keepsTag(project, el)) takenTerms.add(`${it.group}:${el.tag}`);
-        else if (d) {
-          el.tag = supplyMark(d);
-          result.terminals++;
-        } else termItems.push(it);
+        else termItems.push(it);
       } else {
         it.group = tagPrefix(el, project);
         if (keepsTag(project, el)) takenTags.add(el.tag);
@@ -170,7 +216,7 @@ export function renumber(project: Project): RenumberResult {
       if (el.symbol !== "ctrlmap") continue;
       const ctrl = (project.controllers ?? []).find((c) => c.id === el.params.ctrl) ?? project.controllers?.[0];
       if (!ctrl) continue;
-      const entries = controllerMapEntries(project, ctrl.id);
+      const entries = mapEntriesOf(project, el);
       const slots = controllerMapSlots(entries, typeof el.params.width === "number" ? el.params.width : 120);
       ctrl.slots.forEach((sl, i) => {
         const item = sl.module ? project.plant.find((p) => p.id === sl.module) : undefined;
@@ -316,12 +362,14 @@ export function renumber(project: Project): RenumberResult {
   return result;
 }
 
-interface RenumberChange {
+export interface RenumberChange {
   kind: "Tag" | "Terminal" | "Plant" | "Wire" | "Pole";
   /** Sheet-column of the thing, or its sheet for a wire. */
   where: string;
   from: string;
   to: string;
+  /** What's gone to for it: the part, a plant's first view, a wire's first end. */
+  at?: string;
 }
 
 /**
@@ -340,17 +388,17 @@ export function renumberPreview(project: Project): { changes: RenumberChange[]; 
       if (!old) continue;
       const where = `${page.number}-${columnOf(el.pos[0])}`;
       if ((old.tag ?? "") !== (el.tag ?? "")) {
-        changes.push({ kind: el.symbol === "terminal" ? "Terminal" : "Tag", where, from: old.tag || "–", to: el.tag || "–" });
+        changes.push({ kind: el.symbol === "terminal" ? "Terminal" : "Tag", where, from: old.tag || "–", to: el.tag || "–", at: el.id });
       }
       if (old.params.pole !== el.params.pole && el.params.pole !== undefined) {
-        changes.push({ kind: "Pole", where, from: String(old.params.pole ?? "–"), to: String(el.params.pole) });
+        changes.push({ kind: "Pole", where, from: String(old.params.pole ?? "–"), to: String(el.params.pole), at: el.id });
       }
     }
   }
   const oldPlant = new Map(project.plant.map((p) => [p.id, p]));
   for (const item of copy.plant) {
     const old = oldPlant.get(item.id);
-    if (old && old.tag !== item.tag) changes.push({ kind: "Plant", where: item.description || "", from: old.tag || "–", to: item.tag });
+    if (old && old.tag !== item.tag) changes.push({ kind: "Plant", where: item.description || "", from: old.tag || "–", to: item.tag, at: viewsOf(copy, item.id)[0]?.el.id });
   }
   const oldCond = new Map(project.conductors.map((c) => [c.id, c]));
   const sheetOf = new Map<string, number>();
@@ -359,7 +407,7 @@ export function renumberPreview(project: Project): { changes: RenumberChange[]; 
     const old = oldCond.get(c.id);
     if ((old?.number ?? "") === c.number) continue;
     const sheets = [...new Set(c.terminals.map(([id]) => sheetOf.get(id)).filter((n): n is number => n !== undefined))].sort((a, b) => a - b);
-    changes.push({ kind: "Wire", where: sheets.length ? `sheet ${sheets.join(", ")}` : "", from: old?.number || "–", to: c.number || "–" });
+    changes.push({ kind: "Wire", where: sheets.length ? `sheet ${sheets.join(", ")}` : "", from: old?.number || "–", to: c.number || "–", at: c.terminals.find(([id]) => sheetOf.has(id))?.[0] });
   }
   const rank = { Plant: 0, Tag: 1, Pole: 2, Terminal: 3, Wire: 4 };
   changes.sort((a, b) => rank[a.kind] - rank[b.kind] || a.where.localeCompare(b.where, undefined, { numeric: true }));

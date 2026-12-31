@@ -190,10 +190,11 @@ describe("link ends", () => {
   });
 });
 
-describe("cable screen", () => {
+// *Cable* with *Screened* ticked since v0.9 E687 (*Cable screen* before).
+describe("a screened cable", () => {
   test("a rounded rectangle across its cores, a point for its drain at each end, no tail, no tag, no body for wires to route round (v0.2.1 notes 13, 25)", () => {
     const { p, add } = sheet();
-    const s = add("screen", 10, 10, { span: 6 });
+    const s = add("screen", 10, 10, { span: 6, screened: true });
     const g = localGeometry(s, "W1");
     expect(g.body.w).toBe(0);
     expect(g.terminals.map((t) => [t.name, t.dir, t.at[1]])).toEqual([

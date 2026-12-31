@@ -446,6 +446,46 @@ function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false, n
   }
 }
 
+/**
+ * A wire put beside straight on a rail (E750) turns by its terminal and comes down onto the rail where it lands: the
+ * router ran it down to the rail's line and along on top of it. The turn's as near its terminal as leaves it clear, of
+ * the names there first, and crosses the fewest wires.
+ */
+function jogOntoRails(page: Page, segs: Segment[]): void {
+  for (const seg of segs) {
+    const t = seg.tapBy ? railTap(page, seg) : undefined;
+    const [a, b] = [endPoint(page, seg.from), endPoint(page, seg.to)];
+    if (!t || !a || !b || seg.points.length < 2) continue;
+    const [far, near] = t.end === "to" ? [a, b] : [b, a];
+    const last = t.end === "to" ? seg.points[seg.points.length - 2]! : seg.points[1]!;
+    // Across the rail's line: `k` along it, `o` out from it.
+    const [k, o] = t.rail.rot % 180 === 0 ? [0, 1] : [1, 0];
+    if (last[k] === near[k]) continue;
+    const rects = page.elements.filter((e) => e.id !== t.rail.id).map(obstacleRect).filter((r): r is Rect => !!r);
+    const strict = [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])])];
+    const others = page.segments.filter((x) => x.id !== seg.id && x.conductor !== seg.conductor && x.points.length >= 2).map((x) => x.points);
+    const own = page.segments.filter((x) => x.id !== seg.id && x.conductor === seg.conductor && x.points.length >= 2).map((x) => x.points);
+    const way = Math.sign(near[o]! - far[o]!);
+    const long = Math.abs(near[o]! - far[o]!);
+    let best: { pts: Vec[]; score: number } | undefined;
+    for (const keepOff of [strict, rects]) {
+      for (let d = 1; d <= Math.max(1, Math.floor(long) - 1) && !(best && d > 12); d++) {
+        const turn = far[o]! + way * d;
+        const c1: Vec = [far[0], far[1]];
+        const c2: Vec = [near[0], near[1]];
+        c1[o] = c2[o] = turn;
+        const pts = t.end === "to" ? [a, c1, c2, b] : [a, c2, c1, b];
+        const j = judge(pts, others, keepOff);
+        if (!j.ok) continue;
+        const score = j.crossings * 20 + Math.max(0, along(pts, own)) * 5 + (d < 2 ? 2 : d - 2) * 0.5;
+        if (!best || score < best.score) best = { pts, score };
+      }
+      if (best) break;
+    }
+    if (best) seg.points = best.pts;
+  }
+}
+
 /** How much of a route lies along others, units. */
 function along(pts: Vec[], others: Vec[][]): number {
   let n = 0;
@@ -548,6 +588,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
 
   if (!avoid) {
     for (const { seg, a, b } of auto) seg.points = simpleRoute(a, b, endDir(page, seg.from));
+    jogOntoRails(page, auto.map((x) => x.seg));
     return;
   }
 
@@ -558,6 +599,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
   const barList = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   routeWith(avoid, page, auto);
   repairRoutes(page, auto.map((x) => x.seg), false);
+  jogOntoRails(page, auto.map((x) => x.seg));
   // A wire into a terminal facing away from its other end turns just past the stub: one that runs on
   // further before it turns (up to a rail's line, or round a loop) is routed again too.
   const farTurn = (x: { seg: Segment; a: Vec; b: Vec }) =>
@@ -766,35 +808,53 @@ function routeWith(avoid: Avoid, page: Page, auto: { seg: Segment; a: Vec; b: Ve
 }
 
 /**
+ * A wire's end on a rail or busbar (v0.9 E352's, one place): which end it is, where straight above or below its other end
+ * would be along it, and the rail's length. None where neither end is on one, or its other end faces away from it: a
+ * terminal pointing away (a lamp's V- below it, wired back up) keeps its tap where it was put, or the wire would have to
+ * double back past its own symbol.
+ */
+export function railTap(page: Page, seg: Segment, which?: "from" | "to"): { end: "from" | "to"; straight: number; at: number; len: number; rail: Element } | undefined {
+  const faces = (dir: string, railBelow: boolean, horizontal: boolean) => dir === "any" || (horizontal ? dir === (railBelow ? "down" : "up") : true);
+  for (const end of which ? [which] : (["from", "to"] as const)) {
+    const [railEnd, otherEnd] = end === "from" ? [seg.from, seg.to] : [seg.to, seg.from];
+    const rail = findElement(page, railEnd[0]);
+    if (!rail || !isBar(rail) || otherEnd[0] === rail.id) continue;
+    const p = endPoint(page, otherEnd);
+    // A feed is one point (v0.8 E143): nothing to slide along.
+    if (!p || rail.params.drawsAs === "feed") continue;
+    const len = typeof rail.params.length === "number" ? rail.params.length : 0;
+    const horizontal = rail.rot % 180 === 0;
+    if (!faces(endDir(page, otherEnd), horizontal && rail.pos[1] > p[1], horizontal)) continue;
+    const straight = rail.rot === 0 ? p[0] - rail.pos[0] : rail.rot === 180 ? rail.pos[0] - p[0] : rail.rot === 90 ? p[1] - rail.pos[1] : rail.pos[1] - p[1];
+    if (Number.isInteger(straight)) return { end, straight, at: Number(railEnd[1]), len, rail };
+  }
+  return undefined;
+}
+/**
+ * A wire drawn, or its end dropped, on a rail beside straight under its other end stays where it was put (E750, ruled 30
+ * Dec 2026, 14:11): two wires can land side by side, not one on the other. Within a unit of straight, it's straight.
+ */
+export function keepTap(page: Page, seg: Segment): void {
+  const t = railTap(page, seg);
+  const by = t ? t.at - t.straight : 0;
+  if (Math.abs(by) > 1) seg.tapBy = by;
+  else delete seg.tapBy;
+}
+
+/**
  * Wires on rails and busbars tap straight above or below the other end:
  * when a symbol moves along a rung, its rail tap moves with it rather than
- * the wire running along the rail. Hand-routed wires keep their tap.
+ * the wire running along the rail, as far along as it was put by hand (E750). Hand-routed wires keep their tap.
  */
 export function slideRailTaps(page: Page): void {
-  // Only when the other end faces the rail: a terminal pointing away (a lamp's
-  // V- below it, wired back up) keeps the tap where it was put, or the wire
-  // would have to double back past its own symbol.
-  const faces = (dir: string, railBelow: boolean, horizontal: boolean) =>
-    dir === "any" || (horizontal ? dir === (railBelow ? "down" : "up") : true);
   for (const seg of page.segments) {
     if (seg.route === "manual") continue;
-    for (const [railEnd, otherEnd] of [
-      [seg.from, seg.to],
-      [seg.to, seg.from],
-    ] as [TerminalRef, TerminalRef][]) {
-      const rail = findElement(page, railEnd[0]);
-      if (!rail || !isBar(rail)) continue;
-      if (otherEnd[0] === rail.id) continue;
-      const p = endPoint(page, otherEnd);
-      if (!p) continue;
-      // A feed is one point (v0.8 E143): nothing to slide along.
-      if (rail.params.drawsAs === "feed") continue;
-      const len = typeof rail.params.length === "number" ? rail.params.length : 0;
-      const horizontal = rail.rot % 180 === 0;
-      if (!faces(endDir(page, otherEnd), horizontal && rail.pos[1] > p[1], horizontal)) continue;
-      const along =
-        rail.rot === 0 ? p[0] - rail.pos[0] : rail.rot === 180 ? rail.pos[0] - p[0] : rail.rot === 90 ? p[1] - rail.pos[1] : rail.pos[1] - p[1];
-      if (Number.isInteger(along) && along >= 0 && along <= len) railEnd[1] = String(along);
+    for (const end of ["from", "to"] as const) {
+      const t = railTap(page, seg, end);
+      if (!t) continue;
+      const along = t.straight + (seg.tapBy ?? 0);
+      if (along >= 0 && along <= t.len) seg[end][1] = String(along);
+      else if (t.straight >= 0 && t.straight <= t.len) seg[end][1] = String(t.straight);
     }
   }
 }

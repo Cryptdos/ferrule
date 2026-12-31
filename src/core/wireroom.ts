@@ -42,6 +42,11 @@ function obstacles(project: Project, page: Page, route?: (s: Segment) => Vec[]):
     for (let i = 1; i < pts.length; i++) out.push({ r: legBox(pts[i - 1]!, pts[i]!), hit: { id: s.id, kind: "wire" } });
   }
   for (const el of page.elements) {
+    if (el.symbol === "screen") {
+      // A cable's words are in the way (E687); its line isn't.
+      for (const p of localGeometry(el, elementTexts(el, project)).prims) if (p.t === "text" && p.text) { const b = textBounds(p); out.push({ r: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, hit: { id: el.id, kind: "part" } }); }
+      continue;
+    }
     if (benchOf(el) !== "draft" || NOT_IN_THE_WAY.has(el.symbol)) continue;
     const g = localGeometry(el, elementTexts(el, project));
     if (el.symbol === "rail") {

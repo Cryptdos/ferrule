@@ -7,8 +7,9 @@ import { projectMemo } from "./elementindex";
 import { feedSideColours } from "./feed";
 import { colourRuns } from "./legcolours";
 import { BLOCK_INSET } from "./blocks";
-import { textUnits, type Rect, type Vec } from "./geometry";
-import { DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type Project, type Segment, type TerminalRef } from "./model";
+import { blockSlot } from "./cores";
+import { rotate, textUnits, type Rect, type Vec } from "./geometry";
+import { cleanSize, sizeText, DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
@@ -79,6 +80,32 @@ export function dragLeg(points: Vec[], index: number, delta: Vec): Vec[] {
     b[1] += delta[1];
   }
   return pts;
+}
+
+/**
+ * The leg that lands on a rail, dragged along it (E750): its landing goes with it, and it jogs by its other end where
+ * that's all there is of the wire. `last`, whether it's the route's last leg (else its first).
+ */
+export function dragTapLeg(points: Vec[], last: boolean, delta: Vec): Vec[] {
+  const pts = (last ? points : [...points].reverse()).map((p) => [p[0], p[1]] as Vec);
+  const n = pts.length;
+  const [q, p] = [pts[n - 2]!, pts[n - 1]!];
+  const k = q[0] === p[0] ? 0 : 1;
+  const d = delta[k]!;
+  if (d) {
+    if (n === 2) {
+      const o = 1 - k;
+      const long = p[o]! - q[o]!;
+      const jog = q[o]! + Math.sign(long) * Math.min(2, Math.max(1, Math.floor(Math.abs(long) / 2)));
+      const a: Vec = [q[0], q[1]];
+      const b: Vec = [q[0], q[1]];
+      a[o] = b[o] = jog;
+      b[k]! += d;
+      pts.splice(1, 0, a, b);
+    } else q[k]! += d;
+    p[k]! += d;
+  }
+  return last ? pts : pts.reverse();
 }
 
 /**
@@ -235,14 +262,22 @@ export function isFieldWire(page: Page, seg: Segment): boolean {
 export function isDataCable(project: Pick<Project, "plant">, page: Page, seg: Segment): boolean {
   return [seg.from, seg.to].some(([id, t]) => {
     const el = page.elements.find((e) => e.id === id);
+    // The site's uplink, and a LAN's own block (E772): sockets too.
+    if (el?.symbol === "sitelan" || (el?.symbol === "run" && t.endsWith("E"))) return true;
     if (el?.symbol !== "plant-view") return false;
     const item = project.plant.find((p) => p.id === el.params.plant);
     return !!item?.pins?.[t]?.shownAs;
   });
 }
 
+/** A sheet's data cables: a cable, not a wire, so none prints its number unless it's ticked (E768, 30 Dec 2026, 16:17). */
+function dataCables(project: Project, page: Page): ReadonlySet<string> {
+  return projectMemo(project, page, "dataCables", () => new Set(page.segments.filter((s) => isDataCable(project, page, s)).map((s) => s.id)));
+}
+const NONE: ReadonlySet<string> = new Set();
+
 /** Is this part an earth: the earth symbol, or a terminal of the Earth type (9, 24)? */
-function isEarthPart(el: Element | undefined): boolean {
+export function isEarthPart(el: Element | undefined): boolean {
   return !!el && (el.symbol === "earth" || (el.symbol === "terminal" && el.params.function === "earth"));
 }
 
@@ -269,7 +304,8 @@ export function isOnEarth(el: Element | undefined): boolean {
  * nobody drew and would tie a clean earth to the protective one.
  */
 export function isEarthEnd(el: Element | undefined, terminal?: string, project?: Pick<Project, "plant">): boolean {
-  if (isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block") return true;
+  // A cable screen's drain point is an earth end (E681).
+  if (isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block" || (el?.symbol === "screen" && (terminal === "E" || terminal === "E2")) || isBlockScreen(el, terminal)) return true;
   if (el?.symbol !== "plant-view" || terminal === undefined || !project) return false;
   const item = project.plant.find((x) => x.id === el.params.plant);
   return !!item?.points?.some((q) => q.pins.includes(terminal) && DRAWN_ONLY.has(q.roles?.[terminal] as PinRole));
@@ -285,6 +321,78 @@ export function isEarthEnd(el: Element | undefined, terminal?: string, project?:
 export function isEarthWire(project: Pick<Project, "plant">, page: Page, seg: Segment): boolean {
   const end = ([id, t]: TerminalRef) => isEarthEnd(page.elements.find((e) => e.id === id), t, project);
   return end(seg.from) || end(seg.to);
+}
+
+/** A wire of its own where it meets another (E680, E687): an earth wire, or a field core. */
+export function ownKind(project: Pick<Project, "plant">, page: Page, seg: Segment): "earth" | "field" | undefined {
+  return isEarthWire(project, page, seg) ? "earth" : isFieldWire(page, seg) && !isDataCable(project, page, seg) ? "field" : undefined;
+}
+/** The legs of the one physical wire a leg of its own is of: its kind's, joined through dots. */
+export function ownLegs(project: Pick<Project, "plant">, page: Page, seg: Segment): Segment[] {
+  const kind = ownKind(project, page, seg);
+  const out = [seg];
+  const dot = (id: string) => page.elements.find((e) => e.id === id)?.symbol === "junction";
+  for (const s of out)
+    for (const id of [s.from[0], s.to[0]].filter(dot))
+      for (const x of page.segments) if (!out.includes(x) && x.conductor === seg.conductor && (x.from[0] === id || x.to[0] === id) && ownKind(project, page, x) === kind) out.push(x);
+  return out;
+}
+
+/** The wires a *Cable* mark is across, in order, each with where along it (E687). */
+export function cableCrossings(page: Page, el: Element): { seg: Segment; x: number }[] {
+  const span = typeof el.params.span === "number" ? el.params.span : 3;
+  const u = rotate([1, 0], el.rot);
+  const out: { seg: Segment; x: number }[] = [];
+  for (const seg of page.segments) {
+    if (seg.from[0] === el.id || seg.to[0] === el.id) continue;
+    const pts = routeOf(page, seg);
+    for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1]!, pts[i]!].map((v) => [v[0] - el.pos[0], v[1] - el.pos[1]] as Vec) as [Vec, Vec];
+      const [xp, xq] = [p[0] * u[0] + p[1] * u[1], q[0] * u[0] + q[1] * u[1]];
+      const [yp, yq] = [p[1] * u[0] - p[0] * u[1], q[1] * u[0] - q[0] * u[1]];
+      if (Math.abs(xp - xq) < 1e-6 && xp > -1 && xp < span + 1 && Math.min(yp, yq) <= 0 && Math.max(yp, yq) >= 0) {
+        out.push({ seg, x: xp });
+        break;
+      }
+    }
+  }
+  return out.sort((a, b) => a.x - b.x);
+}
+/** The cores a mark counts: an earth joined to a cable's screen is the screen, not a core (E687). */
+export function cableCores(project: Project, page: Page, el: Element): number {
+  const scr = (id: string) => page.elements.find((e) => e.id === id)?.symbol === "screen";
+  return cableCrossings(page, el).filter(({ seg }) => !(isEarthWire(project, page, seg) && ownLegs(project, page, seg).some((s) => scr(s.from[0]) || scr(s.to[0])))).length;
+}
+/** The *Cable* mark a leg goes through, if any. */
+export function markOf(project: Project, page: Page, seg: Segment): Element | undefined {
+  const marks = projectMemo(project, page, "cableMarks", () => {
+    const m = new Map<string, Element>();
+    for (const el of page.elements) if (el.symbol === "screen") for (const c of cableCrossings(page, el)) m.set(c.seg.id, el);
+    return m;
+  });
+  return marks.get(seg.id) ?? ownLegs(project, page, seg).map((s) => marks.get(s.id)).find(Boolean);
+}
+/** A leg's cable and size as its physical wire's (E680, E687): `printed`, the size its label adds. */
+export function legWire(project: Project, page: Page, seg: Segment): { own: boolean; cable: string; size: string; printed: string; mark?: Element } {
+  const c = project.conductors.find((x) => x.id === seg.conductor);
+  if (!c) return { own: false, cable: "", size: "", printed: "" };
+  if (!ownKind(project, page, seg)) {
+    const w = wireSize(project, c);
+    return { own: false, cable: c.cable ?? "", ...w };
+  }
+  // All of its conductor an earth or a field core: what was set on the conductor is its own.
+  const alone = (c.size || c.cable) && !project.pages.some((pg) => pg.segments.some((s) => s.conductor === c.id && !ownKind(project, pg, s)));
+  const mark = markOf(project, page, seg);
+  const own = seg.ownSize ?? (alone ? c.size : undefined) ?? "";
+  const marks = typeof mark?.params.size === "string" ? cleanSize(mark.params.size) : "";
+  return { own: true, cable: seg.ownCable ?? (alone ? c.cable : undefined) ?? "", size: own || marks, printed: own && own !== marks ? sizeText(own) : "", ...(mark ? { mark } : {}) };
+}
+/** What a leg onto a rail or block leaves the rail to say (E683). */
+export function railSays(project: Project, page: Page, seg: Segment): { number: boolean; colour: boolean } {
+  const bar = page.elements.find((e) => (e.id === seg.from[0] || e.id === seg.to[0]) && isBar(e));
+  if (!bar) return { number: false, colour: false };
+  const n = project.conductors.find((c) => c.id === seg.conductor)?.number;
+  return { number: !!n && n === railNumber(project, bar), colour: !(seg.colourSet && colourCode(seg.colour ?? "") !== barColour(project, bar)) };
 }
 
 /** The earth wires (v0.9 E609), by leg id: kept for a settled project, or while an index is in force. */
@@ -310,16 +418,24 @@ function earthConductorsOf(project: Project): Set<string> {
 
 /** A wire from a cable screen's drain, drawn dashed like the screen (26). */
 export function isScreenWire(page: Page, seg: Segment): boolean {
-  const scr = (id: string) => page.elements.find((e) => e.id === id)?.symbol === "screen";
-  return scr(seg.from[0]) || scr(seg.to[0]);
+  const scr = ([id, t]: TerminalRef) => {
+    const el = page.elements.find((e) => e.id === id);
+    return el?.symbol === "screen" || isBlockScreen(el, t);
+  };
+  return scr(seg.from) || scr(seg.to);
+}
+/** A bus block's *SCN* (E771), wherever along it it's wired (E805): its cable's screen, which goes to an earth and not to the controller. */
+function isBlockScreen(el: Element | undefined, terminal: string | undefined): boolean {
+  return el?.symbol === "run" && !!terminal && el.params.lan !== true && blockSlot(el.params, terminal) === 3;
 }
 
 /**
- * Whether a wire prints its number unless told otherwise: not on field wires (out to plant) or earth wires (24).
+ * Whether a wire prints its number unless told otherwise: not on field wires (out to plant), earth wires (24) or data
+ * cables (E768: `data`, those of the sheet).
  * `earth` is the earth wires by leg (v0.9 E609): judged by the wire's own ends, not its conductor.
  */
-export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): boolean {
-  return !isFieldWire(page, seg) && !earth.has(seg.id);
+export function numberByDefault(page: Page, seg: Segment, earth: Set<string>, data: ReadonlySet<string> = NONE): boolean {
+  return !isFieldWire(page, seg) && !earth.has(seg.id) && !data.has(seg.id);
 }
 
 /**
@@ -344,7 +460,7 @@ function longestLeg(pts: Vec[]): number {
   return m;
 }
 
-export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Segment) => Vec[]): Set<string> {
+export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Segment) => Vec[], data: ReadonlySet<string> = NONE): Set<string> {
   const out = new Set<string>();
   const best = new Map<string, { id: string; len: number; drop: boolean }>();
   // A drop onto a rail or block prints no number of its own (v0.8 E152), so a wire's other legs are preferred for its
@@ -355,7 +471,7 @@ export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Se
     // before prints nothing.
     if (earth.has(seg.id)) continue;
     if (seg.showNumber === true) out.add(seg.id);
-    if (seg.showNumber !== undefined || !numberByDefault(page, seg, earth)) continue;
+    if (seg.showNumber !== undefined || !numberByDefault(page, seg, earth, data)) continue;
     const len = longestLeg(route(seg));
     const drop = bars.has(seg.from[0]) || bars.has(seg.to[0]);
     const b = best.get(seg.conductor);
@@ -455,10 +571,10 @@ export function wireTexts(
   if (points.length < 2) return [];
   const all = labelParts(info);
   if (!all.length) return [];
-  // The colour goes on the other side of its wire from the number, read across (v0.8 E272): placed after the number,
-  // beside the same point of the wire. The number, size and cable are placed together, as before.
-  const colourPart = all.find((p) => p.role === "colour");
-  const parts = all.filter((p) => p.role !== "colour");
+  // The number's side says what the wire is on the schematic; the other side what the physical wire is (E272, E684):
+  // its cable, size and colour, stacked beside an upright run, in a line under a level one.
+  const parts = all.filter((p) => p.role === "number");
+  const side = all.filter((p) => p.role !== "number");
   const room = info.room;
   const legLen = (a: Vec, b: Vec) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   let i = 0;
@@ -469,17 +585,53 @@ export function wireTexts(
     .filter((k) => legLen(points[k]!, points[k + 1]!) > 0)
     .sort((x, y) => (x === i ? -1 : y === i ? 1 : legLen(points[y]!, points[y + 1]!) - legLen(points[x]!, points[x + 1]!)));
 
-  /** The colour beside a point of the wire, on its side: right of an upright run, under a level one (E272). */
-  const colourAt = (c: Vec, upright: boolean): WireText => {
-    const size = colourPart!.size;
-    if (upright) return { text: colourPart!.text, at: [c[0] + BESIDE, c[1] + (WIRE_TEXT[size] * CAP_HEIGHT) / 2], vertical: false, anchor: "start", role: "colour", size };
-    return { text: colourPart!.text, at: [c[0], c[1] + OFF_WIRE + WIRE_TEXT[size] * CAP_HEIGHT], vertical: false, anchor: "middle", role: "colour", size };
+  /** The side's texts beside a point, `turn` of them (the cable, then the size) read up the wire for want of room. */
+  const sideAt = (c: Vec, upright: boolean, turn = 0): WireText[] => {
+    const cap = WIRE_TEXT.detail * CAP_HEIGHT;
+    if (!upright) {
+      let x = c[0] - labelLength(side) / 2;
+      return side.map((p) => {
+        const w = textLen(p.text, p.size);
+        const t: WireText = { text: p.text, at: [x + w / 2, c[1] + OFF_WIRE + cap], vertical: false, anchor: "middle", role: p.role, size: p.size };
+        x += w + TEXT_GAP;
+        return t;
+      });
+    }
+    const turned = side.filter((p) => (p.role === "cable" && turn > 0) || (p.role === "size" && turn > 1));
+    const across = side.filter((p) => !turned.includes(p));
+    const line = WIRE_TEXT.detail * 1.25;
+    const base = c[1] + cap / 2;
+    const out: WireText[] = across.map((p, k) => ({ text: p.text, at: [c[0] + BESIDE, base - (across.length - 1 - k) * line], vertical: false, anchor: "start", role: p.role, size: p.size }));
+    let y = across.length ? base - (across.length - 1) * line - cap - 0.5 : c[1] + labelLength(turned) / 2;
+    for (const p of turned) {
+      const w = textLen(p.text, p.size);
+      out.push({ text: p.text, at: [c[0] + OFF_WIRE + cap, y - w / 2], vertical: true, anchor: "middle", role: p.role, size: p.size });
+      y -= w + TEXT_GAP;
+    }
+    return out;
   };
-  /** The colour where it's clear on its side: beside `c`, else moved along the wire as a number is; nowhere, at `c`. */
-  const placeColour = (c: Vec, upright: boolean): WireText => {
-    const at = colourAt(c, upright);
-    if (!room || room(wireTextBox(at))) return at;
-    const w = textLen(colourPart!.text, colourPart!.size);
+  const turns = side.some((p) => p.role === "size") ? [0, 1, 2] : side.some((p) => p.role === "cable") ? [0, 1] : [0];
+  /** Whether a size is turned goes by the room there is, never by its digits: it's tried as wide as *99mm²*. */
+  const sideClear = (texts: WireText[]) =>
+    !room ||
+    texts.every((t) => {
+      const b = wireTextBox(t);
+      return room(t.role === "size" && !t.vertical && t.anchor === "start" ? { ...b, w: Math.max(b.w, textLen("99mm²", t.size)) } : b);
+    });
+  /** The side at a point, turned as far as its room asks. */
+  const sideHere = (c: Vec, upright: boolean): WireText[] => {
+    if (!upright) return sideAt(c, false);
+    for (const k of turns) {
+      const t = sideAt(c, true, k);
+      if (sideClear(t)) return t;
+    }
+    return sideAt(c, true, turns[turns.length - 1]);
+  };
+  /** The side where it's clear: beside `c`, else moved along the wire as a number is; nowhere, at `c`. */
+  const placeColour = (c: Vec, upright: boolean): WireText[] => {
+    const at = sideHere(c, upright);
+    if (sideClear(at)) return at;
+    const w = labelLength(side);
     for (const k of runs) {
       const p = points[k]!;
       const q = points[k + 1]!;
@@ -490,47 +642,44 @@ export function wireTexts(
         for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
           if (m < 0 || m > l) continue;
           if (!up && (m - w / 2 < 0 || m + w / 2 > l)) continue;
-          const moved = colourAt(along(p, q, m), up);
-          if (up) {
-            const b = wireTextBox(moved);
-            if (b.y < Math.min(p[1], q[1]) - 0.01 || b.y + b.h > Math.max(p[1], q[1]) + 0.01) continue;
-          }
-          if (room(wireTextBox(moved))) return moved;
+          const moved = sideHere(along(p, q, m), up);
+          if (up && moved.some((t) => { const b = wireTextBox(t); return b.y < Math.min(p[1], q[1]) - 0.01 || b.y + b.h > Math.max(p[1], q[1]) + 0.01; })) continue;
+          if (sideClear(moved)) return moved;
         }
     }
     return at;
   };
 
-  /** The colour where it was slid to on its own (v0.8 E276): on its side of the wire there, as set, with no search. */
-  const colourSlid = (f: number): WireText => {
+  /** The side where it was slid to on its own (v0.8 E276): there, as set, with no search. */
+  const colourSlid = (f: number): WireText[] => {
     const { at, leg } = pointAlong(points, f);
     const a = points[leg]!;
     const b = points[leg + 1] ?? a;
-    return colourAt(at, a[0] === b[0] && a[1] !== b[1]);
+    return sideHere(at, a[0] === b[0] && a[1] !== b[1]);
   };
 
   if (!parts.length) {
     // A colour and no number printed (v0.8 E270): the colour alone, on its side.
-    if (info.colourAt !== undefined && colourPart) return [colourSlid(info.colourAt)];
+    if (info.colourAt !== undefined) return colourSlid(info.colourAt);
     if (info.labelAt !== undefined) {
       const { at, leg } = pointAlong(points, info.labelAt);
       const a = points[leg]!;
       const b = points[leg + 1] ?? a;
-      return [colourAt(at, a[0] === b[0] && a[1] !== b[1])];
+      return sideHere(at, a[0] === b[0] && a[1] !== b[1]);
     }
     const a = points[i]!;
     const b = points[i + 1]!;
     if (legLen(a, b) === 0) return [];
-    return [placeColour(along(a, b, legLen(a, b) / 2), a[0] === b[0])];
+    return placeColour(along(a, b, legLen(a, b) / 2), a[0] === b[0]);
   }
   const withColour = (placed: { texts: WireText[]; c: Vec; upright: boolean }): WireText[] => {
-    if (!colourPart) return placed.texts;
+    if (!side.length) return placed.texts;
     const texts = [...placed.texts];
     // Slid on its own (v0.8 E276), where it was put; else beside the same point as the number (the number slid by hand,
     // the colour goes with it until it's slid itself): first after the number, as it read.
     const colour =
-      info.colourAt !== undefined ? colourSlid(info.colourAt) : info.labelAt !== undefined ? colourAt(placed.c, placed.upright) : placeColour(placed.c, placed.upright);
-    texts.splice(Math.min(1, texts.length), 0, colour);
+      info.colourAt !== undefined ? colourSlid(info.colourAt) : info.labelAt !== undefined ? sideHere(placed.c, placed.upright) : placeColour(placed.c, placed.upright);
+    texts.splice(Math.min(1, texts.length), 0, ...colour);
     return texts;
   };
 
@@ -620,9 +769,10 @@ export function wireTexts(
 function labelParts(label: WireLabel): Part[] {
   const parts: Part[] = [];
   if (label.number) parts.push({ text: label.number, role: "number", size: sizeOf("number", label.supplyNumber) });
-  if (label.colour) parts.push({ text: label.colour, role: "colour", size: "detail" });
-  if (label.size) parts.push({ text: label.size, role: "size", size: "detail" });
+  // E684: in the order a cable's chosen.
   if (label.cable) parts.push({ text: label.cable, role: "cable", size: "detail" });
+  if (label.size) parts.push({ text: label.size, role: "size", size: "detail" });
+  if (label.colour) parts.push({ text: label.colour, role: "colour", size: "detail" });
   return parts;
 }
 
@@ -666,7 +816,8 @@ function labelFits(points: Vec[], label: WireLabel): boolean {
  */
 function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Set<string> {
   const earth = earthWires(project);
-  const numbered = numberedSegments(page, earth, route);
+  const data = dataCables(project, page);
+  const numbered = numberedSegments(page, earth, route, data);
   const labelColour = new Map<string, string>();
   for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
   // A wire on a terminal of a strip or the boundary that says its number, on this sheet (v0.8 E270): the terminal says
@@ -677,7 +828,7 @@ function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) =
     return s.showNumber === true || !implied.has(s.conductor);
   }));
   for (const s of page.segments) {
-    if (numbered.has(s.id) || s.showNumber === false || !numberByDefault(page, s, earth) || implied.has(s.conductor)) continue;
+    if (numbered.has(s.id) || s.showNumber === false || !numberByDefault(page, s, earth, data) || implied.has(s.conductor)) continue;
     if (labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor)) out.add(s.id);
   }
   return out;
@@ -766,19 +917,20 @@ export function legLabels(project: Project, page: Page, route?: (seg: Segment) =
 }
 function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[]): Map<string, WireLabel> {
   const earth = earthWires(project);
-  const numbered = numberedSegments(page, earth, route);
+  const numbered = numberedSegments(page, earth, route, dataCables(project, page));
   const shows = legsShowingNumber(project, page, route);
   const number = new Map(project.conductors.map((c) => [c.id, c.number]));
   // A wire's cable (v0.6 E48) prints once a sheet, beside its label: on the leg its number is on, else its longest.
-  const cable = new Map(project.conductors.filter((c) => c.cable).map((c) => [c.id, c.cable!]));
-  // A wire's own size (v0.7 E33) prints once a sheet with its number, as the cable does.
-  const sized = new Map(project.conductors.map((c) => [c.id, wireSize(project, c).printed] as const).filter(([, s]) => s));
+  // E680, E687: held by the physical wire, an earth wire and a field core each its own.
+  const wires = new Map(page.segments.map((s) => [s.id, legWire(project, page, s)]));
+  const wireId = new Map<string, string>();
+  for (const s of page.segments) if (!wireId.has(s.id)) for (const x of wires.get(s.id)!.own ? ownLegs(project, page, s) : [s]) wireId.set(x.id, wires.get(s.id)!.own ? s.id : s.conductor);
   const cableLeg = new Map<string, { id: string; len: number }>();
   for (const s of page.segments) {
-    if (!cable.has(s.conductor) && !sized.has(s.conductor)) continue;
+    if (!wires.get(s.id)!.cable && !wires.get(s.id)!.printed) continue;
     const len = numbered.has(s.id) ? Infinity : longestLeg(route(s));
-    const b = cableLeg.get(s.conductor);
-    if (!b || len > b.len) cableLeg.set(s.conductor, { id: s.id, len });
+    const b = cableLeg.get(wireId.get(s.id)!);
+    if (!b || len > b.len) cableLeg.set(wireId.get(s.id)!, { id: s.id, len });
   }
   const out = new Map<string, WireLabel>();
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
@@ -804,9 +956,9 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
     // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
     // Where its colour starts only, unless *Show colour* says otherwise (v0.8 E268).
     const colour = !colourHidden && (s.showColour ?? byDefault.has(s.id)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
-    const lead = cableLeg.get(s.conductor)?.id === s.id;
-    const cab = lead ? cable.get(s.conductor) : undefined;
-    const size = lead ? sized.get(s.conductor) : undefined;
+    const lead = cableLeg.get(wireId.get(s.id)!)?.id === s.id;
+    const cab = lead ? wires.get(s.id)!.cable : undefined;
+    const size = (s.showSize ?? lead) ? wires.get(s.id)!.printed : undefined;
     out.set(s.id, { ...(!railsNumber && shows.has(s.id) && n ? { number: n, ...(supplied.has(s.conductor) ? { supplyNumber: true } : {}) } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;

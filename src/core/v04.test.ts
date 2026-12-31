@@ -83,7 +83,8 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
     expect(b.network).toBe("n1");
     expect(b.interlocks).toEqual(ef.interlocks);
     expect(b.points!.map((q) => [q.name, q.pins, q.signal, q.goesTo])).toEqual([
-      ["Enable", [], "Volt-free", "relay"],
+      // A digital point's form says its signal, so none is held (v0.9 E797).
+      ["Enable", [], undefined, "relay"],
       ["Fault", [], undefined, undefined],
     ]);
     expect(back.systems).toEqual(["Ventilation"]);
@@ -268,7 +269,7 @@ describe("the Design table (§2, §3)", () => {
   test("+ Point: a form, a name and a signal, no pins; names stay unique", () => {
     const p = newProject("t");
     const it = addDesignPlant(p);
-    expect(addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "Volt-free" })).toEqual({ name: "fault", form: "contact", pins: [], signal: "Volt-free" });
+    expect(addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "Volt-free" })).toEqual({ name: "fault", form: "contact", pins: [] });
     expect(addDesignPoint(p, it.id, { form: "dry-in" }).name).toBe("Point 2");
     expect(() => addDesignPoint(p, it.id, { name: "fault", form: "contact" })).toThrow(/already has/);
   });
@@ -333,7 +334,7 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     expect(r.plant.map((x) => x.tag)).toEqual(["P2", "P3", "P4"]);
     expect(systemGroups(p)[0]!.plant.map((x) => x.tag)).toEqual(["P1", "P2", "P3", "P4", "FS1"]);
     expect(r.plant[0]!.system).toBe("Chilled water");
-    expect(r.plant[0]!.points!.map((q) => [q.name, q.signal, q.channel])).toEqual([["enable", "24 V DC", undefined], ["fault", "Volt-free", undefined]]);
+    expect(r.plant[0]!.points!.map((q) => [q.name, q.signal, q.channel])).toEqual([["enable", undefined, undefined], ["fault", undefined, undefined]]);
     expect(p1.points![1]!.channel).toBeDefined();
   });
   test("a group: copies follow each other, not the originals; links outside the group stay", () => {
@@ -460,8 +461,8 @@ describe("To draw (§8)", () => {
     // L, N and E keep their numbers, typed again by their ids (v0.7 E4).
     expect(it.points!.map((q) => [q.name, q.form, q.pins, q.signal, q.channel?.point])).toEqual([
       ["Mains", "supply-in", ["8", "9", "10"], undefined, undefined],
-      ["enable", "powered-in", ["11", "12"], "24 V DC", undefined],
-      ["fault", "contact", ["13", "14"], "Volt-free", "DI1"],
+      ["enable", "powered-in", ["11", "12"], undefined, undefined],
+      ["fault", "contact", ["13", "14"], undefined, "DI1"],
     ]);
   });
   test("a quick-entry edit in Draft keeps points that have no pins yet", () => {
@@ -491,7 +492,8 @@ describe("checks: a point wired to its channel (§5)", () => {
   }
   test("direct: the point's wire reaches the channel's own pin", () => {
     const { p, fs, mv, fv, wire, point } = rig();
-    expect(wiringOf(p, fs, point()).kind).toBe("review");
+    // Nothing on it yet since v0.9 E808, which isn't for anyone to confirm.
+    expect(wiringOf(p, fs, point()).kind).toBe("unwired");
     wire([fv.id, "NO"], [mv.id, "1"]);
     expect(wiringOf(p, fs, point()).kind).toBe("direct");
   });
@@ -532,7 +534,7 @@ describe("checks: a point wired to its channel (§5)", () => {
     const { p, fs, di } = rig();
     const pu = pump(p, "P1", [{ name: "fault", form: "contact" }]);
     const f = designChecks(p);
-    expect(f.find((x) => x.confirm?.plant === fs.id)?.message).toMatch(/^Flow switch flow \(FS1\) isn't wired straight to its channel A\?:DI1/);
+    expect(f.find((x) => x.design?.plant === fs.id && x.design.point === "flow")?.message).toMatch(/^Output Flow switch flow \(FS1\) isn't wired to anything yet: its channel is slot 1 DI1/);
     // A point with no terminals is said so too (v0.9 E292), before its channel.
     expect(f.filter((x) => x.design?.point === "fault").map((x) => x.message)).toEqual([
       "Pump fault (P1) has no terminals: give it some in its plant's Terminals, or delete it in its set-up",
@@ -598,6 +600,9 @@ describe("one hop, proved on the example project (§5)", () => {
     expect(kind().kind).toBe("review");
     const k = contactOf(open, [112, 40]);
     wire([k.id, "14"], [mv.id, "1"]);
+    // One side of the contact alone isn't it: the channel's terminals know its common (v0.9 E747).
+    expect(kind()).toMatchObject({ kind: "half", relay: open.tag });
+    wire([k.id, "13"], [mv.id, "2"]);
     expect(kind()).toMatchObject({ kind: "via", relay: open.tag });
   });
   test("a contact of a relay the switch doesn't drive is to review", () => {
@@ -776,13 +781,14 @@ describe("points schedule (§9)", () => {
     const di = addModule(p, p.controllers![0]!.id, { type: "di", channels: 4 });
     const dmp = ex.plant.DMP1!;
     // The damper's end switch to the new module's DI1, through a contact of the relay it drives.
-    updateDesignPoint(p, dmp.id, "Open", { signal: "Volt-free", goesTo: "relay" });
+    updateDesignPoint(p, dmp.id, "Open", { goesTo: "relay" });
     allocate(p, dmp.id, "Open", { module: di.id, point: "DI1" });
     const sheet = p.pages.find((pg) => pg.elements.includes(ex.relays.kOpen!))!;
     const mv = placePlantView(p, sheet.id, di.id, [100, 30]);
     const k = addElement(p, sheet.id, "contact", [112, 40]);
     linkContact(p, k.id, ex.relays.kOpen!.id);
     connect(p, sheet.id, [k.id, "14"], [mv.id, "1"]);
+    connect(p, sheet.id, [k.id, "13"], [mv.id, "2"]);
     // A ventilation unit's run, taken off its channel.
     allocate(p, ex.plant.VU1!.id, "Run", null);
     // A comms-only meter, with no points (CP-01's own are a network's sets since v0.8 E336).
@@ -792,8 +798,8 @@ describe("points schedule (§9)", () => {
     const rows = pointsSchedule(p);
     const open = rows.find((r) => r.tag === "AHU-01-DMP-01" && r.point === "Open")!;
     expect(open).toEqual({
-      system: "AHU-01 Air handling unit", tag: "AHU-01-DMP-01", description: "Inlet air damper actuator", point: "Open", form: "volt-free contact", signal: "Volt-free",
-      measures: "", sensorType: "", type: "DI", terminals: open.terminals, goesTo: "via relay", controller: open.controller, module: "A?", channel: "DI1", via: ex.relays.kOpen!.tag, wired: "via",
+      system: "AHU-01 Air handling unit", tag: "AHU-01-DMP-01", description: "Inlet air damper actuator", point: "Open", signal: "Volt-free",
+      type: "DI", terminals: open.terminals, goesTo: "via relay", controller: open.controller, module: open.module, channel: "DI1", via: ex.relays.kOpen!.tag, wired: "via",
     });
     // Its terminals and their roles, as its run in the one line (v0.9 E340).
     expect(open.terminals).toMatch(/=Common .*=NO/);
@@ -805,9 +811,10 @@ describe("points schedule (§9)", () => {
     expect([row("FA-01", "Healthy").goesTo, row("FA-01", "Healthy").channel]).toEqual(["panel only", ""]);
     const run = row("VU-01", "Run");
     expect([run.system, run.type, run.goesTo, run.channel, run.wired]).toEqual(["AHU-01 Air handling unit", "DI", "channel", "", ""]);
-    // Field plant with no points (comms-only meters) are a row each; CSV has the design's columns.
-    expect(rows.some((r) => r.tag === "HM-01" && r.point === "")).toBe(true);
-    expect(toCsv(rows, POINTS_COLS).split("\n")[0]).toBe("System,Tag,Description,Point,Form,Signal,Type,Terminals,Measures,Sensor type,Goes to,Controller,Module,Channel,Via,Wired");
+    // A comms-only meter's on it by its comms point (v0.9 E724: a row with no point before); CSV has the design's columns,
+    // *IO type* and *Signal* the two that say what it is (v0.9 E797: Form, Signal, Type, Measures and Sensor type before).
+    expect(rows.find((r) => r.tag === "HM-01")).toMatchObject({ point: "Comms", type: "COMMS", signal: "Modbus RTU" });
+    expect(toCsv(rows, POINTS_COLS).split("\n")[0]).toBe("System,Tag,Description,Point,IO type,Signal,Terminals,Goes to,Controller,Module,Channel,Via,Wired");
   });
 });
 

@@ -217,9 +217,20 @@ function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
         out.push({ t: "poly", layer, pts, closed: true, dash });
         break;
       }
-      case "path":
-        pathEntities(el as SVGPathElement, m, layer, dash, out);
+      case "path": {
+        // An earth wire's dashes are shapes on the sheet (v0.9 E681): here it's its route, on the one dashed line type, as a
+        // field wire is.
+        const route = el.getAttribute("data-route");
+        if (route)
+          out.push({
+            t: "poly",
+            layer,
+            pts: route.trim().split(/\s+/).map((p) => { const [x, y] = p.split(",").map(Number); return toSheet(m, x!, y!); }),
+            dash: true,
+          });
+        else pathEntities(el as SVGPathElement, m, layer, dash, out);
         break;
+      }
       case "text": {
         const t = el as SVGTextElement;
         const text = t.textContent ?? "";
