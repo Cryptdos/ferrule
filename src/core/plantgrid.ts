@@ -369,7 +369,7 @@ export function why(project: Project, p: PlantItem, q: IoPoint | undefined, c: P
       if (c === "system") { const m = near(opts); return m ? { says: `${t} is ${m}`, meant: m } : undefined; }
       const m = near(opts);
       if (m !== undefined && m === t) return undefined;
-      const what = c === "type" ? "an IO type" : c === "device" ? "one of the project's devices" : c === "network" ? "one of the project's networks" : "one of the project's systems";
+      const what = c === "type" ? "an IO type" : c === "power" ? "None, From the panel or By others" : c === "device" ? "one of the project's devices" : c === "network" ? "one of the project's networks" : "one of the project's systems";
       return { says: `${t} isn't ${what}`, ...(m ? { meant: m } : {}) };
     }
     case "terminals": {

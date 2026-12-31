@@ -271,6 +271,8 @@ Calls: none that stop the build.
   Opening it on the FCU set took 12 s, and takes 0.4 s. Schedules, *To draw*, Parts, Network's grid and the Table are the same grid, and gain by it: the points schedule at 2,200 rows opened in 2.8 s, and does in 0.15 s.
 - **How it was checked:** the same picks, drags, scrolls, sorts, fills, copies, pastes and words, by a seed, in PR 7's build and this one on the same projects, Equipment's grid and a strip of 130 terminals: the same cell picked, the same copied, the same kept, after every one, and the same picture part way down. Then every grid's cells copied and pasted back on themselves, and its rows taken to another project, as for PR 6.
 - **A hundred lines** and not more: at two hundred it's already half the time. CP-02's and the kitchen sink's Equipment are over it, so QA has it in front of it.
+- **A column picked by its heading, then typed in** (E467 with E505, in v0.9.172's grids too): the pick ends on the empty row, so *By others* typed over *Power* made another plant at the foot, out of sight, and set none. It sets every row that takes it now, the box on the first of them; the same for a tick with `Space`.
+- **A word that isn't one of *Power*'s** (E705) was said to be no *system* of the project's. It says what *Power* takes.
 - **Still slow, not this build's, for you to pick:** pasting all 4,065 at once takes 12 to 15 s, each plant's views, power and tags being tidied after every cell set (`updatePlant`, as in v0.9.172). Five hundred take under a second.
 
 ## 7. What follows

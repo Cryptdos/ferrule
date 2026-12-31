@@ -26,7 +26,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, onceEach, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -1108,6 +1108,13 @@
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
   }
+  /** What's typed with several of a column picked is its rows', wherever the pick ends: the cursor on the first that takes it. */
+  function toRows() {
+    const was = at?.i;
+    const c = at ? cols[at.c]?.key : undefined;
+    ({ at, anchor } = ontoTaking(at, anchor, (i) => nav[i]?.kind === "row" && canEdit(nav[i], c)));
+    if (at?.i !== was) void tick().then(inView);
+  }
   /** The picked cell is a tick box (v0.9 E537). */
   function tickAt(): boolean {
     const l = at ? nav[at.i] : undefined;
@@ -1886,6 +1893,7 @@
       case "F2":
         e.preventDefault();
         if (!at) return pick(0, 0);
+        toRows();
         return void startEdit();
       case "Escape":
         cutOf = null;
@@ -1908,6 +1916,7 @@
         // Typing starts an edit, as in a spreadsheet; a tick box takes Space alone (v0.9 E537).
         if (at && !readonly && e.key.length === 1 && !e.repeat) {
           e.preventDefault();
+          toRows();
           if (tickAt()) {
             if (e.key === " ") flipTick();
             return;
