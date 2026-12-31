@@ -212,6 +212,13 @@ Calls: none that stop the build.
 - **The last look,** every view and window of KS-01, CP-02 and BMS-01, light and dark, with nothing in the browser's console:
   - **Put right (E715):** the frozen columns' line ran through the words of a group's heading, in Parts and the Devices window.
   - **Seen, as in v0.9.172, not built:** the key at the foot of the *Simulation* panel, and *Put in* on a range in *Duplicate*, start at their box's very edge.
+- **A project started from nothing,** in the built app: plant pasted in, the controller and its modules, channels, sheets, networks, supplies, devices, out to Excel and back. The examples, all finished projects, had hidden these:
+  - ***Place sheets* with a host that has nothing set up on it (E780) made a project that couldn't be saved:** the view was given a width with no terminals to spread, and its place came out as no number at all. **The same fault is in v0.9.172:** a *Width* typed on plant with its terminals all down its sides took its box off the sheet. The box grows by itself now.
+  - **Its box ran up over the sheet's frame** (E752 with E780), placed before the tallest module had made it taller. Every module's top is on one line.
+  - **A row gone to in a folded group** (a new device's, in the Devices window) opened the group, but the empty row was the one picked.
+  - **Small looks:** the end of a dot beside the *+* of a short grid; *3 of 3 points* cut short in *To draw*; *Drawn 3 of 3* said of plant that's only on a network and on no sheet.
+- **Made-up projects,** some 60,000 random steps of plant, devices, channels, modules and networks, each saved, read back and gone through by Check: nothing else found.
+- **Seen, not built, for you to pick:** rows pasted on Equipment's empty row with a tag on a plant's first line alone are plant of their own with no tag; *Import* has them as that plant's next points. And the *Needs* line says *No controller yet* till it has a module (as in v0.9.172).
 
 ## 7. What follows
 

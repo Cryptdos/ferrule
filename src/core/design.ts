@@ -1170,6 +1170,8 @@ export function notDrawn(project: Project, item: PlantItem): string {
   const left = sectionLeft(project, item);
   return left ? `${SECTION_NAMES[left]} not drawn` : "";
 }
+/** On a sheet, and all of it: what several picked are counted by, *Drawn 2 of 3*. One that's only on a network's diagram isn't, as its row says. */
+export const allDrawn = (project: Project, item: PlantItem): boolean => !!drawnOn(project, item.id).length && !notDrawn(project, item);
 const drawing = (project: Project) => (item: PlantItem): ToDraw => ({ item, sheets: drawnOn(project, item.id), left: notDrawn(project, item) });
 
 /**

@@ -80,7 +80,9 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
   });
 
   test("one reading for To draw and Equipment's grid, and what's picked in it; Place… beside what isn't drawn", () => {
-    for (const f of ["PlantSheet", "RowsProps"]) expect(web(f)).toContain("notDrawn(editor.project, p");
+    expect(web("PlantSheet")).toContain("notDrawn(editor.project, p");
+    // Several picked count those on a sheet, and all of each: `allDrawn` reads `notDrawn`.
+    expect(web("RowsProps")).toContain("allDrawn(editor.project, p");
     expect(web("ToDrawView")).toContain("lists.plant.filter((x) => x.left)");
     // A row of the grid (v0.9 E414): its section *not drawn yet: Place…*, an action in place.
     expect(web("Props")).toContain('value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }');

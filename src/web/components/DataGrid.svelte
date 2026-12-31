@@ -2390,6 +2390,10 @@
   .empty td.n {
     background: var(--panel);
   }
+  /* Its + is as wide as the column of a short list's numbers: no dots cut short beside it. */
+  .empty td.n {
+    text-overflow: clip;
+  }
   td.cell.fz {
     background-color: var(--panel);
   }
