@@ -5,16 +5,20 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
-import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
-import { RESISTANCE_CURVES, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, powerVoltage, isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
+import { channelRuns, giveChannelRoles, inPieces, inputsOf, isDigitalOut, moduleType, moduleTypeName, pointsLeft, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
+import { onTag } from "./owntag";
+import { isLead } from "./model";
+import { PULSE, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, powerVoltage, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, clone, isOutputType, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
+import { SIGNALS, ownSignal, powerSignal, readSignal, ioTypeOf } from "./iotype";
+import { modulePorts } from "./moduleports";
 import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
-import { things, tidyRoles } from "./points";
-import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
+import { isAnalogueForm, things, tidyRoles } from "./points";
+import type { ChannelCaps } from "./devices";
 import { tagForm } from "./tagform";
 import { sortPlant } from "./plantsort";
 import { followTag, patternOf } from "./descfromtag";
-import { tidyPowerRoles } from "./voltage";
+import { pointVoltage, tidyPowerRoles } from "./voltage";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -41,8 +45,13 @@ export function pointType(form: PointForm): IoType | undefined {
   }
 }
 
-/** Where a point goes; unset is straight to a channel. */
-export const goesTo = (p: IoPoint): "channel" | "relay" | "panel" => p.goesTo ?? "channel";
+/** Where a point goes; unset is straight to a channel, as an analogue one always is (E797: a relay can't carry its value). */
+export const goesTo = (p: IoPoint): "channel" | "relay" | "panel" => (straightOnly(p) ? "channel" : (p.goesTo ?? "channel"));
+/**
+ * A point that only goes straight to its channel: an analogue one (E797, ruled 19:49), and a pulse, which a relay would
+ * bounce, miss and wear out on (ruled 30 Dec 2026, 21:59).
+ */
+export const straightOnly = (p: Pick<IoPoint, "form" | "signal">): boolean => isAnalogueForm(p.form) || (p.form === "contact" && p.signal === PULSE);
 
 /** A point that needs a controller channel: it has a type and doesn't stay in the panel. */
 export const needsChannel = (p: IoPoint): boolean => !!pointType(p.form) && goesTo(p) !== "panel";
@@ -80,42 +89,30 @@ export function channelTypes(module: PlantItem, channel: IoPoint): IoType[] {
     }
   })();
   if (!own.length) return [];
-  if (module.module.type === "uio" || channel.universal === "io") return ["DI", "DO", "AI", "AO"];
+  // E696: a universal channel is no digital output unless its device says so (`takenTypes` adds it).
+  if (module.module.type === "uio" || channel.universal === "io") return ["DI", "AI", "AO"];
   if (channel.universal === "in") return ["DI", "AI"];
   return own;
 }
 
 /**
- * The signals a point can have (v0.6 E41), by its form: a volt-free contact
- * or dry input, Volt-free; a digital one, its voltage; an analogue one, the
- * list for its side, what the controller reads (a plant's analogue output)
- * or drives (a plant's analogue input). A controller's channel has the list
- * for each type it takes. Power and comms points have none.
+ * What a point's `signal` can hold (E797), by its form: an analogue one's how it's carried, a power one's its voltage
+ * (v0.9 E611, ruled 14:32 and 14:40: a fixed list, never the project's own supplies). None for the rest: a digital
+ * point's form says it, and a controller's channel is read from the point on it (E788).
  */
-export function signalsFor(item: PlantItem, p: IoPoint): string[] {
-  if (item.module) {
-    const out = channelTypes(item, p).flatMap((t) => (t === "AI" ? READ_SIGNALS : t === "AO" ? DRIVEN_SIGNALS : [VOLT_FREE, ...DIGITAL_SIGNALS]));
-    return [...new Set(out)];
-  }
-  switch (p.form) {
-    case "contact":
-    case "dry-in":
-      return [VOLT_FREE];
-    case "powered-in":
-    case "powered-out":
-      return DIGITAL_SIGNALS;
-    case "analogue-out":
-      return READ_SIGNALS;
-    case "analogue-in":
-      return DRIVEN_SIGNALS;
-    // A power point's voltage (v0.9 E611, ruled 14:32 and 14:40): a fixed list, never the project's own supplies.
-    case "supply-in":
-    case "supply-out":
-    case "supply-io":
-      return POWER_VOLTAGES;
-    default:
-      return [];
-  }
+export function signalsFor(item: PlantItem, p: Pick<IoPoint, "form">): string[] {
+  if (item.module) return [];
+  const t = ioTypeOf(p.form);
+  return t === "AI" || t === "AO" ? SIGNALS[t].map((x) => x.value) : VOLTAGE_FORMS.has(p.form) ? POWER_VOLTAGES : p.form === "contact" ? [PULSE] : [];
+}
+
+/**
+ * A point's *Signal* as it's said everywhere (E797): *Volt-free*, *Voltage*, *Current*, *Resistance*, *Relay*; a power
+ * point's voltage and which way (*24 V AC in*), its device's voltage where that says; what a comms point speaks.
+ */
+export function signalSaid(project: Project, item: PlantItem, p: IoPoint): string {
+  if (p.form === "comms") return protocolOf(item, p);
+  return ioTypeOf(p.form) === "PWR" ? powerSignal(p.form, pointVoltage(project, item, p)?.text) : ownSignal(p);
 }
 
 /**
@@ -129,24 +126,26 @@ export function channelCaps(project: Project, module: PlantItem, channel: IoPoin
   return set ? (set.by?.[channel.name] ?? set.all) : undefined;
 }
 
+/** E696: every type a channel might take: its own, and a digital output where its device says so. */
+export function mightTake(project: Project, module: PlantItem, channel: IoPoint): IoType[] {
+  return [...new Set([...channelTypes(module, channel), ...takenTypes(project, module, channel)])];
+}
+
 /** The types a channel takes with its device's capabilities applied (v0.8 E340): a type with nothing ticked is gone. */
 export function takenTypes(project: Project, module: PlantItem, channel: IoPoint): IoType[] {
-  const types = channelTypes(module, channel);
+  const base = channelTypes(module, channel);
   const c = channelCaps(project, module, channel);
-  if (!c) return types;
+  if (!c) return base;
+  const types: IoType[] = base.length === 3 && base.includes("AO") ? ["DI", "DO", "AI", "AO"] : base;
   return types.filter((t) => (t === "DI" ? c.di : t === "DO" ? c.do : t === "AI" ? c.ai.length > 0 : c.ao.length > 0));
 }
 
 const TYPE_WORDS: Record<IoType, string> = { DI: "digital inputs", DO: "digital outputs", AI: "analogue inputs", AO: "analogue outputs" };
-const isPassive = (s: string) => PASSIVE_SIGNALS.includes(s);
-/** What an *Other* is judged as (v0.9 E61), as said after a channel's name. */
-const FAMILY_WORDS: Record<string, string> = { voltage: "a voltage", current: "a current", passive: "a passive sensor", pulse: "a pulse" };
-/** Whether a channel's list takes a signal (v0.9 E61): a named one as ticked, an *Other* where any of its family is. */
-const listTakes = (list: string[], s: string) => (isOtherSignal(s) ? list.some((x) => signalFamily(x) === signalFamily(s)) : list.includes(s));
+const isPassive = (s: string) => s === "Resistance";
 
 /**
  * Why a channel won't take a point, by its device's capabilities (v0.8 E340, E341), as said after the channel's name:
- * *doesn't take 4–20 mA*, *doesn't excite a passive sensor*, *reads only passive sensors*; `kind` where it's the
+ * *doesn't read a current*, *doesn't excite a passive sensor*, *reads only passive sensors*; `kind` where it's the
  * sensor's kind (E341) that doesn't suit it. Nothing where it takes it, or nothing is set.
  */
 export function channelRefuses(project: Project, module: PlantItem, channel: IoPoint, point: IoPoint): { says: string; kind?: boolean } | undefined {
@@ -157,67 +156,21 @@ export function channelRefuses(project: Project, module: PlantItem, channel: IoP
   if (t === "AI") {
     if (point.sensor === "passive" && !c.ai.some(isPassive)) return { says: "doesn't excite a passive sensor", kind: true };
     if (point.sensor && point.sensor !== "passive" && !c.ai.some((s) => !isPassive(s))) return { says: "reads only passive sensors", kind: true };
-    if (point.signal && !listTakes(c.ai, point.signal)) return { says: isOtherSignal(point.signal) ? `doesn't read ${FAMILY_WORDS[signalFamily(point.signal) ?? ""] ?? point.signal}` : `doesn't take ${point.signal}` };
+    if (point.signal && !c.ai.includes(point.signal)) return { says: `doesn't read a ${point.signal.toLowerCase()}` };
   }
-  if (t === "AO" && point.signal && !listTakes(c.ao, point.signal)) return { says: isOtherSignal(point.signal) ? `doesn't drive ${FAMILY_WORDS[signalFamily(point.signal) ?? ""] ?? point.signal}` : `doesn't take ${point.signal}` };
+  if (t === "AO" && point.signal && !c.ao.includes(point.signal)) return { says: `doesn't drive a ${point.signal.toLowerCase()}` };
   return undefined;
 }
 
 /**
  * A sensor's kinds as offered for a plant's analogue output (v0.9 E61, turning round v0.8 E341's *never forced*): only
- * those its signal can be. A voltage (0–10 V, 2–10 V, 0–5 V, an *Other*) *Active voltage* only; 4–20 mA, or an *Other*
- * current, *Loop-powered* or *Active current*; 0–20 mA *Active current* only; a resistance or a potentiometer *Passive*
- * only. With no signal, all four.
+ * those its signal can be. A voltage *Active voltage* only; a current *Loop-powered* or *Active current*; a resistance
+ * *Passive* only. With no signal, all four.
  */
 export function sensorKindsFor(signal: string | undefined): { value: SensorKind; label: string; hint: string }[] {
-  const f = signal ? signalFamily(signal) : undefined;
-  const ok: SensorKind[] | undefined =
-    f === "passive" ? ["passive"] : f === "voltage" ? ["active-v"] : signal === "0–20 mA" ? ["active-i"] : f === "current" ? ["loop", "active-i"] : undefined;
+  const ok = ({ Resistance: ["passive"], Voltage: ["active-v"], Current: ["loop", "active-i"] } as Record<string, SensorKind[]>)[signal ?? ""];
   return ok ? ok.map((v) => SENSOR_KINDS.find((k) => k.value === v)!) : [...SENSOR_KINDS];
 }
-
-/** A list's signals in its groups (v0.9 E61), for a list grouped by family: those in `offered`, each group's *Other* last. */
-export function signalGroups(offered: string[]): SignalGroup[] {
-  const groups = [...DIGITAL_GROUPS, ...READ_GROUPS, ...DRIVEN_GROUPS];
-  const out: SignalGroup[] = [];
-  const seen = new Set<string>();
-  if (offered.includes(VOLT_FREE)) out.push({ label: "Volt-free", list: [VOLT_FREE] });
-  for (const g of groups) {
-    // A digital voltage off the list (v0.9 E133) goes with its AC or DC.
-    const typed = g.label === "DC" || g.label === "AC" ? offered.filter((s) => isDigitalVoltage(s) && s.endsWith(g.label)) : [];
-    const list = [...new Set([...sortDigital([...typed, ...g.list.filter((s) => offered.includes(s))]), ...g.list.filter((s) => offered.includes(s))])].filter((s) => !seen.has(`${g.label}|${s}`));
-    if (!list.length) continue;
-    const same = out.find((x) => x.label === g.label);
-    for (const s of list) seen.add(`${g.label}|${s}`);
-    if (same) same.list = [...new Set([...same.list, ...list])];
-    else out.push({ label: g.label, list });
-  }
-  for (const g of out) g.list = [...g.list.filter((s) => !isOtherSignal(s)), ...g.list.filter(isOtherSignal)];
-  return out;
-}
-
-/**
- * The signals a point is offered (v0.9 E61): its form's (`signalsFor`), and a plant's digital voltage point on a
- * controller's digital input only the voltages its channel reads, where its module's device (or the module) says.
- */
-export function signalsOffered(project: Project, item: PlantItem, p: IoPoint): string[] {
-  const all = signalsFor(item, p);
-  if (item.module || p.form !== "powered-out" || !p.channel) return all;
-  const m = project.plant.find((x) => x.id === p.channel!.module);
-  const reads = m ? inputsOf(project, m).reads : undefined;
-  // Any voltage it reads (v0.9 E133), one of the list's or not.
-  return reads?.length ? reads : all;
-}
-
-/** A named resistance curve (v0.9 E313): an RTD's or a thermistor's, a temperature sensor's (v0.9 E627). */
-export const isNamedCurve = (s: string | undefined): boolean => !!s && RESISTANCE_CURVES.some((g) => g.list.includes(s));
-
-/** Whether a point can be given a signal: one of its form's, or on a digital one any voltage with AC or DC (v0.9 E133). */
-export const signalFits = (item: PlantItem, p: IoPoint, s: string): boolean => {
-  const all = signalsFor(item, p);
-  // A power point's *Other*, typed as a device's *Takes* is (v0.9 E611).
-  return all.includes(s) || (isDigitalVoltage(s) && all.includes(DIGITAL_SIGNALS[0]!)) || (isPowerVoltage(s) && all.includes(POWER_VOLTAGES[0]!));
-};
 
 /**
  * A module device's universal channels by name (v0.8 E340), for its *Universal channels* to set one apart: those of
@@ -241,7 +194,7 @@ const channelName = (module: PlantItem, channel: IoPoint): string => `${plantLab
 /** A channel's kind, as its badge says: its one type, UI (a universal input) or UIO (v0.6 E24). */
 export function channelKind(module: PlantItem, channel: IoPoint): IoType | "UI" | "UIO" | undefined {
   const t = channelTypes(module, channel);
-  return t.length === 4 ? "UIO" : t.length === 2 ? "UI" : t[0];
+  return t.length > 2 ? "UIO" : t.length === 2 ? "UI" : t[0];
 }
 
 /**
@@ -318,7 +271,15 @@ export function needsLine(project: Project): { needs: Counts; have: Counts; spar
     spare[from] = left;
   };
   cover("UI", ["DI", "AI"]);
-  cover("UIO", ["DI", "DO", "AI", "AO"]);
+  // E696: only the universal channels whose device says they switch an output cover a DO.
+  const uioDo = channelsOf(project).filter(({ module, channel }) => channelKind(module, channel) === "UIO" && takenTypes(project, module, channel).includes("DO")).length;
+  if (uioDo && spare.DO < 0) {
+    const take = Math.min(uioDo, -spare.DO);
+    spare.DO += take;
+    have.UIO -= take;
+    cover("UIO", ["DI", "AI", "AO"]);
+    have.UIO += take;
+  } else cover("UIO", ["DI", "AI", "AO"]);
   return { needs, have, spare };
 }
 
@@ -347,8 +308,8 @@ export function spareShares(project: Project, n = needsLine(project)): { type: k
  */
 export function spareLevel(sh: { spare: number; have: number; below: boolean }, wanted: number | undefined): "" | "near" | "past" {
   if (wanted === undefined || !sh.have) return "";
-  if (sh.below) return "past";
-  return sh.have - sh.spare >= 0.75 * sh.have * (1 - wanted / 100) ? "near" : "";
+  // E710: the limit alone decides: amber below it, plain at or above.
+  return sh.below ? "near" : "";
 }
 
 /**
@@ -375,7 +336,7 @@ export function allocate(project: Project, plantId: string, pointName: string, c
   if (!m?.module) throw new OpError("That isn't a controller module");
   const ch = m.points?.find((q) => q.name === channel.point);
   if (!ch) throw new OpError(`No channel "${channel.point}" on that module`);
-  if (!channelTypes(m, ch).includes(type)) throw new OpError(`${ch.name} can't take ${point.name}: it needs a ${type}`);
+  if (!mightTake(project, m, ch).includes(type)) throw new OpError(`${ch.name} can't take ${point.name}: it needs a ${type}`);
   // Its device's capabilities (v0.8 E340, E341).
   const no = channelRefuses(project, m, ch, point);
   if (no) throw new OpError(`${channelName(m, ch)} ${no.says}`);
@@ -383,6 +344,16 @@ export function allocate(project: Project, plantId: string, pointName: string, c
   if (taken && !(taken.plant === plant && taken.point === point)) throw new OpError(`${ch.name} already has ${taken.point.name} on it`);
   point.channel = { module: m.id, point: ch.name };
   syncPlantViews(project);
+}
+
+/**
+ * A module's channels kept in step with its terminals (E747, E748): what each terminal does where nothing's been said, and
+ * how many channels it has as many as its terminals make, typed, pasted or deleted.
+ */
+export function channelsKept(module: PlantItem): void {
+  giveChannelRoles(module);
+  const n = (module.points ?? []).filter((q) => channelTypes(module, q).length).length;
+  if (n && module.module && moduleType(module.module.type).channels) module.module.channels = n;
 }
 
 /**
@@ -401,6 +372,7 @@ export function tidyDesign(project: Project): void {
   const byId = new Map(project.plant.map((p) => [p.id, p]));
   const interlocks = new Set<string>();
   const taken = new Set<string>();
+  for (const it of project.plant) if (it.module) (channelsKept(it), modulePorts(project, it));
   // A channel its module lost and has again takes back the point it had (v0.9 E232), if nothing else is on it.
   for (const it of project.plant)
     for (const pt of it.points ?? []) {
@@ -485,15 +457,30 @@ export function addSystem(project: Project, name = ""): string {
   return n;
 }
 
-/** Rename a system: its plant follows. */
-export function renameSystem(project: Project, from: string, to: string): void {
+/** Rename a system: its plant follows, and *Suggest*'s order. `join`, to a name another has: the two are one from then on. */
+export function renameSystem(project: Project, from: string, to: string, join = false): void {
   const n = to.trim();
   const list = project.systems ?? [];
   if (!list.includes(from)) throw new OpError(`No system "${from}"`);
   if (!n) throw new OpError("A system needs a name");
-  if (n !== from && list.includes(n)) throw new OpError(`There's already a system "${n}"`);
-  project.systems = list.map((s) => (s === from ? n : s));
+  if (n !== from && list.includes(n) && !join) throw new OpError(`There's already a system "${n}"`);
+  const as = (l: string[]) => [...new Set(l.includes(n) && n !== from ? l.filter((s) => s !== from) : l.map((s) => (s === from ? n : s)))];
+  project.systems = as(list);
+  if (project.suggest) project.suggest = { ...project.suggest, systems: as(project.suggest.systems) };
   for (const it of project.plant) if (it.system === from) it.system = n;
+}
+
+/** The systems put in an order, *Suggest*'s with them; `rows`, the plant in that order too, each system's as they were. */
+export function orderSystems(project: Project, order: string[], rows = false): void {
+  project.systems = [...order, ...(project.systems ?? []).filter((s) => !order.includes(s))];
+  if (project.suggest) {
+    const rest = project.suggest.systems.filter((s) => !order.includes(s));
+    project.suggest = { ...project.suggest, systems: [...rest.filter((s) => s !== ""), ...order, ...rest.filter((s) => s === "")] };
+  }
+  if (!rows) return;
+  const list = project.systems;
+  const rank = (x: PlantItem) => (x.module ? -1 : x.system ? list.indexOf(x.system) : list.length);
+  project.plant = project.plant.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map((y) => y.x);
 }
 
 /** Remove a system: its plant stays, in the unnamed group. */
@@ -594,6 +581,56 @@ export interface PlantDesign {
   markText?: string;
 }
 
+/**
+ * **How a plant connects is what its points are** (E724): a *Comms* point puts it on comms, an IO point hardwires it, both
+ * are both. It's never asked: `connects` is kept for what reads it (Network's *To add*, the counts), worked out here. Its
+ * protocol and its network are its comms point's, and go with it.
+ */
+export const commsPoint = (it: Pick<PlantItem, "points">): IoPoint | undefined => it.points?.find((q) => q.form === "comms" && !isLead(q.signal));
+/**
+ * What a comms point speaks, so a plant can have an IP port and a USB one. The point it's on its network by, its first
+ * that's no lead, speaks the plant's own `protocol`, as Network reads it: kept there alone (R6). Any other's is its signal.
+ */
+export const protocolOf = (it: Pick<PlantItem, "points" | "protocol">, q: IoPoint): string => (q.form !== "comms" ? "" : commsPoint(it) === q ? (it.protocol ?? q.signal ?? "") : (q.signal ?? ""));
+export function setProtocol(project: Project, plantId: string, name: string, protocol: string): void {
+  const it = plantOnly(project, plantId);
+  const q = it.points?.find((x) => x.name === name);
+  if (q?.form !== "comms") return;
+  const had = !!commsPoint(it);
+  const v = protocol.trim();
+  // The one it was on its network by takes what it spoke with it, so another that takes its place says its own.
+  if (commsPoint(it) === q) delete it.protocol;
+  if (v) q.signal = v;
+  else delete q.signal;
+  tidyConnects(it, had);
+}
+export function tidyConnects(it: PlantItem, had = false): void {
+  if (it.module || it.equipment) return;
+  const main = commsPoint(it);
+  if (main) {
+    it.connects = (it.points ?? []).some((q) => pointType(q.form)) ? "both" : "comms";
+    // What it speaks is the plant's, in the one place: brought from its device's point, or from the point's own.
+    if (main.signal) ((it.protocol = main.signal), delete main.signal);
+  } else if (had) {
+    delete it.connects;
+    delete it.network;
+    delete it.protocol;
+  }
+}
+/** A comms point made on plant put on comms another way: dragged onto a network, imported, its device on one. */
+export function ensureComms(it: PlantItem): void {
+  if (it.module || it.equipment) return;
+  if (!commsPoint(it)) {
+    const blank = (it.points ?? []).find((q) => q.form === "none" && !q.pins.length && /^Point \d+$/.test(q.name));
+    const have = new Set((it.points ?? []).filter((q) => q !== blank).map((q) => q.name));
+    let name = "Comms";
+    for (let i = 2; have.has(name); i++) name = `Comms ${i}`;
+    if (blank) Object.assign(blank, { name, form: "comms" });
+    else it.points = [...(it.points ?? []), { name, form: "comms", pins: [] }];
+  }
+  tidyConnects(it);
+}
+
 /** Set a plant item's Design fields; an empty value clears one. */
 const MODULE_NOT_PLANT = "A module's points are its channels: change them in the controller";
 
@@ -618,6 +655,7 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
     if (patch.connects === "hardwired") delete it.connects;
     else it.connects = patch.connects;
   }
+  if ((patch.connects && patch.connects !== "hardwired") || patch.network?.trim() || patch.protocol?.trim()) ensureComms(it);
   if (patch.mark !== undefined || patch.markText !== undefined) {
     if (patch.mark !== undefined) {
       if (patch.mark) it.mark = patch.mark;
@@ -700,9 +738,6 @@ export interface PointDesign {
   outType?: OutputType | "";
   /** A module's digital output's or power output's most, amps (v0.8 E338, E339); 0 clears it. */
   maxA?: number;
-  /** A reading point's *Measures* and *Type* (v0.9 E61), typed for reference; empty clears it. */
-  measures?: string;
-  sensorType?: string;
 }
 
 /** Add a point with no pins (design-v0.4 §2, `+ Point`): a form, a name and a signal. */
@@ -714,15 +749,29 @@ export function addDesignPoint(project: Project, plantId: string, p: { name?: st
   if (name && have.has(name)) throw new OpError(`${plantLabelOf(it)} already has a point "${name}"`);
   if (!name) for (let i = have.size + 1; ; i++) if (!have.has((name = `Point ${i}`))) break;
   const point: IoPoint = { name, form: p.form ?? "none", pins: [] };
-  if (p.signal?.trim()) {
-    if (!signalsFor(it, point).includes(p.signal.trim())) throw new OpError(`${p.signal.trim()} isn't a signal ${point.name} can have`);
-    point.signal = p.signal.trim();
-  } else if (signalsFor(it, point).length === 1) point.signal = signalsFor(it, point)[0]!;
+  if (p.signal?.trim()) putSignal(point, p.signal);
   it.points = [...(it.points ?? []), point];
+  tidyConnects(it);
   return point;
 }
 
 const plantLabelOf = (it: PlantItem) => plantLabel(it);
+
+/**
+ * A point's *Signal* put on it, in any usual way of saying it (E797, `readSignal`): the form it gives, and an analogue or a
+ * power point's own word held with it. One that says nothing Ferrule knows is refused, with what it takes.
+ */
+function putSignal(p: IoPoint, typed: string): void {
+  const t = ioTypeOf(p.form);
+  const got = readSignal(t, typed, p.form);
+  if (!got) {
+    const list = t === "AI" || t === "AO" || t === "DI" || t === "DO" ? SIGNALS[t].map((x) => x.value) : t === "PWR" ? POWER_VOLTAGES : [];
+    throw new OpError(list.length ? `${typed.trim()} isn't a signal for ${p.name}: ${list.join(", ")}` : `${p.name} has no signal: its form takes none`);
+  }
+  p.form = got.form;
+  if (got.signal) p.signal = got.signal;
+  else delete p.signal;
+}
 
 /** Change a point's Design fields. Renaming follows its references; a form or goes-to its channel can't serve lets the channel go. */
 export function updateDesignPoint(project: Project, plantId: string, name: string, patch: PointDesign): void {
@@ -748,34 +797,47 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (n !== name) {
       if (it.points!.some((q) => q.name === n)) throw new OpError(`${plantLabelOf(it)} already has a point "${n}"`);
       p.name = n;
+      // Named otherwise than its device has it, it's still that one of its points (30 Dec 2026, 12:37).
+      const theirs = project.devices?.find((d) => d.id === it.device)?.points ?? [];
+      const was = theirs.find((d) => d.name.toLowerCase() === (p.of ?? name).toLowerCase());
+      if (theirs.some((d) => d.name.toLowerCase() === n.toLowerCase())) delete p.of;
+      else if (was) p.of = was.name;
       renamePointRefs(project, it.id, name, n);
       renamePointDesign(project, it.id, name, n);
     }
   }
   if (patch.form !== undefined) {
+    const had = p.form === "comms";
     p.form = patch.form;
+    // A comms point has a network, not a channel.
+    if (p.form === "comms") {
+      delete p.channel;
+      delete p.goesTo;
+    }
+    tidyConnects(it, had);
     // The roles the new form also has stay; the rest are cleared, to be set again (v0.6 E27).
     const kept = tidyRoles(p);
     if (kept.roles) p.roles = kept.roles;
     else delete p.roles;
-    // A signal the new form hasn't goes (v0.6 E41); a form with one is given it, the step set and skipped (v0.9 E61).
-    if (p.signal && !signalFits(it, p, p.signal)) delete p.signal;
-    if (!p.signal && signalsFor(it, p).length === 1) p.signal = signalsFor(it, p)[0]!;
+    // A signal the new form hasn't goes (v0.6 E41), and an analogue point's always straight to its channel (E797).
+    if (p.signal && p.form !== "comms" && !(VOLTAGE_FORMS.has(p.form) ? isPowerVoltage(p.signal) : signalsFor(it, p).includes(p.signal))) delete p.signal;
+    if (straightOnly(p)) delete p.goesTo;
     // A point that can't be on or off (analogue, comms) can't be interlocked.
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
   }
   if (patch.signal !== undefined) {
-    // Picked from its form's list (v0.6 E41), never typed; but a power point's *Other*, typed as a device's *Takes* is
-    // (v0.9 E611), held as the list has it (*110 V AC*).
-    const typed = patch.signal.trim();
-    const sig = VOLTAGE_FORMS.has(p.form) && !it.module ? (powerVoltage(typed) ?? typed) : typed;
-    const was = p.signal;
-    if (sig && !signalFits(it, p, sig)) {
-      const offered = signalsFor(it, p);
-      throw new OpError(offered.length ? `${sig} isn't a signal for ${p.name}: ${offered.join(", ")}` : `${p.name} has no signal: its form takes none`);
+    // Any usual way of saying it (E797): a digital point's gives its form, the rest hold their word.
+    const was = p.form;
+    if (!patch.signal.trim()) delete p.signal;
+    else if (it.module) throw new OpError(`${p.name} has no signal of its own: it's read from the point on it`);
+    else putSignal(p, patch.signal);
+    if (p.form !== was) {
+      const kept = tidyRoles(p);
+      if (kept.roles) p.roles = kept.roles;
+      else delete p.roles;
     }
-    if (sig) p.signal = sig;
-    else delete p.signal;
+    // Made a pulse, it goes straight to its channel.
+    if (straightOnly(p)) delete p.goesTo;
     // A power point's roles follow its voltage (v0.9 E611): one it no longer offers is cleared (R10).
     tidyPowerRoles(project, it);
     // Its sensor follows (v0.9 E61): one its signal can't be is cleared, and where one kind is left it's set.
@@ -783,16 +845,10 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
       const kinds = sensorKindsFor(p.signal);
       if (p.sensor && !kinds.some((k) => k.value === p.sensor)) delete p.sensor;
       if (!p.sensor && p.signal && kinds.length === 1 && patch.sensor === undefined) p.sensor = kinds[0]!.value;
-      // A named curve says what it measures and its type (v0.9 E627, ruled 01:19): a temperature sensor of that curve.
-      // What it filled follows the curve; what was typed over it stays.
-      if (isNamedCurve(p.signal)) {
-        if (!p.measures) p.measures = "Temperature";
-        if (!p.sensorType || p.sensorType === was) p.sensorType = p.signal!;
-      } else if (p.sensorType && p.sensorType === was && isNamedCurve(was)) delete p.sensorType;
     }
   }
   if (patch.goesTo !== undefined) {
-    if (patch.goesTo === "channel") delete p.goesTo;
+    if (patch.goesTo === "channel" || straightOnly(p)) delete p.goesTo;
     else p.goesTo = patch.goesTo;
   }
   // A sensor's kind (v0.8 E341): a plant's analogue output only; a point that stops being one loses it.
@@ -805,18 +861,6 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     else p.sensor = patch.sensor;
   }
   if (p.sensor && p.form !== "analogue-out") delete p.sensor;
-  // What a reading point measures and its exact type (v0.9 E61): typed, for reference; a plant's analogue output only.
-  for (const k of ["measures", "sensorType"] as const) {
-    if (patch[k] === undefined) continue;
-    const v = patch[k]!.trim();
-    if (!v) delete p[k];
-    else if (it.module || p.form !== "analogue-out") throw new OpError(`${p.name} isn't a reading point: only a plant's analogue output is`);
-    else p[k] = v;
-  }
-  if (p.form !== "analogue-out") {
-    delete p.measures;
-    delete p.sensorType;
-  }
   // A module's output's own kind and most (v0.8 E338, E339), each overridden from what Generate gave.
   if (patch.outType !== undefined) {
     if (!patch.outType) delete p.outType;
@@ -837,7 +881,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     const m = project.plant.find((x) => x.id === p.channel!.module);
     const ch = m?.points?.find((q) => q.name === p.channel!.point);
     const t = pointType(p.form);
-    if (!t || goesTo(p) === "panel" || !m || !ch || !channelTypes(m, ch).includes(t)) delete p.channel;
+    if (!t || goesTo(p) === "panel" || !m || !ch || !mightTake(project, m, ch).includes(t)) delete p.channel;
   } else delete p.channelWas;
   tidyDesign(project);
   syncPlantViews(project);
@@ -846,17 +890,26 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
 /** Remove a point; references to it are left for Check, as when one goes in Draft. */
 export function deleteDesignPoint(project: Project, plantId: string, name: string): void {
   const it = plantOnly(project, plantId);
+  const had = !!commsPoint(it);
   it.points = (it.points ?? []).filter((q) => q.name !== name);
   if (!it.points.length) delete it.points;
+  tidyConnects(it, had);
   tidyDesign(project);
   syncPlantViews(project);
+}
+
+/** E698: a module by its tag, or, not drawn yet, its slot and type: *3 · UIO-16*. */
+export function moduleLabel(project: Project, m: PlantItem): string {
+  if (m.tag || !m.module) return plantLabelOf(m);
+  const c = project.controllers?.find((x) => x.slots.some((s) => s.module === m.id));
+  return c ? `${c.slots.findIndex((s) => s.module === m.id) + 1} · ${moduleTypeName(m.module)}` : plantLabelOf(m);
 }
 
 /** A channel as people say it: the module's tag and the channel's name, "A3-23 DI2". */
 export function channelText(project: Project, ref: ChannelRef | undefined): string {
   if (!ref) return "";
   const m = project.plant.find((p) => p.id === ref.module);
-  return m ? `${plantLabelOf(m)} ${ref.point}` : "";
+  return m ? `${moduleLabel(project, m)} ${ref.point}` : "";
 }
 
 // ---------------------------------------------------------------------------
@@ -949,6 +1002,8 @@ function copyRows(
           followTag(project, it);
         }
       }
+      // As typed, it says its own tag where the one it's copied from said that one's (E759).
+      if (!it.descByTag && it.tag) it.description = onTag(it.description, src.tag, it.tag);
       if (src.tag && !it.tag && opts.at !== "blank") untagged++;
       if (it.tag) it.locked = true;
       else delete it.locked;
@@ -1119,11 +1174,11 @@ export function noChannelReason(project: Project, point: IoPoint): string | unde
   };
   // A free channel of its type that its device's capabilities refuse: the first, in rail order, says why.
   for (const c of channelsOfInRailOrder(project)) {
-    if (!channelTypes(c.module, c.channel).includes(t) || !free(c)) continue;
+    if (!mightTake(project, c.module, c.channel).includes(t) || !free(c)) continue;
     const r = channelRefuses(project, c.module, c.channel, point);
     if (r) return `${channelName(c.module, c.channel)} ${r.says}`;
   }
-  const raw = project.plant.some((m) => m.module && (m.points ?? []).some((ch) => channelTypes(m, ch).includes(t)));
+  const raw = project.plant.some((m) => m.module && (m.points ?? []).some((ch) => mightTake(project, m, ch).includes(t)));
   if (!raw) return `the panel has no ${TYPE_WORDS[t]}`;
   return `every ${t} channel is taken`;
 }
@@ -1134,6 +1189,9 @@ export function noChannelReason(project: Project, point: IoPoint): string | unde
  */
 export function channelLabel(project: Project, module: PlantItem, channel: IoPoint): string {
   if (!module.module) return channel.label ?? "";
+  // A port says the network that leaves it (E751), as a channel says its point.
+  const net = channel.form === "comms" ? project.networks?.find((n) => n.port?.plant === module.id && n.port.group === channel.name) : undefined;
+  if (net) return net.name;
   const on = pointOnChannel(project, { module: module.id, point: channel.name });
   return on ? `${plantLabelOf(on.plant)} ${on.point.name}` : (channel.label ?? "");
 }
@@ -1170,6 +1228,10 @@ export function notDrawn(project: Project, item: PlantItem): string {
   if (!drawnOn(project, item.id).length) return "not drawn";
   const channels = item.module ? undrawnChannels(project, item) : [];
   if (channels.length) return `${channelRuns(item, channels)} not drawn`;
+  if (inPieces(project, item)) {
+    const some = pointsLeft(project, item);
+    return some.length ? `${some.map((q) => q.name).join(", ")} not drawn` : "";
+  }
   const left = sectionLeft(project, item);
   return left ? `${SECTION_NAMES[left]} not drawn` : "";
 }
@@ -1321,6 +1383,20 @@ export function addInterlockCondition(project: Project, plantId: string, id: str
   syncInterlocks(project);
 }
 
+/** An interlock's conditions, all of them as they're to be (E810): one at least. */
+export function setInterlockWhen(project: Project, plantId: string, id: string, when: Condition[], join: "and" | "or"): void {
+  const it = getPlant(project, plantId);
+  const il = it.interlocks?.find((x) => x.id === id);
+  if (!il) throw new OpError("No such interlock");
+  if (!when.length) throw new OpError("An interlock needs a condition: delete the interlock instead");
+  if (when.length > MAX_CONDITIONS) throw new OpError(`An interlock has up to ${MAX_CONDITIONS} conditions`);
+  for (const c of when) checkCondition(project, c, `plant:${it.id}:${il.point}`);
+  il.when = when.map((c) => ({ ref: c.ref, on: c.on !== false }));
+  if (il.when.length > 1) il.join = join;
+  else delete il.join;
+  syncInterlocks(project);
+}
+
 /** Take a condition off an interlock; its last one stays. */
 export function removeInterlockCondition(project: Project, plantId: string, id: string, at: number): void {
   const it = getPlant(project, plantId);
@@ -1341,123 +1417,258 @@ export function deleteInterlock(project: Project, plantId: string, id: string): 
 }
 
 // ---------------------------------------------------------------------------
-// Suggest (design-v0.4 §4): a proposal, to accept, change or throw away. It
-// never runs by itself, and nothing is allocated until it's accepted.
+// Suggest (design-v0.4 §4): a proposal, shown on the channels themselves and worked with there (E731). It never runs by
+// itself, and nothing's allocated until it's taken: all of it, a module's, or a point.
 
 export interface Proposed {
   plant: string;
   point: string;
   /** The channel proposed; unset when nothing free can take it. */
   channel?: ChannelRef;
+  /** Why it has none. */
+  why?: string;
+}
+/** A point as *Suggest* keeps it: its plant and its name. */
+export const pointKey = (plant: string, point: string) => `${plant}:${point}`;
+
+/** What *Suggest* plans beside its answers. */
+export interface SuggestFor {
+  /** These points alone, as if they were all there is to place. */
+  only?: ReadonlySet<string>;
+  /** These left out, by hand or with their system. */
+  out?: ReadonlySet<string>;
+  /** Everything again, from nothing, but these, which stay on the channels they have. */
+  again?: ReadonlySet<string>;
 }
 
 /**
- * A proposed allocation for the points still to allocate, in table order:
- * each onto the first free channel of its type in rail order, a module of
- * its own type before a universal one, so universal channels are kept for
- * what nothing else can take. Points already on channels are left alone.
+ * A channel for each point still to allocate (or for them all again), as `answers` say (E731, turning round v0.9 E317's
+ * *each module leaves its spare* as what it starts with): a type's own channels first, universal ones last (E699).
+ *
+ * - ***Systems together*:** each system whole on one module, on after the last along the rail, the next module where the one
+ *   it's come to hasn't room (ruled 30 Dec 2026, 14:40: *in the order they go on*); one that has some on a module already
+ *   goes there. Where that leaves some with no channel or parts more than it need, a system goes back to the first gap
+ *   with room for it, on as few modules as it can be; and where their order would still part some, they're fitted the
+ *   biggest first if that parts fewer, each module's still in their order.
+ * - ***Modules in order*:** each point on the first free channel that takes it, each module full before the next.
+ * - **The spare wanted** is kept over the controller, each kind of channel by itself, or on each module.
  */
-export function suggestAllocation(project: Project, answers: SuggestAnswers = suggestAnswersOf(project)): Proposed[] {
+export function suggestAllocation(project: Project, answers: SuggestAnswers = suggestAnswersOf(project), given: ReadonlySet<string> | SuggestFor = {}): Proposed[] {
+  const { only, out: leave, again }: SuggestFor = given instanceof Set ? { only: given as ReadonlySet<string> } : (given as SuggestFor);
   const key = (m: string, c: string) => `${m}\u0000${c}`;
-  const taken = new Set<string>();
-  for (const it of project.plant) for (const p of it.points ?? []) if (p.channel) taken.add(key(p.channel.module, p.channel.point));
-  const channels = channelsOfInRailOrder(project);
-  // Each module leaves its spare (v0.9 E317, E298): as many of its channels as *Spare IO wanted* asks, rounded up.
+  const stays = (plant: PlantItem, q: IoPoint) => !!q.channel && (!again || again.has(pointKey(plant.id, q.name)));
+  const had = new Set<string>();
+  /** How many of each system's points each module has: its rest go there first. */
+  const homes = new Map<string, Map<string, number>>();
+  const settle = (of: typeof homes, system: string, module: string) => {
+    const by = of.get(system) ?? of.set(system, new Map()).get(system)!;
+    by.set(module, (by.get(module) ?? 0) + 1);
+  };
+  for (const g of systemGroups(project)) for (const it of g.plant) for (const q of it.points ?? []) if (stays(it, q)) (had.add(key(q.channel!.module, q.channel!.point)), settle(homes, groupKey(g), q.channel!.module));
+  for (const it of project.plant) if (!it.module) for (const q of it.points ?? []) if (stays(it, q)) had.add(key(q.channel!.module, q.channel!.point));
+  const channels = channelsOfInRailOrder(project).map((c) => ({ ...c, id: key(c.module.id, c.channel.name), rank: c.n === 1 ? 1 : c.n === 2 ? 2 : 3 }));
+  type Ch = (typeof channels)[number];
+  // The spare wanted, held back: counted over each kind of channel, or on each module, rounded up.
   const wanted = spareWanted(project) ?? 0;
-  const room = new Map<string, number>();
-  for (const c of channels) room.set(c.module.id, (room.get(c.module.id) ?? 0) + (taken.has(key(c.module.id, c.channel.name)) ? 0 : 1));
-  for (const id of room.keys()) {
-    const all = channels.filter((c) => c.module.id === id).length;
-    room.set(id, Math.max(0, room.get(id)! - Math.ceil((all * wanted) / 100)));
+  const lot = (c: Ch) => (answers.spare === "module" ? c.module.id : (channelKind(c.module, c.channel) ?? ""));
+  const rooms = new Map<string, number>();
+  for (const l of new Set(channels.map(lot))) {
+    const its = channels.filter((c) => lot(c) === l);
+    rooms.set(l, Math.max(0, its.filter((c) => !had.has(c.id)).length - Math.ceil((its.length * wanted) / 100)));
   }
-  /** A free channel for a point: its own type first, then a universal input, then a universal IO (v0.6 E24); its device's capabilities applied (v0.8 E340); on `only` where given. */
-  const pick = (point: IoPoint, used: Set<string>, left: Map<string, number>, only?: string) => {
-    const t = pointType(point.form)!;
-    const free = (n: number) => channels.find((c) => (!only || c.module.id === only) && c.types.includes(t) && c.n === n && (left.get(c.module.id) ?? 0) > 0 && !used.has(key(c.module.id, c.channel.name)) && !channelRefuses(project, c.module, c.channel, point));
-    return free(1) ?? free(2) ?? free(4);
-  };
-  const out: Proposed[] = [];
-  const place = (plant: PlantItem, point: IoPoint, c: ReturnType<typeof pick>) => {
-    if (!c) return void out.push({ plant: plant.id, point: point.name });
-    taken.add(key(c.module.id, c.channel.name));
-    room.set(c.module.id, room.get(c.module.id)! - 1);
-    out.push({ plant: plant.id, point: point.name, channel: { module: c.module.id, point: c.channel.name } });
-  };
-  const modules = [...new Set(channels.map((c) => c.module.id))];
-  for (const { points: group } of suggestGroups(project, answers)) {
-    if (answers.fill === "together") {
-      // The system on one module where it all fits, the first in rail order that takes it (v0.9 E298).
-      const home = modules.find((m) => {
-        const used = new Set(taken);
-        const left = new Map(room);
-        return group.every(({ point }) => {
-          const c = pick(point, used, left, m);
-          if (!c) return false;
-          used.add(key(c.module.id, c.channel.name));
-          left.set(m, left.get(m)! - 1);
-          return true;
-        });
+  const takes = (c: Ch, q: IoPoint) => c.types.includes(pointType(q.form)!) && !channelRefuses(project, c.module, c.channel, q);
+  type At = { plant: PlantItem; point: IoPoint };
+  const keyOf = (x: At) => pointKey(x.plant.id, x.point.name);
+  const groups = suggestGroups(project, answers, (plant, q) => !stays(plant, q) && !leave?.has(pointKey(plant.id, q.name)) && (!only || only.has(pointKey(plant.id, q.name))));
+  const slot = new Map([...new Set(channels.map((c) => c.module.id))].map((id, i) => [id, i] as const));
+  /**
+   * One way of it: the systems fitted in the order given; each point's channel, and how many modules more than one each
+   * they're over. `on`: never back past the module the one before it is on, for its kind of channel.
+   */
+  const fit = (order: typeof groups, on = false): { at: Map<string, Ch>; parted: number } => {
+    const come = new Map<string, number>();
+    const [taken, room] = [new Set(had), new Map(rooms)];
+    const home = new Map([...homes].map(([k, v]) => [k, new Map(v)] as const));
+    const at = new Map<string, Ch>();
+    let parted = 0;
+    const free = (q: IoPoint, rank: number, on?: string, used: ReadonlySet<string> = taken, left: ReadonlyMap<string, number> = room) =>
+      channels.find((c) => c.rank === rank && (!on || c.module.id === on) && !used.has(c.id) && (left.get(lot(c)) ?? 0) > 0 && takes(c, q));
+    const put = (x: At, c: Ch, system: string) => {
+      taken.add(c.id);
+      room.set(lot(c), room.get(lot(c))! - 1);
+      settle(home, system, c.module.id);
+      at.set(keyOf(x), c);
+    };
+    /** Those of some points a module has room for, in their order. */
+    const onto = (some: At[], m: string, rank: number) => {
+      const [used, left] = [new Set(taken), new Map(room)];
+      return some.filter(({ point }) => {
+        const c = free(point, rank, m, used, left);
+        if (c) (used.add(c.id), left.set(lot(c), left.get(lot(c))! - 1));
+        return !!c;
       });
-      if (home) {
-        for (const { plant, point } of group) place(plant, point, pick(point, taken, room, home));
+    };
+    for (const { key: system, points } of order) {
+      if (answers.fill === "order") {
+        for (const x of points) {
+          const c = free(x.point, 1) ?? free(x.point, 2) ?? free(x.point, 3);
+          if (c) put(x, c, system);
+        }
         continue;
       }
+      // Together: its own types' modules first, then what's left of it on universal inputs, then on universal IO.
+      let rest = points;
+      for (const rank of [1, 2, 3]) {
+        const lots = rank === 1 ? (["DI", "DO", "AI", "AO"] as const).map((t) => rest.filter((x) => pointType(x.point.form) === t)) : [rest.filter((x) => channels.some((c) => c.rank === rank && takes(c, x.point)))];
+        for (const some of lots) {
+          const its = home.get(system);
+          const kind = rank === 1 && some.length ? pointType(some[0]!.point.form)! : String(rank);
+          let mods = [...new Set(channels.filter((c) => c.rank === rank).map((c) => c.module.id))].map((id, i) => ({ id, i, has: its?.get(id) ?? 0 })).filter((x) => !on || x.has || slot.get(x.id)! >= (come.get(kind) ?? 0)).sort((a, b) => b.has - a.has || a.i - b.i).map((x) => x.id);
+          // Whole where one has room for it; else as much as any will take, and the same again for what's over.
+          for (let over = some, n = 0; over.length && mods.length; n++) {
+            const fits = mods.map((m) => ({ m, some: onto(over, m, rank) }));
+            const best = fits.find((f) => f.some.length === over.length) ?? fits.reduce((a, f) => (f.some.length > a.some.length ? f : a));
+            if (!best.some.length) break;
+            for (const x of best.some) put(x, free(x.point, rank, best.m)!, system);
+            come.set(kind, Math.max(come.get(kind) ?? 0, slot.get(best.m)!));
+            if (n) parted++;
+            over = over.filter((x) => !best.some.includes(x));
+            mods = mods.filter((m) => m !== best.m);
+          }
+        }
+        rest = rest.filter((x) => !at.has(keyOf(x)));
+      }
     }
-    for (const { plant, point } of group) place(plant, point, pick(point, taken, room));
+    return { at, parted };
+  };
+  let best = fit(groups);
+  if (answers.fill !== "order") {
+    if (best.parted) {
+      const other = fit([...groups].sort((a, b) => b.points.length - a.points.length));
+      if (other.at.size >= best.at.size && other.parted < best.parted) best = { ...other, at: inTheirOrder(other.at) };
+    }
+    const along = fit(groups, true);
+    if (along.at.size >= best.at.size && along.parted <= best.parted) best = along;
+  }
+  /** Each module's channels given out again in the systems' own order, where each takes what comes to it. */
+  function inTheirOrder(at: Map<string, Ch>): Map<string, Ch> {
+    const out = new Map(at);
+    for (const m of new Set([...at.values()].map((c) => c.module.id))) for (const rank of [1, 2, 3]) {
+      const mine = groups.flatMap((g) => g.points).filter((x) => at.get(keyOf(x))?.module.id === m && at.get(keyOf(x))!.rank === rank);
+      const slots = channels.filter((c) => mine.some((x) => at.get(keyOf(x)) === c));
+      if (mine.every((x, i) => takes(slots[i]!, x.point))) mine.forEach((x, i) => out.set(keyOf(x), slots[i]!));
+    }
+    return out;
+  }
+  const used = new Set([...had, ...[...best.at.values()].map((c) => c.id)]);
+  return groups.flatMap((g) => g.points).map((x): Proposed => {
+    const c = best.at.get(keyOf(x));
+    if (c) return { plant: x.plant.id, point: x.point.name, channel: { module: c.module.id, point: c.channel.name } };
+    const able = channels.filter((c) => takes(c, x.point));
+    const why = !able.length ? (noChannelReason(project, x.point) ?? "no channel here takes it") : able.some((c) => !used.has(c.id)) ? `what's left is your ${wanted} % spare` : "every channel that takes it is taken";
+    return { plant: x.plant.id, point: x.point.name, why };
+  });
+}
+
+/** The systems a plan parts over modules that could have had them whole, with the modules each is on, in rail order. */
+export function suggestSplits(project: Project, lines: readonly Proposed[], again?: ReadonlySet<string>): { system: string; modules: string[] }[] {
+  const at = new Map(lines.map((l) => [pointKey(l.plant, l.point), l.channel] as const));
+  const rail = channelsOfInRailOrder(project);
+  const kind = new Map(rail.map((c) => [`${c.module.id}|${c.channel.name}`, channelKind(c.module, c.channel)] as const));
+  const order = [...new Set(rail.map((c) => c.module.id))];
+  return systemGroups(project).flatMap((g) => {
+    const by = new Map<string, Set<string>>();
+    for (const p of g.plant) for (const q of p.points ?? []) {
+      const k = pointKey(p.id, q.name);
+      const ref = at.has(k) ? at.get(k) : !again || again.has(k) ? q.channel : undefined;
+      const t = ref && kind.get(`${ref.module}|${ref.point}`);
+      if (t) by.set(t, (by.get(t) ?? new Set()).add(ref.module));
+    }
+    const over = [...by.values()].filter((m) => m.size > 1);
+    return over.length ? [{ system: groupKey(g), modules: order.filter((m) => over.some((x) => x.has(m))) }] : [];
+  });
+}
+
+/** The systems a plan has gone back to a gap for: on a module before one that a system ahead of it is on, for the same kind of channel. */
+export function suggestBack(project: Project, answers: SuggestAnswers, lines: readonly Proposed[]): string[] {
+  const at = new Map(lines.map((l) => [pointKey(l.plant, l.point), l.channel] as const));
+  const rail = channelsOfInRailOrder(project);
+  const kind = new Map(rail.map((c) => [`${c.module.id}|${c.channel.name}`, channelKind(c.module, c.channel) ?? ""] as const));
+  const slot = new Map([...new Set(rail.map((c) => c.module.id))].map((id, i) => [id, i] as const));
+  const come = new Map<string, number>();
+  const out: string[] = [];
+  for (const g of suggestGroups(project, answers, (p, q) => at.has(pointKey(p.id, q.name)))) {
+    const mine = g.points.flatMap((x) => { const ref = at.get(pointKey(x.plant.id, x.point.name)); return ref ? [{ k: kind.get(`${ref.module}|${ref.point}`)!, i: slot.get(ref.module)! }] : []; });
+    if (mine.some((x) => x.i < (come.get(x.k) ?? 0))) out.push(g.key);
+    for (const x of mine) come.set(x.k, Math.max(come.get(x.k) ?? 0, x.i));
   }
   return out;
 }
 
-/** What *Suggest* asks first (v0.9 E298): its systems' order, the order within each, how the modules fill. */
+/** What *Suggest* goes by (v0.9 E298, E731): the order within each system, how the modules fill, where the spare's kept. */
 export const SUGGEST_WITHIN: { key: SuggestAnswers["within"]; label: string }[] = [
+  { key: "listed", label: "As listed" },
   { key: "tag", label: "Tag" },
   { key: "description", label: "Description" },
   { key: "type", label: "Type" },
 ];
 export const SUGGEST_FILL: { key: SuggestAnswers["fill"]; label: string; hint: string }[] = [
-  { key: "together", label: "Each system together", hint: "Each system kept together on one module where it fits; one that doesn't fit any fills on in order" },
-  { key: "order", label: "Modules in order", hint: "Each point on the first free channel of its type, the modules filled in rail order" },
+  { key: "together", label: "Systems together", hint: "Each system whole on one module, on after the last. It goes back to a gap only where the modules would run out" },
+  { key: "order", label: "Modules in order", hint: "Each module filled before the next, in the systems' order" },
+];
+export const SUGGEST_SPARE: { key: NonNullable<SuggestAnswers["spare"]>; label: string; hint: string }[] = [
+  { key: "over", label: "Over the controller", hint: "Counted over each kind of channel: a module can be full, the spare on whichever has it" },
+  { key: "module", label: "On each module", hint: "Every module leaves its share, so each has room for what's added near it" },
 ];
 /** A system's key in *Suggest*'s order: its name, `""` for *No system*, the panel's own apart. */
 export const PANEL_GROUP = "\u0000panel";
 const groupKey = (g: { name: string; panel?: true }) => (g.panel ? PANEL_GROUP : g.name);
 
 /**
- * *Suggest*'s answers (v0.9 E298): the project's, kept from its last *Apply*, its systems as they are now, a system
- * since added after them in tag order; to start, the systems in tag order (numbers as numbers), each system's plant by
- * tag, each system together on one module where it fits.
+ * *Suggest*'s answers (v0.9 E298, E731): the project's, kept from the last time any of it was taken; to start, the systems
+ * in the project's own order, each one's plant as it's listed, each system together, the spare over the controller.
  */
 export function suggestAnswersOf(project: Project): SuggestAnswers {
-  const names = systemGroups(project).map(groupKey);
-  const tagOrder = (list: string[]) => [...list].sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  // To start, the systems in the project's own order (the designer's), the panel's first and *No system* last.
+  const names = systemOrder(project);
   const saved = project.suggest;
-  const systems = saved ? [...saved.systems.filter((n) => names.includes(n)), ...tagOrder(names.filter((n) => !saved.systems.includes(n)))] : tagOrder(names);
-  return { systems, within: saved?.within ?? "tag", fill: saved?.fill ?? "together" };
+  // Kept only where it's been dragged into another order: else it's the project's, whatever that becomes.
+  const systems = saved ? [...saved.systems.filter((n) => names.includes(n)), ...names.filter((n) => !saved.systems.includes(n))] : names;
+  // Answers kept before the spare was one of them were given to the old window: the systems' order alone is taken from them.
+  return { systems, within: saved?.spare ? saved.within : "listed", fill: saved?.spare ? saved.fill : "together", spare: saved?.spare ?? "over" };
 }
-/** The panel's own first, *No system* last, in tag order. */
+/** The systems as the project has them, the panel's own first and *No system* last. */
+const systemOrder = (project: Project): string[] => systemGroups(project).map(groupKey).map((n, i) => ({ n, i })).sort((a, b) => rankOf(a.n) - rankOf(b.n) || a.i - b.i).map((x) => x.n);
+/** The panel's own first, *No system* last. */
 const rankOf = (n: string) => (n === PANEL_GROUP ? 0 : n === "" ? 2 : 1);
 
 /** Each system's points still to place (v0.9 E298), by its key, the systems in the answers' order, each system's plant in its order. */
-export function suggestGroups(project: Project, answers: SuggestAnswers): { key: string; points: { plant: PlantItem; point: IoPoint }[] }[] {
+export function suggestGroups(project: Project, answers: SuggestAnswers, /** Those to place: any with no channel, unless it says. */ placing: (plant: PlantItem, point: IoPoint) => boolean = (_p, q) => !q.channel): { key: string; points: { plant: PlantItem; point: IoPoint }[] }[] {
   const groups = systemGroups(project);
   const rank = new Map(answers.systems.map((n, i) => [n, i]));
   const ordered = groups.map((g, i) => ({ g, i })).sort((a, b) => (rank.get(groupKey(a.g)) ?? 1e6 + a.i) - (rank.get(groupKey(b.g)) ?? 1e6 + b.i));
   return ordered
-    .map(({ g }) => ({ key: groupKey(g), points: sortPlant(project, g.plant, answers.within).flatMap((plant) => (plant.points ?? []).filter((point) => needsChannel(point) && !point.channel).map((point) => ({ plant, point }))) }))
+    .map(({ g }) => ({ key: groupKey(g), points: (answers.within === "listed" ? g.plant : sortPlant(project, g.plant, answers.within)).flatMap((plant) => (plant.points ?? []).filter((point) => needsChannel(point) && placing(plant, point)).map((point) => ({ plant, point }))) }))
     .filter((x) => x.points.length);
 }
 
 /**
- * Accept a proposal, or the lines of it kept: each is allocated by hand, as if picked. Its answers are kept in the
- * project (v0.9 E298), so the next *Suggest* goes the same way.
+ * Take a proposal, or the lines of it picked: each allocated as if it was picked by hand. One already on a channel moves
+ * (*Everything again*): they're all off theirs first, so any can have any other's; one with no room keeps its own where
+ * nothing's had it. The answers are kept in the project (v0.9 E298), so the next goes the same way.
  */
-export function acceptSuggestion(project: Project, lines: Proposed[], answers?: SuggestAnswers): number {
-  if (answers) project.suggest = { systems: [...answers.systems], within: answers.within, fill: answers.fill };
-  let n = 0;
-  for (const l of lines) {
-    if (!l.channel) continue;
-    allocate(project, l.plant, l.point, l.channel);
-    n++;
+export function acceptSuggestion(project: Project, lines: readonly Proposed[], answers?: SuggestAnswers): number {
+  if (answers) {
+    const own = systemOrder(project).join("\n") === answers.systems.join("\n");
+    project.suggest = { systems: own ? [] : [...answers.systems], within: answers.within, fill: answers.fill, spare: answers.spare ?? "over" };
   }
+  const was = new Map<Proposed, ChannelRef>();
+  for (const l of lines) {
+    const q = project.plant.find((p) => p.id === l.plant)?.points?.find((x) => x.name === l.point);
+    if (q?.channel) (was.set(l, q.channel), allocate(project, l.plant, l.point, null));
+  }
+  let n = 0;
+  for (const l of lines) if (l.channel) (allocate(project, l.plant, l.point, l.channel), n++);
+  for (const [l, ref] of was) if (!l.channel && !pointOnChannel(project, ref)) allocate(project, l.plant, l.point, ref);
   return n;
 }

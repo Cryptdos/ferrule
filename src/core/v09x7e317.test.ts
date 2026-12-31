@@ -51,11 +51,10 @@ describe("E317: Spare IO wanted", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.controllers![0]!.spareWanted).toBe(15);
   });
-  test("the setting on the controller's page; the Needs line's shares, amber below", () => {
-    const props = readFileSync(new URL("../web/components/ControllerProps.svelte", import.meta.url), "utf8");
-    expect(props).toContain(">Spare IO wanted");
+  test("the setting on the controller's own lines and Suggest's (v0.9 E730, E731); the Needs line's shares, amber below", () => {
+    for (const f of ["ModuleSetUp", "SuggestPanel"]) expect(readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8")).toContain('label: "Spare IO wanted"');
     const needs = readFileSync(new URL("../web/components/NeedsLine.svelte", import.meta.url), "utf8");
-    // Since v0.9 E359 the number carries the warning: amber nearing what's wanted, red past it.
+    // Since v0.9 E359 the number carries the warning: amber below what's wanted (v0.9 E710), red where the points don't fit.
     expect(needs).toContain('<span class="num {level(t)}" title={hint(t)}>{n.spare[t]}</span>');
     expect(needs).toContain(".num.past {");
   });

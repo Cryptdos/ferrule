@@ -6,6 +6,7 @@
    * channels of each kind the panel needs.
    */
   import { needsLine, spareLevel, spareShares, spareWanted } from "../../core/design";
+  import { devicesOnIt, netRows } from "../../core/nettable";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
@@ -13,8 +14,9 @@
   const TYPES = ["DI", "DO", "AI", "AO"] as const;
   const n = $derived(needsLine(editor.project));
   const hasChannels = $derived(TYPES.some((t) => n.have[t]) || n.have.UI > 0 || n.have.UIO > 0);
-  const comms = $derived(editor.project.plant.filter((p) => !p.module && (p.connects === "comms" || p.connects === "both")));
-  const nets = $derived(new Set(comms.map((p) => p.network).filter(Boolean)).size);
+  /** Every device on a network, a set's each counted, and those to be on one (E792: as Network's table counts them). */
+  const comms = $derived((editor.project.networks ?? []).reduce((a, x) => a + devicesOnIt(editor.project, x), 0) + netRows(editor.project).filter((r) => r.kind === "dev" && !r.net).length);
+  const nets = $derived((editor.project.networks ?? []).length);
   /**
    * *Spare IO wanted* (v0.9 E317): once it's set, each spare figure gains its share (*UIO 8 · 40 %*), amber where it's
    * below what's wanted. The figures stay here, along Design's foot, not repeated on the controller's page (B11).
@@ -34,7 +36,7 @@
   /** The bar's spare %, the same way: the least share of the kinds there are, amber or red by the worst. */
   const worst = $derived([...shares.keys()].map((t) => level(t)).reduce<"" | "near" | "past">((a, b) => (a === "past" || b === "past" ? "past" : a || b), ""));
   const least = $derived(shares.size ? Math.min(...[...shares.values()].map((x) => x.share)) : 0);
-  const hint = (t: string) => (level(t) === "past" ? `Fewer spare than the ${wanted} % wanted (the controller's page)` : level(t) === "near" ? `Nearing the ${wanted} % of spare IO wanted` : wanted !== undefined ? `Spare ${t}: ${wanted} % wanted` : undefined);
+  const hint = (t: string) => (wanted === undefined ? undefined : `${n.have[t as never]} channels, ${(n.have[t as never] as number) - (n.spare[t as never] as number)} needed, ${n.spare[t as never]} spare; ${Math.ceil(((n.have[t as never] as number) * wanted) / 100)} wanted${level(t) ? ": below what's wanted" : ""}`);
 </script>
 
 <div class="needs">
@@ -61,8 +63,8 @@
     <span class="hint">No controller yet: these are the channels the panel needs.</span>
   {/if}
   <span class="grow"></span>
-  {#if comms.length}
-    <span class="hint">Comms: {comms.length} device{comms.length === 1 ? "" : "s"}{nets ? ` on ${nets} network${nets === 1 ? "" : "s"}` : ""}</span>
+  {#if comms}
+    <span class="hint">Comms: {comms} device{comms === 1 ? "" : "s"}{nets ? ` on ${nets} network${nets === 1 ? "" : "s"}` : ""}</span>
   {/if}
 </div>
 

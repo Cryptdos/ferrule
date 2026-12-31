@@ -13,7 +13,7 @@ import type { GaItem } from "./model";
 import { moduleTypeName, defaultPattern, deviceCommons, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
 export { deviceCommons } from "./modules";
 import { cleanPoints } from "./points";
-import { tidyDesign } from "./design";
+import { channelTypes, tidyDesign } from "./design";
 
 function getController(project: Project, id: string): Controller {
   const c = project.controllers?.find((x) => x.id === id);
@@ -121,7 +121,9 @@ export function updateModule(
   if (patch.type) m.type = patch.type;
   if (patch.channels !== undefined || patch.type) {
     const n = channelsOf(m.type, patch.channels ?? m.channels);
-    if (n) m.channels = n;
+    // Its terminals go with it (E748): held in two places, the count and the terminals drifted apart.
+    if (n && patch.channels !== undefined && item.points?.some((q) => channelTypes(item, q).length)) setChannelCount(project, item, n);
+    else if (n) m.channels = n;
     else delete m.channels;
   }
   if (patch.address !== undefined) {
@@ -199,6 +201,85 @@ export function generateModule(project: Project, plantId: string, pattern: Modul
     else delete item.module.commons;
   }
   // Points allocated to channels the module no longer has let them go.
+  tidyDesign(project);
+  syncPlantViews(project);
+}
+
+/**
+ * What a module's channels are made to (v0.6 E24, E27): read from its first as it stands, its terminals' names and what
+ * each does, the one it shares and by how many, its number and its form; or its type's usual, where it has none yet.
+ */
+export function patternOfModule(item: PlantItem): ModulePattern {
+  const m = item.module!;
+  // A host starts from a run of digital inputs numbered on from what it has.
+  if (generateAdds(m.type)) return { ...defaultPattern("di", 2), first: Number(nextPinNumber(item)) || 1 };
+  const p = defaultPattern(m.type, m.channels ?? 8);
+  const all = item.points ?? [];
+  const first = all[0];
+  if (!first) return p;
+  const said = (t: string) => item.pins?.[t]?.id ?? "";
+  p.ids = first.pins.map(said).filter(Boolean).join(" ") || p.ids;
+  if (first.form !== "none") p.form = first.form;
+  const by = (t: string) => all.filter((q) => q.pins.includes(t)).length;
+  const shared = first.pins.filter((t) => by(t) > 1);
+  if (all.length > 1) {
+    if (shared.length) (p.shared = shared.map(said).filter(Boolean).join(" ")), (p.shareBy = Math.max(...shared.map(by)));
+    else (delete p.shared, delete p.shareBy);
+  }
+  const name = /^(.*?)(\d+)(\D*)$/.exec(first.name);
+  if (name) (p.group = `${name[1]}#${name[3]}`), Number(name[2]) !== 1 && (p.start = Number(name[2]));
+  // What each does, as it was set on the first channel: kept, never guessed.
+  const roles = Object.fromEntries(first.pins.flatMap((t) => (said(t) && first.roles?.[t] ? [[said(t), first.roles[t]!]] : [])));
+  if (Object.keys(roles).length) p.roles = roles;
+  const n = Number(item.terminals[0]);
+  if (item.terminals.length && Number.isFinite(n)) p.first = n;
+  return p;
+}
+
+/**
+ * How many channels a module has, its terminals with them (E748, ruled 30 Dec 2026, 13:56): more go on at its end, made as
+ * its others are and numbered on; fewer take its last off, any point on one back to be allocated (put back if they're
+ * put back). The channels it keeps aren't touched.
+ */
+export function setChannelCount(project: Project, item: PlantItem, n: number): void {
+  const m = item.module!;
+  const all = item.points ?? [];
+  const mine = all.filter((q) => channelTypes(item, q).length);
+  const now = mine.length;
+  if (n === now || !now) return void (m.channels = n);
+  const had = all.length;
+  if (n < now) {
+    const off = mine.slice(n);
+    const keep = all.filter((q) => !off.includes(q));
+    m.lost = [...(m.lost ?? []).filter((x) => !off.some((q) => q.name === x.name)), ...off];
+    const gone = new Set(off.flatMap((q) => q.pins).filter((t) => !keep.some((q) => q.pins.includes(t))));
+    item.points = keep;
+    item.terminals = item.terminals.filter((t) => !gone.has(t));
+    for (const t of gone) delete item.pins?.[t];
+  } else {
+    const p = patternOfModule(item);
+    const made = generatePins({ ...p, channels: now });
+    // As it was made, it's carried on as it would have been, a common shared where it's short of its number; else after what it has.
+    const plain = made.terminals.join() === item.terminals.join() && made.points.every((q, i) => q.name === mine[i]!.name && q.pins.join() === mine[i]!.pins.join());
+    const g = plain ? generatePins({ ...p, channels: n }) : generatePins({ ...p, channels: n - now, start: (p.start ?? 1) + now, first: Number(nextPinNumber(item)) || 1 });
+    const more = plain ? g.points.slice(now) : g.points;
+    const named = more.find((q) => all.some((x) => x.name === q.name));
+    if (named) throw new OpError(`${item.tag || "It"} already has a point ${named.name}: add the channels in Terminals…`);
+    const back = m.lost ?? [];
+    item.points = [...all, ...more.map((q) => { const was = back.find((x) => x.name === q.name); return was ? { ...was, pins: q.pins, ...(q.roles ? { roles: q.roles } : {}) } : q; })];
+    item.terminals = [...item.terminals, ...g.terminals.filter((t) => !item.terminals.includes(t))];
+    item.pins = { ...g.pins, ...(item.pins ?? {}) };
+    m.lost = back.filter((x) => !more.some((q) => q.name === x.name));
+    if (!m.lost.length) delete m.lost;
+  }
+  // A view that showed them all goes on showing them all.
+  for (const page of project.pages) for (const el of page.elements) if (el.symbol === "plant-view" && el.params.plant === item.id && el.params.first === 0 && el.params.count === had) el.params.count = item.points.length;
+  if (m.commons) {
+    const shared = sharedPins(item);
+    if (shared.length > 1) m.commons = [shared];
+    else delete m.commons;
+  }
+  m.channels = n;
   tidyDesign(project);
   syncPlantViews(project);
 }
