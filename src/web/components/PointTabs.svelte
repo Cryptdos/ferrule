@@ -52,10 +52,12 @@
     color: var(--text-2);
     font-size: 12.5px;
   }
-  button:hover {
+  /* The picked one and those that add keep their colour under the pointer (v0.9 E888: the picked one went white, its line grey). */
+  button:hover:not(.on, .add) {
     color: var(--text);
   }
-  .on {
+  .on,
+  .on:hover:not(:disabled) {
     color: var(--accent);
     font-weight: 600;
     border-bottom-color: var(--accent);
