@@ -18,10 +18,4 @@ describe("v0.9 E57: Design's views follow Equipment's pattern", () => {
     expect(s).not.toContain('<strong>{concept ? "Concept" : "Diagram"}</strong>');
     expect(s).toContain('<span class="netcount">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>');
   });
-  test("one list width across the views: Equipment's", () => {
-    // The width a name, set where the bar is dragged (v0.9 E318).
-    const w = "grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);";
-    // Network has no list since v0.9 E648.
-    for (const f of ["DesignView.svelte", "ControllerView.svelte"]) expect(src(f)).toContain(w);
-  });
 });

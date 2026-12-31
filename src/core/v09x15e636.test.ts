@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { newProject } from "./model";
 import { addNetwork, asksProtocol, networkData, protocolAnswer, protocolWords, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
-import { netSub } from "./netgrid";
+import { netCell, netRows } from "./nettable";
 import { buildKs01 } from "../bench/ks01";
 
 describe("v0.9 E636: None is an answer, a LAN's plain Ethernet", () => {
@@ -37,15 +37,9 @@ describe("v0.9 E636: None is an answer, a LAN's plain Ethernet", () => {
     const lan = addNetwork(p, "lan");
     const texts = networkDiagram(networkData(p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
     expect(texts.some((t) => /^LAN 1 · plain Ethernet · 0 devices$/.test(t))).toBe(true);
-    expect(netSub(p, lan)).toBe("plain Ethernet · LAN · on no port yet");
+    const row = netRows(p).find((r) => r.net === lan.id)!;
+    expect((["type", "plug", "protocol"] as const).map((k) => netCell(p, row, k).text)).toEqual(["LAN", "", "Plain Ethernet"]);
     const { project: ks } = buildKs01(null);
     expect(networkData(ks).above?.heading).toBe("Site LAN · plain Ethernet");
-  });
-  test("its Protocol: its None a LAN's plain Ethernet, the site's LAN without it (in its Properties since v0.9 E652)", () => {
-    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
-    expect(props).toContain('const protos: GridOption[] = [{ value: "", label: net.kind === "lan" ? "None: plain Ethernet" : "None" }');
-    expect(props).toContain('...(net.sitsOn ? [] : [{ id: "protocol", category: "Network", label: "Protocol"');
-    const sel = readFileSync(join(import.meta.dir, "../web/components/ProtocolSelect.svelte"), "utf8");
-    expect(sel).toContain('<option value="">{noneLabel}</option>');
   });
 });

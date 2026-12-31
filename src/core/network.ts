@@ -6,14 +6,17 @@
  * it. The Network view's Draft and the network sheet both draw `draftDiagram`
  * (`netdraft.ts`, v0.9 E666), from the concept; `networkDiagram`, the drawing
  * before it, is drawn on no sheet.
- */
+ */ 
+import { ensureComms } from "./design";
+import { projectMemo } from "./elementindex";
 import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
-import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
+import { addElement, addLayoutSheet, ethernetGroups, getPlant, movePage, OpError, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
 import type { DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { dropOrphanBlocks, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
+import { dropOrphanBlocks, setGroups, setTags, setWhat, syncSetBlocks, type SetGroup } from "./runs";
+import { lanReach } from "./netdrawn";
 import { elementTexts } from "./tags";
 import { portGroupOf, upstreamOf, upstreamRefusal, upstreamTakes } from "./equipment";
 
@@ -45,7 +48,8 @@ export function devicesOn(project: Project, net: string): PlantItem[] {
  * Design follows Draft on networks (v0.9 E376, over v0.9 E321): each plant the wiring puts on a network, by its id, the
  * network's: from every network whose port is wired, its devices and the switches its wires pass through.
  */
-export function wiredOn(project: Project): Map<string, string> {
+export const wiredOn = (project: Project): Map<string, string> => projectMemo(project, project, "wiredOn", () => wiredOnOf(project));
+function wiredOnOf(project: Project): Map<string, string> {
   const out = new Map<string, string>();
   for (const n of project.networks ?? []) {
     const ch = networkChain(project, n);
@@ -53,6 +57,10 @@ export function wiredOn(project: Project): Map<string, string> {
     for (const d of ch.devices) if (!out.has(d.id)) out.set(d.id, n.id);
     for (const s of ch.switches) if (!out.has(s.item.id)) out.set(s.item.id, n.id);
   }
+  // What a LAN's cables reach besides (E773): a patch point, and all on the site's LAN, which leaves from no port here.
+  const host = project.plant.find((p) => p.module && ethernetGroups(p).length > 0);
+  for (const n of project.networks ?? [])
+    if (n.kind === "lan") for (const id of lanReach(project, n, host)) if (!out.has(id) && project.plant.some((p) => p.id === id && !p.module)) out.set(id, n.id);
   return out;
 }
 /** The network a plant is on (v0.9 E376): the one the wiring puts it on, else the one Design puts it on. */
@@ -86,7 +94,8 @@ interface NetworkChain {
  *
  * `drawn` is false when the port has no wires on it: the order is Design's.
  */
-export function networkChain(project: Project, net: Network): NetworkChain {
+export const networkChain = (project: Project, net: Network): NetworkChain => projectMemo(project, net, "chain", () => networkChainOf(project, net));
+function networkChainOf(project: Project, net: Network): NetworkChain {
   const none: NetworkChain = { drawn: false, devices: [], switches: [], via: new Map() };
   const owner = net.port && project.plant.find((p) => p.id === net.port!.plant);
   if (!owner || !net.port) return none;
@@ -138,7 +147,7 @@ export function networkChain(project: Project, net: Network): NetworkChain {
         for (const other of el.links) join(termKey(el.id, "1"), termKey(other, "1"));
         continue;
       }
-      if (el.symbol === "run" && String(el.params.run ?? "").startsWith(`${net.id}#`)) for (const t of ["O+", "O-", "OG", "OE"]) runEnd.set(termKey(el.id, t), String(el.params.run));
+      if (el.symbol === "run" && String(el.params.run ?? "").startsWith(`${net.id}#`)) for (const t of ["O+", "O-", "OG", "OS", "OE"]) runEnd.set(termKey(el.id, t), String(el.params.run));
       const sym = requireSymbol(el.symbol);
       for (const g of sym.bridged?.(el, project) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
     }
@@ -345,9 +354,10 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     }
   }
   if (patch.beyond !== undefined) {
+    // Unsaid, it's *by others* (E796); kept empty, nothing's printed.
     const v = patch.beyond.trim();
-    if (v) n.beyond = v;
-    else delete n.beyond;
+    if (/^by others$/i.test(v)) delete n.beyond;
+    else n.beyond = v;
   }
   // *Its return leg ends in the panel* (v0.8 E299): the network's, a bus's; its blocks take RETURN terminals.
   if (patch.returnInPanel !== undefined) {
@@ -441,6 +451,7 @@ export function putOnNetwork(project: Project, ids: string[], net: string): void
     if (why) throw new OpError(why);
     it.network = net;
     if (!it.connects) it.connects = "comms";
+    ensureComms(it);
     if (!it.protocol && n.protocol) it.protocol = n.protocol;
   }
 }
@@ -457,8 +468,7 @@ export function portKindsFor(net: Network): NetPortKind[] {
 }
 
 /**
- * Whether a plant can go on a network (v0.8 E328), for *Put a device on it*. Never a module, a patch point, or one on it
- * already. Network equipment with a free port of the network's kind (one no network leaves from, and not the one it's on
+ * Whether a plant can go on a network (v0.8 E328), for *Put a device on it*. Never a module, or one on it already. Network equipment with a free port of the network's kind (one no network leaves from, and not the one it's on
  * another network by). Plant whose device says what it speaks, where it speaks the network's protocol (on Ethernet for a
  * LAN, serial for a bus). With no device, or a device that says nothing of comms, plant that connects by comms, where
  * what it has says it can: its own protocol, where set, the network's; its own ports, where it has any, the network's
@@ -467,8 +477,9 @@ export function portKindsFor(net: Network): NetPortKind[] {
 function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item: PlantItem) => DeviceComms | undefined): boolean {
   if (item.module || item.network === net.id) return false;
   if (item.equipment) {
-    if (item.equipment === "patch") return false;
     const kinds = portKindsFor(net);
+    // A patch point is plugged in on a LAN as anything else is (E764), a cable in and one on; never on a bus.
+    if (item.equipment === "patch") return net.kind === "lan" && (item.ports ?? []).some((p) => kinds.includes(p.kind));
     const leaving = new Set((project.networks ?? []).filter((n) => n.port?.plant === item.id).map((n) => n.port!.group));
     // With an upstream interface (v0.9 E663) it sits on a network by that one alone, its others for networks off it.
     const up = upstreamOf(item);
@@ -599,6 +610,21 @@ export const leavesFromValue = (project: Project, net: Network): string => {
   return project.plant.find((p) => p.id === net.port!.plant)?.module ? "ctrl" : net.port.plant;
 };
 
+/** The boxes a network could leave from (v0.9 E675), the controller first as one: its interfaces of the network's kind, and those free. */
+export function hostsFor(project: Project, net: Network): { id: string; name: string; free: number; of: number; controller: boolean }[] {
+  const out: ReturnType<typeof hostsFor> = [];
+  const seen = new Set<string>();
+  for (const it of project.plant) {
+    const gs = net.kind === "lan" ? ethernetGroups(it) : portGroups(it);
+    if (!gs.length || !(it.module || it.equipment)) continue;
+    const key = it.module ? "ctrl" : it.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const used = (project.networks ?? []).filter((n) => n.id !== net.id && n.port?.plant === it.id).length;
+    out.push({ id: it.id, name: netName(project, it), free: Math.max(0, gs.length - used), of: gs.length, controller: !!it.module });
+  }
+  return out.sort((a, b) => Number(b.controller) - Number(a.controller));
+}
 /**
  * A network set to leave a box (v0.9 E675): the controller's (`ctrl`) or a piece of equipment's; "" none. The port it
  * has is kept where it's that box's; else a free one of its kind is taken, the drawing picking which once it's wired.
@@ -666,7 +692,7 @@ export function networkData(project: Project): NetworkData {
         at,
         via: v ? sw.indexOf(v) : -1,
         count: g.sets.reduce((a, x) => a + x.count, 0),
-        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}` })),
+        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${setWhat(x)}` })),
       };
     });
     const descriptions = devices.map((d) => d.description);
@@ -735,16 +761,42 @@ export function networkSheetOnly(project: Project): { project: Project; pages: s
 // The Draft's sheets since v0.9 E666: the network sheet prints it, a part a sheet.
 export const networkParts = (project: Project): number => draftDiagram(project, 146, { height: NET_SHEET_H }).parts;
 
+/** A sheet the network diagram takes (E800): its part of how many, the networks on it, and the sheets that part's on already. */
+export interface NetSheetPart {
+  part: number;
+  of: number;
+  title: string;
+  nets: string[];
+  on: number[];
+}
+/** The sheets the network diagram takes, a part each (E800), for *Place sheets* to show before they're made. */
+export function netSheetParts(project: Project): NetSheetPart[] {
+  const of = networkParts(project);
+  const names = new Map((project.networks ?? []).map((n) => [n.id, n.name]));
+  return Array.from({ length: of }, (_, i) => {
+    const part = i + 1;
+    const nets = [...new Set(draftDiagram(project, 146, { height: NET_SHEET_H, part }).prims.flatMap((p) => ("net" in p && p.net ? [p.net] : [])))].flatMap((id) => names.get(id) ?? []);
+    const on = project.pages.filter((p) => !p.surface && p.elements.some((e) => e.symbol === "netmap" && (Number(e.params.part) || 1) === part)).map((p) => p.number);
+    return { part, of, title: of > 1 ? `Network diagram ${part} of ${of}` : "Network diagram", nets, on };
+  });
+}
+/** Where they'd go by themselves: after the last sheet with the diagram on it, else at the set's end. */
+export function usualNetSheet(project: Project): number {
+  const sheets = project.pages.filter((p) => !p.surface);
+  return (sheets.reduce((at, p, i) => (p.elements.some((e) => e.symbol === "netmap") ? i + 1 : at), 0) || sheets.length) + 1;
+}
+
 /** *Place as sheet* (v0.8 E325): as many sheets as the diagram takes, each drawing its part. The first is returned. */
 export function placeNetworkSheet(project: Project): Page {
   return placeNetworkSheets(project)[0]!;
 }
 
-export function placeNetworkSheets(project: Project): Page[] {
-  const n = networkParts(project);
+/** The sheets made: every part at the set's end, or the parts asked for, with their titles, from sheet `at` on (E800). */
+export function placeNetworkSheets(project: Project, rows: readonly Pick<NetSheetPart, "part" | "title">[] = netSheetParts(project), at?: number): Page[] {
   const out: Page[] = [];
-  for (let part = 1; part <= n; part++) {
-    const page = addLayoutSheet(project, n > 1 ? `Network diagram ${part} of ${n}` : "Network diagram");
+  for (const { part, title } of rows) {
+    const page = addLayoutSheet(project, title);
+    if (at !== undefined) movePage(project, page.id, at - 1 + out.length);
     addElement(project, page.id, "netmap", [2, 3], { params: { width: 146, ...(part > 1 ? { part } : {}) } });
     out.push(page);
   }

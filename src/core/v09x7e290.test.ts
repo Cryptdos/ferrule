@@ -5,6 +5,7 @@ import { addController } from "./controllers";
 import { addEquipment, addEquipmentPorts } from "./equipment";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
+import { netRows, setNetCell } from "./nettable";
 import { updatePlant } from "./ops";
 
 /** Two gateways not drawn (both *U?*), each on LAN 1, each with a bus on its own *COM A*. */
@@ -63,13 +64,15 @@ describe("E290: led by the description", () => {
   });
   test("the box it leaves from by the item, grouped, its description first; never without a description", async () => {
     const { readFileSync } = await import("node:fs");
-    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
+    const { p } = twoGateways();
     // The box it leaves from since v0.9 E675 (E643's interfaces before it), grouped, each reading its description first;
     // a row of its Properties since v0.9 E652, whose select draws a group as the step's did.
-    expect(props).toContain('label: `${netName(project, it)} · ${Math.max(0, gs.length - used)} of ${gs.length} ${net.kind === "lan" ? "Ethernet" : "serial"} free`, group: it.module ? "Controller" : "Network equipment"');
+    // Its hosts worked out in one place since v0.9 E734, for the concept's *No host yet* too.
     expect(readFileSync(new URL("../web/components/PropGrid.svelte", import.meta.url), "utf8")).toContain("{#if g.name}<optgroup label={g.name}>");
     // No Done to grey since v0.9 E651: an empty description is refused on its card and in its Properties.
-    expect(props).toContain('if (!value.trim()) throw new OpError("Network equipment needs a description: Network names it by it");');
+    // One rule for the grid and its panel since v0.9 E792.
+    const eq = netRows(p).find((r) => r.kind === "equip")!;
+    expect(() => setNetCell(p, eq, "name", "")).toThrow(/needs a name/);
     const topo = readFileSync(new URL("../web/components/NetTopo.svelte", import.meta.url), "utf8");
     expect(topo).toContain('if (!v) return void editor.flash("Network equipment needs a description: Network names it by it");');
   });

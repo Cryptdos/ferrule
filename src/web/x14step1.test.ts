@@ -64,7 +64,7 @@ describe("E327, turned round by E348: a network's devices are a card under the p
 });
 
 describe("E328: Put a device on it lists only what can go on that network", () => {
-  test("KS-01: M-Bus from the gateway offers nothing, Bus with sets only equipment with a free RS-485 port; a LAN offers its Ethernet plant and the switch", () => {
+  test("KS-01: M-Bus from the gateway offers nothing, Bus with sets only equipment with a free RS-485 port; a LAN offers its Ethernet plant, the switch and a patch point", () => {
     const { project: p } = buildKs01(null);
     const offered = (name: string) => offeredFor(p, p.networks!.find((n) => n.name === name)!).map(plantLabel);
     // The network concept's M-Bus meters (KS-01's since v0.9.x15 PR 10), on its M-Bus, speak M-Bus: offered, to move.
@@ -75,8 +75,10 @@ describe("E328: Put a device on it lists only what can go on that network", () =
     expect(offeredFor(p, bus).filter((x) => x.equipment).map((x) => x.description)).toEqual(["Pulse converter, four inputs", "Pulse converter 1"]);
     const lan = p.networks!.find((n) => n.name === "LAN with a set")!;
     const items = offeredFor(p, lan);
-    // No hardwired plant, no patch point, no module; the gateway's one Ethernet port is taken by the LAN it's on.
-    expect(items.every((it) => !it.module && it.equipment !== "patch" && (it.equipment || it.connects))).toBe(true);
+    // No hardwired plant, no module; the gateway's one Ethernet port is taken by the LAN it's on. A patch point since
+    // v0.9 E764: it has two ports, one each side of its cable.
+    expect(items.every((it) => !it.module && (it.equipment || it.connects))).toBe(true);
+    expect(items.some((it) => it.equipment === "patch")).toBe(true);
     expect(items.some((it) => it.equipment === "gateway")).toBe(false);
     expect(items.some((it) => it.equipment === "switch")).toBe(true);
   });
@@ -101,15 +103,16 @@ describe("E328: Put a device on it lists only what can go on that network", () =
     expect(names(mbus)).toContain("Pump");
     expect(names(bus)).not.toContain("Pump");
     expect(names(lan)).not.toContain("Pump");
-    // Equipment: a free port of the network's kind; a patch point never; one on it already never.
+    // Equipment: a free port of the network's kind; one on it already never.
     const sw = addEquipment(p, "switch");
     expect(names(lan)).not.toContain(sw.description);
     addEquipmentPorts(p, sw.id, "ethernet", 2);
     expect(names(lan)).toContain(sw.description);
     expect(names(bus)).not.toContain(sw.description);
+    // A patch point's two ports are its own (v0.9 E764), Ethernet: on a LAN, never a bus.
     const pp = addEquipment(p, "patch");
-    addEquipmentPorts(p, pp.id, "ethernet", 2);
-    expect(names(lan)).not.toContain(pp.description);
+    expect(names(lan)).toContain(pp.description);
+    expect(names(bus)).not.toContain(pp.description);
     putOnNetwork(p, [loose.id], lan.id);
     expect(names(lan)).not.toContain("Comms, no ports drawn");
   });

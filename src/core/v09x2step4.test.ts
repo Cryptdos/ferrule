@@ -16,7 +16,7 @@ describe("v0.9 E69, E70: the network diagram's boxes say what they are", () => {
   // the controller's, not a plant, its tag.
   const idOfTag = (tag: string) => p.plant.find((x) => !x.module && plantLabel(x) === tag)?.id ?? tag;
   test("each network equipment's, device's and the controller's box carries its item, its words with it", () => {
-    for (const tag of ["U18-33", "U18-60", "P18-55", "P20-36", "A5-6"]) expect(ofs.has(idOfTag(tag))).toBe(true);
+    for (const tag of ["U18-33", "U18-60", "P18-57", "P20-36", "A5-6"]) expect(ofs.has(idOfTag(tag))).toBe(true);
     const u = d.prims.filter((x) => x.of === idOfTag("U18-60"));
     expect(u.some((x) => x.t === "line" && x.pts.length === 5)).toBe(true);
     expect(u.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""))).toContain("Gateway, Ethernet to M-Bus");

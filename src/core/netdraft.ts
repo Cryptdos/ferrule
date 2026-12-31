@@ -24,6 +24,7 @@ import { textWidth } from "./textwidth";
 import { busLoads, controllerHost, hungNets, kindCounts, lanTree, netsOffBox, type PlugNode } from "./nettopo";
 import { portShown } from "./network";
 import { networkMembers } from "./addresses";
+import { setWhat } from "./runs";
 import { controllerTag } from "./modules";
 import { NET_SHEET_H } from "./networkdraw";
 
@@ -214,7 +215,7 @@ function plugRowOf(cx: Ctx, r: PlugNode & { kind: "box" | "dev" }, net: Network,
 /** A set: a stacked box, its count and kind, its tags (v0.8 E295); daisy-chained or a ring, said beside it. */
 function setRow(st: NetSet, net: string, level: number, elbow: Row["elbow"], trunk: Style, last: boolean, conts: Row["conts"], parent: string, k?: PlugNode): Row {
   const tags = st.names?.length ? `${st.names[0]!.tag} to ${st.names[st.names.length - 1]!.tag}` : st.count > 1 ? `${st.tagFrom} on` : st.tagFrom;
-  const row: Row = { level, kind: "set", top: clip(`${st.count} × ${st.description || st.device || "device"}`, NOTE, BOX_MAX), sub: clip(tags, DETAIL, BOX_MAX), net, elbow, trunk, last, conts, kids: "", ctx: parent, keepNext: false };
+  const row: Row = { level, kind: "set", top: clip(`${st.count} × ${setWhat(st)}`, NOTE, BOX_MAX), sub: clip(tags, DETAIL, BOX_MAX), net, elbow, trunk, last, conts, kids: "", ctx: parent, keepNext: false };
   if (k && k.kind === "set" && k.chain) {
     row.note = k.ring ? `RSTP ring · ${k.ring.n}${k.ring.most ? ` of ${k.ring.most}` : ""}` : `chain · ${k.chain}${k.chainMost ? ` of ${k.chainMost}` : ""}`;
     row.noteShort = k.ring ? !!k.ring.most && k.ring.n > k.ring.most : !!k.chainMost && k.chain > k.chainMost;

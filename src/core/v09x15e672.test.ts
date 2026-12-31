@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { newProject } from "./model";
 import { addPlant, setGroupPort } from "./ops";
 import { addNetwork, givenTag, netName, netNamed, networkData, putOnNetwork, updateNetwork } from "./network";
-import { netCell, netGroups, netSub } from "./netgrid";
+import { netCell, netRows } from "./nettable";
 import { networkSideChecks } from "./addresses";
 import { buildCp01 } from "../bench/cp01";
 
@@ -28,11 +28,12 @@ describe("v0.9 E672: names first, a tag once it's given", () => {
     const lan = addNetwork(p, "lan");
     const aq = addPlant(p, "", "Air quality sensor, plant room");
     putOnNetwork(p, [aq.id], lan.id);
-    const row = netGroups(p)[0]!.rows.find((r) => r.plant === aq.id)!;
-    expect([netCell(p, row, "description").text, netCell(p, row, "tag").text]).toEqual(["Air quality sensor, plant room", ""]);
+    const row = netRows(p).find((r) => r.plant === aq.id)!;
+    expect([netCell(p, row, "name").text, netCell(p, row, "tag").text]).toEqual(["Air quality sensor, plant room", ""]);
     const { project: c } = buildCp01(null);
     const fans = c.networks!.find((n) => n.name === "AHU fans bus")!;
-    expect(netSub(c, fans)).toBe("Modbus RTU · Bus · off AHU-01 controller · COM A");
+    const bus = netRows(c).find((r) => r.kind === "net" && r.net === fans.id)!;
+    expect((["type", "plug", "protocol"] as const).map((k) => netCell(c, bus, k).text)).toEqual(["Bus", "AHU-01 controller · COM A", "Modbus RTU"]);
   });
   test("Check's network findings name by name, the tag after in brackets once given", () => {
     const p = newProject("t");
@@ -45,15 +46,12 @@ describe("v0.9 E672: names first, a tag once it's given", () => {
     const said = networkSideChecks(p, () => ({ serial: ["BACnet MS/TP"], busMax: 1 })).map((f) => f.message);
     expect(said).toEqual([`${net.name} is Modbus RTU, which Bus master (A1)'s serial port doesn't speak (BACnet MS/TP)`, `${net.name} has 2 devices; Bus master (A1)'s port takes 1`]);
   });
-  test("the grid's foot row takes a name; the concept names first", () => {
-    const grid = readFileSync(join(import.meta.dir, "../web/components/NetworkGrid.svelte"), "utf8");
-    expect(grid).toContain('cols: { description: "a device\'s name", tag: "or its tag, once drafted" }');
-    expect(grid).toContain('const it = addPlant(p, "", name);');
+  test("the concept names first", () => {
     // The card's table, *Devices on it*, went with v0.9 E650: its devices are on the concept, named first.
     const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
     expect(view).not.toContain("<th>Name</th><th>Tag</th><th>Port</th>");
     const topo = readFileSync(join(import.meta.dir, "../web/components/NetTopo.svelte"), "utf8");
-    expect(topo).toContain('<span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small></span>');
+    expect(topo).toContain('<span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small>{@render against(it.id)}</span>');
     void networkData;
   });
 });

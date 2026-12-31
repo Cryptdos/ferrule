@@ -9,10 +9,15 @@
  */
 import type { EquipmentKind, NetPortKind, NetSet, Network, PlantItem, Project } from "./model";
 import type { ProjectDevice } from "./devices";
-import { addNetwork, freePortOn, givenTag, netName, netOf, offeredFor, portKindsFor, portShown, putOnNetwork, updateNetwork, wiredOn } from "./network";
+import { addNetwork, freePortOn, givenTag, kindsFor, netName, netOf, networkOrder, offeredFor, portKindsFor, portShown, putOnNetwork, updateNetwork, wiredOn } from "./network";
 import { networkMembers } from "./addresses";
-import { NET_PORT_KINDS, addEquipment, addEquipmentPorts, upstreamOf } from "./equipment";
-import { addNetSet } from "./runs";
+import { NET_PORT_KINDS, addEquipment, addEquipmentPorts, portsFixed, upstreamOf } from "./equipment";
+import { viewsOf } from "./modules";
+import { addNetSet, setGroups, setTags, setWhat, type SetGroup } from "./runs";
+import { drawnNets, type NetEnd } from "./netdrawn";
+import { onNetworkOnly } from "./design";
+import { projectMemo } from "./elementindex";
+import { setPorts as setModulePorts } from "./moduleports";
 import { OpError, ethernetGroups, getPlant, portGroups } from "./ops";
 
 export type TopoNode =
@@ -157,7 +162,8 @@ export function addSiteNetwork(project: Project): Network {
 export function addEquipmentOn(project: Project, netId: string, kind: EquipmentKind): PlantItem {
   const it = addEquipment(project, kind);
   const net = (project.networks ?? []).find((n) => n.id === netId);
-  if (net) addEquipmentPorts(project, it.id, portKindsFor(net)[0]!, 1);
+  // A patch point comes with its two (E764).
+  if (net && !portsFixed(it)) addEquipmentPorts(project, it.id, portKindsFor(net)[0]!, 1);
   putOnNetwork(project, [it.id], netId);
   return it;
 }
@@ -254,6 +260,73 @@ export interface LanTree {
   said: string[];
   /** Of those, Check's two (E677 B): things plugged straight into ports that can't be bridged; a LAN off one that is. */
   bridging: { item: PlantItem; message: string }[];
+  /** What of it is wired on the sheets (E773). */
+  drawn: LanWiring;
+}
+
+/** A thing on a network against the sheets (E773, 16:19): still to draw or to wire, or wired another way; none, as drawn. */
+export interface AgainstSheets {
+  level: "todo" | "wrong";
+  /** In a word or two, on its card; and in full. */
+  word: string;
+  says: string;
+  /** The line up to what it's plugged into: not drawn yet, or not the way it's shown. */
+  line?: "todo" | "wrong";
+}
+/** Whether anything of the network side is on a sheet by its cables: from then on it's worth setting against them. */
+export function networkDrawn(project: Project): boolean {
+  const d = drawnNets(project);
+  return d.cables.length > 0 || [...d.placed].some((x) => x.startsWith("site:") || x.startsWith("run:"));
+}
+/** Every thing on a network that isn't on the sheets as it's shown: by a thing's id, a set's, or the network's for the site's box. */
+export function againstSheets(project: Project, net: Network): Map<string, AgainstSheets> {
+  const out = new Map<string, AgainstSheets>();
+  const { placed, crossed } = drawnNets(project);
+  const groupOf = new Map(setGroups(project, net).flatMap((g) => g.sets.map((s) => [s.id, `run:${g.id}`] as const)));
+  // What only talks is drawn on the network sheet, not a schematic, so it's never still to draw.
+  const byId = new Map(project.plant.map((p) => [p.id, p]));
+  const say = (id: string, on: boolean, wired: boolean, to: string) => {
+    const it = byId.get(id);
+    if (!on && it && !it.equipment && !it.module && onNetworkOnly(it)) return;
+    if (!on) out.set(id, { level: "todo", word: "to draw", says: "Not on a sheet yet", line: "todo" });
+    else if (!wired) out.set(id, { level: "todo", word: "to wire", says: `On a sheet, and not wired to ${to} yet`, line: "todo" });
+  };
+  if (net.kind === "lan") {
+    const t = lanTree(project, net);
+    if (t.cloud && !placed.has(`site:${net.id}`)) out.set(net.id, { level: "todo", word: "to draw", says: "Its box isn't on a sheet yet: place it from To draw, and wire the panel's uplink to it" });
+    const root = t.cloud ? net.name : net.port ? nameOf(project, project.plant.find((x) => x.id === net.port!.plant) ?? ({ description: "" } as PlantItem)) : net.name;
+    const walk = (ks: PlugNode[], to: string) => {
+      for (const k of ks) {
+        if (k.kind === "set") {
+          const g = groupOf.get(k.set.id)!;
+          say(k.set.id, placed.has(g), t.drawn.up.has(g), to);
+          continue;
+        }
+        say(k.item.id, placed.has(k.item.id), t.drawn.up.has(k.item.id), to);
+        const bad = t.drawn.wrong.get(k.item.id);
+        if (bad) out.set(k.item.id, { level: "wrong", word: "wired wrong", says: bad, line: t.drawn.up.has(k.item.id) ? "wrong" : "todo" });
+        if (k.kind === "box") walk(k.kids, nameOf(project, k.item));
+      }
+    };
+    walk(t.top, root);
+  } else {
+    const order = networkOrder(project, net);
+    const at = net.port ? (portShown(project, net) || net.port.group) : "what it leaves from";
+    const reached = new Set([...(order.drawn ? order.devices.map((d) => d.id) : []), ...(order.runs ?? []).map((r) => `run:${r.run}`)]);
+    for (const m of networkMembers(project, net)) if (!m.host) say(m.item.id, placed.has(m.item.id), reached.has(m.item.id), at);
+    for (const s of net.sets ?? []) say(s.id, placed.has(groupOf.get(s.id)!), reached.has(groupOf.get(s.id)!), at);
+  }
+  // A bus's cores crossed: said on what's at the far end.
+  for (const { a, b } of crossed) {
+    const far = [b, a].find((e) => e.box.startsWith(`run:${net.id}#`) || net.port?.plant !== e.box);
+    if (!far) continue;
+    const near = far === a ? b : a;
+    const mine = near.box === net.port?.plant ? near.group === net.port.group : far.box.startsWith(`run:${net.id}#`);
+    if (!mine) continue;
+    const says = `Its cores are crossed: ${near.name} at ${near.at} goes to its ${far.name} at ${far.at}`;
+    for (const id of far.box.startsWith("run:") ? (net.sets ?? []).filter((s) => groupOf.get(s.id) === far.box).map((s) => s.id) : [far.box]) out.set(id, { level: "wrong", word: "crossed", says, line: "wrong" });
+  }
+  return out;
 }
 
 /** Its Ethernet and fibre ports by name (E677 B): a module's or a device's groups, a piece of equipment's ports. */
@@ -285,6 +358,89 @@ export function chainMostOf(project: Project, it: PlantItem): number | undefined
 function rootRings(project: Project, net: Network): number {
   return project.plant.filter((x) => x.network === net.id && x.ringBack && !x.pluggedInto).length;
 }
+/** How a LAN's things are wired to one another on the sheets (E773). */
+export interface LanWiring {
+  /** What each wired thing is plugged into by the drawing, "" the LAN's root. */
+  parent: Map<string, string>;
+  /** The set groups' the same. */
+  sets: Map<string, string>;
+  /** Those whose cable up is drawn, to what they're shown plugged into, and how many are. */
+  up: Map<string, number>;
+  /** Drawn in a way that can't be right, each with what's wrong. */
+  wrong: Map<string, string>;
+}
+/**
+ * The tree the sheets' cables make: from the root (the site's uplinks, or the port it leaves from) out through each box.
+ * Things wired to one another and not yet to the root hang where Design has them, by the one that's to go up: a patch
+ * point with a port to spare, else the one Design plugs in outside them.
+ */
+export function lanWiring(project: Project, net: Network, items: readonly PlantItem[], host: PlantItem | undefined, design: (it: PlantItem) => string): LanWiring {
+  const out: LanWiring = { parent: new Map(), sets: new Map(), up: new Map(), wrong: new Map() };
+  const { cables } = drawnNets(project);
+  if (!cables.length) return out;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const mods = new Set(project.plant.filter((p) => p.module).map((p) => p.id));
+  // Whose an end is on this LAN: "" its root, a thing's id, a set group's; none, it isn't on it.
+  const at = (e: NetEnd): string | undefined => {
+    if (e.box === `site:${net.id}`) return "";
+    if (e.box.startsWith("run:")) return e.box.slice(4).split("#")[0] === net.id ? e.box : undefined;
+    if (!net.sitsOn && e.box === net.port?.plant) return e.group === net.port.group ? "" : undefined;
+    if ((project.networks ?? []).some((n) => n.kind === "lan" && n.id !== net.id && n.port?.plant === e.box && n.port.group === e.group)) return undefined;
+    return byId.has(e.box) ? e.box : host && mods.has(e.box) ? host.id : undefined;
+  };
+  const by = new Map<string, { to: string; mine: NetEnd; other: NetEnd }[]>();
+  const add = (from: string, to: string, mine: NetEnd, other: NetEnd) => by.set(from, [...(by.get(from) ?? []), { to, mine, other }]);
+  for (const c of cables) {
+    const [a, b] = [at(c.a), at(c.b)];
+    if (a === undefined || b === undefined || a === b) continue;
+    add(a, b, c.a, c.b);
+    add(b, a, c.b, c.a);
+  }
+  const from = (start: string) => {
+    const queue = [start];
+    while (queue.length) {
+      const x = queue.shift()!;
+      for (const { to } of by.get(x) ?? []) {
+        if (to === "" || to === start || out.parent.has(to) || out.sets.has(to.slice(4))) continue;
+        if (to.startsWith("run:")) out.sets.set(to.slice(4), x);
+        else {
+          out.parent.set(to, x);
+          queue.push(to);
+        }
+        out.up.set(to, (by.get(x) ?? []).filter((e) => e.to === to).length);
+      }
+    }
+  };
+  if (by.has("")) from("");
+  const lot = (id: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(id)) return seen;
+    seen.add(id);
+    for (const { to } of by.get(id) ?? []) lot(to, seen);
+    return seen;
+  };
+  for (const it of items) {
+    if (!by.has(it.id) || out.parent.has(it.id)) continue;
+    const them = [...lot(it.id)].map((id) => byId.get(id)).filter((x): x is PlantItem => !!x);
+    const spare = them.find((x) => x.equipment === "patch" && (by.get(x.id)?.length ?? 0) < 2);
+    const outside = them.filter((x) => !them.some((y) => y.id === design(x)));
+    const head = spare ?? outside.find((x) => x === host) ?? outside.find((x) => x.equipment !== "patch") ?? outside[0] ?? them[0]!;
+    // What the one that goes up is to be plugged into: where Design has any of them, outside.
+    const up = design(head) && !them.some((y) => y.id === design(head)) ? design(head) : outside.map(design).find(Boolean) ?? "";
+    out.parent.set(head.id, up);
+    from(head.id);
+  }
+  // A patch point passes one cable through: both its ports to one box joins two of that box's own.
+  for (const it of items) {
+    if (it.equipment !== "patch") continue;
+    const ends = by.get(it.id) ?? [];
+    if (ends.length < 2 || ends[0]!.to !== ends[1]!.to) continue;
+    const to = ends[0]!.to;
+    const name = to === "" ? net.name : nameOf(project, byId.get(to)!);
+    out.wrong.set(it.id, `Both its ports go to ${name} (${ends.map((e) => `${e.other.port} at ${e.other.at}`).join(", ")}): one side should go on to something else`);
+  }
+  return out;
+}
+
 /** Words in a list: *ETH 2 and ETH 3*. */
 function andWords(xs: string[]): string {
   return xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
@@ -331,7 +487,8 @@ export function plugPorts(it: PlantItem): number {
  * switch, a converter, or a device with ports to spare), each box's ports counted, not mapped; the site's cloud at the top
  * of the LAN the controller sits on, or the interface a LAN of its own leaves from. Chains and rings counted (E677 B).
  */
-export function lanTree(project: Project, net: Network): LanTree {
+export const lanTree = (project: Project, net: Network): LanTree => projectMemo(project, net, "lanTree", () => lanTreeOf(project, net));
+function lanTreeOf(project: Project, net: Network): LanTree {
   const host = net.sitsOn ? controllerHost(project) : undefined;
   const ms = networkMembers(project, net)
     .filter((m) => !m.host && !m.item.module)
@@ -344,6 +501,9 @@ export function lanTree(project: Project, net: Network): LanTree {
   };
   const parentOf = new Map<string, string>();
   for (const it of items) if (it.pluggedInto && it.pluggedInto !== it.id && canTake(it.pluggedInto)) parentOf.set(it.id, it.pluggedInto);
+  // Wired, it's plugged in where the drawing has it (E773): Design's stands for what isn't.
+  const drawn = lanWiring(project, net, items, host, (it) => parentOf.get(it.id) ?? "");
+  for (const [id, to] of drawn.parent) to ? parentOf.set(id, to) : parentOf.delete(id);
   // No loops: one that would be plugged into itself, round, is at the root.
   for (const it of items) {
     const seen = new Set([it.id]);
@@ -356,7 +516,8 @@ export function lanTree(project: Project, net: Network): LanTree {
     }
   }
   const sets = net.sets ?? [];
-  const setParent = (st: NetSet) => (st.pluggedInto && canTake(st.pluggedInto) ? st.pluggedInto : "");
+  const setsIn = new Map(setGroups(project, net).flatMap((g) => g.sets.map((s) => [s.id, g.id] as const)));
+  const setParent = (st: NetSet) => drawn.sets.get(setsIn.get(st.id) ?? "") ?? (st.pluggedInto && canTake(st.pluggedInto) ? st.pluggedInto : "");
   const rank = (it: PlantItem) => (it === host ? 0 : it.equipment === "switch" ? 1 : it.equipment ? 2 : 3);
   const order = (a: PlantItem, b: PlantItem) => rank(a) - rank(b);
   const weight = (k: PlugNode) => (k.kind === "set" ? setPorts(k.set) : k.links);
@@ -369,7 +530,8 @@ export function lanTree(project: Project, net: Network): LanTree {
   const lone = roots.length === 1 && !sets.some((st) => !setParent(st)) ? roots[0]!.id : "";
   const node = (it: PlantItem): PlugNode => {
     const nets = netsOffBox(project, it, net.id);
-    const links = Math.max(1, it.id === lone ? uplinks : 1);
+    // Its cables up as they're drawn; till they are, one, or all the site gives where it's alone on it and can take them.
+    const links = drawn.up.get(it.id) ?? Math.max(1, it.id === lone && it.equipment !== "patch" ? uplinks : 1);
     if (!canTake(it.id)) return { kind: "dev", item: it, links, nets };
     const kids: PlugNode[] = [
       ...items
@@ -424,7 +586,7 @@ export function lanTree(project: Project, net: Network): LanTree {
       if (k.kind === "set") {
         const st = k.set;
         if (!st.wiredAs) continue;
-        const name = `${st.count} × ${st.description || st.device || "device"}`;
+        const name = `${st.count} × ${setWhat(st)}`;
         k.chain = st.count;
         const cm = st.chainMost ?? setDevice(project, st)?.chainMost;
         if (cm) k.chainMost = cm;
@@ -459,7 +621,7 @@ export function lanTree(project: Project, net: Network): LanTree {
   };
   // At the top, a chain hangs from where the LAN leaves, or from the site's cloud on the site's LAN.
   mark(top, net.sitsOn ? undefined : leaving, false);
-  return { cloud: !!net.sitsOn, links: top.reduce((a, k) => a + weight(k), 0), uplinks, top, short, said, bridging };
+  return { cloud: !!net.sitsOn, links: top.reduce((a, k) => a + weight(k), 0), uplinks, top, short, said, bridging, drawn };
 }
 
 // ---------------------------------------------------------------------------
@@ -681,19 +843,57 @@ export type Dragged = { kind: "item"; id: string } | { kind: "net"; id: string }
 /** `site`: a LAN's root, the site's cloud at its top or the interface it leaves from. */
 export type DropAt = { kind: "net"; id: string } | { kind: "equip"; id: string } | { kind: "loose" } | { kind: "controller" } | { kind: "site"; id: string };
 
+/** A network a drop would make: in no project yet, its id empty (`madeFor` makes it). */
+const toMake = (kind: "lan" | "bus", port: Network["port"], protocol = ""): Network => ({ id: "", name: kind === "lan" ? "a LAN of its own" : "a bus of its own", kind, protocol, ...(port ? { port } : {}) }) as Network;
+/**
+ * Where something let go on the controller goes (E762, ruled 30 Dec 2026, 15:59: "the controller should be able to have
+ * equipment hung off it, even if it doesn't sit on a LAN"): plugged into it on the LAN it sits on; else on the LAN that
+ * leaves it; with neither, on a LAN made for it off the controller's next free Ethernet interface, its host given one
+ * where it has none, as equipment is. What talks on a bus alone goes on the one bus that leaves it and takes it, or one made.
+ */
+function offController(project: Project, it?: PlantItem): { net: Network; parent: string } | string {
+  const nets = project.networks ?? [];
+  const host = controllerHost(project);
+  if (!host) return "There's no controller yet: set one up in Controller";
+  const mods = project.plant.filter((p) => p.module);
+  const off = (kind: "lan" | "bus") => nets.filter((n) => !n.sitsOn && n.kind === kind && mods.some((m) => m.id === n.port?.plant));
+  const free = (kind: "lan" | "bus"): Network["port"] => { for (const m of mods) { const g = freePortOn(project, m, kind); if (g) return { plant: m.id, group: g }; } return undefined; };
+  const site = nets.find((n) => n.sitsOn);
+  const none = !mods.some((m) => ethernetGroups(m).length) && !host.device;
+  const port = free("lan");
+  const lan = site ? { net: site, parent: host.id } : off("lan").length ? { net: off("lan")[0]!, parent: "" } : port || none ? { net: toMake("lan", port), parent: "" } : null;
+  const goes = (net: Network) => !!it && !upstreamRefusal(project, it, net) && !(it.protocol && !kindsFor(it.protocol).includes(net.kind === "lan" ? "lan" : "bus")) && (offeredFor(moved(project, it), net).some((x) => x.id === it.id) || !!portItNeeds(project, it, net));
+  if (it && !(lan && goes(lan.net))) {
+    const buses = off("bus").filter(goes);
+    if (buses.length > 1) return `The controller has ${buses.length} buses it can go on: drop it on the one it's to`;
+    if (buses.length) return { net: buses[0]!, parent: "" };
+    const at = free("bus");
+    const speaks = deviceOf(project, it)?.comms?.serial?.[0] ?? it.protocol ?? "";
+    const own = at && toMake("bus", at, speaks || "Modbus RTU");
+    if (own && goes(own)) return { net: own, parent: "" };
+  }
+  return lan ?? (mods.some((m) => ethernetGroups(m).length) ? "Every Ethernet interface the controller has is in use" : `${host.tag || "Its host"} has no Ethernet interface on its device`);
+}
+/** Where it goes, the network made first where there's none for it yet. */
+function madeFor(project: Project, t: { net: Network; parent: string }): { net: Network; parent: string } {
+  if (t.net.id) return t;
+  const kind = t.net.kind === "lan" ? "lan" : "bus";
+  if (!t.net.port) setModulePorts(project, controllerHost(project)!.id, "ethernet", 1);
+  const host = controllerHost(project)!;
+  const port = t.net.port ?? { plant: host.id, group: freePortOn(project, host, kind)! };
+  const n = addNetwork(project, kind, t.net.protocol);
+  updateNetwork(project, n.id, { port });
+  return { net: project.networks!.find((x) => x.id === n.id)!, parent: "" };
+}
+
 /** Where a drop plugs it in: a LAN, and the box on it ("" for its root); or why it can't be. */
-function plugAt(project: Project, at: DropAt): { net: Network; parent: string } | string {
+function plugAt(project: Project, at: DropAt, it?: PlantItem): { net: Network; parent: string } | string {
   const nets = project.networks ?? [];
   if (at.kind === "site") {
     const n = nets.find((x) => x.id === at.id);
     return n ? { net: n, parent: "" } : "That network's gone";
   }
-  if (at.kind === "controller") {
-    const site = nets.find((n) => n.sitsOn);
-    const host = controllerHost(project);
-    if (!site || !host) return "The controller sits on no LAN yet: drop it on one first";
-    return { net: site, parent: host.id };
-  }
+  if (at.kind === "controller") return offController(project, it);
   if (at.kind === "equip") {
     const box = project.plant.find((x) => x.id === at.id);
     if (!box) return "That's gone";
@@ -857,7 +1057,7 @@ export function dropRefusal(project: Project, what: Dragged, at: DropAt): string
     if (at.kind === "loose") return it.network || it.pluggedInto ? "" : "It's on no network already";
     // Plugged into a box on a LAN, or its root.
     if (at.kind === "site" || at.kind === "equip" || at.kind === "controller") {
-      const t = plugAt(project, at);
+      const t = plugAt(project, at, it);
       if (typeof t === "string") return t;
       const why = upstreamRefusal(project, it, t.net);
       if (why) return why;
@@ -910,7 +1110,7 @@ export function dropOn(project: Project, what: Dragged, at: DropAt): string | vo
       if (n) to = { net: n, parent: plugDefault(project, n) };
     } else {
       const t = plugAt(project, at);
-      if (typeof t !== "string") to = t;
+      if (typeof t !== "string") to = madeFor(project, t);
     }
     if (!to) return;
     if (what.kind === "newset") {
@@ -952,8 +1152,8 @@ export function dropOn(project: Project, what: Dragged, at: DropAt): string | vo
       return void placeIt(project, it, { net: n, parent: par === it.id ? "" : par });
     }
     if (at.kind === "equip" || at.kind === "site" || at.kind === "controller") {
-      const t = plugAt(project, at);
-      if (typeof t !== "string") return void placeIt(project, it, t);
+      const t = plugAt(project, at, it);
+      if (typeof t !== "string") return void placeIt(project, it, madeFor(project, t));
     }
     return;
   }
@@ -1007,4 +1207,61 @@ export function moveNetBefore(project: Project, id: string, before: string | nul
     const last = [...sibs].reverse().find((x) => x !== id);
     list.splice(last ? list.findIndex((n) => n.id === last) + 1 : list.length, 0, m!);
   }
+}
+
+/** A cable of a network's as *To draw* lists it: what's at its far end, what it's to be wired to, and whether it is. */
+export interface NetCable {
+  key: string;
+  net: Network;
+  name: string;
+  to: string;
+  wired: boolean;
+  /** *to wire*, *wired wrong*, *crossed*; *wired* where there's nothing to do. */
+  word: string;
+  says: string;
+  /** Where it is on its sheet, to go to. */
+  el?: string;
+}
+/** Every network's cables whose two ends are both on a sheet, those still to wire among them; what isn't drawn yet is To draw's own. */
+export function netCables(project: Project): NetCable[] {
+  const out: NetCable[] = [];
+  const { placed } = drawnNets(project);
+  const blocks = new Map<string, string>();
+  for (const pg of project.pages) for (const e of pg.elements) if (e.symbol === "run" || e.symbol === "sitelan") blocks.set(e.symbol === "run" ? `run:${e.params.run}` : `site:${e.params.net}`, e.id);
+  const at = (id: string) => (id.includes(":") ? blocks.get(id) : viewsOf(project, id)[0]?.el.id);
+  for (const net of project.networks ?? []) {
+    const against = againstSheets(project, net);
+    const groupOf = new Map(setGroups(project, net).flatMap((g) => g.sets.map((s) => [s.id, g] as const)));
+    const add = (id: string, box: string, name: string, to: string, near: string | undefined) => {
+      if (!placed.has(box) || !near || !placed.has(near) || out.some((x) => x.key === `${net.id} ${box}`)) return;
+      const a = against.get(id);
+      if (a?.word === "to draw") return;
+      out.push({ key: `${net.id} ${box}`, net, name, to, wired: !a, word: a?.word ?? "wired", says: a?.says ?? `Wired to ${to}`, el: at(box) });
+    };
+    const setName = (g: SetGroup) => g.sets.map((s) => setTags(s) || s.device).join("; ");
+    if (net.kind === "lan") {
+      const t = lanTree(project, net);
+      const owner = project.plant.find((x) => x.id === net.port?.plant);
+      const walk = (ks: PlugNode[], to: string, near: string | undefined) => {
+        for (const k of ks) {
+          if (k.kind === "set") {
+            const g = groupOf.get(k.set.id);
+            if (g) add(k.set.id, `run:${g.id}`, setName(g), to, near);
+          } else {
+            add(k.item.id, k.item.id, nameOf(project, k.item), to, near);
+            if (k.kind === "box") walk(k.kids, nameOf(project, k.item), k.item.id);
+          }
+        }
+      };
+      walk(t.top, t.cloud || !owner ? net.name : nameOf(project, owner), t.cloud ? `site:${net.id}` : owner?.id);
+    } else {
+      const to = net.port ? portShown(project, net) || net.port.group : net.name;
+      for (const m of networkMembers(project, net)) if (!m.host) add(m.item.id, m.item.id, nameOf(project, m.item), to, net.port?.plant);
+      for (const s of net.sets ?? []) {
+        const g = groupOf.get(s.id);
+        if (g) add(s.id, `run:${g.id}`, setName(g), to, net.port?.plant);
+      }
+    }
+  }
+  return out;
 }

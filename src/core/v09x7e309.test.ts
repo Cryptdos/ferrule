@@ -1,8 +1,8 @@
 /** v0.9 E309: a network's kind first, then only the protocols that run on it. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { newProject } from "./model";
 import { addNetwork, protocolsFor, updateNetwork } from "./network";
+import { NET_COLS, netOptions, netRows } from "./nettable";
 
 describe("E309: the kind, then the protocols that run on it", () => {
   test("kindsFor read the other way: KNX on both, M-Bus on a bus only", () => {
@@ -22,13 +22,13 @@ describe("E309: the kind, then the protocols that run on it", () => {
     updateNetwork(p, n.id, { kind: "bus" });
     expect(n.protocol).toBe("Our own");
   });
-  test("its Properties: Kind first, then Protocol, narrowed to the kind (v0.9 E652: rows, the steps before)", () => {
-    const v = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
-    expect(v.indexOf('{ id: "kind", category: "Network", label: "Kind"')).toBeLessThan(v.indexOf('id: "protocol", category: "Network", label: "Protocol"'));
-    // *Leaves from* since v0.9 E675 (*Interface*, E643; *Port* before).
-    expect(v.indexOf('id: "protocol", category: "Network", label: "Protocol"')).toBeLessThan(v.indexOf('label: "Leaves from",'));
-    expect(v).toContain("...PROTOCOLS.filter((p) => protocolsFor(net.kind).includes(p) || p === net.protocol)");
-    const s = readFileSync(new URL("../web/components/ProtocolSelect.svelte", import.meta.url), "utf8");
-    expect(s).toContain("const offered = $derived(only ? PROTOCOLS.filter((p) => only.includes(p) || p === value) : PROTOCOLS);");
+  test("its row: *Type*, then *Protocol*, narrowed to the kind (v0.9 E792: one table, its Properties the same lines)", () => {
+    expect(NET_COLS.findIndex((c) => c.key === "type")).toBeLessThan(NET_COLS.findIndex((c) => c.key === "protocol"));
+    const p = newProject("t");
+    addNetwork(p, "bus", "Modbus RTU");
+    addNetwork(p, "lan", "");
+    const [bus, lan] = netRows(p).filter((r) => r.kind === "net");
+    expect(netOptions(p, bus!, "protocol")).toEqual(protocolsFor("bus"));
+    expect(netOptions(p, lan!, "protocol").slice(1)).toEqual(protocolsFor("lan"));
   });
 });

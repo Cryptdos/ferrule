@@ -14,9 +14,7 @@ describe("E333: a piece of equipment's set-up as steps", () => {
     expect(v).not.toContain("eqSteps");
     expect(m).not.toContain("<Steps ");
   });
-  test("its kind chosen as it's added, read in its Properties; its device picked from its card's line, given at once", () => {
-    const props = readFileSync(new URL("components/NetProps.svelte", import.meta.url), "utf8");
-    expect(props).toContain('label: "Kind", value: it.equipment ?? "", shown: EQUIPMENT_KINDS.find((k) => k.value === kindShown(it.equipment))?.label ?? "", editor: { kind: "read" }');
+  test("its kind chosen as it's added; its device picked from its card's line, given at once", () => {
     const topo = readFileSync(new URL("components/NetTopo.svelte", import.meta.url), "utf8");
     expect(topo).toContain("onclick={() => setDevice(n.item.id, d.id)}>{d.name}</button>");
   });

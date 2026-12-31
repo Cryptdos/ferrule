@@ -1,7 +1,7 @@
 /** v0.9 E301: tags are capitals and hyphens. */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { applyImport, readPointsFile } from "./importpoints";
+import { reviewSheet, takeSheet } from "./gridsheet";
 import { newProject, type Project } from "./model";
 import { addElement, addGaItem, addPlant, ensurePanel, updateElement, updateGaItem, updatePlant } from "./ops";
 import { addNetSet, updateNetSet } from "./runs";
@@ -22,11 +22,7 @@ describe("E301: as it's typed", () => {
     expect(tagForm("")).toBe("");
   });
 
-  test("the boxes show it as it's typed: the plant's tag, its letters and prefix, a panel item's, a network set's", () => {
-    const setUp = web("components/PlantSetUp.svelte");
-    // One: the Prefix box went with v0.9 E355.
-    expect((setUp.match(/oninput=\{asTag\}/g) ?? []).length).toBe(1);
-    expect(setUp.includes("(letters = asTag(e))")).toBe(true);
+  test("a tag's box shows it as it's typed: a panel item's, a network set's; a plant's is a grid's cell, put right as it's kept (v0.9 E705)", () => {
     // A panel item's tags are rows of the grid (v0.9 E414), its text box taking a tag as every tag box does.
     expect((web("components/GaProps.svelte").match(/kind: "text", placeholder: "e\.g\. (HMI1|PAN1)", tag: true/g) ?? []).length).toBe(2);
     expect(web("components/PropGrid.svelte")).toContain("oninput={e.tag ? asTag : undefined}");
@@ -55,10 +51,12 @@ describe("E301: however it comes in", () => {
   test("an imported tag is made the same way, and matches the plant it names", () => {
     const p = newProject("t");
     const it = addPlant(p, "FCU-04-N-01-TT", "Room temperature");
-    const csv = "System,Tag,Description,Point,Form,Signal,Type\n,fcu 04 n 01 tt,Room temperature,Value,Analogue input,,\n,fcu 04 n 02 tt,Room temperature,Value,Analogue input,,\n";
-    const read = readPointsFile(csv);
-    expect(read.rows.map((r) => r.tag)).toEqual(["FCU-04-N-01-TT", "FCU-04-N-02-TT"]);
-    applyImport(p, read, "add");
+    const { rows } = reviewSheet(p, [
+      { line: 2, cells: { tag: "fcu 04 n 01 tt", description: "Room temperature", point: "Value", type: "AI" } },
+      { line: 3, cells: { tag: "fcu 04 n 02 tt", description: "Room temperature", point: "Value", type: "AI" } },
+    ]);
+    expect(rows.map((r) => r.cells.tag)).toEqual(["FCU-04-N-01-TT", "FCU-04-N-02-TT"]);
+    takeSheet(p, rows, () => true);
     expect(p.plant.map((x) => x.tag)).toEqual(["FCU-04-N-01-TT", "FCU-04-N-02-TT"]);
     expect(it.points?.map((q) => q.name)).toEqual(["Value"]);
   });

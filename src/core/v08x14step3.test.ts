@@ -5,6 +5,7 @@ import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addNetwork, networkData } from "./network";
 import { networkSideChecks } from "./addresses";
+import { netCell, netRows } from "./nettable";
 import { parseProject } from "./validate";
 import { elementTexts } from "./tags";
 import { localGeometry, type Prim } from "./symbols";
@@ -76,7 +77,7 @@ describe("E329: Counted or Named", () => {
     const { p, net, set } = mbus();
     setNetSetTags(p, net.id, set.id, true);
     pasteNetSetNames(p, net.id, set.id, "HM-CHW-01\nHM-DHW-01");
-    expect(setTags(set)).toBe("HM-CHW-01 … HM-DHW-01");
+    expect(setTags(set)).toBe("HM-CHW-01; HM-DHW-01");
   });
 });
 
@@ -119,7 +120,7 @@ describe("E329: List each on its block", () => {
     expect(set.names!.map((n) => n.tag)).toEqual(["HM-CHW-01", "HM-CHW-02", "HM-LTHW-01", "HM-LTHW-02", "HM-DHW-01"]);
     expect(blockListing(p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "run" && e.params.run === setGroups(p, net)[0]!.id)!).has(set.id)).toBe(true);
     const run = networkData(p).buses.find((b) => b.net.id === net.id)!;
-    expect(run.runs![0]!.sets[0]!.tags).toBe("HM-CHW-01 … HM-DHW-01");
+    expect(run.runs![0]!.sets[0]!.tags).toBe("HM-CHW-01, 02; HM-LTHW-01, 02; HM-DHW-01");
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
     expect(blockParts(p, setGroups(p, bus)[0]!.id, new Map([[bus.sets![0]!.id, 0]])).filter((x) => "rows" in x)).toHaveLength(1);
   });
@@ -134,8 +135,11 @@ describe("E329: the file and the view", () => {
   });
   test("a set's tags in its Properties (v0.9 E652): counted from its first, by ranges, or named between semicolons; no Where", () => {
     // Counted and Named, Add row and Paste a column were the set's opened row on Devices on it, gone with v0.9 E650.
-    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
-    expect(props).toContain('value: set.pattern ?? (set.names ? set.names.map((x) => x.tag).join("; ") : set.tagFrom),');
+    // Its *Tag* cell and its line the one thing since v0.9 E792 (`nettable.ts`), said in runs.
+    const { project: p } = buildKs01(null);
+    const net = p.networks!.find((n) => n.name === "M-Bus from the gateway")!;
+    const row = netRows(p).find((r) => r.kind === "set" && r.net === net.id)!;
+    expect(netCell(p, row, "tag").text).toBe("HM-CHW-01, 02; HM-LTHW-01, 02; HM-DHW-01");
     for (const f of ["NetProps", "NetworkView", "NetTopo"]) expect(readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8")).not.toMatch(/>Where</);
   });
 });

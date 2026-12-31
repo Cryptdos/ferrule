@@ -18,10 +18,4 @@ describe("v0.9 E643: a network's interface", () => {
   });
   // Offered as interfaces, the controller's first (E643), till v0.9 E675 made it the box, its port the drawing's: the
   // boxes offered are E675's test's.
-  test("the row: none on the site's LAN (Leaves from since E675, in its Properties since E652); the schedule's column Interface", () => {
-    const props = readFileSync(join(import.meta.dir, "../web/components/NetProps.svelte"), "utf8");
-    expect(props).toMatch(/\.\.\.\(net\.sitsOn\s*\?\s*\[\]\s*:\s*\[\s*\{\s*id: "iface",\s*category: "Where it is",\s*label: "Leaves from"/);
-    const sched = readFileSync(join(import.meta.dir, "../web/components/SchedulesDialog.svelte"), "utf8");
-    expect(sched).toContain('["port", "Interface"]');
-  });
 });

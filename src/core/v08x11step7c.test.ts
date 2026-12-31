@@ -101,11 +101,11 @@ describe("E293: addresses", () => {
   test("LAN and Bus, and no *LAN, off a switch*", () => {
     const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
     // Chips in its Kind step since v0.8 E348; since v0.9 E648 and E652 (the board's), a network's kind is the one it's made
-    // as, off its box on the concept, a bus or a LAN, and read in its Properties.
+    // as, off its box on the concept, a bus or a LAN, and read on its box and at its head (v0.9 E792).
     const topo = web("NetTopo.svelte");
     expect(topo).toContain('addNetworkOff(p, from, "bus")');
     expect(topo).toContain('addNetworkOff(p, from, "lan")');
-    expect(web("NetProps.svelte")).toContain('shown: net.kind === "lan" ? "LAN" : "Bus", editor: { kind: "read" }');
+    expect(topo).toContain('{n.net.kind === "lan" ? "LAN" : "Bus"}</span>');
     for (const f of ["NetworkView.svelte", "NetTopo.svelte", "NetProps.svelte", "NetAddWindow.svelte"]) expect(web(f)).not.toContain("off a switch");
   });
 });
