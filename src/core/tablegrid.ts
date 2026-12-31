@@ -5,6 +5,7 @@
  * it (16:45). What's generated (a tag, a wire number, a sheet-column) is shown, never typed (R53); it doesn't add or
  * delete things, edit devices or replace Schedules. Properties stays the place for the one or few things picked on a sheet.
  */
+import { putOnStrips } from "./renumber";
 import { supplyOf } from "./conductors";
 import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
@@ -15,7 +16,7 @@ import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, 
 import { paramKeyOf, paramRows, paramValue } from "./partpage";
 import { canFlip, canRotate, isBar, requireSymbol, textDown, turnsOf, viewLayout, viewSides, type ViewSide } from "./symbols";
 import { displayTag } from "./tags";
-import { WIRE_COLOURS, colourName, coreCode, coreParts } from "./wirecolours";
+import { WIRE_COLOURS, colourName, coreCode, coreParts, swatchCss } from "./wirecolours";
 import { fromIncomer, isFieldWire } from "./wires";
 import { masterOf } from "./xref";
 import type { Rotation } from "./geometry";
@@ -65,7 +66,7 @@ export interface TCell {
   /** What stands in for a value it hasn't got (*none yet*, *–*). */
   faint?: boolean;
   title?: string;
-  /** A wire colour's code, drawn as its swatch before its words. */
+  /** A wire colour's code, or a colour as CSS, drawn as its swatch before its words. */
   swatch?: string;
   /**
    * It doesn't apply to its row (v0.9 E503: a relay's *Function*, *Time* and code): hatched, never picked by a click or a
@@ -77,6 +78,8 @@ export interface TCell {
 }
 
 const opt = (value: string, label: string): GridOption => ({ value, label });
+/** A wire's colour to pick, its swatch beside it. */
+const hue = (code: string, label = colourName(code)): GridOption => ({ value: code, label, swatch: swatchCss(code) });
 const YES_NO = [opt("1", "Yes"), opt("0", "No")];
 const SIDES: { value: ViewSide; label: string }[] = [
   { value: "top", label: "The top" },
@@ -113,7 +116,8 @@ function rowCell(row: GridRow | undefined): TCell {
   if (e.kind === "tick") return { text: row.value === "1" ? "Yes" : "No", value: row.value, edit: { kind: "pick", options: YES_NO }, ...looks };
   if (e.kind === "select" || e.kind === "choices" || e.kind === "colour" || e.kind === "steps") {
     const options = e.options.filter((o) => !o.off);
-    const swatch = e.kind === "colour" && WIRE_COLOURS.some((c) => c.code === row.value) ? { swatch: row.value } : {};
+    const tint = e.kind === "colour" ? options.find((o) => o.value === row.value)?.swatch : undefined;
+    const swatch = tint ? { swatch: tint } : {};
     return { text: label(e.options), value: row.value, edit: { kind: "pick", options }, ...looks, ...swatch };
   }
   if (e.kind === "number") return { text: row.value, value: row.value, edit: { kind: "number", ...(e.min !== undefined ? { min: e.min } : {}), ...(e.max !== undefined ? { max: e.max } : {}) }, ...looks };
@@ -213,7 +217,7 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
     case "colour": {
       const auto = alike(legs.map((s) => !s.colourSet));
       const code = alike(legs.map((s) => (isFieldWire(page, s) && !s.colourSet ? "" : (s.colour ?? ""))));
-      const options = [opt(AUTO_WORD, "Auto"), opt("", "None"), ...WIRE_COLOURS.map((c) => opt(c.code, colourName(c.code)))];
+      const options = [opt(AUTO_WORD, "Auto"), opt("", "None"), ...WIRE_COLOURS.map((c) => hue(c.code))];
       if (auto === undefined || (auto === false && code === undefined)) return { text: "(mixed)", faint: true, edit: { kind: "pick", options } };
       if (auto) return { text: `Auto · ${code ? colourName(code) : "none"}`, value: AUTO_WORD, grey: true, ...(code ? { swatch: code } : {}), edit: { kind: "pick", options }, title: "What it's connected to gives" };
       return { text: colourName(code), value: coreParts(code).main, ...(code ? { swatch: coreParts(code).main } : {}), edit: { kind: "pick", options } };
@@ -223,7 +227,7 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
       const main = alike(legs.map((s) => coreParts(s.colour).main));
       const stripe = alike(legs.map((s) => coreParts(s.colour).stripe));
       if (!set || !main || main === "GnYe") return { text: "No stripe", faint: true, title: "No colour set by hand to stripe" };
-      const options = [opt("", "No stripe"), ...WIRE_COLOURS.filter((c) => c.code !== "GnYe").map((c) => opt(c.code, `${colourName(c.code)} stripe`))];
+      const options = [opt("", "No stripe"), ...WIRE_COLOURS.filter((c) => c.code !== "GnYe").map((c) => hue(c.code, `${colourName(c.code)} stripe`))];
       return stripe === undefined ? { text: "(mixed)", faint: true, edit: { kind: "pick", options } } : { text: stripe ? `${colourName(stripe)} stripe` : "No stripe", value: stripe, ...(stripe ? { swatch: stripe } : {}), edit: { kind: "pick", options } };
     }
     case "cable": {
@@ -340,6 +344,8 @@ export function setColumn(project: Project, things: TThing[], key: string, value
   const wires = things.filter((t): t is Extract<TThing, { kind: "wire" }> => t.kind === "wire");
   if (key.startsWith("p:")) {
     const k = key.slice(2);
+    // A terminal's strip: those set alone, the ones after them left where they are (E806).
+    if (k === "strip" && els.length && els.every((t) => t.el.symbol === "terminal")) return putOnStrips(project, els.map((t) => ({ id: t.el.id, strip: value })));
     for (const t of els) {
       const row = ownRows(project, t.el).get(k);
       if (!row || row.editor.kind === "read" || (isBar(t.el) && (k === "colour" || k === "dist"))) continue;

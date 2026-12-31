@@ -4,6 +4,12 @@
  */
 let held = "";
 
+/** The last copy here that took its columns' names with it (30 Dec 2026, 12:56): pasted back in a grid, they're never its first row. */
+let headed = "";
+const even = (t: string) => t.replace(/\r\n?/g, "\n").trimEnd();
+export const holdHeaded = (text: string): void => void (headed = even(text));
+export const withoutHeads = (text: string): string => (headed && even(text) === headed ? text.replace(/\r\n?/g, "\n").split("\n").slice(1).join("\n") : text);
+
 /** What a menu's *Copy* or a grid's `Ctrl+C` copied last here. */
 export const heldCopy = (): string => held;
 export function holdCopy(text: string): void {

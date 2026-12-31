@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 const win = src("./components/TerminalsWindow.svelte");
+const table = src("./components/TermTable.svelte");
 const grid = src("./components/PropGrid.svelte");
 const keys = src("./keys.ts");
 
@@ -19,17 +20,16 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
     expect(keys).toContain('id: "strip-num-add"');
   });
   test("dragged onto a cell or a page's connection row: only the targets that take it lit, the cursor saying where it goes, a run placed in one go", () => {
-    expect(win).toContain("class:lit");
+    expect(table).toContain("lit={(row, c) => (dragged && CONN.has(c) && !row.cells[c]?.dead ? !!takes(target(row, c)) : undefined)}");
     expect(win).toContain("dropSaid(ps.rs, numDrag.map(tagOfNum), at)");
     expect(win).toContain("placeNumbers(p, at().page, at().rail, strip, t, ids)");
     expect(win).toContain('class="droptip"');
     expect(win).toContain("droppable={(r) => !!numDrag.length && !!takes(pageTarget(r))}");
   });
-  test("a number typed in a cell: the numbers it takes, ↵ places, Tab goes on, empty takes it off; a worked-out end dashed", () => {
-    expect(win).toContain("cellOffers(project, ps.rs, editTarget)");
-    expect(win).toContain('if (e.key === "Tab") commitCell("next")');
-    expect(win).toContain("takeNumberOff(p, at().page, at().rail, strip, t)");
-    expect(win).toContain("class:worked={c.worked}");
+  test("a number typed in a cell: the numbers it takes, unplaced first; empty takes it off; a worked-out end grey", () => {
+    expect(table).toContain("cellOffers(project, ps.rs, t).map(");
+    expect(table).toContain("if (!value) return void takeNumberOff(p, page, rail, strip, t);");
+    expect(table).toContain('...(cell.worked ? { grey: true, editValue: "",');
   });
   test("the grid still knows nothing of what it's of: a drop is only a row and a callback", () => {
     expect(grid).toContain("droppable?: (r: GridRow) => boolean;");
@@ -37,8 +37,9 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
     // tag box is (v0.9 E301, E414), apart; a colour list closes on a click beside it as every list does (v0.9 E435); its
     // right-click menu and the copy it holds, every grid's alike (v0.9 E557), apart; a value of several's Values window
     // reads its fields, as data, and a key typed on it through keys.ts (v0.9 E570, E207); its head's fold button is every
-    // list's (v0.9 E583), knowing nothing but whether it opens or folds.
-    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields", "./FoldAllButton.svelte"].includes(f!))).toEqual(["../../core/grid"]);
+    // list's (v0.9 E583), knowing nothing but whether it opens or folds; its dots say what every dot does (v0.9 E738), and
+    // a row's own icon.
+    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields", "./FoldAllButton.svelte", "../dottip.svelte", "./Icon.svelte", "../icons"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 
@@ -56,10 +57,10 @@ describe("v0.9 E408: mains marked by supply; v0.9 E444: no Add cover", () => {
   test("no Add cover button (a cover is set in the block's page); mains, a cover and a note shown on a row", () => {
     expect(win).not.toContain("Add cover ▾");
     expect(win).not.toContain("addCovers(");
-    expect(win).toContain('<span class="mains"');
-    expect(win).toContain('<span class="tag cov"');
-    // Its note for the builder since v0.9 E553: a block's Note went, the one note typed in its page.
-    expect(win).toContain('<span class="said builder"');
+    expect(table).toContain('title: "Mains: its numbers reach a low-voltage supply. A cover\'s yours to add, in Cover"');
+    expect(table).toContain('title: "A flash cover over it"');
+    // Its note for the builder since v0.9 E553: a block's Note went, the one note typed on its row or its page.
+    expect(table).toContain('const note = r.forBuilder ?? "";');
     expect(win).not.toContain("{#if r.said}");
   });
 });

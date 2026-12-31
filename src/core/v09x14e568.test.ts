@@ -70,23 +70,23 @@ describe("v0.9 E568: the Enclosure's size, a value of three", () => {
     expect(grid).toContain("fields: { ...size, save: (v) => void editor.apply((p: Project) => setEnclosureSize(p, v)) }");
   });
 
-  test("the Values window: its head the row's title, Save an icon, no Cancel; the grid edge to edge; 320 px to start", () => {
+  test("the Values window: its head the row's title, Save an icon, no Cancel; the grid edge to edge; 360 px to start", () => {
     const vw = web("ValuesWindow.svelte");
-    expect(vw).toContain('<Modal title="Values" store="values" width={320} pad="0" {onclose}>');
+    expect(vw).toContain('<Modal title="Values" store="values" width={360} pad="0" {onclose}>');
     expect(vw).toContain('<h3 title={vf.title}>{vf.title}</h3>');
     expect(vw).toContain('disabled={!!fault} title={fault ? `Not saved: ${fault}` : "Save: written back into the cell as one change (Enter)"} aria-label="Save"');
     expect(vw).toContain('{#if vf.from}<p class="vfrom"');
     expect(vw).not.toMatch(/>Cancel</);
     expect(vw).toContain('if (e.key !== "Enter"');
-    expect(vw).toContain("<PropGrid {rows} onchange={set} onlive={set} label={vf.title} />");
+    expect(vw).toContain("<PropGrid plain fits {rows} onchange={set} onlive={set} label={vf.title} />");
   });
 
   test("the one grid opens it for any cell made of several; pastes into it; never clears or fills it", () => {
     const dg = web("DataGrid.svelte");
     expect(dg).toContain("fields?: HeldFields;");
     expect(dg).toContain("valuesAt = { fields: several, ...(first !== undefined ? { start: first } : {}) };");
-    expect(dg).toContain("if (several) return pasteSeveral(several, text);");
-    expect(dg).toContain("r.cells[k]?.dead || r.cells[k]?.fields) return null;");
+    expect(dg).toContain("if (several) return pasteSeveral(several, withoutHeads(text));");
+    expect(dg).toContain("if (readonly || !editable(r, k) || r.cells[k]?.fields) return null;");
     expect(dg).toContain("{#if valuesAt}<ValuesWindow fields={valuesAt.fields} start={valuesAt.start}");
   });
 });

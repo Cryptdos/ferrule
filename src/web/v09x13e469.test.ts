@@ -10,7 +10,7 @@ const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf
 describe("v0.9 E469: every grouped list opens folded (P24)", () => {
   test("P24 is R54's, and R54 says P1 to P24", () => {
     expect(rules).toContain("**R54. Design follows its pattern, P1 to P24**");
-    expect(rules).toContain("  - **P24.** Every list grouped under headings opens with its groups folded, their counts showing, *Expand all* at its head;");
+    expect(rules).toContain("  - **P24.** Every list or grid grouped under headings opens with its groups folded, their counts showing, one button at its head to open or fold them all;");
   });
   test("the groups opened are kept, so every one starts folded, a new one too", () => {
     const o = src("opened.svelte.ts");
@@ -18,39 +18,28 @@ describe("v0.9 E469: every grouped list opens folded (P24)", () => {
     expect(o).toContain("folded = (k: string): boolean => !this.keys.includes(k);");
     expect(o).toContain("allFolded = (ks: string[]): boolean => ks.length > 0 && ks.every((k) => !this.keys.includes(k));");
   });
-  test("each list keeps what's opened: Devices, Parts, the controller, Network, Check, the Table, Schedules", () => {
+  // Devices, Parts, the controller and Network are grids or boards of their own since v0.9 E705.
+  test("each list keeps what's opened: Check, the Table, Schedules", () => {
     for (const [f, made] of [
-      ["DevicesWindow.svelte", "const open = new Opened();"],
-      ["DevicesView.svelte", "const open = new Opened();"],
-      ["ControllerView.svelte", "const ctrlOpen = new Opened();"],
-      // Network has no list since v0.9 E648: *To add*'s groups start folded as each first appears, a search opening them.
-      ["NetworkView.svelte", "const gridOpen = new Opened();"],
       ["ChecksDialog.svelte", "const open = new Opened();"],
       ["TableView.svelte", "const open = new Opened();"],
       ["SchedGrid.svelte", "const open = new Opened();"],
     ] as const)
       expect(comp(f)).toContain(made);
   });
-  test("Equipment's systems and Place parts' kinds the same, kept as those opened", () => {
-    expect(src("editor.svelte.ts")).toContain("designOpened: string[] = $state([]);");
-    expect(src("editor.svelte.ts")).not.toContain("designFolded");
-    expect(comp("PlantList.svelte")).toContain("const folded = (k: string) => !editor.designOpened.includes(k);");
+  test("Place parts' kinds the same, kept as those opened", () => {
     expect(comp("GroupedList.svelte")).toContain("const isFolded = (k: string) => !opened.includes(k);");
     expect(comp("PlacePartsDialog.svelte")).toContain("bind:opened noun=\"parts\"");
-    // A plant made, or brought in, opens its system so it's seen.
-    expect(comp("NewPlant.svelte")).toContain("if (!editor.designOpened.includes(now.system)) editor.designOpened = [...editor.designOpened, now.system];");
-    expect(comp("ImportDialog.svelte")).toContain("editor.designOpened = [...new Set([...editor.designOpened, ...systems])];");
   });
   // The fold button since v0.9 E583, its name on hover: *Expand all* while they're folded, *Collapse all* once one's open.
   test("Expand all at each one's head, Collapse all once one's open", () => {
-    expect(comp("DesignList.svelte")).toContain("<FoldAllButton expands={allFolded}");
-    for (const f of ["ControllerView.svelte", "ChecksDialog.svelte", "TableView.svelte", "SchedGrid.svelte", "NetworkView.svelte"]) expect(comp(f)).toMatch(/<FoldAllButton expands=\{[^}]*allFolded/);
+    for (const f of ["ChecksDialog.svelte", "TableView.svelte", "SchedGrid.svelte"]) expect(comp(f)).toMatch(/<FoldAllButton expands=\{[^}]*allFolded/);
     expect(comp("PlacePartsDialog.svelte")).toContain("<FoldAllButton expands={allF}");
+    // A grid grouped by one of its columns (v0.9 E761), the same button.
+    expect(comp("GroupBy.svelte")).toContain("<FoldAllButton expands={grid.anyShut()}");
     expect(comp("FoldAllButton.svelte")).toContain('const name = $derived(expands ? "Expand all" : "Collapse all");');
   });
-  test("kinds in alphabetical order: Devices', Parts' and Place parts', a catch-all last", () => {
-    expect(comp("DevicesWindow.svelte")).toContain('Number(a === "") - Number(b === "") || categoryLabel(a).localeCompare(categoryLabel(b))');
-    expect(comp("DevicesView.svelte")).toContain("[...DEVICE_GROUPS].sort((a, b) => a.label.localeCompare(b.label))");
+  test("kinds in alphabetical order", () => {
     expect(comp("PlacePartsDialog.svelte")).toContain("sort((a, b) => kindPlural(a).localeCompare(kindPlural(b)))");
   });
 });

@@ -8,16 +8,17 @@ const g = readFileSync(new URL("./components/DataGrid.svelte", import.meta.url),
 describe("v0.9 E505: row numbers and lit heads", () => {
   test("every row numbered as it's shown, down the grid", () => {
     expect(g).toContain('for (const r of g.rows) out.push({ kind: "row", g, r, i: i++, num: num++ });');
-    expect(g).toContain("{l.num}</td>");
+    expect(g).toMatch(/<td class="n"[^\n]*\{l\.r\.label \?\? l\.num\}/);
   });
   test("a row's number and a column's head lit where what's picked is in them", () => {
     expect(g).toContain('<td class="n" class:lit={rowLit(l.i)}');
-    expect(g).toContain("<th class:lit={colLit(ci)}");
+    expect(g).toMatch(/<th[^\n]* class:lit=\{colLit\(ci\)\}/);
     expect(g).toContain("const rowLit = (i: number) => ranges.some((r) => i >= r.i0 && i <= r.i1);");
   });
   test("a row's number picks its row, a head its column, Shift stretching and Ctrl adding", () => {
-    expect(g).toContain("onpointerdown={(e) => e.button === 0 && (e.preventDefault(), pickLine(l.i, e))}");
-    expect(g).toContain("onclick={(e) => pickColumn(ci, e)}");
+    // Dragged down the numbers, several rows (v0.9 E714); a head dragged moves its column, pressed it picks it (E715).
+    expect(g).toContain("onpointerdown={(e) => startRows(l.i, e)} onpointerenter={() => lineDrag && lineTo(l.i)}");
+    expect(g).toMatch(/pickColumn\(\w+, e\)/);
     const line = g.slice(g.indexOf("function pickLine("), g.indexOf("function pickColumn("));
     expect(line).toContain('const ext = held(e, "grid-range");');
     expect(line).toContain("at = { i, c: cols.length - 1 };");

@@ -14,14 +14,15 @@ describe("v0.9 E528: the grid's right-click menu", () => {
     expect(g).toContain("if (!inRange(i, c) && !deadAt(i, c)) pick(i, c);");
   });
   test("Copy, Paste, Clear, Sort A to Z and Z to A, Filter to this value, Find…, Go to it ↗, each with its key", () => {
-    for (const w of ['label: "Copy", key: "Ctrl+C"', 'label: "Paste", key: "Ctrl+V"', 'label: "Clear"', "label: `Sort A to Z by ${c.label}`", "label: `Sort Z to A by ${c.label}`", "label: `Filter to “${v || \"(blank)\"}”`", 'label: "Find…", key: "Ctrl+F"', 'label: "Go to it ↗"']) expect(menu).toContain(w);
+    // Whole rows picked, *Delete* in *Clear*'s place, as its key does (v0.9 E735).
+    for (const w of ['key: "Ctrl+C", run: menuCopy', 'label: "Paste", key: "Ctrl+V"', 'label: "Clear", key: "Delete"', "label: `Sort A to Z by ${c.label}`", "label: `Sort Z to A by ${c.label}`", "label: `Filter to “${v || \"(blank)\"}”`", 'label: "Find…", key: "Ctrl+F"', 'label: "Go to it ↗"']) expect(menu).toContain(w);
     expect(src("ContextMenu.svelte")).toContain("{#if m.key}<kbd>{m.key}</kbd>{/if}");
   });
-  test("a read-only grid offers Copy, Sort and Filter; nothing that edits", () => {
+  test("a read-only grid offers Copy, Sort, Filter and Find; nothing that edits", () => {
     // A value of several pastes into its own fields since v0.9 E568, whatever the grid's paste.
     expect(menu).toContain("if (!readonly && (onpaste || r.cells[c.key]?.fields)) out.push");
     expect(menu).toContain("if (!readonly && onsetmany) {");
-    expect(menu).toContain('if (!readonly) out.push({ label: "Find…"');
+    expect(g).toContain('{#if onsetmany && !readonly}<input type="text" placeholder="Replace with"');
   });
   test("Clear empties what can be emptied: a cell typed in, or a drop-down's none", () => {
     expect(g).toContain('const none = list.find((o) => o.text === "" || /^none/i.test(o.text));');

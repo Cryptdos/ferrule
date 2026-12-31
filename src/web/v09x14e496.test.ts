@@ -15,8 +15,9 @@ describe("v0.9 E496: the help a third of the grid at most, the picked row kept i
   });
   test("its words scroll inside it, its most from the grid's height as it's resized", () => {
     expect(grid).toContain('style:max-height="{whyMost}px"');
-    // The grid counted as at least `helpFloor` tall since v0.9 E652 (the Network view's Properties, 360); 0 elsewhere.
-    expect(grid).toContain("const whyMost = $derived(helpMost(Math.max(gridH, helpFloor)));");
+    // The grid counted as at least `helpFloor` tall since v0.9 E652 (the Network view's Properties, 360); 0 elsewhere. What a
+    // row's for is always shown whole, 200 px of it at the least (v0.9 E778).
+    expect(grid).toContain("const whyMost = $derived(plain ? (fits ? 200 : 96) : Math.max(200, helpMost(Math.max(gridH, helpFloor))));");
     expect(grid).toContain("    helpFloor = 0,");
     expect(grid).toContain("new ResizeObserver(() => (gridH = gridEl?.clientHeight ?? 0))");
     const why = grid.slice(grid.indexOf("  .why {"), grid.indexOf("}", grid.indexOf("  .why {")));

@@ -127,6 +127,7 @@ describe("v0.9 E477: a ↗ on each row, no Show, no import or export (16:44, 16:
   test("a kind's columns wider than the window scroll in the grid alone, the window kept where it is", () => {
     expect(grid).toMatch(/\.dgrid \{\n    position: relative;\n    display: flex;\n    flex: 1;\n    min-height: 0;\n    \/\* [^*]*\*\/\n    min-width: 0;/);
     expect(grid).toContain("input?.focus({ preventScroll: true });");
-    expect(grid).not.toContain("scrollIntoView(");
+    // Only the find list goes to its own picked row.
+    expect([...grid.matchAll(/^.*scrollIntoView\(.*$/gm)].every((m) => /find|\.fl/i.test(m[0]))).toBe(true);
   });
 });

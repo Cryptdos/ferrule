@@ -167,6 +167,7 @@
   {groups}
   cols={PANEL_COLS}
   label="Panel data and build notes"
+  store="paneldata"
   {editable}
   {choices}
   {oncommit}

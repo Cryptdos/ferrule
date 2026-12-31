@@ -27,7 +27,7 @@ describe("v0.9 E503: a cell that doesn't apply is hatched, unpicked and skipped"
   test("the grid hatches it, never picks it with a click, and draws it unpicked in a range", () => {
     expect(g).toContain("if (deadAt(i, c)) return;");
     expect(g).toContain("class:inrange={inRange(l.i, ci) && !cell.dead}");
-    expect(g).toContain("background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px);");
+    expect(g).toContain("background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px);");
     expect(tv).toContain("...(c.dead ? { dead: true } : {}),");
   });
 });

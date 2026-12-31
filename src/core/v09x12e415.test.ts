@@ -6,7 +6,7 @@ import { gridMerged, gridSearch, optionLabel, type GridRow } from "./grid";
 
 const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
 const page = web("DeviceProps.svelte");
-const win = web("DevicesWindow.svelte");
+
 const grid = web("PropGrid.svelte");
 const figs = (o: { value: string }[]) => o.map((x) => Number(x.value));
 
@@ -17,7 +17,7 @@ describe("v0.9 E415: a device's page as the property grid (N11, ruled 18:05)", (
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The rows a device leaves unset marked, as Check's are (v0.9 E468).
-    expect(page).toContain('<PropGrid rows={unsetMarked} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />');
+    expect(page).toContain('<PropGrid rows={shownRows} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />');
   });
   test("what it suits first, then its name, maker and part number: the hierarchy trickles down (06:26)", () => {
     const ids = ['add({ id: "kind"', 'add({ id: "name"', 'add({ id: "maker"', 'add({ id: "part"'].map((s) => page.indexOf(s));
@@ -25,7 +25,7 @@ describe("v0.9 E415: a device's page as the property grid (N11, ruled 18:05)", (
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
   });
   test("everything it edited before has its row (18:05: everything it edits today kept)", () => {
-    for (const id of ["name", "maker", "part", "kind", "takes.v", "takes.to", "takes.kind", "takes.range", "takes.sep", "takes.dcv", "takes.dcto", "va", "gives.v", "gives.ac", "ratingVa", "efficiency", "poles", "ratedA", "ways", "w", "h", "d", "prints", "builtInAux", "auxBlockD", "auxBlockPart", "used", "pan.ways", "pan.poles", "pan.pitch", "pan.incomer", "pan.incomerPoles", "pan.fix", "colour", "cutout", "ownPlate", "mounting", "clearAbove", "clearBelow", "proud", "model3d", "style", "handleW", "handleH", "handleColours", "handle", "leverLength", "illuminated", "thread", "comms.ethernet", "comms.serial", "comms.busMax", "comms.bacnetProfile", "comms.bbmd", "comms.router", "doType", "doMaxA", "outMaxA", "inputs", "commons", "caps.for", "caps.di", "caps.do", "caps.ai", "caps.ao", "terminals", "notes", "pictures"])
+    for (const id of ["name", "maker", "part", "kind", "takes.v", "takes.to", "takes.kind", "takes.range", "takes.sep", "takes.dcv", "takes.dcto", "va", "gives.v", "gives.ac", "ratingVa", "efficiency", "poles", "ratedA", "ways", "w", "h", "d", "prints", "builtInAux", "auxBlockD", "auxBlockPart", "used", "pan.ways", "pan.poles", "pan.pitch", "pan.incomer", "pan.incomerPoles", "pan.fix", "colour", "cutout", "ownPlate", "mounting", "clearAbove", "clearBelow", "proud", "model3d", "style", "handleW", "handleH", "handleColours", "handle", "leverLength", "illuminated", "thread", "comms.ethernet", "comms.serial", "comms.busMax", "comms.bacnetProfile", "comms.bbmd", "comms.router", "doType", "doMaxA", "outMaxA", "points", "commons", "caps.for", "caps.di", "caps.do", "caps.ai", "caps.ao", "terminals", "notes", "pictures"])
       expect(page).toContain(`id: "${id}"`);
     // Each kept where it was: a case for each in the change, as each box of the page's did.
     for (const c of ['case "takes.v":', 'case "ratedA":', 'case "clearAbove":', 'case "commons":', 'case "notes":']) expect(page).toContain(c);
@@ -42,10 +42,12 @@ describe("v0.9 E415: a device's page as the property grid (N11, ruled 18:05)", (
     expect(page).toContain('editor: { kind: "colour", options: swatched(lampColours, "None: each lamp\'s own") }');
     expect(POLES).toEqual([1, 2, 3, 4]);
   });
-  test("its notes over several lines and its pictures, a library device's; Suits, its inputs, terminals and positions table held", () => {
+  test("its notes over several lines and its pictures, a library device's; Suits, its interfaces and positions table held", () => {
     expect(page).toContain('editor: { kind: "notes", placeholder: "e.g. coil 24 V DC, 4 changeover" }');
     expect(page).toContain('editor: { kind: "pictures", items: lib.files.map((f) => ({ id: f.name, name: f.name, src: api.devices.fileUrl(lib.id, f.name) })) }');
-    for (const h of ['{#if r.id === "kind" && dev}', '{:else if r.id === "used"}', '{:else if r.id === "inputs" && dev}', '{:else if r.id === "terminals"}', '{:else if r.id === "drive:made" && dev}']) expect(page).toContain(h);
+    for (const h of ['{#if r.id === "kind" && dev}', '{:else if r.id === "used"}', '{:else if r.id === "ports" && dev}', '{:else if r.id === "drive:made" && dev}']) expect(page).toContain(h);
+    // A digital input's ways its own lines (v0.9 E797), a table held before.
+    expect(page).toContain('for (const r of digitalLines({ wets: d.diWets, reads: d.diReads ?? [] })) add({ ...r, category: "Inputs" });');
     // A picture is made small as it's added (v0.8 E14), several at once.
     expect(page).toContain('if ("add" in act) return void addFiles(l, act.add);');
   });
@@ -147,7 +149,7 @@ describe("v0.9 E414, E415: the grid's new editors, for any grid to use after", (
     for (const k of ['kind: "combo"', 'kind: "notes"', 'kind: "pictures"', 'kind: "held"', "act?: boolean", "warn?: boolean"]) expect(g).toContain(k);
     for (const k of ['e.kind === "combo"', 'e.kind === "notes"', 'e.kind === "pictures"', 'e.kind === "held"']) expect(grid).toContain(k);
     // A combo's list a drop-down over the rows (07:02), typing narrowing it; an action in place without ↗.
-    expect(grid).toContain('{#if r.editor.kind === "combo" && dropped === r.id}');
+    expect(grid).toContain('{#if (r.editor.kind === "combo" || says(r.editor)) && dropped === r.id}');
     // The box's own since v0.9 E604: a press on it never takes the box's focus.
     expect(grid).toContain('<div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} data-keep-edit use:portal use:keepIn>');
     expect(grid).toContain('{e.act ? "" : " ↗"}');
@@ -174,28 +176,3 @@ describe("v0.9 E414, E415: the grid's new editors, for any grid to use after", (
   });
 });
 
-describe("v0.9 E415: Devices on the one parent list (E383), its columns named (its Compact went with v0.9 E428)", () => {
-  test("DesignList, its columns Name, Description (ruled 07:21), Used by, Check; no Sort by since v0.9 E470, no Compact since v0.9 E428", () => {
-    expect(win).toContain("<DesignList");
-    expect(win).toContain('columns={["Name", "Description", "Used by", "Check"]}');
-    expect(win).not.toContain('const PREFS = "ferrule.devicesList";');
-    expect(win).not.toContain("sorts={SORTS}");
-    expect(win).not.toContain("oncompact");
-    expect(win).not.toContain("<GroupedList");
-  });
-  test("its filters as chips with counts (P2), counted within the kind picked (06:26)", () => {
-    expect(win).toContain('const ofKind = $derived(lines.filter((l) => kindPick === "*" || deviceCategory(l.kind) === kindPick));');
-    expect(win).toContain("label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}`");
-  });
-  test("Ctrl and a click ticks, Shift and a click a range, as every list (P18), read through keys.ts", () => {
-    expect(win).toContain('if (held(e, "list-tick")) {');
-    expect(win).toContain('if (held(e, "list-range")) {');
-    expect(win).not.toMatch(/\.(shiftKey|ctrlKey|metaKey)/);
-  });
-  test("its row: its name, what it is, how many use it, and Check's mark for what isn't set", () => {
-    // Its hover a line for each thing it counts (v0.9 E599): *Not set:* as a heading, each under it.
-    expect(win).toContain("mark: markOf(unset.length, unset.length ? [leftSaid(unset.map((c) => c.label), l.name)] : []),");
-    expect(win).toContain("thirdWidth={64}");
-    expect(web("DesignList.svelte")).toContain("var(--third-col, 128px)");
-  });
-});

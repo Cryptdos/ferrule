@@ -16,23 +16,25 @@ describe("v0.9 E509: find and replace over the whole grid", () => {
     expect(replacedIn("FAULT and fault", "fault", "ALARM", true)).toBe("FAULT and ALARM");
     expect(replacedIn("a.b a.b", ".", "-")).toBe("a-b a-b");
   });
-  test("what's typed lit in every cell it's in as it's typed, n found beside it; one a replace can't change lit faint", () => {
+  test("what's typed lit in every cell it's in as it's typed, each listed under it with how many", () => {
     // Kept to the cells picked where it's ticked since v0.9 E589.
     expect(g).toContain("cols.forEach((c, ci) => (!onlyPicked || scope.has(scopeKey(l.r, c.key))) && findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));");
-    expect(g).toContain("class:found={foundSet.has(`${l.i}:${ci}`) && canReplace(l.r, c.key)}");
-    expect(g).toContain("class:foundfaint={foundSet.has(`${l.i}:${ci}`) && !canReplace(l.r, c.key)}");
-    expect(g).toContain("{findQ ? `${found.length} found` : \"\"}");
+    expect(g).toContain("class:found={foundSet.has(`${l.i}:${ci}`)}");
+    expect(g).toContain('{found.length} cell{found.length === 1 ? "" : "s"} found');
+    expect(g).toContain("{#each found.slice(0, FOUND_MOST) as f (f.i * 1000 + f.c)}");
   });
   test("Replace all over every row shown, or the cells picked alone (v0.9 E589: the rows picked before); one undo, the toast saying how many", () => {
     expect(g).toContain("cols.filter((c) => (!onlyPicked || scope.has(scopeKey(r, c.key))) && canReplace(r, c.key)");
     expect(g).toContain("onsetmany(sets);");
-    expect(g).toContain('flash?.(`Replaced in ${sets.length} cell${sets.length === 1 ? "" : "s"}`);');
+    // And how many it found and can't type in (lit faint before).
+    expect(g).toContain('flash?.(`Replaced in ${sets.length} cell${sets.length === 1 ? "" : "s"}${kept ? `. ${kept} can\'t be typed in');
   });
   test("the Table changes labels alone (a tag is Renumber's, R53), a find elsewhere found but not changed", () => {
     const tv = src("TableView.svelte");
     expect(tv).toContain('const replaceable = (row: GRow, col: string) => col === "label" && !!cellAt(row.id, col)?.edit;');
     expect(tv).toContain("{replaceable} onsetmany={setMany}");
-    for (const gr of ["PlantGrid", "NetworkGrid"]) expect(src(`${gr}.svelte`)).toContain("{onsetmany}");
+    expect(src("PlantGrid.svelte")).toContain("{onsetmany}");
+    expect(src("NetSheet.svelte")).toContain("onsetmany={(sets) => void setAll(sets)}");
   });
 });
 
