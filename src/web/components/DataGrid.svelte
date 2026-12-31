@@ -874,6 +874,8 @@
   }
   /** Its columns as they stand, left to right. */
   export const columns = () => cols.map((c) => c.key);
+  /** Its rows as they stand now, sorted, grouped and filtered: To draw places them one after another (v0.9 E818). */
+  export const inOrder = () => nav.flatMap((l) => (l.kind === "row" ? [l.r.id] : []));
   /** The columns' own filters let go. */
   export function clearFilters() {
     filters = {};
@@ -1917,7 +1919,7 @@
             <th class="n corner" onclick={() => ((allPicked() ? pickNone() : pickAll()), box?.focus({ preventScroll: true }))} title={allPicked() ? "Pick nothing" : "Pick everything shown (Ctrl+A)"} aria-label={allPicked() ? "Pick nothing" : "Pick everything shown"}></th>
             {#each cols as c, ci (c.key)}
               {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
-              <th class:dev={c.device} class:lit={colLit(ci)} class:filtered={!!filters[c.key] || !!part[c.key]?.trim()} class:fz={ci < frozen} class:dropl={headDrag?.move && headDrag.to === ci && headDrag.from > ci} class:dropr={headDrag?.move && headDrag.to === ci && headDrag.from < ci} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} oncontextmenu={(e) => onColMenu(e, ci)} onpointerdown={(e) => headDown(e, ci)} onpointerenter={() => headOver(ci)} onclick={(e) => { if ((e.target as HTMLElement).closest(".grip")) return; pickColumn(ci, e); }} aria-label={c.label}>
+              <th class:dev={c.device} class:lit={colLit(ci)} class:filtered={!!filters[c.key] || !!part[c.key]?.trim()} class:fz={ci < frozen} class:fzend={ci === frozen - 1} class:dropl={headDrag?.move && headDrag.to === ci && headDrag.from > ci} class:dropr={headDrag?.move && headDrag.to === ci && headDrag.from < ci} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} oncontextmenu={(e) => onColMenu(e, ci)} onpointerdown={(e) => headDown(e, ci)} onpointerenter={() => headOver(ci)} onclick={(e) => { if ((e.target as HTMLElement).closest(".grip")) return; pickColumn(ci, e); }} aria-label={c.label}>
                 <div class="th">
                   <span class="hl">{c.label}</span>
                   <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
@@ -1933,7 +1935,7 @@
         <tbody>
           {#each lines as l (l.kind === "head" ? `h:${l.g.key}` : l.kind === "row" ? `r:${l.r.id}` : `e:${l.g.key}`)}
             {#if l.kind === "head"}
-              <tr class="ghead" onclick={() => foldHead(l.g.key)}>
+              <tr class="ghead" title={l.g.head!.title} onclick={() => foldHead(l.g.key)}>
                 <td colspan={cols.length + 2}>
                   <span class="fold">{l.g.folded ? "▸" : "▾"}</span>
                   <strong>{l.g.head!.label}</strong>
@@ -2213,7 +2215,8 @@
     top: 0;
     /* Moved down by what's gone above the top of what's seen (v0.9 E591), where a window scrolls the grid whole. */
     transform: translateY(var(--head-y, 0px));
-    z-index: 2;
+    /* Over all that scrolls under it, a group's heading too (v0.9 E818: one going by was drawn across the columns' names). */
+    z-index: 10;
     background: var(--raised);
     text-align: left;
     font-weight: 500;
@@ -2410,14 +2413,21 @@
   /* What drops from a cell being set lies over the heads, and over a grid under this one. */
   td.cell.editing,
   td.cell.at.wrong {
-    z-index: 9;
+    z-index: 12;
   }
   td.cell.fz.inrange {
     background: linear-gradient(var(--picked), var(--picked)) var(--panel);
   }
   thead th.fz,
   thead th.corner {
-    z-index: 7;
+    z-index: 11;
+  }
+  /* The frozen columns' line, in the heads as under them. */
+  thead th.fzend {
+    border-right: 1px solid var(--line-strong);
+  }
+  .scroll.under thead th.fzend {
+    border-right: 2px solid var(--text-3);
   }
   .grip {
     position: absolute;

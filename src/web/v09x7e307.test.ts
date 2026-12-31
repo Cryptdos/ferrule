@@ -19,7 +19,7 @@ describe("E307: the whole header folds; what's in it does its own job", () => {
   });
   test("a grid's heading folds on a click anywhere on it, its arrow a mark (v0.9 E705: Design's lists' before)", () => {
     const s = src("DataGrid.svelte");
-    expect(s).toContain('<tr class="ghead" onclick={() => foldHead(l.g.key)}>');
+    expect(s).toContain('<tr class="ghead" title={l.g.head!.title} onclick={() => foldHead(l.g.key)}>');
     expect(s).toContain('<span class="fold">{l.g.folded ? "▸" : "▾"}</span>');
     expect(src("NetworkView.svelte").includes('<tr class="group"')).toBe(false);
     expect(readFileSync(new URL("./style.css", import.meta.url), "utf8").includes(".foldrow:hover > td {")).toBe(true);

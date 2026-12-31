@@ -102,16 +102,18 @@ describe("v0.9 E418: the list and the page", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(td).toContain('placeholder="Find plant, a network or equipment…"');
     for (const c of ["All {found.length}", "Left {found.filter((r) => r.left).length}", "Drawn {found.filter((r) => !r.left && !r.held).length}"]) expect(td).toContain(c);
-    // Each row ● left or ✓ drawn, with what's left and its Place; neither where it waits for something (v0.9 E744).
-    expect(td).toContain('{#if r.left}<span class="dot">●</span>{:else if r.held}<span></span>{:else}<span class="tick">✓</span>{/if}');
-    expect(td).toContain('aria-label="Place"><Icon name="place" size={14} /></button>');
+    // Each row ● left or ✓ drawn, with what's left and its Place; neither where it waits for something (v0.9 E744); on the grid (E818).
+    expect(td).toContain('{#if r?.left}<span class="dot">●</span>{" "}{:else if !r?.held}<span class="tick">✓</span>{" "}{/if}{r?.count}');
+    expect(td).toContain('{ text: "Place", title: placeTitle(r) }');
   });
   test("the page: the picked plant's points, their IO badges, channels and ways, what each needs placing and where it's placed", () => {
-    expect(td).toContain("<th>Point</th><th>IO</th><th>Channel</th><th>Ways</th><th>Needs placing</th><th>Placed</th>");
-    expect(td).toContain("<TypeBadge type={b} />");
+    // Where it's placed and where its module is, a column each since v0.9 E818.
+    const cols = (from: string) => [...td.slice(td.indexOf(from), td.indexOf("]", td.indexOf("label: \"Placed\"", td.indexOf(from)))).matchAll(/label: "([^"]+)"/g)].map((x) => x[1]);
+    expect(cols("const POINT_COLS")).toEqual(["Point", "IO type", "Channel", "Terminals", "View", "Placed", "Its module"]);
+    expect(td).toContain('...(b ? { badge: b } : {})');
     expect(td).toContain("pointsDrawn(editor.project, page.t.item)");
     // A module's page: its channels, what's on each and where each is drawn.
-    expect(td).toContain("<th>Channel</th><th>IO</th><th>On it</th><th>Ways</th><th>Placed</th>");
+    expect(cols("const CHANNEL_COLS")).toEqual(["Channel", "IO type", "On it", "Terminals", "Placed"]);
   });
   test("everything it did is kept: placing folds it away, terminals are given first, Show for comms-only plant", () => {
     // A plant's points alone where it's drawn in pieces (v0.9 E743).

@@ -31,7 +31,7 @@ describe("v0.9 E811 to E817: every table on the grid", () => {
   });
   test("the tables still made by hand are the ones the build does last", () => {
     const by = readdirSync(dir).filter((f) => f.endsWith(".svelte") && /<table/.test(src(f)));
-    // The grid's own; To draw, Import's matching and Panel's sizes to come; a selector's positions, a picture of its contacts.
-    expect(by.sort()).toEqual(["DataGrid.svelte", "ImportDialog.svelte", "PanelWindow.svelte", "PositionsGrid.svelte", "ToDrawView.svelte"]);
+    // The grid's own (To draw since E818); Import's matching and Panel's sizes to come; a selector's positions, a picture of its contacts.
+    expect(by.sort()).toEqual(["DataGrid.svelte", "ImportDialog.svelte", "PanelWindow.svelte", "PositionsGrid.svelte"]);
   });
 });
