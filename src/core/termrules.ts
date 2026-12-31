@@ -7,7 +7,8 @@
  * Sizes are 2.5 to 35 mm² (V22): 1.5 mm² is out of scope, and above 35 mm² a wire goes to its breaker. A block takes
  * its named size ferruled; bare is usually a size up, shown and not relied on. No rated current is held (maker data).
  */
-import type { TermConnection, TermFn } from "./model";
+import type { Project, TermConnection, TermFn } from "./model";
+import { projectMemo } from "./elementindex";
 
 /** The sizes a block comes in, mm² (V22). */
 export const TERM_SIZES = [2.5, 4, 6, 10, 16, 35] as const;
@@ -72,6 +73,11 @@ export type TermFiguresOwn = Partial<Pick<TermFigures, "bracket" | "plate" | "pa
 
 /** The project's figures: Ferrule's, each typed over where the project says (`layoutRules.terminals`). */
 export function termFigures(project: { layoutRules?: { terminals?: TermFiguresOwn } }): TermFigures {
+  // Asked for each block of every strip: worked out once where the project won't change (v0.9 E839).
+  return projectMemo(project as Project, project, "termFigures", () => figuresOf(project));
+}
+
+function figuresOf(project: { layoutRules?: { terminals?: TermFiguresOwn } }): TermFigures {
   const own = project.layoutRules?.terminals ?? {};
   const each = <T extends string>(base: Record<TermConnection, Record<T, number>>, over: Partial<Record<TermConnection, Partial<Record<T, number>>>> | undefined) =>
     ({ push: { ...base.push, ...over?.push }, screw: { ...base.screw, ...over?.screw } }) as Record<TermConnection, Record<T, number>>;
