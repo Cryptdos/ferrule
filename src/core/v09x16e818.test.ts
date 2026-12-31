@@ -21,6 +21,8 @@ describe("v0.9 E818: To draw", () => {
     const css = web("DataGrid.svelte").split("<style>")[1]!;
     const z = (sel: string) => Number(new RegExp(`\\n  ${sel.replace(/[.*+?^$()|[\]\\]/g, "\\$&")} \\{[^}]*z-index: (\\d+)`).exec(css)?.[1]);
     expect(z("thead th")).toBeGreaterThan(z(".ghead td"));
+    // It stays under a group's heading (E715), which has a ground of its own under a tint the line would show through.
+    expect(css).toMatch(/\.ghead td \{[^}]*z-index: 9;\s*background: linear-gradient\(var\(--hover\), var\(--hover\)\) var\(--panel\);/);
     // The frozen columns' line runs in the heads too, which are over it now.
     expect(css).toContain("thead th.fzend {");
   });

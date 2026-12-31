@@ -2623,10 +2623,10 @@
     background-color: var(--raised);
   }
   .ghead td {
-    /* Over the frozen columns' line, which would run through its words. */
+    /* Over the frozen columns' line, which would run through its words: its own ground under the tint, which lets it through. */
     position: relative;
     z-index: 9;
-    background: var(--hover);
+    background: linear-gradient(var(--hover), var(--hover)) var(--panel);
     cursor: pointer;
     font-size: 12px;
     padding: 4px 8px;

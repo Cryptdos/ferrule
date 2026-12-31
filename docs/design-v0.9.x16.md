@@ -209,6 +209,9 @@ Calls: none that stop the build.
 - **A set-up step's *Clear*** (E132) went with the steps, by E705; what the file kept of it goes too. A cell emptied is still to set, by its dot.
 - **A system's *Delete its plant too*** (E310) went by E723, as drafted: a system's ✕ leaves its plant with none, and plant is deleted by its rows.
 - **Every key was read through `keys.ts` already,** put back in PR 1; the rows for the lists and fly-outs that have gone are out of it.
+- **The last look,** every view and window of KS-01, CP-02 and BMS-01, light and dark, with nothing in the browser's console:
+  - **Put right (E715):** the frozen columns' line ran through the words of a group's heading, in Parts and the Devices window.
+  - **Seen, as in v0.9.172, not built:** the key at the foot of the *Simulation* panel, and *Put in* on a range in *Duplicate*, start at their box's very edge.
 
 ## 7. What follows
 
