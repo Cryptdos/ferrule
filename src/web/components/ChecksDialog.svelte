@@ -15,13 +15,11 @@
   /** In Design (v0.9 E41: a window there as everywhere), a finding about a plant or a point shows it in Design's view. */
   const inDesign = $derived(editor.mode === "design");
   /**
-   * In Design (v0.8 E348), Check is in the fly-out's place: *Show* on a Design finding picks the thing and opens its
-   * fly-out (its set-up, on the step the finding is about), the finding over the view with *Back to Check*.
+   * In Design (v0.8 E348), *Show* on a finding picks the thing with its panel beside it, the finding over the view with
+   * *Back to Check*.
    */
   function showInDesign(f: Finding, plant: string, point?: string) {
-    if (editor.project.plant.find((p) => p.id === plant)?.module) editor.designView = "controller";
-    else editor.designView = "equipment";
-    editor.designPick = { plant: [plant], ...(point ? { point } : {}) };
+    editor.goToPlant(plant, point);
     if (!point) editor.setUpAsk = plant;
     editor.checkBack = { message: f.message, level: f.level };
     onclose();
@@ -217,14 +215,7 @@
         aria-label="Show it"
         onclick={() => {
           if (inDesign) return showInDesign(f, d.plant, d.point);
-          editor.mode = "design";
-          // A module's finding opens Controller with it picked, as *Go to module* does (v0.8 E349).
-          if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";
-          else {
-            editor.designView = "equipment";
-            editor.equipList = "plant";
-          }
-          editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
+          editor.goToPlant(d.plant, d.point);
           onclose();
         }}>↗</button
       >
@@ -425,7 +416,7 @@
     overflow: auto;
     min-height: 0;
   }
-  /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
+  /* The levels as chips (v0.8 E348), Errors tinted red and Warnings amber; each finding's level a pill. */
   .inline .counts {
     flex-wrap: wrap;
   }

@@ -1,9 +1,10 @@
 /** v0.9 E751 and E752 (ruled 30 Dec 2026, 14:20 to 14:22): what a host has, set as counts; its ports; nothing spare on power; modules one height. */
 import { describe, expect, test } from "bun:test";
-import { addController, addModule } from "./controllers";
+import { buildCp01 } from "../bench/cp01";
+import { addController, addModule, addModuleFromDevice, saveModuleDevice } from "./controllers";
 import { newProject, type PlantItem, type Project } from "./model";
 import { addNetwork, leavesFromOptions, setLeavesFrom, updateNetwork } from "./network";
-import { addPage, addPlant, placePlantView, updatePlant, updatePoint } from "./ops";
+import { addPage, addPlant, placePlantView, terminalsLine, updatePlant, updatePoint } from "./ops";
 import { deleteTerms, setTerm } from "./devicestand";
 import { deleteTerminals, nameAfter, namePorts, namedAsPorts, nameTerminal, plainPorts, portsOf, powerText, setModulePower, setPortTerms, setPorts, setSockets } from "./moduleports";
 import { localGeometry, viewLayout } from "./symbols";
@@ -181,5 +182,22 @@ describe("a controller's modules are one height", () => {
     // The tallest gone, they're as tall as they need to be again.
     updatePlant(p, h.id, { hideNumbers: false });
     expect(viewLayout(a).h).toBe(viewLayout(b).h);
+  });
+});
+
+describe("E751: a module kept as a device keeps what it has", () => {
+  test("its sockets, serial ports and commons read again from the file, so it stands as its device and one added from it has them all", () => {
+    const { project } = buildCp01(null);
+    const h = project.plant.find((x) => x.module?.type === "host")!;
+    h.pins![h.terminals[0]!]!.common = true;
+    const kept = saveModuleDevice(project, h.id);
+    const p = parseProject(JSON.parse(JSON.stringify(project)));
+    const dev = p.devices!.find((d) => d.id === kept.id)!;
+    expect(dev.module!.pins).toEqual(h.pins!);
+    expect(terminalsLine(p, p.plant.find((x) => x.id === h.id)!)).toEqual({ said: `${h.terminals.length} · the same as its device's` });
+    const added = addModuleFromDevice(p, p.controllers![0]!.id, dev);
+    const has = (it: PlantItem) => portsOf(it).map((q) => [q.sort, q.name]);
+    expect(has(h).length).toBeGreaterThan(2);
+    expect(has(added)).toEqual(has(h));
   });
 });

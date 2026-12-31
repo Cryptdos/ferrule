@@ -5,7 +5,6 @@ import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, PROTOCOLS, ROLE_
 import { addElement, addPlant, connect, placePlantView, updateElement, updatePin, updatePlant, updatePoint } from "./ops";
 import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, setPlantDesign, signalsFor, suggestAllocation, updateDesignPoint } from "./design";
 import { addNetwork, putOnNetwork, updateNetwork } from "./network";
-import { describeInterlock } from "./interlocks";
 import { designChecks } from "./checks";
 import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointName, pointRef, roleProblems, signalPins, things } from "./points";
 import { compile, initialState, toggle } from "./sim";
@@ -456,11 +455,9 @@ describe("v0.6 step 5: E15, a point reads as its plant's description, then its t
     expect(compile(p).names.get(pointRef(fan.id, "Speed"))).toBe("Fan Speed (U1-28)");
   });
 
-  test("an interlock and Check's findings name points the same way", () => {
+  test("Check's findings name points the same way", () => {
     const { p } = sheet();
     const pump = addPlant(p, "U1-21", "Condense pump", ["1", "2", "3", "4"], { points: [{ name: "Run", form: "dry-in", pins: ["1", "2"] }, { name: "Safety Switch", form: "contact", pins: ["3", "4"] }] });
-    const il = addInterlock(p, pump.id, "Run", { ref: pointRef(pump.id, "Safety Switch"), on: false });
-    expect(describeInterlock(p, pump, il)).toBe("Condense pump Run (U1-21) never on while Condense pump Safety Switch (U1-21) off");
     const c = addController(p, "Controller");
     // While no point is on a channel yet, they're one line (v0.9 E298); once one is, each is named.
     expect(designChecks(p).filter((f) => f.suggest).map((f) => f.message)).toEqual(["2 points have no channel yet"]);

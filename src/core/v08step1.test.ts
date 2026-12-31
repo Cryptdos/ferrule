@@ -1,7 +1,7 @@
 /** v0.8 round one, step 1: fixes that move nothing on a printed sheet (design-v0.8.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject, type PinInfo } from "./model";
-import { addElement, addPlant, connect, setGroupPort, updateElement } from "./ops";
+import { addElement, addPlant, connect, updateElement } from "./ops";
 import { controlBusbars } from "./testing";
 import * as sim from "./sim";
 import { flowOnPage } from "./flow";
@@ -51,9 +51,8 @@ describe("v0.8 E28: current on a return runs towards the supply", () => {
 describe("v0.8 E10: a master takes no address", () => {
   test("a Modbus RTU bus's master has none; its devices' are held in the file", () => {
     const p = newProject("t");
-    const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A" }, "2": { id: "B", group: "COM A" } };
+    const pins: Record<string, PinInfo> = { "1": { id: "A", group: "COM A", port: true }, "2": { id: "B", group: "COM A", port: true } };
     const host = addPlant(p, "A1", "Controller (host)", ["1", "2"], { pins });
-    setGroupPort(p, host.id, "COM A", true);
     const net = addNetwork(p, "bus", "Modbus RTU");
     updateNetwork(p, net.id, { port: { plant: host.id, group: "COM A" } });
     const meters = [1, 2, 3].map((i) => addPlant(p, `EM-0${i}`, `Energy meter ${i}`));

@@ -68,13 +68,6 @@ export function channelFlags(project: Project, findings: Finding[]): Map<string,
   return out;
 }
 
-/** A point's *Set up* mark (v0.9 E63): Check's findings about it that aren't an expectation's (those are *Exp*'s dot). */
-export function setUpFlag(findings: Finding[], plant: string, point: string): { level: Flag; said: string } | undefined {
-  const fs = findings.filter((f) => f.level !== "info" && !f.expectation && f.design?.plant === plant && f.design.point === point);
-  if (!fs.length) return undefined;
-  return { level: fs.some((f) => f.level === "error") ? "error" : "warning", said: fs.map((f) => f.message).join("\n") };
-}
-
 /** A mark on a row, a card or a button: what's in it, its colour, and what its hover says. */
 export type Mark = { text: string; level: Flag; said: string };
 
@@ -99,17 +92,3 @@ export function markOf(left: number, lines: string[], flag?: { level: Flag; said
   };
 }
 
-/** A point's *Set up* button's mark (v0.9 E68): `names` the steps left, `flag` Check's on the point, `who` the point named. */
-export const setUpMark = (names: string[], flag?: { level: Flag; said: string }, who?: string): Mark | undefined => markOf(names.length, names.length ? [leftSaid(names, who)] : [], flag);
-
-/**
- * A finding's words cut to a row's room (v0.9 E63): its reason, after the point's own name (the words after the first
- * *;*, where there's one), then cut at a word with *…*.
- */
-export function shortWords(text: string, max = 48): string {
-  const i = text.indexOf("; ");
-  const why = (i > 0 ? text.slice(i + 2) : text).trim();
-  if (why.length <= max) return why;
-  const cut = why.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 12)).trim()}…`;
-}

@@ -25,7 +25,7 @@
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { newNetworkHere } from "../networkhere";
   import { heldSays, noMore } from "../heldsays";
-  import { PANEL_GROUP, PLANT_COLS, addFromEmpty, cellOf, copyRows, fillCell, meantWord, optionsOf, parseTsv, rowsOfPlant, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
+  import { PLANT_COLS, addFromEmpty, cellOf, copyRows, fillCell, meantWord, optionsOf, parseTsv, rowsOfPlant, setCell, termSetsOf, typeOf, type PCol, type PRow } from "../../core/plantgrid";
   import { fits, followAgainAll, patternOf } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import { suitsKind } from "../../core/devices";
@@ -279,7 +279,7 @@
         head: `Terminals · the sets for ${type ? aType(type) : "it"}${signal ? `, ${signal}` : ""}`,
         list: termSetsOf(editor.project, plantOf(r.plant)!, q),
         extra: { text: "Set up its terminals…", run: () => onsetup?.("terminals", "point") },
-        // *Set up its terminals…* at its foot (18:38), opening the point's fly-out over the grid.
+        // *Set up its terminals…* at its foot (18:38), on the point's panel, beside the grid.
       };
     }
     const at = { plant: plantOf(r.plant), type: row.cells.type?.text };

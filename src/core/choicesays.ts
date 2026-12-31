@@ -3,7 +3,7 @@
  * points and the panel's lists alike. Nothing for a choice that says itself.
  */
 import { IO_TYPES, SIGNALS, type IoType, ownSignal } from "./iotype";
-import { GOES_TO, SENSOR_KINDS, isLead, type PlantItem, type Project } from "./model";
+import { isLead, type PlantItem, type Project } from "./model";
 import { ioWord } from "./devicepoints";
 import { kindsFor } from "./network";
 import type { PCol } from "./plantgrid";
@@ -37,8 +37,6 @@ export const typeSays = (t: string): string | undefined => {
   const x = IO_TYPES.find((k) => k.value === t);
   return x && `${x.plain}${EXAMPLES[x.value]}`;
 };
-export const goesSays = (v: string): string | undefined => GOES_TO.find((g) => g.value === v)?.hint;
-export const sensorSays = (v: string): string | undefined => SENSOR_KINDS.find((k) => k.value === v)?.hint;
 
 /** What a choice in one of a plant's columns means. */
 export function choiceSays(project: Project, c: PCol, text: string, at: { plant?: PlantItem; type?: string } = {}): string | undefined {

@@ -53,7 +53,6 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
   });
   test("what loses something is red", () => {
     for (const [f, t] of [
-      ["DeleteSystemDialog.svelte", "Delete its plant too"],
       ["DeletedDialog.svelte", "Delete permanently"],
       ["FileBrowser.svelte", "Replace it"],
       ["ProjectDialog.svelte", "Remove"],
@@ -62,8 +61,8 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
     ] as const)
       expect(find(f, t)?.classes, `${f}: ${t}`).toContain("danger");
   });
-  test("what changes nothing is plain, everywhere; Keep its plant plain as E310 ruled", () => {
-    const plain = all.filter((b) => /^(Cancel|Close|Back|Skip|Skip this one|Keep its plant)$/.test(b.text));
+  test("what changes nothing is plain, everywhere", () => {
+    const plain = all.filter((b) => /^(Cancel|Close|Back|Skip|Skip this one)$/.test(b.text));
     expect(plain.length).toBeGreaterThan(10);
     for (const b of plain) expect(b.classes.filter((c) => c === "primary" || c === "danger"), `${b.file}: ${b.text}`).toEqual([]);
   });

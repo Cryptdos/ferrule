@@ -5,7 +5,7 @@
    * shortfall in red. Before there's a controller it says how many
    * channels of each kind the panel needs.
    */
-  import { needsLine, spareLevel, spareShares, spareWanted } from "../../core/design";
+  import { needsLine, spareShares, spareWanted } from "../../core/design";
   import { devicesOnIt, netRows } from "../../core/nettable";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
@@ -23,20 +23,15 @@
    */
   const wanted = $derived(spareWanted(editor.project));
   const shares = $derived(new Map(spareShares(editor.project, n).map((s) => [s.type, s])));
-  const below = (t: string) => wanted !== undefined && !!shares.get(t as never)?.below;
   /**
-   * The spare numbers carry the warning (v0.9 E359): amber once three quarters of what can be used before the spare
-   * wanted is used, red past it, fewer spare than wanted. The badges keep their IO colours, so amber on a number never
-   * means DO.
+   * The spare numbers carry the warning (v0.9 E359): amber where fewer are spare than wanted, plain at or above it (v0.9
+   * E710: nearing it warned too before); red only where there aren't enough. The badges keep their IO colours, so amber on
+   * a number never means DO.
    */
-  function level(t: string): "" | "near" | "past" {
-    const sh = shares.get(t as never);
-    return sh ? spareLevel(sh, wanted) : "";
-  }
-  /** The bar's spare %, the same way: the least share of the kinds there are, amber or red by the worst. */
-  const worst = $derived([...shares.keys()].map((t) => level(t)).reduce<"" | "near" | "past">((a, b) => (a === "past" || b === "past" ? "past" : a || b), ""));
+  const low = (t: string) => !!shares.get(t as never)?.below;
+  /** The bar's spare %: the least share of the kinds there are, amber where any's below. */
   const least = $derived(shares.size ? Math.min(...[...shares.values()].map((x) => x.share)) : 0);
-  const hint = (t: string) => (wanted === undefined ? undefined : `${n.have[t as never]} channels, ${(n.have[t as never] as number) - (n.spare[t as never] as number)} needed, ${n.spare[t as never]} spare; ${Math.ceil(((n.have[t as never] as number) * wanted) / 100)} wanted${level(t) ? ": below what's wanted" : ""}`);
+  const hint = (t: string) => (wanted === undefined ? undefined : `${n.have[t as never]} channels, ${(n.have[t as never] as number) - (n.spare[t as never] as number)} needed, ${n.spare[t as never]} spare; ${Math.ceil(((n.have[t as never] as number) * wanted) / 100)} wanted${low(t) ? ": below what's wanted" : ""}`);
 </script>
 
 <div class="needs">
@@ -51,14 +46,14 @@
     <span class="k">Spare</span>
     {#each TYPES as t (t)}
       {#if n.spare[t] < 0}
-        <span class="kv"><TypeBadge type={t} /> <span class="num past" title="Not enough {t} channels for the points that need them">short {-n.spare[t]}</span></span>
+        <span class="kv"><TypeBadge type={t} /> <span class="num short" title="Not enough {t} channels for the points that need them">short {-n.spare[t]}</span></span>
       {:else if n.have[t]}
-        <span class="kv"><TypeBadge type={t} /> <span class="num {level(t)}" title={hint(t)}>{n.spare[t]}</span></span>
+        <span class="kv"><TypeBadge type={t} /> <span class="num" class:low={low(t)} title={hint(t)}>{n.spare[t]}</span></span>
       {/if}
     {/each}
-    {#if n.have.UI}<span class="kv"><TypeBadge type="UI" /> <span class="num {level('UI')}" title={hint("UI") ?? "Universal inputs left after covering a shortfall of DI or AI"}>{n.spare.UI}</span></span>{/if}
-    {#if n.have.UIO}<span class="kv"><TypeBadge type="UIO" /> <span class="num {level('UIO')}" title={hint("UIO") ?? "Universal channels left after covering any shortfall"}>{n.spare.UIO}</span></span>{/if}
-    {#if wanted !== undefined && shares.size}<span class="pct"> · <span class="num {worst}">{least} %</span>, {wanted} % wanted</span>{/if}
+    {#if n.have.UI}<span class="kv"><TypeBadge type="UI" /> <span class="num" class:low={low("UI")} title={hint("UI") ?? "Universal inputs left after covering a shortfall of DI or AI"}>{n.spare.UI}</span></span>{/if}
+    {#if n.have.UIO}<span class="kv"><TypeBadge type="UIO" /> <span class="num" class:low={low("UIO")} title={hint("UIO") ?? "Universal channels left after covering any shortfall"}>{n.spare.UIO}</span></span>{/if}
+    {#if wanted !== undefined && shares.size}<span class="pct"> · <span class="num" class:low={[...shares.values()].some((x) => x.below)}>{least} %</span>, {wanted} % wanted</span>{/if}
   {:else}
     <span class="hint">No controller yet: these are the channels the panel needs.</span>
   {/if}
@@ -93,11 +88,11 @@
     gap: 4px;
   }
   /* The warning is the number's (v0.9 E359), never its badge's. */
-  .num.near {
+  .num.low {
     color: var(--warn);
     font-weight: 600;
   }
-  .num.past {
+  .num.short {
     color: var(--error);
     font-weight: 600;
   }

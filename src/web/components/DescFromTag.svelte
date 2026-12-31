@@ -337,7 +337,7 @@
     popup = null;
     typing = true;
   }
-  /** Esc in the box goes back to its linked words, what was typed left unset, the fly-out left open (v0.9 E617). */
+  /** Esc in the box goes back to its linked words, what was typed left unset, the panel as it was (v0.9 E617). */
   function boxKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || !typing) return;
     e.preventDefault();
@@ -497,7 +497,7 @@
       <!-- Inferred and complete, it's set as it reads (v0.9 E619): no *Keep it*, nothing an inferred description reads needs keeping. -->
     {:else}
       <!-- Its box and its buttons, alike, square to its row (v0.9 E600, 10:37): its save, blue, doing what Enter does.
-           Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
+           Being typed over, its Esc is its own (v0.9 E617): back to its words, the panel as it was. -->
       <div class="descrow">
         <div class="descbox" bind:this={boxWrap} data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={pending ?? plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
         <button class="sq save" title="Set it, as Enter does" aria-label="Set the description" onmousedown={(e) => e.preventDefault()} onclick={setTyped}><Icon name="saveAs" size={15} /></button>

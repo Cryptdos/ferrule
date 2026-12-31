@@ -426,7 +426,7 @@
     ...(grouping === "module" ? [{ key: "lead", label: "Channel", w: 74 }] : []),
     { key: "tag", label: "Tag", w: 110 },
     { key: "what", label: "What it is", w: 170 },
-    { key: "count", label: "Drawn", w: 110, least: 84, custom: true },
+    { key: "count", label: "Drawn", w: 118, least: 108, custom: true },
     { key: "place", label: "", w: 58 },
   ]);
   /** What its last cell does: *Place*, or to a cable's end; none where it's drawn, waits for something, or can't be placed yet. */

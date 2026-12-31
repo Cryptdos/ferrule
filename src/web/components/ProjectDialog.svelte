@@ -245,15 +245,6 @@
     color: inherit;
     opacity: 0.8;
   }
-  .cell {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .cell input {
-    flex: 1;
-    min-width: 0;
-  }
   .backups {
     display: flex;
     gap: 14px;
@@ -307,19 +298,6 @@
     gap: 2px;
     font-size: 12px;
     color: var(--text-2);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th {
-    text-align: left;
-    font-size: 12px;
-    font-weight: normal;
-    color: var(--text-2);
-  }
-  td input {
-    width: 100%;
   }
   .row {
     display: flex;

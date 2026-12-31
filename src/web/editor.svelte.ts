@@ -5,7 +5,6 @@
  */
 import { syncSetBlocks } from "../core/runs";
 import { capitalTags, capitalTagsSaid, type CapitalTags } from "../core/tagform";
-import { deleteSystem, systemPlant } from "../core/design";
 import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
@@ -97,13 +96,6 @@ export class Editor {
    * *Network*, the bar's tabs; Parts was a tab of Equipment's list).
    */
   designView: "equipment" | "parts" | "controller" | "network" = $state("equipment");
-  /** Equipment's *Plant* or the *Parts* view, as Equipment's list was (v0.8 E265): set, it shows that view. */
-  get equipList(): "plant" | "parts" {
-    return this.designView === "parts" ? "parts" : "plant";
-  }
-  set equipList(v: "plant" | "parts") {
-    this.designView = v === "parts" ? "parts" : "equipment";
-  }
   /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */
   devicePick: { device?: string; libDevice?: string } = $state({});
   /**
@@ -137,11 +129,16 @@ export class Editor {
   }
   /** A piece of network equipment for the Network view to pick (v0.9 E676), as it opens. Not saved. */
   networkEquip: string = $state("");
-  /** *Set it up in Network* (v0.9 E676): Design's Network view with a piece of network equipment picked. */
-  goToEquipment(id: string): void {
+  /**
+   * A plant item in Design, picked where it's set up: a module in Controller, network equipment in Network (v0.9 E676;
+   * it isn't on Equipment's grid, E705 and E792), any other in Equipment, a point of its own with it.
+   */
+  goToPlant(id: string, point = ""): void {
+    const item = this.project.plant.find((p) => p.id === id);
     this.mode = "design";
-    this.designView = "network";
-    this.networkEquip = id;
+    if (item?.equipment) return void ((this.designView = "network"), (this.networkEquip = id));
+    this.designView = item?.module ? "controller" : "equipment";
+    this.designPick = { plant: [id], ...(point ? { point } : {}) };
   }
   /**
    * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
@@ -169,25 +166,13 @@ export class Editor {
     this.selection = [];
     this.mode = "design";
     const [kind, ...rest] = key.split(":");
-    const id = rest.join(":");
-    if (kind === "plant" && !this.project.plant.find((p) => p.id === id)?.module) {
-      this.designView = "equipment";
-      this.equipList = "plant";
-      this.designPick = { plant: [id] };
-      return;
-    }
-    if (kind === "plant") {
-      this.designView = "controller";
-      this.designPick = { plant: [id] };
-      return;
-    }
-    this.designView = "equipment";
-    this.equipList = "parts";
+    if (kind === "plant") return this.goToPlant(rest.join(":"));
+    this.designView = "parts";
     this.designPick = { plant: [], ...(key ? { row: key } : {}) };
   }
   /**
-   * Go to where an expectation is set (v0.9 E60): a plant's point in Equipment, a channel in Controller, its fly-out
-   * open on *Expectations*. `ref` is a point's, `plant:<id>:<point>`; anything else isn't a point and goes nowhere.
+   * Go to where an expectation is set (v0.9 E60): a plant's point in Equipment, a channel in Controller, its panel
+   * on *Expectations*. `ref` is a point's, `plant:<id>:<point>`; anything else isn't a point and goes nowhere.
    */
   goToExpectations(ref: string): boolean {
     const r = /^plant:([^:]+):(.+)$/.exec(ref);
@@ -227,11 +212,11 @@ export class Editor {
     this.devicePick = ids.length ? { device: ids[0]! } : {};
     this.open.devices = true;
   }
-  /** The section a point's fly-out shows (v0.8 E346): its row's three buttons each open it on theirs. Not saved. */
+  /** The tab a point's panel is on (v0.8 E346, v0.9 E705). Not saved. */
   pointTab: "setup" | "expectations" | "interlocks" | "simulate" = $state("setup");
   /** The expectation the Expectations window opens on (Check's *Show*). */
   expectationPick: string = $state("");
-  /** A plant whose *Set up* fly-out is to open (v0.8 E348: Check's *Show*), taken by its page. Not saved. */
+  /** A plant whose panel is to open (v0.8 E348: Check's *Show*), taken by Equipment. Not saved. */
   setUpAsk: string = $state("");
   /**
    * The plant *Duplicate ×n…* copies where it's opened from one row of several picked (v0.9 E385, the row's ···);
@@ -240,27 +225,10 @@ export class Editor {
   duplicateOf: string[] = $state([]);
   /** A set whose tags the Duplicate window makes (v0.9 E671, from its *Ranges…*): no plant copied. */
   duplicateSet: { net: string; id: string } | null = $state(null);
-  /** Equipment's plant shown as a grid (v0.9 E419): the list's *List | Grid*, kept on this machine by the list. */
-  plantGrid = $state(false);
   /** The finding Check's *Show* came from (v0.8 E348), over the view with *Back to Check* until it's dismissed. */
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
   devicesFirst: string[] = $state([]);
-  /**
-   * Systems opened in Equipment's list and grid (by name; "" is the unnamed group, "\u0000panel" the panel's). Every one
-   * folded as the project opens (v0.9 E469, P24: it was the folded ones kept), each opened staying so. Not saved.
-   */
-  designOpened: string[] = $state([]);
-  /** A system with plant in it being deleted (v0.9 E310): its window asks what becomes of its plant. */
-  systemToDelete: string = $state("");
-  /** A system's *Delete* (v0.9 E310): an empty one just goes; one with plant asks first, in its window. */
-  askDeleteSystem(name: string): void {
-    if (systemPlant(this.project, name).length) {
-      this.systemToDelete = name;
-      return;
-    }
-    if (this.apply((p) => deleteSystem(p, name))) this.designPick = { plant: [] };
-  }
   /** The plant or module the Terminals window shows (A67). */
   terminalsAsk = $state("");
   /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */
@@ -316,7 +284,7 @@ export class Editor {
    */
   /** The pointer's over the 3D view (v0.9 E372): the footer holds its controls. */
   over3d = $state(false);
-  bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string; list?: boolean } | null = $state(null);
+  bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string } | null = $state(null);
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */
   ask: { text: string; answers: { label: string; run: () => void }[] } | null = $state(null);

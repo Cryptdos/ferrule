@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { newProject } from "./model";
-import { designGroups, systemGroups } from "./design";
+import { systemGroups } from "./design";
 import { addEquipment, addEquipmentPorts } from "./equipment";
 import { addNetwork, putOnNetwork, setLeavesFrom } from "./network";
 import { gaCandidates, kindPlural } from "./ga";
@@ -14,34 +14,30 @@ import { netRows } from "./nettable";
 import { addPlant, plantLabel } from "./ops";
 import { buildKs01 } from "../bench/ks01";
 
-describe("v0.9 E676: Design's list", () => {
-  test("network equipment a group of its own after Panel; the systems' groups as they were", () => {
+describe("v0.9 E676: in Design", () => {
+  test("no system's group has it: Schedules, the grid and To draw leave it out", () => {
     const p = newProject("t");
     const fan = addPlant(p, "F");
-    const sw = addEquipment(p, "switch");
-    expect(designGroups(p).map((g) => [g.name, g.plant.map((x) => x.id)])).toEqual([
-      ["Network equipment", [sw.id]],
-      ["", [fan.id]],
-    ]);
-    // Schedules, the grid and To draw read the systems' groups, which still leave it out.
+    addEquipment(p, "switch");
     expect(systemGroups(p).flatMap((g) => g.plant.map((x) => x.id))).toEqual([fan.id]);
   });
-  test("KS-01: after Panel, its patch point among it, found by its tag", () => {
-    const { project } = buildKs01(null);
-    const gs = designGroups(project);
-    expect(gs[0]!.panel).toBe(true);
-    expect(gs[1]!.name).toBe("Network equipment");
-    const pp = gs[1]!.plant.find((x) => x.equipment === "patch")!;
-    expect(pp.description).toBe("Patch point, two RJ45");
-    expect(plantLabel(pp).startsWith("X")).toBe(true);
-  });
-  // Design's one grid has no group of it since v0.9 E705: its rows are the Network view's grid's (v0.9 E791).
+  // Design's list had a group for it; Equipment's grid has none (v0.9 E705): its rows are the Network view's grid's (v0.9 E791).
   test("KS-01: every one of its equipment a row of the Network view's grid", () => {
     const { project } = buildKs01(null);
     const eq = project.plant.filter((x) => x.equipment).map((x) => x.id);
     expect(eq.length).toBeGreaterThan(0);
     const rows = netRows(project).flatMap((r) => r.plant ?? []);
     for (const id of eq) expect(rows).toContain(id);
+  });
+  test("gone to from a sheet, Panel or Check, it's picked in Network, as it isn't on Equipment's grid; every way there is the one", () => {
+    const web = (f: string) => readFileSync(join(import.meta.dir, "../web", f), "utf8");
+    const ed = web("editor.svelte.ts");
+    expect(ed).toContain('if (item?.equipment) return void ((this.designView = "network"), (this.networkEquip = id));');
+    expect(ed).toContain('if (kind === "plant") return this.goToPlant(rest.join(":"));');
+    expect(web("components/Props.svelte")).toContain("if (item) editor.goToPlant(item.id);");
+    expect(web("showfinding.ts")).toContain("return editor.goToPlant(plant, point);");
+    expect(web("components/ChecksDialog.svelte").split("editor.goToPlant(").length - 1).toBe(2);
+    for (const f of ["components/Props.svelte", "components/ChecksDialog.svelte", "showfinding.ts"]) expect(web(f)).not.toContain('designView = "equipment"');
   });
 });
 

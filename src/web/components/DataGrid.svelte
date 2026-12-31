@@ -25,7 +25,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, onceEach, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -166,7 +166,7 @@
     count?: string;
     /** How many rows there are before its owner's own filters: with fewer shown, its foot says so. */
     outOf?: number;
-    /** Beside it, its owner's fly-out. */
+    /** Beside it, its owner's panel. */
     aside?: Snippet;
     flash?: (said: string) => void;
     /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
@@ -596,7 +596,6 @@
   });
   /** The lines a cell can be picked on: rows and the empty rows, top to bottom. */
   const nav = $derived(lines.filter((l): l is Exclude<Line, { kind: "head" }> => l.kind !== "head"));
-  const total = $derived(cols.reduce((a, c) => a + c.w, 0));
   /** The row numbers' column, as wide as its longest number and no more (ruled 30 Dec 2026, 13:58): 26 px for a few rows, 46 for thousands. */
   const numW = $derived(18 + 7 * Math.max(1, String(groups.reduce((a, g) => a + g.rows.length, 0) + 1).length));
   /**
@@ -772,7 +771,9 @@
     const t = edit.typed ? edit.value.trim().toLowerCase() : "";
     // Set for several picked: its head says so (mock-up 12's *Device, for the 4 cells picked*).
     const head = edit.many ? `${cols[edit.c]!.label}, for the ${edit.many.length} cells picked` : got.head;
-    return { ...got, ...(head ? { head } : {}), list: t ? got.list.filter((o) => o.text.toLowerCase().includes(t)) : got.list };
+    // Two devices of one name, a set shared and the usual one: what's picked is its words, so each is there once.
+    const list = onceEach(got.list, (o) => o.text);
+    return { ...got, ...(head ? { head } : {}), list: t ? list.filter((o) => o.text.toLowerCase().includes(t)) : list };
   });
 
   function pick(i: number, c: number, extend = false, add = false) {
@@ -887,12 +888,19 @@
     const c = cols.findIndex((x) => x.key === col);
     if (i >= 0 && c >= 0 && !(at?.i === i && at.c === c && !anchor && !more.length)) pick(i, c);
   }
+  /**
+   * What's picked next is of the lines as they are now: a group just opened over a row, or a filter just let go, has moved
+   * them, so a pick isn't to be found again from where the old lines were (it landed on the empty row, or on none).
+   */
+  const ofLinesNow = () => void (lastIds = nav.map(lineId));
   /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
   export function pickRow(id: string, sameCol = false) {
     unhide([id]);
     openOver([id]);
     const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
-    if (i >= 0) pick(i, sameCol ? (at?.c ?? 0) : 0);
+    if (i < 0) return;
+    ofLinesNow();
+    pick(i, sameCol ? (at?.c ?? 0) : 0);
   }
   /**
    * Rows picked by their ids from outside the grid (Parts' *Like these*, v0.9 E473): each row whole, rows next to each
@@ -911,6 +919,7 @@
     });
     const end = rs.pop();
     if (!end) return;
+    ofLinesNow();
     more = rs;
     anchor = { i: end.i0, c: 0 };
     at = { i: end.i1, c: cols.length - 1 };
@@ -1865,7 +1874,7 @@
                       {/if}
 {/snippet}
 
-<!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
+<!-- A row, its column first: the grid and its foot, then its owner's panel. -->
 <div class="dgrid">
   <div class="gcol">
     {#if finding}
@@ -2383,6 +2392,10 @@
   .empty td.n {
     background: var(--panel);
   }
+  /* Its + is as wide as the column of a short list's numbers: no dots cut short beside it. */
+  .empty td.n {
+    text-overflow: clip;
+  }
   td.cell.fz {
     background-color: var(--panel);
   }
@@ -2624,10 +2637,10 @@
     background-color: var(--raised);
   }
   .ghead td {
-    /* Over the frozen columns' line, which would run through its words. */
+    /* Over the frozen columns' line, which would run through its words: its own ground under the tint, which lets it through. */
     position: relative;
     z-index: 9;
-    background: var(--hover);
+    background: linear-gradient(var(--hover), var(--hover)) var(--panel);
     cursor: pointer;
     font-size: 12px;
     padding: 4px 8px;

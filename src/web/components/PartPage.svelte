@@ -92,7 +92,6 @@
 </div>
 
 <style>
-  /* The page and its fly-out (v0.8 E348). */
   .prow {
     position: relative;
     display: flex;

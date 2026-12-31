@@ -10,7 +10,7 @@
    * *(mixed)* where they differ.
    */
   import { tick, untrack, type Snippet } from "svelte";
-  import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
+  import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, onceEach, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, copyText } from "../heldcopy";
   import { keepIn, popAt } from "../popat";
@@ -267,7 +267,7 @@
     refused = null;
     savedBy(r, f).save(got);
   }
-  const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
+  const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? onceEach(r.editor.options, (o) => o.value) : []);
   /**
    * A right-click on a property (v0.9 E557): E528's menu cut to what a property takes, the same in every property grid:
    * *Copy* (its value in full, as read), *Paste* (where it can be set: words typed, a figure, one of its choices by its
@@ -352,7 +352,7 @@
     if (r.editor.kind !== "pick" && r.editor.kind !== "many") return;
     if (pickFor === r.id) return void (pickFor = "");
     picked = r.id;
-    pickAll = r.editor.kind === "pick" ? r.editor.from() : [];
+    pickAll = r.editor.kind === "pick" ? onceEach(r.editor.from(), (o) => o.value) : [];
     [pickQ, pickAt, pickAnchor] = [q, 0, (from.closest(".row")?.querySelector(".value") as HTMLElement | null) ?? from];
     pickFor = r.id;
   }
@@ -707,7 +707,7 @@
   {#if r.editor.kind === "many" && pickFor === r.id}
     {@const on = manyOf(r)}
     <div class="combolist ticks" role="listbox" aria-multiselectable="true" aria-label="{r.label}: its list" style={popAt(pickAnchor, 260)} data-keep-edit use:portal use:keepIn use:dismiss={{ isOpen: () => pickFor === r.id, close: () => (pickFor = "") }}>
-      {#each r.editor.options as o (o.value)}
+      {#each optionsOf(r) as o (o.value)}
         <label class:none={!!o.off} title={o.off ?? ""}><input type="checkbox" checked={on.includes(o.value)} disabled={!!o.off} onchange={(ev) => flipMany(r, o.value, ev.currentTarget.checked)} /><span>{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</label>
       {/each}
       {#if r.editor.other}<input class="another" type="text" placeholder={r.editor.other} aria-label="Another" onkeydown={(ev) => { ev.stopPropagation(); if (ev.key === "Escape") pickFor = ""; else if (ev.key === "Enter" && ev.currentTarget.value.trim()) { flipMany(r, ev.currentTarget.value.trim(), true); ev.currentTarget.value = ""; } }} />{/if}

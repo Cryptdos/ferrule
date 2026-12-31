@@ -14,7 +14,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { withSpoken, byItself, ioWord, isBlankPoint, matchPoints, parseDevicePoints, placeTerminals, pointsStand, samePoint, takePoint, terminalKeys } from "./devicepoints";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } from "./equipment";
 import { textWidth } from "./textwidth";
@@ -42,7 +42,6 @@ import {
   roleLetter,
   ROLE_SLOT,
   systemOf,
-  roleFeeds,
   roleSwitches,
   type Element,
   type Page,
@@ -81,14 +80,13 @@ import {
   NEW_PANEL,
   plantLabel,
   REVISION_STATUSES,
-  VOLTAGE_FORMS,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, parsePlantPins, OPPOSITE_SIDE, viewSides, type ViewSide } from "./symbols";
 import { tidyPowerRoles } from "./voltage";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, inPieces, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherPieces, otherSection, pinWiredAt, pinWiredText, plantDrawnOnce, pointsLeft, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewOfPoint, viewPoints, viewSections, viewTerminals, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelsKept, ensureComms, tidyConnects, channelLabel, renamePointDesign, tidyDesign, updateDesignPoint } from "./design";
 import { groupFollows, modulePorts } from "./moduleports";
-import { isPowerForm, cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, termsText, tidyRoles, withRoles } from "./points";
+import { isPowerForm, cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, termsText, tidyRoles, withRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalsWithoutId } from "./terminals";
 import { ownKind, ownLegs, isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { keepTap, railTap, turnLinkEnd } from "./routing";
@@ -1735,27 +1733,6 @@ export function ethernetGroups(item: PlantItem): string[] {
   return [...new Set(item.terminals.map((t) => item.pins?.[t]).filter((p) => (p?.shownAs === "ethernet" || p?.shownAs === "fibre") && p.group).map((p) => p!.group!))];
 }
 
-/** Every group of pins (in pin order) on a plant item or module. */
-export function pinGroups(item: PlantItem): string[] {
-  return [...new Set(item.terminals.map((t) => item.pins?.[t]?.group).filter((g): g is string => !!g))];
-}
-
-/**
- * Mark a group of a device's pins as a serial port, or not (v0.4.x M7). A
- * network on a port that's no longer one loses its port.
- */
-export function setGroupPort(project: Project, plantId: string, group: string, on: boolean): void {
-  const item = getPlant(project, plantId);
-  const pins = item.terminals.filter((t) => item.pins?.[t]?.group === group);
-  if (!pins.length) throw new OpError(`${item.tag || "It"} has no group "${group}"`);
-  for (const t of pins) {
-    const p = item.pins![t]!;
-    if (on) p.port = true;
-    else delete p.port;
-  }
-  if (!on) for (const n of project.networks ?? []) if (n.port?.plant === item.id && n.port.group === group) delete n.port;
-}
-
 /** The letters a tag starts with: SF-01 → SF, U3-13 → U. */
 export function prefixOf(tag: string): string {
   return /^[A-Za-z]+/.exec(tag.trim())?.[0]?.toUpperCase() ?? "";
@@ -1936,8 +1913,6 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
   }
 }
 
-/** Quick entry edited: pins and points from one line, keeping what unchanged points had. */
-/** The points a one-line edit would delete (v0.9 E292), by name; none where the line can't be read. */
 /** E701: points a line renames: a name gone and a new one on the same terminals, or most of them. */
 function quickEntryRenames(item: PlantItem, next: IoPoint[]): [string, string][] {
   const old = (item.points ?? []).filter((p) => !next.some((q) => q.name === p.name) && p.pins.length);
@@ -1948,19 +1923,12 @@ function quickEntryRenames(item: PlantItem, next: IoPoint[]): [string, string][]
   }
   return out;
 }
-export function quickEntryDrops(project: Project, plantId: string, spec: string): string[] {
-  const item = getPlant(project, plantId);
-  try {
-    const next = parseQuickEntry(spec, item).points;
-    const renamed = quickEntryRenames(item, next).map(([a]) => a);
-    return droppedByLine(item.points ?? [], next).map((p) => p.name).filter((n) => !renamed.includes(n));
-  } catch {
-    return [];
-  }
-}
 
-/** `keep` (v0.9 E292): a point the line leaves out is kept, with no terminals. */
-export function setQuickEntry(project: Project, plantId: string, spec: string, keep = false): void {
+/**
+ * Quick entry (To draw's *Give it terminals*): pins and points from one line, an unchanged point keeping what it had, and
+ * one the line leaves out kept with no terminals (v0.9 E292), never deleted.
+ */
+export function setQuickEntry(project: Project, plantId: string, spec: string): void {
   const item = getPlant(project, plantId);
   // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4). A role
   // word that isn't one, or one its point's form hasn't, is refused, saying why (v0.9 E340).
@@ -1972,7 +1940,7 @@ export function setQuickEntry(project: Project, plantId: string, spec: string, k
     throw e;
   }
   for (const [from, to] of quickEntryRenames(item, v.points)) updatePoint(project, plantId, from, { name: to });
-  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points, keep), pins: v.pins });
+  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points), pins: v.pins });
   // Its settings (v0.9 E308): `[hide numbers]` typed or deleted ticks or unticks the box. It takes effect only as the
   // box does, once every terminal has an id: with a bare number in the line the setting waits, and the box says why.
   const after = getPlant(project, plantId);
@@ -5208,19 +5176,18 @@ function terminalsDiffer(item: PlantItem, dev: Pick<ProjectDevice, "terminals"> 
 }
 
 /**
- * How a plant item's terminals stand, for the line at its page's foot (v0.8 E320; a module's the same since v0.9 E395,
- * a module being a plant item): how many; against its device's, where its device has terminals (*the same as its
- * device's*, *not as its device's*); and *a point has none* where one does. Amber, and open by itself, when either is so.
+ * How a module's terminals stand, for its *Terminals* line on Controller (v0.9 E395; a plant's are its points' lines):
+ * how many; against its device's, where its device has any (*the same as its device's*, *not as its device's*), kept in
+ * the device's model (`module`, v0.6); and *a point has none* where one does. Amber, `says` why, when either is so.
  */
-export function terminalsLine(project: Project, item: PlantItem): { said: string; warn: boolean; auto: boolean } {
+export function terminalsLine(project: Project, item: PlantItem): { said: string; says?: string } {
   const dev = item.device ? devicesOf(project).find((d) => d.id === item.device) : undefined;
-  // A module's device keeps its terminals in its model (`module`, saved from it, v0.6): those are its device's.
-  const model = item.module ? dev?.module : undefined;
-  const has = item.module ? !!model?.terminals.length : !!dev?.terminals?.length;
-  const differs = has && (model ? moduleDiffersFromDevice(item, model) : plantDiffersFromDevice(item, dev));
-  const pointBare = (item.points ?? []).some((q) => q.form !== "none" && !q.pins.length);
-  const said = `${item.terminals.length}${has ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}`;
-  return { said, warn: differs || pointBare, auto: differs || pointBare };
+  const model = dev?.module?.terminals.length ? dev.module : undefined;
+  const differs = !!model && moduleDiffersFromDevice(item, model);
+  const bare = (item.points ?? []).filter((q) => q.form !== "none" && !q.pins.length).map((q) => q.name);
+  const said = `${item.terminals.length}${model ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${bare.length ? " · a point has none" : ""}`;
+  const says = [...(differs ? [`${dev!.name} has them otherwise: their count, order, ids or groups`] : []), ...(bare.length ? [`None on ${bare.join(", ")}`] : [])].join(". ");
+  return { said, ...(says ? { says } : {}) };
 }
 
 /** A module against its device's model (v0.9 E395): its terminals in order, and each one's id, group and *shown as*. */
@@ -5588,17 +5555,6 @@ export function switchableFrom(project: Project, supplyId: string, line?: string
   return supplyTree(project, supplyId)
     .map((x) => x.d)
     .filter((d) => roleSwitches(d.role) && !below(d));
-}
-
-/**
- * What the next switched line starts from (v0.9 E161). On a three phase supply, its first own conductor with none switched
- * from it yet, so a four-pole isolator's four are made one after another, L1 to N; else its first line, as a controls
- * supply's are (LT, FCCT, each from CCT).
- */
-export function nextSwitchedFrom(project: Project, supplyId: string): Distribution | undefined {
-  const own = conductorsOf(project, supplyId).filter((d) => roleSwitches(d.role));
-  const three = own.some((d) => d.role === "l1");
-  return (three ? own.find((d) => !switchedFrom(project, d.id).length) : undefined) ?? own.find((d) => roleFeeds(d.role));
 }
 
 /**

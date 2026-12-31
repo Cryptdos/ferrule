@@ -16,7 +16,7 @@ import { pointSteps } from "./pointstatus";
 export type CellDot = { level: "todo" | "later" | "differs" | "warning" | "error"; title: string };
 export type Dots = Partial<Record<PCol, CellDot>>;
 
-const STEP_COL: Record<string, PCol> = { io: "type", signal: "signal", sensor: "signal", goes: "channel", channel: "channel", terms: "terminals" };
+const STEP_COL: Record<string, PCol> = { io: "type", signal: "signal", sensor: "signal", channel: "channel", terms: "terminals" };
 const NEEDS: Partial<Record<PCol, string>> = { type: "Pick its IO type", signal: "Pick its signal", channel: "Not on a channel yet: pick one, or use Suggest in Controller", terminals: "Its terminals need naming, each with its role" };
 /** The cell a finding is about, by what it names; its plant's tag, or its point's name, where it names none. */
 function colOf(f: Finding): PCol {
@@ -66,7 +66,7 @@ export function rowDots(project: Project, p: PlantItem, q: IoPoint | undefined, 
   } else
     for (const s of pointSteps(project, p, q)) {
       const c = STEP_COL[s.key];
-      if (!s.set && c && !out[c]) out[c] = { level: s.key === "channel" ? "later" : "todo", title: s.key === "goes" ? "Pick where it goes: a channel, or the panel only" : s.key === "sensor" ? "Say how it's powered: by its loop, or on its own supply" : (NEEDS[c] ?? `${s.label} to set`) };
+      if (!s.set && c && !out[c]) out[c] = { level: s.key === "channel" ? "later" : "todo", title: s.key === "sensor" ? "Say how it's powered: by its loop, or on its own supply" : (NEEDS[c] ?? `${s.label} to set`) };
     }
   for (const f of found) {
     if (f.design!.point ? f.design!.point !== q?.name : !first) continue;

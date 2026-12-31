@@ -27,7 +27,7 @@ import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, termina
 import { blockSlot } from "./cores";
 import { blockTerminalSaid, setWhat } from "./runs";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
-import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
+import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { markingSupply, numberingTerminal, railFedTests, withElementIndex } from "./conductors";

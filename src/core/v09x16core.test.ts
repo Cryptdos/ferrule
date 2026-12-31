@@ -6,9 +6,9 @@
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { notesLayout } from "./annotations";
-import { addController, addModule, setChannelCount, updateModule } from "./controllers";
+import { addController, addModule, setChannelCount, updateController, updateModule } from "./controllers";
 import { mapEntriesOf } from "./ctrlmap";
-import { allocate, channelTypes, duplicateAsTagged, spareLevel, takenTypes } from "./design";
+import { allocate, channelTypes, duplicateAsTagged, spareShares, takenTypes } from "./design";
 import { deviceHas } from "./devices";
 import { newProject, type Element, type PlantItem, type Project } from "./model";
 import { giveChannelRoles, pointsAsUsed } from "./modules";
@@ -112,9 +112,11 @@ describe("v0.9 E701, E714, E720: names and tags", () => {
 
 describe("v0.9 E710: the spare warns only below what's wanted", () => {
   test("plain at or above it, amber below; nothing with none wanted", () => {
-    expect(spareLevel({ spare: 9, have: 48, below: false }, 10)).toBe("");
-    expect(spareLevel({ spare: 4, have: 48, below: true }, 10)).toBe("near");
-    expect(spareLevel({ spare: 0, have: 48, below: false }, undefined)).toBe("");
+    // Eight channels, one to be used: seven spare, 87.5 %.
+    const { p } = rack("di", 8);
+    addPlant(p, "TS-01", "Switch", ["1", "2"], { points: [{ name: "Run", form: "contact", pins: ["1", "2"] }] });
+    const below = (wanted: number | null) => (updateController(p, p.controllers![0]!.id, { spareWanted: wanted }), spareShares(p)[0]!.below);
+    expect([below(80), below(87), below(88), below(null)]).toEqual([false, false, true, false]);
   });
 });
 

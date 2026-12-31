@@ -5,7 +5,7 @@ import { addSystem, duplicateAsTagged } from "./design";
 import { savePattern, teachFrom } from "./descfromtag";
 import { newProject } from "./model";
 import { addPlant, updatePlant } from "./ops";
-import { onTag, ownWords, saidFront, useOwnTags } from "./owntag";
+import { onTag, ownWords, saidFront } from "./owntag";
 import { cellOf, fillCell, rowsOfPlant, setCell } from "./plantgrid";
 
 const fcus = (n: number) => {
@@ -54,7 +54,7 @@ describe("v0.9 E759: a description says its own plant's tag", () => {
     expect(made[1]!.description).toBe(was.replace("N-02", "N-07"));
     expect(ownWords(p, made[1]!, "Supply air temperature")).toBe("Supply air temperature");
   });
-  test("one that still says another's is said at its cell, with what's meant, and not in Check; put right at once", () => {
+  test("one that still says another's is said at its cell, with what's meant, and not in Check; what's meant is right", () => {
     const { p, made } = fcus(4);
     addSystem(p, "North");
     for (const it of made.slice(1)) it.description = made[0]!.description;
@@ -63,7 +63,8 @@ describe("v0.9 E759: a description says its own plant's tag", () => {
     expect(cell(0).wrong).toBeUndefined();
     expect(cell(1).wrong).toEqual({ says: "It says FCU-02-N-01, as copied from FCU-02-N-01-TT, not its own tag", meant: "FCU-02-N-02 supply air temperature" });
     expect(checkProject(p).some((f) => /copied from/.test(f.message))).toBe(false);
-    expect(useOwnTags(p, made[0]!.id)).toBe(3);
-    expect(cell(1).wrong).toBeUndefined();
+    // What's meant put in, nothing's said of it.
+    for (const k of [1, 2, 3]) made[k]!.description = cell(k).wrong!.meant!;
+    expect([1, 2, 3].map((k) => cell(k).wrong)).toEqual([undefined, undefined, undefined]);
   });
 });

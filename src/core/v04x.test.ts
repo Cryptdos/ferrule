@@ -10,7 +10,7 @@ import { buildBms01 } from "../bench/bms01";
 import { blockHalf, cellHalfFor } from "./blocks";
 import { checkProject } from "./checks";
 import { designTemplateOf, insertDesignTemplate, addInterlockCondition, removeInterlockCondition, setPlantDesign, systemGroups, toDraw, updateInterlock } from "./design";
-import { describeInterlock, interlockExpectations } from "./interlocks";
+import { interlockExpectations } from "./interlocks";
 import { parseSupplies, parseSupply } from "./supplies";
 import { refreshConductors } from "./conductors";
 import { newProject, type Element, type Project } from "./model";
@@ -19,7 +19,7 @@ import { elementTexts } from "./tags";
 import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
 import { moduleTitle, viewsOf } from "./modules";
-import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, mergeDoors, setBoundary, splitDoor, updateElement } from "./ops";
+import { addElement, addGaDevice, addPlant, connect, portGroups, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, mergeDoors, setBoundary, splitDoor, updateElement } from "./ops";
 import { earthConductors, earthWires, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
 import { routePage } from "./routing";
 import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
@@ -273,14 +273,12 @@ describe("step 3: interlocks (T1, T11)", () => {
   test("T1: all of: one expectation, point on and every condition; any of: one per condition", () => {
     const { project: p, plant } = fresh();
     const il = plant.SFD!.interlocks![0]!;
-    expect(describeInterlock(p, plant.SFD!, il)).toBe("Supply fan variable speed drive Enable (AHU-01-SF-01-VSD) never on while Fire alarm interface unit by others Healthy (FA-IF-01) off and Firemans override key switch Override (FOS-01) off");
     const ex = interlockExpectations(plant.SFD!, il);
     expect(ex.map((e) => e.id)).toEqual([`x_${il.id}_0`]);
     expect(ex[0]!.when.length).toBe(3);
     // Any of: one expectation per condition.
     updateInterlock(p, plant.SFD!.id, il.id, { join: "or" });
     expect(interlockExpectations(plant.SFD!, il).map((e) => e.id)).toEqual([`x_${il.id}_0`, `x_${il.id}_1`]);
-    expect(describeInterlock(p, plant.SFD!, il)).toMatch(/Healthy \(FA-IF-01\) off or .*Override \(FOS-01\) off$/);
     expect(p.expectations.filter((e) => e.interlock === il.id).length).toBe(2);
     // Back to one condition: join goes.
     removeInterlockCondition(p, plant.SFD!.id, il.id, 1);
@@ -884,9 +882,8 @@ describe("step 10b: serial ports (M7, T5)", () => {
     expect(d.buses.map((b) => b.port)).toEqual(["COM A", "COM B"]);
     const texts = networkDiagram(d).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
     expect(texts.some((t) => t.startsWith("COM A: Drives bus"))).toBe(true);
-    // Untick the port: the network loses it.
-    setGroupPort(p, modules.host.id, "COM A", false);
-    expect(bus.port).toBeUndefined();
+    // Only a port can be left from: a pair of terminals that's no longer one is refused.
+    for (const x of Object.values(modules.host.pins!)) if (x.group === "COM A") delete x.port;
     expect(() => updateNetwork(p, bus.id, { port: { plant: modules.host.id, group: "COM A" } })).toThrow(/serial port/);
     // Saved and read back.
     const back = parseProject(JSON.parse(JSON.stringify(p)));

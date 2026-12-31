@@ -12,7 +12,7 @@ import { isEquipmentKind, netPortsOf } from "./equipment";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
-import { parseProjectDevices } from "./devices";
+import { parseProjectDevices, readPins } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { tidyPower } from "./modules";
@@ -433,7 +433,6 @@ function parsePlant(v: unknown): Project["plant"] {
       // A controller's module is always A (R16, v0.9 E288), whatever a file written by hand says; other plant's letters are typed.
       prefix: isObj(pl.module) && typeof pl.module.controller === "string" && pl.module.controller ? "A" : strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
-      ...(PLANT_STEP_KEYS.some((k) => arr(pl.todo).includes(k)) ? { todo: PLANT_STEP_KEYS.filter((k) => arr(pl.todo).includes(k)) } : {}),
       ...(pl.released === true ? { released: true } : {}),
       ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
@@ -631,9 +630,6 @@ const isSupplyType = (v: unknown): v is { v: number; ac: boolean } => isObj(v) &
 
 const FORMS = new Set<PointForm>([...POINT_FORMS.map((f) => f.value), "none"]);
 
-/** A set-up's steps that can be cleared (v0.9 E132), as `steps.ts` has them: written here, as it reads this file's ops. */
-const PLANT_STEP_KEYS = ["device", "tag", "desc", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"];
-
 function parseConditions(v: unknown, max = 2): Condition[] {
   return arr(v)
     .filter(isObj)
@@ -692,7 +688,6 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         name: p.name as string,
         form: formOf(p.form),
         pins: arr(p.pins).filter((t): t is string => typeof t === "string"),
-        ...(arr(p.todo).some((k) => k === "goes" || k === "sim") ? { todo: ["goes", "sim"].filter((k) => arr(p.todo).includes(k)) } : {}),
         ...(follows.length ? { follows } : {}),
         ...(follows.length > 1 && (p.join === "or" || p.join === "and") ? { join: p.join } : {}),
         ...(typeof p.delay === "number" && p.delay > 0 ? { delay: p.delay } : {}),
@@ -728,25 +723,8 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
     // A point may have no pins yet (design-v0.4 §2); names are unique on a device.
     .filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i);
   if (list.length) out.points = list;
-  if (isObj(pins)) {
-    const m: Record<string, PinInfo> = {};
-    for (const [k, v] of Object.entries(pins)) {
-      if (!isObj(v)) continue;
-      const id = strOr(v.id);
-      const group = strOr(v.group);
-      const shownAs = PORT_KINDS.find((x) => x.value === v.shownAs)?.value;
-      if (id || group || v.common === true || shownAs)
-        m[k] = {
-          ...(id ? { id } : {}),
-          ...(group ? { group } : {}),
-          ...(group && v.port === true ? { port: true as const } : {}),
-          ...(v.common === true ? { common: true as const } : {}),
-          ...(shownAs ? { shownAs } : {}),
-          ...(shownAs === "fibre" && (v.connector === "sc" || v.connector === "lc") ? { connector: v.connector } : {}),
-        };
-    }
-    if (Object.keys(m).length) out.pins = m;
-  }
+  const read = readPins(pins);
+  if (read) out.pins = read;
   return out;
 }
 

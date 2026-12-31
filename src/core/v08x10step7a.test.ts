@@ -61,14 +61,6 @@ describe("E260: one palette", () => {
     const drawing = read("drawing.css");
     const heights = Object.keys(Z).map((k) => `--z-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`);
     const known = new Set([...NAMES, ...heights, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink",
-      // The plant list's width, set where its bar is dragged (v0.9 E318).
-      "--design-list",
-      // A list's mark column, set where a list's mark needs more room (v0.9 E383: Parts' Check).
-      "--mark-col",
-      // A list's third column, set where a count needs less room than a device's name (v0.9 E415: Devices' Used by).
-      "--third-col",
-      // Parts' grid's width, set where its edge is dragged (v0.9 E473).
-      "--parts-grid",
       // Place parts' columns, set from its widths (v0.9 E458).
       "--cols",
       // The copied cells' ring, each side's dashes on a cell at that edge of what's copied (v0.9 E502).

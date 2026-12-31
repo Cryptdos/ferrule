@@ -13,18 +13,13 @@
   import { drivenBy, drivenText } from "../../core/drives";
   import { narrowings, sharedNarrowing, type Narrowing } from "../../core/narrow";
   import { SUITS } from "../../core/ga";
-  import { plantDiffersFromDevice, setDevices, takeDeviceTerminals, tookTerminalsText, useDevicePoint, type TookTerminals } from "../../core/ops";
-  import { ioWord, pointsStand } from "../../core/devicepoints";
+  import { setDevices } from "../../core/ops";
   import { giveOffer, newDevice, offersOf, type Offer } from "../newdevice";
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
 
-  /**
-   * `onuser`: what a part or plant that uses its device does clicked (v0.9 E531's *Used by*): Parts picks its row, a plant's
-   * page picks that plant.
-   */
-  let { editor, keys, onuser }: { editor: Editor; keys: string[]; onuser?: (key: string) => void } = $props();
+  let { editor, keys }: { editor: Editor; keys: string[] } = $props();
 
   const every = $derived(deviceRows(editor.project));
   const rows = $derived(every.filter((r) => keys.includes(r.key)));
@@ -96,8 +91,6 @@
   });
   const mixed = $derived(rows.length > 1 && !rows.every((r) => r.device?.id === rows[0]!.device?.id));
   const give = (c: Offer | null) => giveOffer(editor, rows.map((r) => r.key), c, (id) => deviceLibrary.get(id));
-  /** A plant's card (v0.9 E531): Parts' own on a plant's page, its words a plant's. */
-  const ofPlant = $derived(rows.length > 0 && rows.every((r) => r.key.startsWith("plant:")));
   /**
    * Folded once it has a device (v0.9 E531, ruled 23:43: Parts' card folds the same way, so the two stay one card): its
    * drop-down, its data and what uses it; the kinds, the narrowing and the devices that fit behind *Change device ▸*.
@@ -107,9 +100,6 @@
   const folded = $derived(!!current && !mixed && !changing);
   /** What uses its device, each a link (v0.9 E531, as E514's *What uses each*): this one marked. */
   const usedBy = $derived(current ? every.filter((r) => r.device?.id === current.id) : []);
-  const onePlant = $derived(ofPlant && rows.length === 1 ? editor.project.plant.find((x) => `plant:${x.id}` === rows[0]!.key) : undefined);
-  /** Its device's points this plant doesn't use. */
-  const notUsed = $derived(new Set(onePlant && current ? pointsStand(onePlant, current).unused.map((q) => q.name) : []));
   const USERS = 6;
   let everyUser = $state(false);
   /** *New from part…* (v0.9 E225, E522): made from the part as it's drawn, given to it, and open to be named. */
@@ -136,11 +126,6 @@
       }
     }
     return [...out];
-  }
-  /** *Take the device's* on a plant whose terminals differ from its device's (v0.8 E267). */
-  function takeTerminals(id: string) {
-    let took: TookTerminals | undefined;
-    if (editor.apply((p) => (took = takeDeviceTerminals(p, id))) && took) editor.flash(tookTerminalsText(took));
   }
   function picked(v: string) {
     if (!v) return editor.apply((p) => void setDevices(p, rows.map((r) => r.key), null));
@@ -175,7 +160,7 @@
     <span class="pt-q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part">?</span>
     <span class="grow"></span>
     <!-- *New from part…* (v0.9 E522): said where it comes from; one part picked alone, as made from several it broke down. -->
-    {#if !bySize && rows.length === 1}<button class="small" onclick={newOne} title={ofPlant ? "A device made from the plant as it's set up, given to it, open to be named" : "A device made from this part as it's drawn, given to it, open to be named"}>{ofPlant ? "New from plant…" : "New from part…"}</button>{/if}
+    {#if !bySize && rows.length === 1}<button class="small" onclick={newOne} title="A device made from this part as it's drawn, given to it, open to be named">New from part…</button>{/if}
   </div>
   <div class="cbody">
     {#if bySize}
@@ -219,7 +204,7 @@
             {@render goIn(c)}
           </div>
         {:else}
-          <p class="hint pad">{ofPlant ? "None fits: New from plant… makes one from the plant as it's set up." : "None fits: New from part… makes one from the part as it's drawn."}</p>
+          <p class="hint pad">None fits: New from part… makes one from the part as it's drawn.</p>
         {/each}
         {#if notOffered.length}
           <div class="fhead off">Don't fit</div>
@@ -244,52 +229,22 @@
       {#if current}
         <!-- Its data, read only (mock-up 09), edited in the Devices window alone (R48). -->
         <div class="data">
-          {#if current.kind === "plant" && current.has}<div class="kv"><span class="k">It is</span><span>{[current.has.power === "none" ? "passive" : current.has.power === "gives" ? "powered, giving power" : current.has.power === "others" ? "powered by others" : "powered", current.has.panel ? "in the panel" : "in the field", ...(current.has.net ? ["on a network"] : [])].join(", ")}</span></div>{/if}
-          {#each current.kind === "plant" && current.has ? data.filter((s) => s.cell.unset || (s.cell.text && s.cell.text !== "–" && s.cell.text !== "none")) : data as s (s.label)}<div class="kv"><span class="k">{s.label}</span><span class:unset={s.cell.unset}>{s.cell.text || "–"}</span></div>{/each}
-          {#if !(current.kind === "plant" && current.has?.panel === false)}<div class="kv"><span class="k">Size mm</span><span>{sizeText(current)}</span></div>{/if}
-          {#if current.points?.length}
-            <!-- Its points (E719): those the plant uses, and the rest, each a press away. -->
-            <div class="kv"><span class="k">Points</span><span class="dpts">{#each current.points as q (q.name)}{#if onePlant && notUsed.has(q.name)}<button class="dpt add" title="{current.name} has this too: use it on {onePlant.tag || 'this plant'}" onclick={() => editor.apply((p) => useDevicePoint(p, onePlant.id, q.name))}>+ {q.name}</button>{:else}<span class="dpt">{q.name} <span class="io">{ioWord(q.form)}</span></span>{/if}{/each}</span></div>
-          {/if}
+          {#each data as s (s.label)}<div class="kv"><span class="k">{s.label}</span><span class:unset={s.cell.unset}>{s.cell.text || "–"}</span></div>{/each}
+          <div class="kv"><span class="k">Size mm</span><span>{sizeText(current)}</span></div>
           {#if current.maker || current.part}<div class="kv"><span class="k">Maker · Part</span><span>{[current.maker, current.part].filter(Boolean).join(" · ")}</span></div>{/if}
         </div>
-        <!-- What uses its device (v0.9 E531), each a link: a part's row in Parts, a plant on its page. -->
-        <div class="kv used"><span class="k">Used by</span><span class="ulist">{#each everyUser ? usedBy : usedBy.slice(0, USERS) as r (r.key)}<button class="link" onclick={() => (onuser ? onuser(r.key) : (editor.designPick = { plant: [], row: r.key }))} title={keys.includes(r.key) ? "This one" : `Pick ${r.tag || r.what}`}>{r.tag || r.what}{keys.includes(r.key) ? " (this)" : ""}</button>{/each}{#if usedBy.length > USERS}<button class="link quiet" onclick={() => (everyUser = !everyUser)}>{everyUser ? "Fewer" : `and ${usedBy.length - USERS} more`}</button>{/if}</span></div>
-        {#if onePlant && plantDiffersFromDevice(onePlant, current)}
-          <!-- Its terminals against its device's (v0.8 E267), as the Set up's Device step had it till v0.9 E531. -->
-          <p class="quiet differs">Its points or terminals aren't as its device has them. <button class="link" onclick={() => takeTerminals(onePlant.id)}>Take the device's</button></p>
-        {/if}
+        <!-- What uses its device (v0.9 E531), each a link to its row. -->
+        <div class="kv used"><span class="k">Used by</span><span class="ulist">{#each everyUser ? usedBy : usedBy.slice(0, USERS) as r (r.key)}<button class="link" onclick={() => (editor.designPick = { plant: [], row: r.key })} title={keys.includes(r.key) ? "This one" : `Pick ${r.tag || r.what}`}>{r.tag || r.what}{keys.includes(r.key) ? " (this)" : ""}</button>{/each}{#if usedBy.length > USERS}<button class="link quiet" onclick={() => (everyUser = !everyUser)}>{everyUser ? "Fewer" : `and ${usedBy.length - USERS} more`}</button>{/if}</span></div>
         <p class="hint">Its data is its device's, read only here. <button class="link" onclick={() => editor.goToDevice(current.id)} title="The Devices window with this device picked, to edit it">Edit in Devices →</button></p>
       {:else}
-        <p class="hint">Its data, read only once a device is picked: what it takes and draws, its poles and rating, its size, maker and part. A device is made with <em>{ofPlant ? "New from plant…" : "New from part…"}</em>, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
+        <p class="hint">Its data, read only once a device is picked: what it takes and draws, its poles and rating, its size, maker and part. A device is made with <em>New from part…</em>, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
       {/if}
     {/if}
   </div>
 </div>
-{#if rows.length > 1}<p class="hint under">{ofPlant ? "Several plant picked" : "Several picked in the grid"}: one device given to them all here.</p>{/if}
+{#if rows.length > 1}<p class="hint under">Several picked in the grid: one device given to them all here.</p>{/if}
 
 <style>
-  .dpts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .dpt {
-    padding: 0 7px;
-    border: 1px solid var(--line-strong);
-    border-radius: 9px;
-    background: none;
-    font-size: 12px;
-    line-height: 17px;
-  }
-  .dpt .io {
-    font-size: 10px;
-    color: var(--text-3);
-  }
-  .dpt.add {
-    border-style: dashed;
-    color: var(--accent);
-  }
   .cbody {
     display: flex;
     flex-direction: column;
@@ -372,10 +327,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px 10px;
-  }
-  .differs {
-    font-size: 12px;
-    color: var(--warn);
   }
   /* The rest of what narrows the list, folded (v0.9 E526). */
   .more {

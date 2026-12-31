@@ -202,12 +202,6 @@ export interface SymbolDef {
 // ---------------------------------------------------------------------------
 // Drawing helpers
 
-/** A run's block's cores (v0.8 E295): RS-485's, on a bus; on a LAN, one Ethernet port (drawn as one, v0.9 E532) and no return. */
-export const RUN_CORES = [
-  { key: "+", label: "+" },
-  { key: "-", label: "−" },
-  { key: "G", label: "GND" },
-];
 /** How far an Ethernet socket drawn into an edge reaches in from it (`portPrims`, its outline 0.3 to 1.9 in). */
 const PORT_FOOT = 1.9;
 /** How much lower a LAN's block has its OUT and lines (v0.9 E566): ETH under its socket, as far below its foot as a label is below the block's top. */
@@ -4465,7 +4459,12 @@ export function viewLayout(el: Element) {
   // rows spread across what's left with equal gaps between their groups, the first and last
   // as far from the ends as each other (E9); within a group the pitch stays 3 (v0.6 E1).
   const span = num(el, "span", 0, 0, 150);
-  if (span > R - L) {
+  if (span > R - L && !runs.some((r) => across(r.side))) {
+    // Nothing along its top or bottom to spread (its terminals down its sides, or a module with none yet): the box alone
+    // grows, away from the side it starts at.
+    if (view === "right") L = R - span;
+    else R = L + span;
+  } else if (span > R - L) {
     const size = module ? DETAIL : PLANT.group;
     const spread = (aL: number, aR: number) => {
       for (const s of ["top", "bottom"] as const) {

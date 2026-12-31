@@ -6,7 +6,7 @@ import { checkProject } from "../core/checks";
 import { addDesignPoint, updateDesignPoint } from "../core/design";
 import { pointOnChannel } from "../core/design";
 import { channelSaid } from "../core/points";
-import { markOf, plantFlags, setUpFlag, setUpMark } from "./checkdots";
+import { channelFlags, leftSaid, markOf, plantFlags } from "./checkdots";
 import { channelMark, itemMarks, pointSteps, stepsLeft } from "./pointstatus";
 
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
@@ -19,7 +19,7 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     expect(dots).toContain("for (const s of pointSteps(project, p, q)) {");
     const all = new Set(p.plant.flatMap((x) => (x.module ? [] : (x.points ?? []).flatMap((q) => pointSteps(p, x, q).map((s) => s.key)))));
     // *What kind* and *Signal* are one since v0.9 E797.
-    expect([...all].every((k) => ["io", "signal", "sensor", "goes", "channel", "terms", "sim"].includes(k))).toBe(true);
+    expect([...all].every((k) => ["io", "signal", "sensor", "channel", "terms"].includes(k))).toBe(true);
   });
   test("the tip lists each step left and each finding", () => {
     const item = p.plant.find((x) => !x.module && (x.points ?? []).length)!;
@@ -30,8 +30,7 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     expect(s.names).toContain("Signal");
     expect(s.names).toContain("Channel");
     // A line a step since v0.9 E599.
-    expect(setUpMark(s.names)?.said).toBe([`${s.left} still to set`, ...s.names].join("\n"));
-    expect(setUpMark(s.names)?.text).toBe(String(s.left));
+    expect(leftSaid(s.names)).toBe([`${s.left} still to set`, ...s.names].join("\n"));
   });
 });
 
@@ -52,10 +51,11 @@ describe("v0.9 E131: steps left first, as a count; a ! where a finding is all th
     expect(withMod?.[1].said ?? "still to set").toContain("still to set");
   });
   test("a channel's mark is its point's: the steps left on it, else a !", () => {
+    const flags = channelFlags(p, findings);
     for (const m of p.plant.filter((x) => x.module))
       for (const ch of m.points ?? []) {
         const on = pointOnChannel(p, { module: m.id, point: ch.name });
-        const mk = channelMark(p, on, setUpFlag(findings, m.id, ch.name));
+        const mk = channelMark(p, on, flags.get(`${m.id}:${ch.name}`));
         const left = on ? stepsLeft(p, on.plant, on.point).left : 0;
         if (left) expect(mk?.text).toBe(String(left));
       }

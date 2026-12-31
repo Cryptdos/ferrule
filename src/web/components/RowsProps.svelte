@@ -7,7 +7,7 @@
   import type { GridOption, GridRow } from "../../core/grid";
   import { choiceSays, protocolGroup } from "../../core/choicesays";
   import { type PlantItem } from "../../core/model";
-  import { needsChannel, notDrawn, setPlantDesign } from "../../core/design";
+  import { allDrawn, needsChannel } from "../../core/design";
   import { actualOf, optionsOf, setCell, protocolsBy, type PCol, type PRow } from "../../core/plantgrid";
   import { heldByDevice, heldCol, plantDiffersFromDevice, plantLabel, takeDeviceTerminals, tookAllText, updatePlant, type TookTerminals } from "../../core/ops";
   import { terminalsWithoutId } from "../../core/terminals";
@@ -75,7 +75,7 @@
       const on = need.filter((r) => pointOf(r)!.channel).length;
       if (!onComms) by.channel = [{ id: "channels", category: "", label: "Channel", value: "", shown: need.length ? `${on} of ${need.length} allocated` : "None needed", editor: { kind: "read" }, why: "A channel each: Suggest gives these points alone the next free that take them, or fill down the column", ...(on < need.length ? { after: { label: "Suggest", to: "suggest", title: `The next free channels for the ${need.length - on} of these without one. The whole panel's is in Controller` } } : {}) }];
     }
-    const drawn = many.filter((p) => !notDrawn(editor.project, p)).length;
+    const drawn = many.filter((p) => allDrawn(editor.project, p)).length;
     by.drawn = [{ id: "drawn", category: "", label: "Drawn", value: "", shown: `${drawn} of ${n}`, editor: { kind: "read" }, why: "To draw, in Draft, places the rest" }];
     const nameless = many.filter((p) => !p.hideNumbers && (!p.terminals.length || terminalsWithoutId(p).length)).length;
     const own = many.filter((p) => p.hideOwn).length;
