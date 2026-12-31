@@ -39,7 +39,7 @@ export function whenRows(list: readonly Thing[], when: readonly Condition[], joi
     const c = when[i];
     const t = c && of(c.ref);
     out.push({ id: `${key}when${i}`, category, label, value: c?.ref ?? "", ...(c ? { shown: t?.name ?? "(gone)" } : {}), editor: { kind: "pick", from: () => thingOptions(list.filter((x) => x.ref === c?.ref || !when.some((y) => y.ref === x.ref)), none), placeholder: none ?? "Pick it", find: "Find a point or a part…" }, why, ...(c && !t ? { check: { level: "error" as const, why: "It names something that's no longer there" } } : {}) });
-    if (c) out.push({ id: `${key}is${i}`, category, label: "Is", value: c.on ? "1" : "0", editor: { kind: "choices", options: stateOptions(t) }, why: "", indent: true });
+    if (c) out.push({ id: `${key}is${i}`, category, label: "Is", value: c.on ? "1" : "0", editor: { kind: "choices", options: stateOptions(t) }, why: "Which way it is when this counts", indent: true });
   };
   line(0, o.label, o.none, o.why);
   if (!when.length || most < 2) return out;

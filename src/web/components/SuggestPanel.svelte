@@ -33,7 +33,7 @@
     { id: "wanted", category: "", label: "Spare IO wanted", value: s.wanted ? String(s.wanted) : "", editor: { kind: "number", unit: "%", min: 0, max: 90, placeholder: "none" }, why: "The controller's own, as its settings have it: what's kept free of each kind of channel" },
   ]);
   const says = $derived.by((): GridRow[] => [
-    { id: "placed", category: "", label: "On a channel", value: "", shown: `${total - s.none.length} of ${total}`, editor: { kind: "read" }, why: "" },
+    { id: "placed", category: "", label: "On a channel", value: "", shown: `${total - s.none.length} of ${total}`, editor: { kind: "read" }, why: "How many of the points that go to a channel would have one" },
     { id: "split", category: "", label: "Systems split", value: "", shown: s.splits.length ? s.splits.map((x) => `${systemSaid(x.system)} (${x.modules.map(modName).join(", ")})`).join("; ") : "none", editor: { kind: "read" }, why: "Systems with points of a kind on more than one module" },
     ...(s.back.length ? [{ id: "back", category: "", label: "In a gap", value: "", shown: s.back.map(systemSaid).join(", "), editor: { kind: "read" as const }, why: "No room after the systems before them: they went back to a module that had some" }] : []),
     { id: "left", category: "", label: "Spare left", value: "", shown: spare || "none", editor: { kind: "read" }, why: "Free channels of each kind once every point has one" },

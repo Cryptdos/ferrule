@@ -272,11 +272,14 @@ export function gridMerged(pages: GridRow[][]): GridRow[] {
     const split = own.length > 0 && own.length < all.length;
     const differs = split ? all.some((o) => o.value !== lead.value) : others.some((o) => o!.value !== r.value || (o!.shown ?? "") !== (r.shown ?? ""));
     const from = all.every((o) => o.from === lead.from) ? lead.from : all.some((o) => o.from === "here") ? "here" : lead.from;
-    const why = split ? [lead.why, keptByDevices(own.length, all.length)].filter(Boolean).join(" ") : lead.why;
+    const why = split ? sentences(lead.why, keptByDevices(own.length, all.length)) : lead.why;
     out.push({ ...lead, ...(differs ? { mixed: true, value: "", shown: "" } : {}), ...(from ? { from } : {}), ...(why ? { why } : {}), suggested: undefined, marks: undefined });
   }
   return out;
 }
+
+/** What a row's for and what's said of it as it is, a sentence each (v0.9 E821). */
+export const sentences = (...parts: (string | undefined)[]): string => parts.filter((x): x is string => !!x).map((x, i, all) => (i < all.length - 1 && !/[.:!?]$/.test(x) ? `${x}.` : x)).join(" ");
 
 /** How a change on several reaches them (v0.9 E493): *Set on 2 of 3: 1 keeps its device's*; nothing where all take it. */
 export function keptByDevices(set: number, of: number): string {

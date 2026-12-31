@@ -527,7 +527,7 @@
       add({ id: "pan.poles", category: c, label: "Poles a way", value: String(s.poles), editor: { kind: "choices", options: [opt("3", "3: L1, L2, L3"), opt("1", "1")] }, why: "Poles a way: three (L1, L2, L3) on a three-phase board", from: "here" });
       add({ id: "pan.pitch", category: c, label: "Pitch", value: String(s.pitch), editor: { kind: "choices", options: [opt("18", "18 mm"), opt("9", "9 mm")] }, why: "The busbar's pitch, from a pole to the next", from: "here" });
       add({ id: "pan.incomer", category: c, label: "Incomer", value: s.incomer, editor: { kind: "select", options: [opt("switch", "Modular switch disconnector"), opt("block", "Block switch disconnector"), opt("terminals", "Terminal block")] }, why: "What its incomer's place takes: nothing else is placed there", from: "here" });
-      add({ id: "pan.incomerPoles", category: c, label: "Incomer's poles", value: String(s.incomerPoles), editor: { kind: "choices", options: [opt("4", "4: with the neutral"), opt("3", "3")] }, from: "here" });
+      add({ id: "pan.incomerPoles", category: c, label: "Incomer's poles", value: String(s.incomerPoles), editor: { kind: "choices", options: [opt("4", "4: with the neutral"), opt("3", "3")] }, why: "How many poles its incomer switches", from: "here" });
       for (const [bars, holes, label] of [["nBars", "nHoles", "Neutral bars"], ["eBars", "eHoles", "Earth bars"]] as const) {
         const barWhy = "How many: one on its left, or one each side; and the holes in each, which give its length";
         add({ id: `pan.${bars}`, category: c, label, value: String(s[bars]), editor: { kind: "choices", options: [opt("0", "None"), opt("1", "1"), opt("2", "2")] }, why: barWhy, from: "here" });
@@ -709,25 +709,26 @@
       // What its universal channels can be (v0.8 E340), and what an analogue input does with a sensor (E341).
       c = "Universal channels";
       if (uniNames.length) add({ id: "caps.for", category: c, label: "Set for", value: capsFor, editor: { kind: "select", options: [opt("", "All its universal channels"), ...uniNames.map((x) => opt(x, `${x}${d.channelCaps?.by?.[x] ? " (its own)" : ""}`))] }, why: "What the ticks below are set for: all its universal channels, or one apart" });
-      add({ id: "caps.di", category: c, label: "Digital input", value: capsShown.di ? "1" : "0", editor: { kind: "tick" } });
-      add({ id: "caps.do", category: c, label: "Digital output", value: capsShown.do ? "1" : "0", editor: { kind: "tick" } });
+      add({ id: "caps.di", category: c, label: "Digital input", value: capsShown.di ? "1" : "0", editor: { kind: "tick" }, why: "It can read a contact, open or closed" });
+      add({ id: "caps.do", category: c, label: "Digital output", value: capsShown.do ? "1" : "0", editor: { kind: "tick" }, why: "It can switch something on and off" });
       add({
         id: "caps.ai",
         category: c,
         label: "Analogue input",
+        why: "It can read a value: what carries it is ticked under this, for the points it's offered to and for Check",
         value: capsShown.ai.join(","),
         shown: capsShown.ai.length ? capsShown.ai.join(", ") : "none",
         editor: {
           kind: "collection",
           rows: [
-            ...READ_SIGNALS.map((x) => ({ id: `caps.ai:${x}`, category: c, label: x, value: capsShown.ai.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })),
+            ...READ_SIGNALS.map((x) => ({ id: `caps.ai:${x}`, category: c, label: x, value: capsShown.ai.includes(x) ? "1" : "0", editor: { kind: "tick" as const }, why: `It reads a value carried as a ${x.toLowerCase()}` })),
             { id: "caps.loop", category: c, label: "Powers a 4–20 mA loop", value: capsShown.loop ? "1" : "0", editor: { kind: "tick" as const }, why: "It puts out 24 V to power a 2-wire 4–20 mA transmitter on its loop" + (capsShown.ai.includes("Current") ? "" : ". It takes a current first") },
           ],
         },
       });
-      add({ id: "caps.ao", category: c, label: "Analogue output", value: capsShown.ao.join(","), shown: capsShown.ao.length ? capsShown.ao.join(", ") : "none", editor: { kind: "collection", rows: DRIVEN_SIGNALS.map((x) => ({ id: `caps.ao:${x}`, category: c, label: x, value: capsShown.ao.includes(x) ? "1" : "0", editor: { kind: "tick" as const } })) } });
-      if (capsFor && d.channelCaps?.by?.[capsFor]) add({ id: "caps.same", category: c, label: capsFor, value: "Same as all", editor: { kind: "link", to: "caps.same", act: true } });
-      if (d.channelCaps) add({ id: "caps.clear", category: c, label: "Every channel", value: "Clear: take everything", editor: { kind: "link", to: "caps.clear", act: true } });
+      add({ id: "caps.ao", category: c, label: "Analogue output", why: "It can give a value: what carries it is ticked under this, for the points it's offered to and for Check", value: capsShown.ao.join(","), shown: capsShown.ao.length ? capsShown.ao.join(", ") : "none", editor: { kind: "collection", rows: DRIVEN_SIGNALS.map((x) => ({ id: `caps.ao:${x}`, category: c, label: x, value: capsShown.ao.includes(x) ? "1" : "0", editor: { kind: "tick" as const }, why: `It gives a value carried as a ${x.toLowerCase()}` })) } });
+      if (capsFor && d.channelCaps?.by?.[capsFor]) add({ id: "caps.same", category: c, label: capsFor, value: "Same as all", editor: { kind: "link", to: "caps.same", act: true }, why: "Its own ticks let go: it can be what the rest can" });
+      if (d.channelCaps) add({ id: "caps.clear", category: c, label: "Every channel", value: "Clear: take everything", editor: { kind: "link", to: "caps.clear", act: true }, why: "What each can be forgotten: every universal channel takes any point again" });
     }
     // A plant device's terminals (v0.8 E267): a row each, held as its table; a plant given it takes them in order.
     if (d.kind === "plant") {

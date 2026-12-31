@@ -17,7 +17,7 @@ describe("E230: the earth points a job needs are said", () => {
     expect(earthPointsLine(p)).toBe("16 earth connections on the drawing; the layout's bars have 31 ways");
     // A row of a bar's Properties (v0.9 E414: the grid's), *The job needs*.
     expect(props).toContain("const need = earthPointsLine(editor.project);");
-    expect(props).toContain('if (need) add({ id: "barNeed", category: c, label: "The job needs", value: need, editor: { kind: "read" } });');
+    expect(props).toContain('if (need) add({ id: "barNeed", category: c, label: "The job needs", value: need, editor: { kind: "read" }, why: "How many earths the drawing has, to size the bars by" });');
     const said = () => checkProject(p).filter((f) => /earth connection/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
     expect(said()).toEqual([`info: ${sheetName(sheets.doorPlate)}: 16 earth connections on the drawing; the layout's bars have 31 ways`]);
     // Its pan assembly's own earth bars off (v0.9 E153), and two of its three (the M4 one since v0.9 E343).

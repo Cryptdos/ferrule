@@ -63,7 +63,7 @@
       cell("type", "IO type", points, { kind: "select", options: common(points, "type").map((v) => ({ ...opt(v), ...(v ? { tone: v.toLowerCase() } : {}) })) }, `What each is to the controller. ${points.length} point${points.length === 1 ? "" : "s"} picked`, held("type"));
       const alike = !types.mixed && !!types.value;
       const off = "They're different IO types: pick rows of one type, or set it here first";
-      const like = (c: PCol, label: string, why: string) => (alike ? cell(c, label, points, { kind: "select", options: common(points, c).map((v) => opt(v)) }, why, held(c)) : void (by[c] = [{ id: c, category: "", label, value: "", mixed: true, shown: "(mixed)", editor: { kind: "read" }, off, why: "" }]));
+      const like = (c: PCol, label: string, why: string) => (alike ? cell(c, label, points, { kind: "select", options: common(points, c).map((v) => opt(v)) }, why, held(c)) : void (by[c] = [{ id: c, category: "", label, value: "", mixed: true, shown: "(mixed)", editor: { kind: "read" }, off, why }]));
       const onComms = alike && types.value === "COMMS";
       if (!onComms) like("signal", "Signal", "How each is carried: volt-free, a voltage, a current, a resistance…");
       else {
