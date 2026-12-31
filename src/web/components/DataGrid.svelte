@@ -26,7 +26,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, keptIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -703,14 +703,15 @@
     return Object.fromEntries(cols.map((c, k) => [c.key, want[k]!]));
   }
   const widthOf = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
-  /** The columns kept in sight: how many, and how far in each one stands. */
-  const frozen = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
+  /** The columns to keep in sight, as asked; then how many are, where there's room past them, and how far in each one stands. */
+  const keptTo = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
+  const frozen = $derived(keptIn(keptTo, numW + cols.slice(0, keptTo).reduce((a, c) => a + widthOf(c), 0), boxW));
   /** Frozen up to a column from outside (the *Columns* menu), or none. */
   export function freezeTo(col: string) {
     keepTo = col;
     keepCols();
   }
-  export const frozenTo = () => (frozen ? cols[frozen - 1]!.key : "");
+  export const frozenTo = () => (keptTo ? cols[keptTo - 1]!.key : "");
   /** Scrolled sideways, what's under the frozen columns' edge is cut: a shadow says so. */
   let under = $state(false);
   const leftOf = (ci: number) => (ci < frozen ? numW + cols.slice(0, ci).reduce((a, c) => a + widthOf(c), 0) : undefined);
@@ -1528,7 +1529,7 @@
     const col = cols[c];
     if (!col) return [];
     const k = col.key;
-    const isKept = frozen === c + 1;
+    const isKept = keptTo === c + 1;
     const filtered = !!filters[k] || !!part[k]?.trim();
     const own = Object.keys(widths).length > 0;
     return [
@@ -1551,7 +1552,7 @@
       { label: "Move left", run: () => moveCol(c, -1), off: c === 0, sep: true },
       { label: "Move right", run: () => moveCol(c, 1), off: c === cols.length - 1 },
       { label: isKept ? "Unfreeze the columns" : `Freeze up to ${col.label}`, run: () => freezeTo(isKept ? "" : k), title: "Frozen columns stay put as the rest scroll sideways", sep: true },
-      ...(frozen && !isKept ? [{ label: "Unfreeze the columns", run: () => freezeTo("") }] : []),
+      ...(keptTo && !isKept ? [{ label: "Unfreeze the columns", run: () => freezeTo("") }] : []),
       ...(onhide ? [{ label: "Hide", run: () => onhide(k), off: k === freeze, title: k === freeze ? "Always shown" : "Columns, at the top, shows it again" }] : []),
     ];
   }

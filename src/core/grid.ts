@@ -372,3 +372,9 @@ export function pastedValue(r: GridRow, text: string): { value: string } | { why
       return null;
   }
 }
+
+/**
+ * How many of a grid's columns are kept in sight as it's scrolled: those asked for, `width` px of them, or none in a grid so
+ * narrow (a tile, a small screen) that the rest would never be seen past them (v0.9 E877).
+ */
+export const keptIn = (asked: number, width: number, room: number): number => (!room || width + 90 <= room ? asked : 0);
