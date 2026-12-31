@@ -979,11 +979,7 @@
         return;
       case "gotoPlant": {
         const item = plantItem;
-        if (!item) return;
-        editor.mode = "design";
-        editor.designView = item.module ? "controller" : "equipment";
-        if (!item.module) editor.equipList = "plant";
-        editor.designPick = { plant: [item.id] };
+        if (item) editor.goToPlant(item.id);
         return;
       }
       case "gotoNetwork": {

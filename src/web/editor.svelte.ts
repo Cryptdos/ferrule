@@ -97,13 +97,6 @@ export class Editor {
    * *Network*, the bar's tabs; Parts was a tab of Equipment's list).
    */
   designView: "equipment" | "parts" | "controller" | "network" = $state("equipment");
-  /** Equipment's *Plant* or the *Parts* view, as Equipment's list was (v0.8 E265): set, it shows that view. */
-  get equipList(): "plant" | "parts" {
-    return this.designView === "parts" ? "parts" : "plant";
-  }
-  set equipList(v: "plant" | "parts") {
-    this.designView = v === "parts" ? "parts" : "equipment";
-  }
   /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */
   devicePick: { device?: string; libDevice?: string } = $state({});
   /**
@@ -137,11 +130,16 @@ export class Editor {
   }
   /** A piece of network equipment for the Network view to pick (v0.9 E676), as it opens. Not saved. */
   networkEquip: string = $state("");
-  /** *Set it up in Network* (v0.9 E676): Design's Network view with a piece of network equipment picked. */
-  goToEquipment(id: string): void {
+  /**
+   * A plant item in Design, picked where it's set up: a module in Controller, network equipment in Network (v0.9 E676;
+   * it isn't on Equipment's grid, E705 and E792), any other in Equipment, a point of its own with it.
+   */
+  goToPlant(id: string, point = ""): void {
+    const item = this.project.plant.find((p) => p.id === id);
     this.mode = "design";
-    this.designView = "network";
-    this.networkEquip = id;
+    if (item?.equipment) return void ((this.designView = "network"), (this.networkEquip = id));
+    this.designView = item?.module ? "controller" : "equipment";
+    this.designPick = { plant: [id], ...(point ? { point } : {}) };
   }
   /**
    * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
@@ -169,20 +167,8 @@ export class Editor {
     this.selection = [];
     this.mode = "design";
     const [kind, ...rest] = key.split(":");
-    const id = rest.join(":");
-    if (kind === "plant" && !this.project.plant.find((p) => p.id === id)?.module) {
-      this.designView = "equipment";
-      this.equipList = "plant";
-      this.designPick = { plant: [id] };
-      return;
-    }
-    if (kind === "plant") {
-      this.designView = "controller";
-      this.designPick = { plant: [id] };
-      return;
-    }
-    this.designView = "equipment";
-    this.equipList = "parts";
+    if (kind === "plant") return this.goToPlant(rest.join(":"));
+    this.designView = "parts";
     this.designPick = { plant: [], ...(key ? { row: key } : {}) };
   }
   /**

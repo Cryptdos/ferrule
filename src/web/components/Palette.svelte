@@ -30,7 +30,6 @@
   function newPlant() {
     editor.mode = "design";
     editor.designView = "equipment";
-    editor.equipList = "plant";
     editor.newPlant = { system: "" };
   }
 </script>

@@ -43,6 +43,16 @@ describe("v0.9 E676: Design's list", () => {
     const rows = netRows(project).flatMap((r) => r.plant ?? []);
     for (const id of eq) expect(rows).toContain(id);
   });
+  test("gone to from a sheet, Panel or Check, it's picked in Network, as it isn't on Equipment's grid; every way there is the one", () => {
+    const web = (f: string) => readFileSync(join(import.meta.dir, "../web", f), "utf8");
+    const ed = web("editor.svelte.ts");
+    expect(ed).toContain('if (item?.equipment) return void ((this.designView = "network"), (this.networkEquip = id));');
+    expect(ed).toContain('if (kind === "plant") return this.goToPlant(rest.join(":"));');
+    expect(web("components/Props.svelte")).toContain("if (item) editor.goToPlant(item.id);");
+    expect(web("showfinding.ts")).toContain("return editor.goToPlant(plant, point);");
+    expect(web("components/ChecksDialog.svelte").split("editor.goToPlant(").length - 1).toBe(2);
+    for (const f of ["components/Props.svelte", "components/ChecksDialog.svelte", "showfinding.ts"]) expect(web(f)).not.toContain('designView = "equipment"');
+  });
 });
 
 describe("v0.9 E676: Panel offers it once it's on a network", () => {

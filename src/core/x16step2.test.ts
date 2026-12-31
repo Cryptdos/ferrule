@@ -62,7 +62,8 @@ describe("E349: each of Design's views keeps its own pick", () => {
     expect(e).toMatch(/set designPick\(v: DesignPick\) \{\s*this\.designPicks\[this\.designPickView\] = v;/);
   });
   test("Equipment's page opens plant only; Check's Show on a module's finding lands on Controller", () => {
-    const c = web("components/ChecksDialog.svelte");
-    expect(c).toContain('if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";');
+    // One way to a plant in Design since v0.9 E676's: a module's Controller, network equipment's Network.
+    expect(web("components/ChecksDialog.svelte")).toContain("editor.goToPlant(d.plant, d.point);");
+    expect(web("editor.svelte.ts")).toContain('this.designView = item?.module ? "controller" : "equipment";');
   });
 });

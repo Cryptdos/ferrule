@@ -19,9 +19,7 @@
    * fly-out (its set-up, on the step the finding is about), the finding over the view with *Back to Check*.
    */
   function showInDesign(f: Finding, plant: string, point?: string) {
-    if (editor.project.plant.find((p) => p.id === plant)?.module) editor.designView = "controller";
-    else editor.designView = "equipment";
-    editor.designPick = { plant: [plant], ...(point ? { point } : {}) };
+    editor.goToPlant(plant, point);
     if (!point) editor.setUpAsk = plant;
     editor.checkBack = { message: f.message, level: f.level };
     onclose();
@@ -217,14 +215,7 @@
         aria-label="Show it"
         onclick={() => {
           if (inDesign) return showInDesign(f, d.plant, d.point);
-          editor.mode = "design";
-          // A module's finding opens Controller with it picked, as *Go to module* does (v0.8 E349).
-          if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";
-          else {
-            editor.designView = "equipment";
-            editor.equipList = "plant";
-          }
-          editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
+          editor.goToPlant(d.plant, d.point);
           onclose();
         }}>↗</button
       >
