@@ -237,6 +237,30 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
 
 /** A finding by its level and words (v0.8 E211): how Check tells one it had before from one that's new. */
 export const findingKey = (f: Pick<Finding, "level" | "message">) => `${f.level}|${f.message}`;
+/** The same finding with a name in its words changed: about the same things, and most of what it says the same. */
+function sameButNamed(a: Finding, b: Finding): boolean {
+  if (a.level !== b.level || !a.ids.length || a.ids.length !== b.ids.length || a.ids.some((x, i) => x !== b.ids[i])) return false;
+  const [x, y] = [a, b].map((f) => f.message.split(/\s+/)) as [string[], string[]];
+  const left = [...y];
+  const both = x.filter((w) => { const i = left.indexOf(w); return i >= 0 && left.splice(i, 1).length > 0; }).length;
+  return both >= 0.6 * Math.max(x.length, y.length);
+}
+/**
+ * Findings that were there a moment ago under another name (v0.9 E874, 31 Dec 2026, 18:34: a point renamed told its error as
+ * new at every letter): each by its key now, with the one it was. Neither new nor told again.
+ */
+export function renamedFindings(before: readonly Finding[], now: readonly Finding[]): Map<string, Finding> {
+  const [had, has] = [before, now].map((l) => new Set(l.map(findingKey))) as [Set<string>, Set<string>];
+  const gone = before.filter((f) => !has.has(findingKey(f)));
+  const out = new Map<string, Finding>();
+  if (gone.length)
+    for (const f of now) {
+      if (had.has(findingKey(f))) continue;
+      const i = gone.findIndex((g) => sameButNamed(g, f));
+      if (i >= 0) out.set(findingKey(f), gone.splice(i, 1)[0]!);
+    }
+  return out;
+}
 
 /** A finding's group (v0.8 E212): read from `CHECK_GROUPS`. */
 export function groupOf(f: Pick<Finding, "message">): CheckGroup {

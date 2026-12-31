@@ -17,7 +17,7 @@ import { syncStripNumbers } from "../core/strips";
 import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
-import { checkProject, findingKey, type Finding } from "../core/checks";
+import { checkProject, findingKey, renamedFindings, type Finding } from "../core/checks";
 import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
@@ -411,15 +411,18 @@ export class Editor {
   private checkAfterEdit = false;
   private gotFindings(list: Finding[]): void {
     const before = new Set(this.findings.map(findingKey));
+    // One with a name in its words changed is the one it was (v0.9 E874): seen where that was, and no news.
+    const was = renamedFindings(this.findings, list);
     this.findings = list;
     if (!this.seenFindings) this.seenFindings = new Set(list.map(findingKey));
     const seen = this.seenFindings;
+    for (const [k, g] of was) if (seen.has(findingKey(g))) seen.add(k);
     this.newFindings = new Set(list.filter((f) => f.level !== "info" && !seen.has(findingKey(f))).map(findingKey));
     if (!this.checkAfterEdit) return;
     this.checkAfterEdit = false;
     // Only a new error toasts (v0.8 E241, turning E211 round for warnings): a new warning moves the Check button's
     // count and sits under *New*, and nothing pops up. Findings already there never toast again.
-    const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)));
+    const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)) && !was.has(findingKey(f)));
     if (!fresh.length) return;
     // One toast an edit; a toast with a button from this same edit (*Close up*) stays as it is.
     if (this.messageAction && this.messageAt === this.edits && !this.messageTimed) return;

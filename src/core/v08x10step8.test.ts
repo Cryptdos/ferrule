@@ -35,7 +35,7 @@ describe("E240: Check's toast goes by itself; a toast is a card", () => {
 
 describe("E241: only a new error toasts", () => {
   test("a new warning moves the count and sits under New; nothing pops up", () => {
-    expect(got).toContain('const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)));');
+    expect(got).toContain('const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)) && !was.has(findingKey(f)));');
     expect(got).not.toContain('"warning"');
   });
 });
