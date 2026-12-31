@@ -94,7 +94,7 @@
   import CheckDot from "./CheckDot.svelte";
   import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
-  import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
+  import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows, workedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -162,14 +162,17 @@
     return selectorNames(el).map((n) => ({ pos: n.pos, code: positionCode(selectorPositions(el), n.pos), name: n.name }));
   }
 
-  /** Every coil in the project, for the contact link dropdown. */
+  /**
+   * Every coil and switch in the project, for what a contact's driven by: its tag, then its label as it prints; its place
+   * between them only where the tag doesn't say it already (v0.9 E878: *R8-51 (sheet 8, col 51)* said it twice).
+   */
   const coils = $derived(
     editor.project.pages.flatMap((pg) =>
-      pg.elements.filter(isMaster).map((el) => ({
-        el,
-        // Labels with fields ({plant:…}) read as they print.
-        label: `${displayTag(el, editor.project)}  (sheet ${pg.number}, col ${columnOf(el.pos[0])})${el.label ? " " + resolveFields(el.label, editor.project) : ""}`,
-      })),
+      pg.elements.filter(isMaster).map((el) => {
+        const [tag, col] = [displayTag(el, editor.project), columnOf(el.pos[0])];
+        const place = new RegExp(`(^|\\D)${pg.number}-${col}(\\D|$)`).test(tag) ? "" : ` (sheet ${pg.number}, col ${col})`;
+        return { el, label: `${tag}${place}${el.label ? ` ${resolveFields(el.label, editor.project).replace(/\s*\n\s*/g, " ")}` : ""}` };
+      }),
     ),
   );
   const arrows = $derived(
@@ -341,6 +344,8 @@
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
     const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    // A contact's first is what works it (v0.9 E878), then *Operated by*, the one that decides its letters.
+    if (el.symbol === "contact") out.push(...workedRows(proj, el, coils.map((x) => opt(x.el.id, x.label)), c));
     out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
@@ -352,7 +357,7 @@
         editor: { kind: "read" },
         why:
           fn === "contactor"
-            ? "Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted."
+            ? "Worked by its coil: pick the coil under “Driven by coil”, under Contacts. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted."
             : fn === "breaker" || fn === "rcd"
               ? "A breaker trips and resets by hand on its own toggle, so no operator is drawn."
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
@@ -413,21 +418,10 @@
         value: String(slaves.length),
         shown: slaves.length ? `${slaves.length}` : "none yet",
         editor: { kind: "collection", rows: slaves.map((sv) => ({ id: `contact:${sv.el.id}`, category: "Contacts", label: `${sv.el.symbol === "contact" ? `/${contactPole(sv.el, isTimed(proj, sv.el))} ` : ""}${contactType(sv.el)} ${contactMarksIn(proj, sv.el)}`, value: `at ${address(sv.page, sv.el.pos)}`, editor: { kind: "link" as const, to: `goto:${sv.el.id}` }, why: "Go to it on the drawing" })) },
-        why: slaves.length ? "Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump." : "None yet. Select a contact and pick this coil under “Driven by coil”.",
+        why: slaves.length ? "Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump." : "None yet. Select a contact and pick this coil under “Driven by”.",
       });
     }
-    if (isSlave(el)) {
-      c = "Contacts";
-      const coilsOf = coils.filter((x) => el.symbol === "contact" || x.el.symbol === "coil");
-      add({ id: "drivenBy", category: c, label: el.symbol === "contact" ? "Driven by" : "Driven by coil", value: master?.el.id ?? "", editor: { kind: "select", options: [opt("", "Not linked"), ...coilsOf.map((x) => opt(x.el.id, x.label))] }, why: "The coil, or for a Contact the selector or push button, that works it", ...(master ? { from: "here" } : {}) });
-      if (master) {
-        add({ id: "gotoMaster", category: c, label: master.el.symbol === "coil" ? "Its coil" : "Its switch", value: displayTag(master.el, proj), editor: { kind: "link", to: `goto:${master.el.id}` }, why: "Go to it on the drawing" });
-        // Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there.
-        if (master.el.symbol === "selector" && el.symbol === "contact") add({ id: "madeIn", category: c, label: "Made in", value: "", editor: { kind: "held", wide: true }, why: "Its row of its switch's positions table: a click makes or breaks it in that position" });
-        // Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept.
-        if (el.symbol === "contact") add({ id: "pole", category: c, label: "Pole", value: String(contactPole(el, isTimed(proj, el))), editor: { kind: "number", min: 1, max: 9, step: 1 }, why: "The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it", ...(el.params.poleByHand === true ? { from: "here" } : { from: "Renumber" }) });
-      }
-    }
+    if (isSlave(el) && el.symbol !== "contact") out.push(...workedRows(proj, el, coils.filter((x) => x.el.symbol === "coil").map((x) => opt(x.el.id, x.label)), "Contacts"));
     // A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's.
     if (el.symbol === "lamp") {
       const lits = proj.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || !lampIn(proj, b))).map((b) => ({ b, pg })));

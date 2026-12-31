@@ -11,9 +11,11 @@ import { partDriven } from "./drives";
 import { keptByDevices, sentences, type GridOption, type GridRow } from "./grid";
 import { WIRE_SIZES, type Element, type ParamValue, type Project } from "./model";
 import { paramWhy } from "./paramwords";
-import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { HIGHLIGHT_COLOURS, OPERATOR_NAMES, contactOperator, contactPole, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { displayTag } from "./tags";
 import { swatchCss } from "./wirecolours";
 import { drivenText } from "./drives";
+import { isTimed, masterOf } from "./xref";
 
 /** A row's id for a setting of its kind's. */
 export const paramId = (key: string) => `param:${key}`;
@@ -184,6 +186,38 @@ export function paramRows(project: Project, el: Element, category: string): Grid
       out.push({ ...base, value: String(v ?? ""), editor: list ? { kind: "combo", options: list, ...(p.unit ? { unit: p.unit } : {}), ...(placeholder ? { placeholder } : {}) } : { kind: "text", ...(placeholder ? { placeholder } : {}) }, ...from });
     }
   }
+  return out;
+}
+
+/**
+ * What works a contact, or a contactor's main contacts: the coil or the switch it's driven by, a link to it, its positions
+ * and its pole. **A contact's come first of all** (v0.9 E878, asked for 31 Dec 2026, 19:25: "my first click every time when
+ * going to setup a contact"), *Operated by* after them, for a switch of its own. A contact has one or the other, so either
+ * greys the other, saying why.
+ */
+export function workedRows(project: Project, el: Element, coils: GridOption[], category: string): GridRow[] {
+  const contact = el.symbol === "contact";
+  const m = masterOf(project, el);
+  const itself = contact ? contactOperator(el) : null;
+  const driven: GridRow = {
+    id: "drivenBy",
+    category,
+    label: contact ? "Driven by" : "Driven by coil",
+    value: m?.el.id ?? "",
+    editor: { kind: "select", options: [{ value: "", label: "Not linked" }, ...coils] },
+    why: contact ? "What works it: a coil, a selector or a push button, listed by its tag" : "The coil that works it, listed by its tag",
+    ...(m ? { from: "here" } : {}),
+  };
+  if (itself) return [{ ...driven, shown: "Not linked", off: `It's a ${OPERATOR_NAMES[itself].toLowerCase()} switch, which works by itself: a contact has one or the other. Set Operated by to Nothing first` }];
+  if (!m) return [driven];
+  const tag = displayTag(m.el, project);
+  const out: GridRow[] = [driven, { id: "gotoMaster", category, label: m.el.symbol === "coil" ? "Its coil" : "Its switch", value: tag, editor: { kind: "link", to: `goto:${m.el.id}` }, why: "Go to it on the drawing" }];
+  if (!contact) return out;
+  // Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there.
+  if (m.el.symbol === "selector") out.push({ id: "madeIn", category, label: "Made in", value: "", editor: { kind: "held", wide: true }, why: "Its row of its switch's positions table: a click makes or breaks it in that position" });
+  // Its pole, as its tag says it (v0.8 E151): the next one free as it's linked (v0.9 E880), or here by hand, and then kept.
+  out.push({ id: "pole", category, label: "Pole", value: String(contactPole(el, isTimed(project, el))), editor: { kind: "number", min: 1, max: 9, step: 1 }, why: "The pole of its coil's device it's on, the next one free as it's linked: its tag says it after a slash, and its terminals are numbered from it", from: el.params.poleByHand === true ? "here" : "its coil" });
+  out.push({ id: paramId("operatedBy"), category, label: "Operated by", value: "none", shown: "Nothing", editor: { kind: "read" }, why: paramWhy("contact", { key: "operatedBy" }), off: `It's driven by ${tag}: a contact has one or the other. Set Driven by to Not linked first` });
   return out;
 }
 

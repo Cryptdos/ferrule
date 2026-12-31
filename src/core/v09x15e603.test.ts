@@ -12,7 +12,8 @@ const els = project.pages.flatMap((pg) => pg.elements);
 
 describe("v0.9 E603: its letters' setting first under General", () => {
   test("first among one part's own settings, the rest after it as they were", () => {
-    expect(props).toContain("const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;\n    out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));");
+    // After what works a contact, since v0.9 E878: which one it is decides whether it has the other.
+    expect(props).toMatch(/const lr = lk \? own\.find\(\(r\) => paramKeyOf\(r\.id\) === lk\) : undefined;\n[^\n]*E878[^\n]*\n\s*if \(el\.symbol === "contact"\) out\.push\(\.\.\.workedRows\([^\n]*\n\s*out\.push\(\.\.\.\(lr \? \[lr, \.\.\.own\.filter\(\(r\) => r !== lr\)\] : own\)\);/);
     // An isolator's poles, Operator and Worked by come after it.
     const iso = els.find((e) => e.symbol === "isolator")!;
     expect(letterKey(iso)).toBe("function");
