@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { buildCp01 } from "../bench/cp01";
 import { EARTH_DIST, newProject, type Project } from "./model";
 import { addSupply, addSwitchedLine, conductorsOf } from "./ops";
-import { SUPPLY_COLS, deleteSupplyRows, fedThrough, pasteSupplies, readColour, readSystem, readVolts, setSupplyCell, supplyPropSets, supplyProps, supplyRows, supplyText } from "./supplygrid";
+import { pasteSupplies } from "./supplypaste";
+import { SUPPLY_COLS, deleteSupplyRows, fedThrough, readColour, readSystem, readVolts, setSupplyCell, supplyPropSets, supplyProps, supplyRows, supplyText } from "./supplygrid";
 
 const mains = () => { const p = newProject("t"); const s = addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n" }); return { p, s, own: () => conductorsOf(p, s.id) }; };
 const says = (p: Project) => supplyRows(p).map((r) => (["supply", "system", "voltage", "role", "name", "tag"] as const).map((c) => supplyText(p, r, c)).join(" | "));

@@ -22,6 +22,7 @@
     cols,
     review,
     choices,
+    left,
     take,
     onclose,
   }: {
@@ -35,6 +36,8 @@
     /** The rows against the project, with what's been put right in them here, and those taken as new and not a rename. */
     review: (project: Project, edits: Edits, asNew: ReadonlySet<string>) => RvRow[];
     choices?: (r: RvRow, col: string) => GChoices | undefined;
+    /** What becomes of a wrong value taken as it is, where it isn't kept and flagged. */
+    left?: string;
     /** Those ticked, put in. */
     take: (project: Project, rows: RvRow[], edits: Edits, taken: (r: RvRow) => boolean) => void;
     onclose: () => void;
@@ -66,6 +69,7 @@
         {decide}
         {store}
         {choices}
+        {left}
         ondecide={(ids, d) => (decided = { ...decided, ...Object.fromEntries(ids.map((id) => [id, d])) })}
         onedit={(sets) => {
           const next = { ...edits };

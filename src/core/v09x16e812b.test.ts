@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { buildDb01 } from "../bench/db01";
 import { SUPPLY_SYSTEMS, newProject, type Project } from "./model";
 import { addSupply, addSwitchedLine, conductorsOf } from "./ops";
-import { SUPPLY_COLS, pasteSupplies, setSupplyCell, supplyRows, supplyText, suppliesPastedSaid, type SCol } from "./supplygrid";
+import { SUPPLY_COLS, setSupplyCell, supplyRows, supplyText, type SCol } from "./supplygrid";
+import { pasteSupplies, suppliesPastedSaid } from "./supplypaste";
 
 describe("v0.9 E812: supplies pasted into another project", () => {
   const copyOf = (p: Project, keep: (id: string) => boolean = () => true): Partial<Record<SCol, string>>[] =>
