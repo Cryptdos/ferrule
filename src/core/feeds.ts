@@ -15,7 +15,7 @@
  * *Through F1-16 SECONDARY*.
  */
 import { EARTH_DIST, type Distribution, type Project } from "./model";
-import { compile, initialState, settle, type Circuit, type SimState } from "./sim";
+import { circuitOf, initialState, settle, type Circuit, type SimState } from "./sim";
 import { conductorsOnWires, shortestWay } from "./supplies";
 import { natural } from "./plantsort";
 import { isBar } from "./symbols";
@@ -27,7 +27,7 @@ export interface FeedLine {
 }
 
 /** What working each hand-worked part changes (v0.9 E396), by its id as the circuit's inputs have it: none where nothing. */
-export function feedLines(project: Project, c: Circuit = compile(project)): Map<string, FeedLine[]> {
+export function feedLines(project: Project, c: Circuit = circuitOf(project)): Map<string, FeedLine[]> {
   const out = new Map<string, FeedLine[]>();
   const start = settle(c, initialState(c));
   const onAt = (s: SimState) => new Set([...s.live, ...s.returns]);
@@ -117,7 +117,7 @@ export interface Through {
  * What each supply's own line is fed through (v0.9 E396), by line id: none for a switched line (what switches it is
  * DR-97's), the Earth, a line on no sheet, or one nothing on the drawing feeds.
  */
-export function throughs(project: Project, c: Circuit = compile(project)): Map<string, Through> {
+export function throughs(project: Project, c: Circuit = circuitOf(project)): Map<string, Through> {
   const out = new Map<string, Through>();
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   // Where each source's current leaves it: an Incoming supply's or a transformer's first, else a plant's.

@@ -13,6 +13,7 @@ import { POINT_FORMS, POINT_ROLES, VOLTAGE_FORMS, plantLabel, sortDigital } from
 import { narrowKind, notOffered } from "./voltage";
 import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project, Segment } from "./model";
 import { isGone, terminalNumber } from "./terminals";
+import { projectMemo, worksKept } from "./elementindex";
 
 export const MODULE_TYPES: {
   value: ModuleType;
@@ -654,20 +655,31 @@ export function runs(list: readonly (readonly [number, string])[]): string {
 }
 
 export function viewsOf(project: Project, plantId: string): ViewAt[] {
-  const out: ViewAt[] = [];
+  // Asked of plant after plant by the schedules, Check and the grids: gone through once while the project can't change.
+  if (worksKept(project)) return [...(projectMemo(project, project, "viewsByPlant", () => allViews(project)).get(plantId) ?? [])];
+  return allViews(project, plantId).get(plantId) ?? [];
+}
+/** Each plant's views in drawing order, by its id; `only` one's. */
+function allViews(project: Project, only?: string): Map<string, ViewAt[]> {
+  const out = new Map<string, ViewAt[]>();
   for (const page of project.pages) {
     for (const el of page.elements) {
-      if (el.symbol === "plant-view" && el.params.plant === plantId) out.push({ el, page, address: `${page.number}-${columnOf(el.pos[0])}` });
+      if (el.symbol !== "plant-view" || (only !== undefined && el.params.plant !== only)) continue;
+      const id = String(el.params.plant);
+      const at = { el, page, address: `${page.number}-${columnOf(el.pos[0])}` };
+      out.get(id)?.push(at) ?? out.set(id, [at]);
     }
   }
-  return out.sort(
-    (a, b) =>
-      a.page.number - b.page.number ||
-      columnOf(a.el.pos[0]) - columnOf(b.el.pos[0]) ||
-      a.el.pos[1] - b.el.pos[1] ||
-      a.el.pos[0] - b.el.pos[0] ||
-      a.el.id.localeCompare(b.el.id),
-  );
+  for (const views of out.values())
+    views.sort(
+      (a, b) =>
+        a.page.number - b.page.number ||
+        columnOf(a.el.pos[0]) - columnOf(b.el.pos[0]) ||
+        a.el.pos[1] - b.el.pos[1] ||
+        a.el.pos[0] - b.el.pos[0] ||
+        a.el.id.localeCompare(b.el.id),
+    );
+  return out;
 }
 
 /** The places of the other views of a view's plant item or module, in drawing order (v0.6 E28). */
