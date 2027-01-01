@@ -26,7 +26,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { fillDown, findsIn, keptIn, onceEach, ontoTaking, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, keptIn, shareOut, onceEach, ontoTaking, replacedIn } from "../../core/grid";
   import { dotSays } from "../dottip.svelte";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -703,12 +703,15 @@
     return Object.fromEntries(cols.map((c, k) => [c.key, want[k]!]));
   }
   const ownWidth = (c: GCol) => widths[c.key] ?? Math.max(c.least ?? 0, fits[c.key] ?? c.w);
-  /** A column that gives (E871) has what the others leave of the room, theirs shared where there's more than one. */
-  const widthOf = (c: GCol): number => {
-    if (!c.gives || widths[c.key] !== undefined || !boxW) return ownWidth(c);
-    const [mine, rest] = [cols.filter((x) => x.gives && widths[x.key] === undefined), cols.filter((x) => !x.gives || widths[x.key] !== undefined)];
-    return Math.max(c.least ?? 120, Math.floor((boxW - numW - markW - rest.reduce((a, x) => a + ownWidth(x), 0)) / mine.length));
-  };
+  /** The columns that give (E871) have what the others leave of the room, shared where there's more than one. */
+  const gave = $derived.by((): Record<string, number> => {
+    const mine = cols.filter((c) => c.gives && widths[c.key] === undefined);
+    if (!mine.length || !boxW) return {};
+    const room = boxW - numW - markW - cols.reduce((a, c) => a + (mine.includes(c) ? 0 : ownWidth(c)), 0);
+    const w = shareOut(room, mine.map((c) => ({ least: c.least ?? 120, want: c.gives === "words" ? ownWidth(c) : Infinity })));
+    return Object.fromEntries(mine.map((c, i) => [c.key, w[i]!]));
+  });
+  const widthOf = (c: GCol): number => gave[c.key] ?? ownWidth(c);
   /** The columns to keep in sight, as asked; then how many are, where there's room past them, and how far in each one stands. */
   const keptTo = $derived((keepTo ?? freeze) ? cols.findIndex((c) => c.key === (keepTo ?? freeze)) + 1 : 0);
   const frozen = $derived(keptIn(keptTo, numW + cols.slice(0, keptTo).reduce((a, c) => a + widthOf(c), 0), boxW));
@@ -748,7 +751,9 @@
     const family = getComputedStyle(box!).fontFamily;
     const wide = (text: string, strong = false) => ((g.font = `${strong ? 600 : 400} 12px ${family}`), g.measureText(text).width);
     const room = (x: GCell | undefined) => (x?.go ? 18 : 0) + (x?.pill ? 24 : 0) + (x?.plus ? 22 : 0) + (x?.badge ? 14 : 0) + (x?.fixed ? 15 : 0) + 14 * (x?.depth ?? 0) + (c.drop ? 14 : 0);
-    const most = Math.max(wide(c.label) + head, ...over.flatMap((v) => [...v.rows.map((x) => wide(cellText(x, c.key) || (x.cells[c.key]?.ghost ?? x.cells[c.key]?.act?.text ?? ""), x.cells[c.key]?.strong) + room(x.cells[c.key]) + 20), wide(v.empty?.ghost?.[c.key] ?? "") + 20]));
+    // On two lines, as wide as the wider of them, parted where that's least.
+    const named = c.wrap ? Math.min(...c.label.split(" ").map((_, i, l) => Math.max(wide(l.slice(0, i + 1).join(" ")), wide(l.slice(i + 1).join(" "))))) + Math.min(head, 18) : wide(c.label) + head;
+    const most = Math.max(named, ...over.flatMap((v) => [...v.rows.map((x) => wide(cellText(x, c.key) || (x.cells[c.key]?.ghost ?? x.cells[c.key]?.act?.text ?? ""), x.cells[c.key]?.strong) + room(x.cells[c.key]) + 20), wide(v.empty?.ghost?.[c.key] ?? "") + 20]));
     return Math.min(600, Math.ceil(most));
   }
   /** Fitted by its head pressed twice, a column's as it starts, never one set by hand: it's fitted again next time. */
@@ -818,9 +823,9 @@
 
   /**
    * A cell being edited: what's typed, the drop-down's choice lit, whether anything's been typed since it opened, and the
-   * rows of its column picked with it that take what's set (v0.9 E467), where there are others.
+   * rows of its column picked with it that take what's set (v0.9 E467), where there are others. `stay`, Enter stays on it.
    */
-  let edit = $state<{ i: number; c: number; value: string; hi: number; typed: boolean; quick?: boolean; many?: GRow[] } | null>(null);
+  let edit = $state<{ i: number; c: number; value: string; hi: number; typed: boolean; quick?: boolean; many?: GRow[]; stay?: boolean } | null>(null);
   let input: HTMLInputElement | undefined = $state();
 
   function canEdit(l: Line | undefined, c: string | undefined): boolean {
@@ -1161,13 +1166,16 @@
     const got = l.kind === "row" ? choices?.(l.r, c) : emptyChoices?.(c);
     return !!got?.strict && got.list.some((o) => o.text.toLowerCase().includes(typed.trim().toLowerCase()));
   };
-  /** The cell of a row, opened to type in (a row just put in). */
-  export function editAt(id: string, col: string) {
+  /** The cell of a row, opened to type in (a row just put in). `stay`: Enter keeps what's typed and stays on it, its page beside it to be filled in next (E868). */
+  export function editAt(id: string, col: string, stay = false) {
     const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
     const c = cols.findIndex((x) => x.key === col);
     if (i < 0 || c < 0) return;
     pick(i, c);
-    void tick().then(() => startEdit());
+    void tick().then(async () => {
+      await startEdit();
+      if (stay && edit) edit = { ...edit, stay };
+    });
   }
   /** A cell that's another's to change, tried: what says so, under it, till the cursor moves on. */
   let lockAt = $state("");
@@ -1264,7 +1272,7 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (edit.hi >= 0 && edit.hi === list.length && drop?.extra) return runExtra();
-      commit(edit.hi >= 0 ? list[edit.hi]!.text : edit.value, held(e, "grid-up") ? "up" : "down");
+      commit(edit.hi >= 0 ? list[edit.hi]!.text : edit.value, edit.stay ? "" : held(e, "grid-up") ? "up" : "down");
     } else if (e.key === "Tab") {
       e.preventDefault();
       commit(edit.hi >= 0 && edit.hi < list.length ? list[edit.hi]!.text : edit.value, held(e, "grid-back") ? "left" : "right");
@@ -2054,8 +2062,8 @@
             {#each cols as c, ci (c.key)}
               {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
               <th class:dev={c.device} class:lit={colLit(ci)} class:filtered={!!filters[c.key] || !!part[c.key]?.trim()} class:fz={ci < frozen} class:fzend={ci === frozen - 1} class:dropl={headDrag?.move && headDrag.to === ci && headDrag.from > ci} class:dropr={headDrag?.move && headDrag.to === ci && headDrag.from < ci} style:left={leftOf(ci) === undefined ? undefined : `${leftOf(ci)}px`} oncontextmenu={(e) => onColMenu(e, ci)} onpointerdown={(e) => headDown(e, ci)} onpointerenter={() => headOver(ci)} onclick={(e) => { if ((e.target as HTMLElement).closest(".grip")) return; pickColumn(ci, e); }} aria-label={c.label}>
-                <div class="th">
-                  <span class="hl">{c.label}</span>
+                <div class="th" class:two={cols.some((x) => x.wrap)}>
+                  <span class="hl" class:wrap={c.wrap}>{c.label}</span>
                   <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
                   {#if !ordered}<button type="button" class="hb srt" class:on={!!sorted} title={sorted === 1 ? "Sorted A to Z: again, Z to A" : sorted === -1 ? "Sorted Z to A: again, its own order" : "Sort A to Z"} aria-label="Sort by {c.label}" onclick={(e) => (e.stopPropagation(), cycleSort(c.key))}>{sorted === 1 ? "▲" : sorted === -1 ? "▼" : "▲▼"}</button>{/if}
                   <button type="button" class="hb flt" class:on={!!filters[c.key] || !!part[c.key]?.trim()} title={part[c.key]?.trim() ? `Filtered to those with ${part[c.key]}` : filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}><Icon name="funnel" size={9} /></button>
@@ -3124,6 +3132,14 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A heading on two lines (v0.9 E868), and the rest of them as tall. */
+  .th.two {
+    height: 30px;
+  }
+  .th .hl.wrap {
+    white-space: normal;
+    line-height: 1.2;
   }
   .hb {
     flex: none;

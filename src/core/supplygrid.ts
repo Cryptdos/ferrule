@@ -17,19 +17,20 @@ import { WIRE_COLOURS, colourName, coreCode, coreParts, knownColour } from "./wi
 import { coreChoices, stripeChoices } from "./wirepage";
 
 export type SCol = "supply" | "system" | "voltage" | "role" | "name" | "tag" | "byName" | "byTerminal" | "colour" | "size" | "fed" | "sheets";
-export const SUPPLY_COLS: { key: SCol; label: string; w: number; least?: number; drop?: true }[] = [
-  { key: "supply", label: "Supply", w: 130 },
-  { key: "system", label: "System", w: 130, drop: true },
-  { key: "voltage", label: "Voltage", w: 80, drop: true },
-  { key: "role", label: "Role", w: 90 },
-  { key: "name", label: "Conductor", w: 100 },
-  { key: "tag", label: "Wire number", w: 90 },
-  { key: "byName", label: "Mark with name", w: 110 },
-  { key: "byTerminal", label: "Number by terminal", w: 130 },
-  { key: "colour", label: "Colour", w: 120, drop: true },
-  { key: "size", label: "Size", w: 80, drop: true },
-  { key: "fed", label: "Fed through", w: 200 },
-  { key: "sheets", label: "Sheets", w: 80 },
+/** All of them in sight (v0.9 E868): a tick's long name on two lines, and the two that are read from the drawing in the room the rest leave. */
+export const SUPPLY_COLS: { key: SCol; label: string; w: number; least?: number; drop?: true; wrap?: true; gives?: "words" }[] = [
+  { key: "supply", label: "Supply", w: 104 },
+  { key: "system", label: "System", w: 128, drop: true },
+  { key: "voltage", label: "Voltage", w: 74, drop: true },
+  { key: "role", label: "Role", w: 104 },
+  { key: "name", label: "Conductor", w: 88 },
+  { key: "tag", label: "Wire number", w: 62, wrap: true },
+  { key: "byName", label: "Mark with name", w: 70, wrap: true },
+  { key: "byTerminal", label: "Number by terminal", w: 76, wrap: true },
+  { key: "colour", label: "Colour", w: 106, drop: true },
+  { key: "size", label: "Size", w: 62, drop: true },
+  { key: "fed", label: "Fed through", w: 180, least: 110, gives: "words" },
+  { key: "sheets", label: "Sheets", w: 78, least: 66, gives: "words" },
 ];
 
 export interface SupplyRow {

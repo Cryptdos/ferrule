@@ -91,8 +91,13 @@ export interface GCol {
   w: number;
   /** What it's never fitted narrower than, for what may yet be put in it (*COMMS*, *BACnet MS/TP*). */
   least?: number;
-  /** It has the room the others leave (E871), down to its `least`, so the grid fits its window: a revision's description. One set by hand stays. */
-  gives?: boolean;
+  /**
+   * It has the room the others leave (E871), down to its `least`, so the grid fits its window: a revision's description; one
+   * that's read and never typed in, no more of it than its `words` want (E868). One set by hand stays.
+   */
+  gives?: true | "words";
+  /** Its heading on two lines, for a narrow column with a long name, a tick's (E868). */
+  wrap?: true;
   /** A drop-down column (Parts' *Device*, v0.9 E473, mock-up 09): each cell it can be set in shows its ▾. */
   drop?: boolean;
   /** A date: its cells have the calendar at their right (E776's), and are typed in as any. */

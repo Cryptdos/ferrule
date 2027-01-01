@@ -5553,9 +5553,10 @@ export function switchableFrom(project: Project, supplyId: string, line?: string
 /**
  * Add a switched line (E49): fed from one of its supply's lines, or its neutral (v0.9 E161), through a
  * switch the drawing has, with its own name, tag and colour (the line's to
- * start with), sharing the supply's voltage, band and return.
+ * start with), sharing the supply's voltage, band and return. `next`: straight after the one it's switched from, where its +
+ * is (v0.9 E868), before any made from that already; else after them, as several are made in their order.
  */
-export function addSwitchedLine(project: Project, fromId: string, given: { name?: string; tag?: number; colour?: string } = {}): Distribution {
+export function addSwitchedLine(project: Project, fromId: string, given: { name?: string; tag?: number; colour?: string; next?: true } = {}): Distribution {
   const from = project.distributions.find((x) => x.id === fromId);
   if (!from) throw new OpError(`No conductor "${fromId}"`);
   if (!roleSwitches(from.role)) throw new OpError(`${from.name} is a return: only a line or a neutral is switched`);
@@ -5563,7 +5564,7 @@ export function addSwitchedLine(project: Project, fromId: string, given: { name?
   let n = 1;
   while (taken.has(`${from.name}${n}`)) n++;
   const d: Distribution = { id: newId("d"), supply: from.supply, role: from.role, name: `${from.name}${n}`, tag: nextSupplyTag(project), from: from.id, ...(from.colour ? { colour: from.colour } : {}) };
-  project.distributions.push(d);
+  project.distributions.splice(given.next ? project.distributions.indexOf(from) + 1 : project.distributions.length, 0, d);
   if (given.name || given.colour || given.tag !== undefined)
     updateDistribution(project, d.id, { ...(given.name ? { name: given.name } : {}), ...(given.colour ? { colour: given.colour } : {}), ...(given.tag !== undefined ? { tag: given.tag } : {}) });
   return d;

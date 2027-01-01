@@ -9,7 +9,7 @@
   import { plantLabel, useDevicePoint } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import { noMore } from "../heldsays";
-  import Icon from "./Icon.svelte";
+  import HeadTabs from "./HeadTabs.svelte";
 
   let { editor, plant, point, ondelete }: { editor: Editor; plant: PlantItem; point?: IoPoint; ondelete: () => void } = $props();
   const dev = $derived(plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
@@ -26,61 +26,12 @@
   }
 </script>
 
-<div class="ptabs" role="tablist" aria-label="{plantLabel(plant)}'s points">
-  {#each plant.points ?? [] as q (q.name)}<button role="tab" aria-selected={q === point} class:on={q === point} onclick={() => pick(q.name)}>{q.name}</button>{/each}
-  {#each unused as q (q)}<button class="add off" title="{dev?.name ?? ""} has this too: use it here" onclick={() => use(q)}>+ {q}</button>{/each}
-  <button class="add" onclick={add} title="Another point on {plantLabel(plant)}">+ Point</button>
-  {#if point && (plant.points?.length ?? 0) > 1}<span class="grow"></span><button class="del" onclick={ondelete} title="Delete {point.name}: taken off {plantLabel(plant)}" aria-label="Delete {point.name}"><Icon name="trash" size={14} /></button>{/if}
-</div>
-
-<style>
-  .ptabs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    padding: 4px 6px 0;
-    border-bottom: 1px solid var(--line-strong);
-    background: var(--raised);
-  }
-  button {
-    height: 28px;
-    padding: 0 10px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    color: var(--text-2);
-    font-size: 12.5px;
-  }
-  /* The picked one and those that add keep their colour under the pointer (v0.9 E888: the picked one went white, its line grey). */
-  button:hover:not(.on, .add) {
-    color: var(--text);
-  }
-  .on,
-  .on:hover:not(:disabled) {
-    color: var(--accent);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
-  }
-  .add {
-    color: var(--accent);
-  }
-  .off {
-    border: 1px dashed var(--line-strong);
-    border-radius: 10px;
-    height: 20px;
-    margin: 0 3px 5px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .grow {
-    flex: 1;
-  }
-  .del {
-    color: var(--text-3);
-    padding: 0 6px;
-  }
-  .del:hover {
-    color: var(--error);
-  }
-</style>
+<HeadTabs
+  label="{plantLabel(plant)}'s points"
+  tabs={(plant.points ?? []).map((q) => ({ key: q.name, name: q.name }))}
+  on={point?.name}
+  onpick={pick}
+  could={unused.map((q) => ({ name: q, title: `${dev?.name ?? ""} has this too: use it here`, run: () => use(q) }))}
+  add={{ name: "+ Point", title: `Another point on ${plantLabel(plant)}`, run: add }}
+  del={point && (plant.points?.length ?? 0) > 1 ? { title: `Delete ${point.name}: taken off ${plantLabel(plant)}`, run: ondelete } : undefined}
+/>
