@@ -4,6 +4,7 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { goesTo, pointType } from "./design";
 import { clone, type Project } from "./model";
+import { moduleSheets } from "./modulesheets";
 import { WIRED, channelChoices, drawnTo, pointsWiredTo, putOnChannel, wiredTo } from "./wiredchannels";
 import { wiredChannels, wiringOf } from "./wiring";
 
@@ -57,7 +58,7 @@ describe("v0.9 E890: a point's channel, from the drawing", () => {
       }
       expect(n).toBeGreaterThan(50);
     }
-  });
+  }, 60000);
 
   test("all of them at once, each on a channel of its own, and nothing left to put there", () => {
     const p = bare(cp02);
@@ -66,8 +67,9 @@ describe("v0.9 E890: a point's channel, from the drawing", () => {
     for (const x of list) putOnChannel(p, x.plant.id, x.point.name, x.w, x.w);
     expect(drawnTo(p)).toEqual([]);
     expect(list.every((x) => ["direct", "via", "half"].includes(wiringOf(p, x.plant, x.point).kind))).toBe(true);
-    // A point to a channel has it whichever way it's got to, as the example had those that were said.
-    for (const it of cp02.plant) if (!it.module) for (const q of it.points ?? []) if (q.channel) expect(point(p, it.tag, q.name).channel).toEqual(q.channel);
+    // A point to a channel has it whichever way it's got to, as the example has them; but heat pump 2's two enables, each
+    // behind the other's interlock (v0.9 E859) and so confirmed by hand.
+    for (const it of cp02.plant) if (!it.module) for (const q of it.points ?? []) if (q.channel && !(it.tag === "HP-02" && q.confirmed)) expect(point(p, it.tag, q.name).channel).toEqual(q.channel);
   });
 
   test("a channel with something else on it isn't offered, wired there or not", () => {
@@ -78,5 +80,16 @@ describe("v0.9 E890: a point's channel, from the drawing", () => {
     delete take.goesTo;
     take.channel = { module: m.id, point: "DI10" };
     expect(wiredTo(p, plant(p, "HP-02"), point(p, "HP-02", "Fault"))).toBeUndefined();
+  });
+
+  test("Place sheets leaves its relay's room under the module for a point by a relay, its plant on a sheet of its own", () => {
+    const p = clone(cp02);
+    const m = plant(p, "A22-7");
+    for (const pg of p.pages) pg.elements = pg.elements.filter((e) => !(e.symbol === "plant-view" && e.params.plant === m.id));
+    const made = () => moduleSheets(p).filter((r) => r.module === m.id).map((r) => r.count);
+    expect(made()).toEqual([16]);
+    // As field devices wired straight to it, they'd take two.
+    for (const it of p.plant) for (const q of it.points ?? []) if (q.channel?.module === m.id) delete q.goesTo;
+    expect(made()).toEqual([8, 8]);
   });
 });

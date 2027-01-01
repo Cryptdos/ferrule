@@ -80,6 +80,8 @@ import { syncSetBlocks } from "../core/runs";
 import { slideCodesClear } from "./railcodes";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
+import { putOnChannel } from "../core/wiredchannels";
+import { onDrawnChannels } from "./drawnchannels";
 
 type End = [Element, string];
 
@@ -442,8 +444,8 @@ function build(avoid: Avoid | null): Cp02 {
 
   /** Its words over its place, where one line would run onto the next wire; up a line, clear of its own wire's bend. */
   const twoLines = (el: Element) => updateElement(p, page.id, el.id, { params: { labelWidth: 8 }, labelAt: [0, -1.3] });
-  /** Its words on end, past its tip, where there's no room beside it (v0.9 E861). */
-  const onEnd = (el: Element) => updateElement(p, page.id, el.id, { params: { ptext: "down" } });
+  /** Its words on end, past its tip, where there's no room beside it (v0.9 E861); in lines so long, where there's less past it. */
+  const onEnd = (el: Element, width = 0) => updateElement(p, page.id, el.id, { params: { ptext: "down", ...(width ? { labelWidth: width } : {}) } });
 
   // A control sheet's rails.
   type Rails = { cct: Element; fcct: Element; pcct: Element; lt: Element; v0: Element };
@@ -935,15 +937,18 @@ function build(avoid: Avoid | null): Cp02 {
   };
   /** A relay's contact between the channel and its common (the 0 V rail). */
   const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element | null) => {
-    const x = slot(11) + 7;
-    const c = contact(x, 40, of);
+    // Two left of the module's common it's over, and well down from it: the channels' names are between (v0.9 E890).
+    const x = slot(11) + 5;
+    const c = contact(x, 50, of);
     w([s.mv, chPins(m, ch)[0]!], [c, ends(c)[0]]);
     w([c, ends(c)[1]], tap(s.v0, x));
     ret0(s, m, ch);
     return c;
   };
   const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string) => {
-    linkIn(key, slot(17) + 2, 40, [s.mv, chPins(m, ch)[0]!]);
+    // Straight under its terminal, its words on end (v0.9 E861).
+    slot(17);
+    onEnd(linkIn(key, xOf(s.mv, chPins(m, ch)[0]!), 34, [s.mv, chPins(m, ch)[0]!]), 8);
     ret0(s, m, ch);
   };
   const fieldDevice = (s: ModSheet, m: PlantItem, it: PlantItem, on: [string, string][]) => {
@@ -1269,6 +1274,11 @@ function build(avoid: Avoid | null): Cp02 {
     const pg = p.pages.find((x) => x.number === n)!;
     setLampTestFeed(p, pg.id, pg.elements.filter((e) => e.symbol === "lamp" && e.params.testPin === true).map((e) => e.id), LT.id);
   }
+  // Each point that reaches the controller by a relay, on its channel (v0.9 E890), before the wires are routed round the names
+  // the modules' sheets print for them; heat pump 2's two enables among them.
+  refreshConductors(p);
+  onDrawnChannels(p);
+  for (const [name, ch, k] of [["Heating", "DO2", allRelays.kHeat!], ["Cooling", "DO3", allRelays.kCool!]] as const) putOnChannel(p, HP2.id, name, { module: DO[0]!.id, channel: ch }, { module: DO[0]!.id, channel: ch, relay: k.tag });
   // --- Finish: number everything, route every wire ------------------------------------------
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
@@ -1282,6 +1292,8 @@ function build(avoid: Avoid | null): Cp02 {
   }
   // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
   for (const it of MV) confirmWiring(p, it.id, "Drive open");
+  // Heat pump 2's two enables go by their relays behind each other's interlock (v0.9 E859): the same.
+  for (const name of ["Heating", "Cooling"]) confirmWiring(p, HP2.id, name);
   void powerSheet;
   void smallSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.

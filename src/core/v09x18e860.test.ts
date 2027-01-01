@@ -32,7 +32,7 @@ describe("v0.9 E860: what a link arrow says with nothing typed on it", () => {
     expect(arrows(p, 28).slice(0, 2).map((e) => printed(p, e))).toEqual(["S7-19 24 (7-17)", "R7-18 A1 (7-14)"]);
     // Plant by its tag and point, read through the boundary terminal to what it serves; and the module's channel the other way.
     expect(arrows(p, 20).map((e) => printed(p, e))).toEqual(["UPS-01 FAULT (14-14)"]);
-    expect(arrows(p, 14).map((e) => printed(p, e))).toEqual(["Module 5 DI4 (20-22)"]);
+    expect(arrows(p, 14).map((e) => printed(p, e))).toEqual(["Module 5 DI4 (20-16)"]);
   });
 
   test("a bus's core and a supply's by name, as each has an arrow of its own; a rail by its supply; a common by its own", () => {

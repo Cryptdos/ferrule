@@ -802,11 +802,12 @@ describe("points schedule (§9)", () => {
     // Its terminals and their roles, as its run in the one line (v0.9 E340).
     expect(open.terminals).toMatch(/=Common .*=NO/);
     expect(open.controller).toMatch(/AHU-01 controller/);
-    // Straight to its channel; panel only; unallocated: no channel.
+    // Straight to its channel; by a relay; panel only; unallocated: no channel.
     const row = (tag: string, point: string) => rows.find((r) => r.tag === tag && r.point === point)!;
     const dps = row("AHU-01-DPS-01", "Proven");
     expect([dps.type, dps.goesTo, dps.channel, dps.wired]).toEqual(["DI", "channel", "DI4", "direct"]);
-    expect([row("FA-01", "Healthy").goesTo, row("FA-01", "Healthy").channel]).toEqual(["panel only", ""]);
+    expect([row("FA-01", "Healthy").goesTo, row("FA-01", "Healthy").channel]).toEqual(["via relay", "DI1"]);
+    expect([row("AHU-01-SF", "Enable").goesTo, row("AHU-01-SF", "Enable").channel]).toEqual(["panel only", ""]);
     const run = row("VU-01", "Run");
     expect([run.system, run.type, run.goesTo, run.channel, run.wired]).toEqual(["AHU-01 Air handling unit", "DI", "channel", "", ""]);
     // A comms-only meter's on it by its comms point (v0.9 E724: a row with no point before); CSV has the design's columns,

@@ -3113,7 +3113,8 @@
   - **As on the board:** a point whose wire comes to a channel, straight or by one relay, has that channel first in its list, *A22-7 DI10, via R8-51*, and picked it's said to go that way. Under *Channel* a line says where it's drawn to, with ***Put it there***, one said to be *Panel only* among them. The rest of the list is under its modules, each with how many are free, and takes typing (E879).
   - The other way about, a channel's list has what the drawing brings it first; and *Suggest* on a point takes the channel it's drawn to.
   - **Controller** says how many points are drawn to a channel and not on it, with ***Put them there***: all of them, one undo. Nothing's put on a channel till it's pressed (R31).
-  - *To look at once built:* CP-02's, whose points were nearly all *Panel only* though they reach the BMS by relays: 55 of them, each found; one whose channel has something else on it; a point on no sheet yet.
+  - **In the drawing's PR (626)** CP-01's and CP-02's points are on the channels they're drawn to, so their modules' sheets print every channel's job where they said *SPARE*; and *Place sheets* leaves a relay's room under a module for a point by a relay, not its plant's.
+  - *To look at once built:* the kitchen sink's sheet 48, with two to put on their channels (CP-02's 55, all *Panel only* when this was built, were each found); one whose channel has something else on it; a point on no sheet yet.
 
 ## To rule on
 

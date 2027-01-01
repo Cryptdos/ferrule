@@ -74,6 +74,7 @@ import { confirmWiring } from "../core/wiring";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
+import { onDrawnChannels } from "./drawnchannels";
 
 type End = [Element, string];
 
@@ -1361,6 +1362,10 @@ function build(avoid: Avoid | null): Cp01 {
     }
   }
 
+  // Each point that reaches the controller by a relay, on its channel (v0.9 E890), before the wires are routed round the names
+  // the modules' sheets print for them.
+  refreshConductors(p);
+  onDrawnChannels(p);
   // --- Finish: number everything, route every wire ---------------------------------
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);

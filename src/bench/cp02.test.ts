@@ -156,6 +156,9 @@ describe("CP-02 fixture", () => {
       "73 items have a fixed tag or a locked number",
       // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
       "Spare: 17 controller channels",
+      // Heat pump 2's two enables, each by its relay behind the other's interlock (v0.9 E859, E890).
+      "Air source heat pump 2, heating and cooling (by others) Heating (HP-02) to A28-7:DO2: confirmed by hand",
+      "Air source heat pump 2, heating and cooling (by others) Cooling (HP-02) to A28-7:DO3: confirmed by hand",
       "EMERGENCY STOP (ES-2-47) is drawn in the field but isn't plant in Design's table",
       // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along
       // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.
