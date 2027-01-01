@@ -347,16 +347,16 @@
     const proj = editor.project;
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
+    // One of the panel's label plates (v0.9 E926): which, and the way to it; its words, colours and shape are set there.
+    if (el.symbol === SHOWN_PLATE) {
+      const at = shownPlate(proj, el);
+      add({ id: "shownPlate", category: "General", label: "Plate", value: String(el.params.plate ?? ""), editor: chooserFor(plateChoices(proj).map((x) => opt(x.id, `${x.tag} · ${x.words || "no words"}`))), ...(at ? { after: { label: "Go to ↗", to: `goto:${at.it.id}`, title: "This plate on the panel, where its words, colours and shape are set" } } : {}), from: "here", why: "The panel's plate shown here, drawn as it is there. Its words, colours, symbol and shape are the plate's, set on the panel: Go to opens it there" });
+    }
     // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
     // and its zone. Its kind's settings come first, **under *General***, folding as every group does (v0.9 E594, ruled 28
     // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters first among them
     // (v0.9 E603, ruled 29 Dec 2026, 01:16: it headed *Tag and text*), above what hangs on it.
     let c = "General";
-    // One of the panel's label plates (v0.9 E926): which, and the way to it; its words, colours and shape are set there.
-    if (el.symbol === SHOWN_PLATE) {
-      const at = shownPlate(proj, el);
-      add({ id: "shownPlate", category: c, label: "Plate", value: String(el.params.plate ?? ""), editor: chooserFor(plateChoices(proj).map((x) => opt(x.id, `${x.tag} · ${x.words || "no words"}`))), ...(at ? { after: { label: "Go to ↗", to: `goto:${at.it.id}`, title: "This plate on the panel, where its words, colours and shape are set" } } : {}), from: "here", why: "The panel's plate shown here, drawn as it is there. Its words, colours, symbol and shape are the plate's, set on the panel: Go to opens it there" });
-    }
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
     const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
