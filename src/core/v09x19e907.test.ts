@@ -10,7 +10,7 @@ import { inventory } from "./inventory";
 import { speakerOf } from "./logicsaid";
 import type { Project } from "./model";
 import { FIT_ROW, FIT_TABLE, fitColumns, fitLines, fitPages, fitTable, fitTableRows, heldBy, RAIL_LIST, railList, type FitRow } from "./packfit";
-import { PACK_T, RAIL_PAGE, railDrawn, railRoom } from "./packpages";
+import { EDGE, PACK_MARKS, PACK_T, RAIL_PAGE, railDrawn, railRoom } from "./packpages";
 import { cutPieces } from "./schedules";
 import { placedStrips } from "./strips";
 import { displayTag } from "./tags";
@@ -151,6 +151,28 @@ describe("v0.9 E907: a rail's page", () => {
   });
 });
 
+// Ruled 1 Jan 2027, 20:02: "just realised why across and down look wrong -- there are no units attached"; 20:07, off a print
+// at 300 dpi: the figures round the plate "a bit hard to read"; 20:21, on a marking-out page: "bring inline?".
+describe("v0.9 E907: its figures say their unit, and are the same on every page", () => {
+  const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+  test("every column of figures from the datum has its unit in its heading", () => {
+    for (const head of ["Across", "Down", "Centre line", "From and to", "Size"]) {
+      const said = [...print.matchAll(new RegExp(`"(${head}(?:, mm)?)"`, "g"))].map((m) => m[1]);
+      expect([head, said.length > 0, said.filter((w) => w !== `${head}, mm`)]).toEqual([head, true, []]);
+    }
+    expect([PACK_MARKS.datum[0], PACK_MARKS.edges[0], PACK_MARKS.place[0], PACK_MARKS.nearest[0], PACK_MARKS.middle[0]].every((w) => /\bmm\b/.test(w))).toBe(true);
+  });
+  test("round a piece's edge, 2.4 mm, drawn by the one snippet: marked out, screwed down, and a plate that's stuck on", () => {
+    expect(EDGE.t).toBe(2.4);
+    expect(print.match(/font-size=\{EDGE\.t\}/g)!.length).toBe(2);
+    expect(print.match(/\{@render edges\(/g)!.length).toBe(2);
+    expect(print.match(/\{@render figures\(/g)!.length).toBe(2);
+    // Its datum's word is over its corner, on all four kinds of page.
+    expect(print.match(/>DATUM<\/text>/g)!.length).toBe(1);
+    expect(print.match(/\{@render datumOf\(/g)!.length).toBe(4);
+  });
+});
+
 describe("v0.9 E907: a part's number the same in all three places", () => {
   // Ruled 1 Jan 2027, 19:39.
   test("in its ring in the list, on the part and by each of its figures", () => {
@@ -220,7 +242,7 @@ describe("v0.9 E907: the lists, set out", () => {
   test("its columns are what its rows have: where each part's corners are, across then down, only on what's screwed down; a tag's nowhere", () => {
     const bare = ({ down: _, across: __, ...r }: PackRow): PackRow => r;
     const titles = (r: PackRow[]) => fitTable(r).cols.map((c) => c.title);
-    expect(titles([part(1)])).toEqual(["No.", "What, and what it's for", "Across", "Down"]);
+    expect(titles([part(1)])).toEqual(["No.", "What, and what it's for", "Across, mm", "Down, mm"]);
     expect(titles([bare(part(1))])).toEqual(["No.", "What, and what it's for", "Size, mm"]);
     for (const r of [[part(1)], [bare(part(1))]]) expect(fitTable(r).w).toBe(fitTable(r).cols.at(-1)!.x + fitTable(r).cols.at(-1)!.w);
     // No wider with its corners than with its size, so a wide plate beside it is drawn no smaller for them (ruled 19:29).

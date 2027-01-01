@@ -144,7 +144,7 @@ const WHAT = "What, and what it's for";
  * down"): the list is narrower for it, and the plate beside it larger.
  */
 const COLS = {
-  placed: [["No.", 8], [WHAT, 50], ["Across", 16], ["Down", 14]],
+  placed: [["No.", 8], [WHAT, 50], ["Across, mm", 16], ["Down, mm", 14]],
   sized: [["No.", 8], [WHAT, 62], ["Size, mm", 20]],
 } as const;
 /** What holds the most of them: said once over the list, and by the line of any other. */

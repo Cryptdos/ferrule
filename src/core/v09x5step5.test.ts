@@ -7,7 +7,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, ovalCentres, type PackMark, type PackPage } from "./buildpack";
 import { layoutRules, panelPlates } from "./ga";
 import { newProject } from "./model";
-import { edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, whereOf, EDGE_T, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
+import { EDGE, edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, spread, whereOf, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
 import { textWidth } from "./textwidth";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -82,11 +82,10 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
       for (const dir of ["h", "v"] as const) {
         const figs = dir === "h" ? f.across : f.down;
         expect(figs.length).toBe(p.runs!.filter((r) => r.dir === dir).length);
-        for (const a of figs) for (const b of figs) {
-          if (a === b) continue;
-          const half = (q: typeof a) => (dir === "h" ? textWidth(q.run.text, EDGE_T) : EDGE_T * 0.74) / 2;
-          if (a.level === b.level) expect(Math.abs(a.label - b.label)).toBeGreaterThan(half(a) + half(b));
-        }
+        // In one row, in order, each clear of the next (v0.9 E907: staggered on levels before), and no further off than it need be.
+        for (const [i, a] of figs.slice(1).entries()) expect(a.label - figs[i]!.label).toBeGreaterThan(EDGE.step - 1e-6);
+        expect(figs.map((a) => a.at)).toEqual([...figs.map((a) => a.at)].sort((x, y) => x - y));
+        for (const a of figs) if (figs.every((o) => o === a || Math.abs(o.at - a.at) >= EDGE.step * figs.length)) expect(a.label).toBeCloseTo(a.at, 6);
       }
       // The piece and what's round it on the page's right, clear of the list.
       expect(f.x).toBeGreaterThan(MARK_ROOM.x);
@@ -94,9 +93,15 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
       expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(MARK_ROOM.b + 0.01);
     }
     const run = (at: number) => ({ dir: "h" as const, at, text: String(at) });
+    expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.label)).toEqual(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.at));
+    // Three close together, about their own middle, in order.
     const close = edgeFigures([run(150), run(160), run(175)], 0.11, "h");
-    expect(new Set(close.map((c) => c.level)).size).toBeGreaterThan(1);
-    expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.level)).toEqual([0, 0]);
+    expect(close.map((c) => c.run.text)).toEqual(["150", "160", "175"]);
+    expect(close.reduce((n, c) => n + c.label - c.at, 0)).toBeCloseTo(0, 6);
+    // Kept between its ends; those clear of a crowd stay at their own lines.
+    expect(spread([0, 1, 2, 50], 3, 1, 49)).toEqual([1, 4, 7, 49]);
+    expect(spread([10, 20, 21, 40], 3)).toEqual([10, 19, 22, 40]);
+    expect(spread([], 3)).toEqual([]);
   });
   test("a letter touches no other letter and no mark of its page", () => {
     for (const pages of all) for (const p of marked(pages)) {

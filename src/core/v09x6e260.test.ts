@@ -43,7 +43,7 @@ describe("v0.9 E260: a backplate's corners", () => {
     const on = pages.find((x) => x.runs && x.of.startsWith("Backplate"))!;
     expect(pageKey(on).marks).toContain("edges");
     expect(pageKey(on).marks).not.toContain("datum");
-    expect(PACK_MARKS.edges[0]).toBe("from its top and left edges, not its cut corner");
+    expect(PACK_MARKS.edges[0]).toBe("in mm from its top and left edges, not its cut corner");
     expect(pageKey(pages.find((x) => x.title === "Mark out" && x.of.startsWith("Door"))!).marks).toContain("datum");
   });
   test("over a cut corner: by each of the four; 20 mm in from both edges is clear", () => {

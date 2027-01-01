@@ -106,38 +106,41 @@ export function listColumns(rows: ListRow[], key: number, foot = BOTTOM): { cols
 
 /** The plate's part of a mark-out page, mm: to the right of the list. */
 export const MARK_ROOM = { x: 178, r: 288, y: TOP, b: BOTTOM };
-/** The edge figures' size, and one level's step out from the edge, across the top and down the side. */
-export const EDGE_T = 2;
-export const EDGE_STEP = { h: 2.9, v: 5.6 };
+/**
+ * The figures round a piece's edge, the same on every page that has them (v0.9 E171; E907, ruled 1 Jan 2027, 20:07 and
+ * 20:21): their size, 2.4 mm, as 2 mm was hard to read off a printer at 300 dpi; how far apart two are; and how far out
+ * from the edge a figure's tick goes, its jog to where there's room for it, and its first letter, mm.
+ */
+export const EDGE = { t: 2.4, step: 3.1, tick: 1.5, jog: 3, text: 3.4 } as const;
+/** What a piece's datum takes at its side: its word over its corner, mm. */
+export const DATUM_SIDE = 7.6;
 
 export interface EdgeFigure {
   run: PackRun;
   /** Where its line meets the edge, and its figure's middle along it, mm from the piece's (or the part's) corner. */
   at: number;
   label: number;
-  /** How far out it stands: 0 next to the edge. */
-  level: number;
+}
+/** Places for these, in order, `step` apart at the least, each as near to where it wants to be as the rest let it; from `lo` to `hi`. */
+export function spread(at: number[], step: number, lo = -Infinity, hi = Infinity): number[] {
+  // Each less the steps before it, so they've only to be in order; any that aren't share their middle.
+  const groups: { sum: number; n: number }[] = [];
+  at.forEach((a, i) => {
+    groups.push({ sum: a - i * step, n: 1 });
+    for (let [p, q] = groups.slice(-2); q && p!.sum / p!.n > q.sum / q.n; [p, q] = groups.slice(-2)) groups.splice(-2, 2, { sum: p!.sum + q.sum, n: p!.n + q.n });
+  });
+  const last = hi - (at.length - 1) * step;
+  return groups.flatMap((g) => Array<number>(g.n).fill(Math.max(lo, Math.min(last, g.sum / g.n)))).map((v, i) => v + i * step);
 }
 /**
- * The figures along an edge (v0.9 E171), staggered where they're close: each at its line, or to one side of it, on the
- * first level where it touches no other figure, its own line runs through none nearer in, and no line further out runs
- * through it.
+ * The figures along an edge, in one row: each at its line, or beside it where its neighbours are close, a jog in its tick.
+ * They read up from a top edge. (They were staggered on levels, v0.9 E171, lying along it.)
  */
-export function edgeFigures(runs: PackRun[], k: number, dir: "h" | "v", from = 0): EdgeFigure[] {
-  const placed: (EdgeFigure & { lo: number; hi: number })[] = [];
-  const high = EDGE_T * 0.74;
-  for (const run of runs.filter((r) => r.dir === dir).sort((a, b) => a.at - b.at)) {
-    const at = (run.at - from) * k;
-    const half = (dir === "h" ? textWidth(run.text, EDGE_T) : high) / 2;
-    const side = dir === "h" ? half - 0.25 : 0.8;
-    const places = [0, 1, 2, 3, 4, 5, 6].flatMap((level) => [0, -side, side].map((off) => ({ level, label: at + off, lo: at + off - half, hi: at + off + half })));
-    const apart = (p: (typeof places)[number]) => placed.every((o) => o.level !== p.level || p.lo > o.hi + 0.5 || p.hi < o.lo - 0.5);
-    const clear = (p: (typeof places)[number]) =>
-      apart(p) && placed.every((o) => (o.level < p.level ? at < o.lo - 0.2 || at > o.hi + 0.2 : o.level > p.level ? o.at < p.lo - 0.2 || o.at > p.hi + 0.2 : true));
-    const got = places.find(clear) ?? places.find(apart) ?? places.at(-3)!;
-    placed.push({ run, at, ...got });
-  }
-  return placed.map(({ run, at, label, level }) => ({ run, at, label, level }));
+export function edgeFigures(runs: PackRun[], k: number, dir: "h" | "v", from = 0, opts: { step?: number; lo?: number; hi?: number } = {}): EdgeFigure[] {
+  const mine = runs.filter((r) => r.dir === dir).sort((a, b) => a.at - b.at);
+  const at = mine.map((r) => (r.at - from) * k);
+  const label = spread(at, opts.step ?? EDGE.step, opts.lo, opts.hi);
+  return mine.map((run, i) => ({ run, at: at[i]!, label: label[i]! }));
 }
 
 /** A mark-out page's plate: where its window's corner is on the page, its scale, and its edges' figures. */
@@ -152,22 +155,16 @@ export interface MarkFrame {
 export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">): MarkFrame {
   const view = pg.view ?? { x: 0, y: 0, w: pg.area!.w, h: pg.area!.h };
   const right = pg.datum === "right";
-  let [lh, lv] = [1, 1];
-  for (let pass = 0; ; pass++) {
-    // Room outside the edge: the figures' levels, and the datum's word and corner by its side.
-    const left = Math.max(right ? 4 : 13, 2.4 + lv * EDGE_STEP.v);
-    const top = Math.max(5, 2.6 + lh * EDGE_STEP.h);
-    const r = right ? 13 : 2;
-    const k = Math.min((MARK_ROOM.r - MARK_ROOM.x - left - r) / view.w, (footOf(pg) - MARK_ROOM.y - top) / view.h);
-    const across = edgeFigures(pg.runs ?? [], k, "h", view.x);
-    const down = edgeFigures(pg.runs ?? [], k, "v", view.y);
-    const need = [Math.max(1, ...across.map((f) => f.level + 1)), Math.max(1, ...down.map((f) => f.level + 1))];
-    if ((need[0]! <= lh && need[1]! <= lv) || pass > 4) {
-      const w = MARK_ROOM.r - MARK_ROOM.x - left - r;
-      return { x: MARK_ROOM.x + left + (w - view.w * k) / 2, y: MARK_ROOM.y + top, k, view, across, down };
-    }
-    [lh, lv] = [Math.max(lh, need[0]!), Math.max(lv, need[1]!)];
-  }
+  // Room outside the edge: the longest figure along each, and the datum's word and corner at its side.
+  const long = (dir: "h" | "v") => EDGE.text + 0.6 + Math.max(0, ...(pg.runs ?? []).filter((r) => r.dir === dir).map((r) => textWidth(r.text, EDGE.t)));
+  const left = Math.max(right ? 0 : DATUM_SIDE, long("v"));
+  const top = Math.max(6, long("h"));
+  const r = right ? DATUM_SIDE : 2;
+  const w = MARK_ROOM.r - MARK_ROOM.x - left - r;
+  const k = Math.min(w / view.w, (footOf(pg) - MARK_ROOM.y - top) / view.h);
+  const across = edgeFigures(pg.runs ?? [], k, "h", view.x, { lo: 1.6, hi: view.w * k + 1 });
+  const down = edgeFigures(pg.runs ?? [], k, "v", view.y, { lo: 0.8, hi: view.h * k + 1 });
+  return { x: MARK_ROOM.x + left + (w - view.w * k) / 2, y: MARK_ROOM.y + top, k, view, across, down };
 }
 
 /**
@@ -354,11 +351,11 @@ export const PACK_MARKS = {
   unset: ["a cut-out with no size set", "a cut-out with no size set yet: ask before cutting"],
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
   light: ["another size, or done already", "grey: another size, or done on an earlier page"],
-  datum: ["measure from this corner, always", "DATUM: every figure on the page is from this corner"],
+  datum: ["measure from this corner, always, in mm", "DATUM: every figure on the page is from this corner, in mm"],
   place: ["mm from this corner: to a label plate's nearest corner, and to the middle of the rest", ""],
   nearest: ["mm from this corner, to each plate's nearest corner", ""],
   middle: ["mm from this corner, to the middle of each", ""],
-  edges: ["from its top and left edges, not its cut corner", "a backplate's DATUM: measured from its top and left edges, not from its cut corner"],
+  edges: ["in mm from its top and left edges, not its cut corner", "a backplate's DATUM: measured from its top and left edges, in mm, not from its cut corner"],
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
   now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
   fitted: ["fitted already", "fitted already"],
@@ -468,10 +465,11 @@ export function sideKey(key: { marks: PackGlyph[]; forms: ShortForm[] }, w: numb
 
 /** A page with a wide list (v0.9 E242): the list at its left, *Where you are* and the legend beside it, the piece at its right, mm. */
 export const WIDE = { x: 10, w: 129, side: 146, sideW: 27, left: 180, r: 287, y: 41, b: 194 } as const;
-/** The piece on such a page: where its corner is, and its scale. */
-export const wideFrame = (area: { w: number; h: number }, foot = BOTTOM): { x: number; y: number; k: number } => {
-  const k = Math.min((WIDE.r - WIDE.left) / area.w, (foot - (BOTTOM - WIDE.b) - WIDE.y) / area.h);
-  return { x: WIDE.r - area.w * k, y: WIDE.y, k };
+/** The piece on such a page: where its corner is, and its scale; with room at its right for its datum where that's there. */
+export const wideFrame = (area: { w: number; h: number }, foot = BOTTOM, datum: "left" | "right" = "left"): { x: number; y: number; k: number } => {
+  const r = WIDE.r - (datum === "right" ? DATUM_SIDE - 3 : 0);
+  const k = Math.min((r - WIDE.left) / area.w, (foot - (BOTTOM - WIDE.b) - WIDE.y) / area.h);
+  return { x: r - area.w * k, y: WIDE.y, k };
 };
 /** A number's circle on such a page, mm. */
 export const RUN_NO_R = 2.5;
