@@ -44,7 +44,6 @@
   const STRIP_L = STRIP_PAGE.left;
   /** A fitting list column's box, number, marker (its pill) and what to do, from its left edge; a row's pitch. */
   const STRIP_C = STRIP_PAGE.col;
-  const STRIP_ROW = STRIP_PAGE.row;
   /** A marker's words in its pill (v0.9 E578). */
   const MARK_T = 2.2;
   /** The picture's band (v0.9 E578): under the two columns, from their left edge to the page's right margin. */
@@ -603,7 +602,7 @@
       {/if}
       {#if pg.rows.length}
         <!-- No count of its fixings (v0.9 E342): how many and where are the builder's. -->
-        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], [84, "Butts up to"]])}
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], ...(pg.rows.some((r) => r.butts) ? [[84, "Butts up to"] as [number, string]] : [])])}
         {#each pg.rows as r, i (r.no)}
           {@const y = top + PACK_ROW.head + i * R}
           {@render rowAt(y, r.no)}
@@ -961,11 +960,11 @@
         {@const light = !q.part.here}
         {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
         <rect class="onrail" class:light class:later={q.part.later} x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
-        {#if !light && !q.part.strip && q.part.tag}
-          {#each q.second ? [q.tag, q.second] : [q.tag] as t, n (n)}
-            <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
-            <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
-          {/each}
+        {#if !light && q.label}
+          <!-- Its one label (v0.9 E345), where it goes: on the trunking above it, or the backplate. -->
+          {@const t = q.label}
+          <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
+          <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
         {:else if q.part.strip}<text class="cell b" x={q.box.x + q.box.w / 2} y={q.box.y + 3} text-anchor="middle">{q.part.tag}</text>{/if}
         <text class="no" class:light x={q.no.x} y={q.no.y + (q.no.size * CAP_HEIGHT) / 2} font-size={q.no.size} text-anchor="middle" transform={q.no.up ? `rotate(-90 ${q.no.x} ${q.no.y})` : undefined}>{q.part.no}</text>
       {/each}
@@ -1013,21 +1012,22 @@
       {/each}
       {#each st.lines as l, i (i)}
         {@const x0 = STRIP_PAGE.cols[l.col]!}
-        {@const y = PLATES_TOP + STRIP_PAGE.first + l.at * STRIP_ROW}
+        {@const pitch = st.row ?? STRIP_PAGE.row}
+        {@const y = PLATES_TOP + STRIP_PAGE.first + l.at * pitch}
         <rect class="tick" x={x0 + STRIP_C.box} y={y - 2.6} width="3" height="3" />
         <text class="cell b" x={x0 + STRIP_C.no} {y}>{l.no}</text>
         {#if l.unmarked}<text class="cell quiet" x={x0 + STRIP_C.marker + 0.4} {y}>none</text>{/if}
         <!-- Its marker in a pill, a dashed outline round it (v0.9 E578): a marker to pick up; a block of levels has each
              level's in full by the row that says which level it goes on (v0.9 E910). -->
         {#each (l.levels ?? [{ marker: l.marker, row: 0 }]).filter((q) => q.marker) as q (q.row)}
-          {@const my = y + q.row * STRIP_ROW}
+          {@const my = y + q.row * pitch}
           {@const mw = Math.min(STRIP_C.markerW, textWidth(q.marker, MARK_T) + 2)}
-          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={my - 2.55} width={mw} height="3.4" rx="1.7" ry="1.7" />
+          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={my - 2.55} width={mw} height={Math.min(3.4, pitch - 0.2)} rx="1.7" ry="1.7" />
           <text class="mark" x={x0 + STRIP_C.marker + 0.4} y={my} font-size={MARK_T} style:font-size="{MARK_T}px">{clip(q.marker, STRIP_C.markerW - 1, MARK_T)}</text>
         {/each}
         <!-- Its part in bold black, then what to do with it set in under it, in blue (v0.9 E576), a jumper's red; wrapped by
              the core to its column (v0.9 E478), so nothing's cut short. -->
-        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
+        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * pitch}>{row}</text>{/each}
       {/each}
       <!-- The strip along the foot, under the two columns: fitted on earlier pages grey, this page's solid, still to come
            outlined. Laid out by the core (v0.9 E571): a third of full size, the next scale down only where it won't fit
@@ -1169,7 +1169,8 @@
         {@const y = top + (tall - (said - 1) * LINE) / 2 + 0.9}
         <rect class="tick" x={BOX.x + 1} y={top + tall / 2 - 1.5} width="3" height="3" />
         <!-- Its number in a ring, as it is on the part and by its figures (v0.9 E907). -->
-        {@render ringed(r.no, BOX.x + table.cols[0]!.x + PACK_NO_R, top + tall / 2)}
+        {#if r.covers}<rect class="item heavy waycover" x={BOX.x + table.cols[0]!.x + PACK_NO_R - 1.7} y={top + tall / 2 - 1.1} width="3.4" height="2.2" style:stroke-width="0.15" />
+        {:else}{@render ringed(r.no, BOX.x + table.cols[0]!.x + PACK_NO_R, top + tall / 2)}{/if}
         {#each cells as lines, j (j)}
           {#each j ? lines : [] as ln, n (n)}<text class="cell" class:b={["Across, mm", "Down, mm"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
@@ -1198,11 +1199,11 @@
           {:else if it.kind === "cutout" && it.d}
             <circle class="item" class:heavy={it.heavy} cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={it.d / 2} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
           {:else}
-            <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} stroke-dasharray={it.stuck ? `${1.6 / f.k} ${1 / f.k}` : undefined} />
+            <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} class:waycover={it.kind === "waycover"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.kind === "waycover" ? 0.15 : it.heavy ? 0.35 : 0.15) / f.k} stroke-dasharray={it.stuck ? `${1.6 / f.k} ${1 / f.k}` : undefined} />
           {/if}
           {#if (it.kind === "device" || it.kind === "assembly") && it.heavy}
             <!-- The way up it's fitted (E378). -->
-            {@const ah = Math.min(it.w, it.h) * 0.25}
+            {@const ah = Math.min(Math.min(it.w, it.h) * 0.25, 4 / f.k)}
             {#if it.top === "down"}
               <!-- A strip turned on a level rail (v0.9 E479): its field side, its up, at its foot. -->
               <polygon class="up" points="{it.x + it.w / 2},{it.y + it.h - ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + it.h - ah} {it.x + it.w / 2 + ah * 0.5},{it.y + it.h - ah}" />
@@ -1577,6 +1578,10 @@
   .item.heavy {
     fill: #fff;
     stroke: #000;
+  }
+  /* A pan's way cover (v0.9 E912): yellow, as it is. */
+  .item.waycover {
+    fill: #f6cf3a;
   }
   .item.rail:not(.heavy),
   .item.trunking:not(.heavy) {

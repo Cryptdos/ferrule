@@ -26,7 +26,8 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
       if (p.title.startsWith("Rail and trunking")) expect(p.rows.length).toBeLessThanOrEqual(PACK_RUNS_MAX);
       // A terminal strip on a rail is a line there, and built up on its own pages.
       const strips = new Set(p.rail?.parts.filter((q) => q.strip).map((q) => q.no));
-      expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no).filter((n) => !strips.has(n)));
+      // A pan's way covers have no number, all in one line (v0.9 E912).
+      expect(p.items.filter((i) => i.heavy && i.kind !== "waycover").map((i) => i.no)).toEqual(p.rows.filter((r) => !r.covers).map((r) => r.no).filter((n) => !strips.has(n)));
     }
   });
   test("a part on a rail from the one before it, the first from its rail's end; one butted up says so, with no dimension", () => {

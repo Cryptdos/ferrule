@@ -854,6 +854,11 @@ export function fusedRating(project: Project, e: Element | undefined): string {
   return ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
 }
 
+/** A fuse's rating as it's read (v0.9 E480): *2A* as *2 A*, *500mA* as *500 mA*; anything else as it's typed. */
+export const ratingWords = (r: string): string => r.replace(/^(\d+(?:[.,]\d+)?)\s*(m?A)$/i, (_, n: string, u: string) => `${n} ${u.toLowerCase() === "ma" ? "mA" : "A"}`);
+/** A fused terminal's fuse by the one name everywhere it's counted (v0.9 E912): *Fuse, 5×20 mm, 2 A*; *NO RATING* where none's set. */
+export const fuseSaid = (r: string): string => `Fuse, 5×20 mm, ${r ? ratingWords(r) : "NO RATING"}`;
+
 /** A line of the *Terminal blocks* schedule (v0.9 E564): a kind of block, or another of the strips' parts. */
 export interface TermBlockRow {
   /** A block's short code (v0.9 E490); empty on the strips' other parts. */
@@ -938,7 +943,7 @@ export function billOfMaterials(project: Project): BomRow[] {
           fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
         });
       }
-      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each", strip: true }, tags);
+      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true }, tags);
     }
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {

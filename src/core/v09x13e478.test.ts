@@ -56,7 +56,7 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
     expect(fused.do.at(-1)).toBe("Its flash cover on");
     for (const st of stripSteps(ks.project, strip(ks.project, "X0"))) {
       // Two columns a page since v0.9 E578, each line kept whole in its column.
-      for (const l of st.lines) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(st.band));
+      for (const l of st.lines) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(st.band, st.row));
       for (const l of st.lines) expect(l.rows.join(" ")).toBe([l.part, ...l.do].join(" "));
     }
     for (const r of steps[0]!.pick!) expect(r.rows.join(" ")).toBe(r.what);

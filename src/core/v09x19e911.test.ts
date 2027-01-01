@@ -12,7 +12,7 @@ import { billOfMaterials } from "./schedules";
 
 /** v0.9 E911 (ruled 1 Jan 2027, 07:58): the inventory's terminal strips a list of their own, and its lamps by their colour. */
 const all: [string, Project][] = [["CP-01", buildCp01(null).project], ["CP-02", buildCp02(null).project], ["DB-01", buildDb01(null).project], ["BMS-01", buildBms01(null).project], ["KS-01", buildKs01(null).project]];
-const PIECE = /^(Push-in|Screw), |^End plate|^Partition plate|^End bracket|^Group marker|^Jumper|cover, for|^Fuse.*fused terminal|^Terminal marker/;
+const PIECE = /^(Push-in|Screw), |^End plate|^Partition plate|^End bracket|^Group marker|^Jumper|cover, for|^Fuse, 5×20 mm|^Terminal marker/;
 
 describe("v0.9 E911: terminal strips a list of their own on the inventory", () => {
   test("everything a strip's built of is on it and nowhere else, as many as the bill has", () => {

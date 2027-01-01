@@ -51,7 +51,7 @@ describe("v0.9 E907: a line a part, what it is, what it's for and its tag", () =
   test("every part's line is the inventory's line for it, so what's picked up is what was got", () => {
     for (const [name, p] of all) {
       const got = new Set(inventory(p).parts.map((r) => r.what));
-      const parts = packs.get(name)!.filter((q) => q.rail || /^(Screwed down|On PAN\d+:|On \w+: what stands)/.test(q.title)).flatMap((q) => q.rows).filter((r) => r.what !== "Terminal strip" && !/^(Earth bar|PAN\d)/.test(r.what));
+      const parts = packs.get(name)!.filter((q) => q.rail || /^(Screwed down|On PAN\d+:|On \w+: what stands)/.test(q.title)).flatMap((q) => q.rows).filter((r) => r.what !== "Terminal strip" && !r.covers && !/^(Earth bar|PAN\d)/.test(r.what));
       // An earth bar's by its length, as its piece is on the cut list.
       const bars = packs.get(name)!.filter((q) => /^Screwed down/.test(q.title)).flatMap((q) => q.rows).filter((r) => r.what.startsWith("Earth bar")).map((r) => r.what).sort();
       expect([name, bars]).toEqual([name, cutPieces(p).filter((c) => c.section.startsWith("Earth bar")).map((c) => `${c.section}, ${Math.round(c.length)} mm`).sort()]);

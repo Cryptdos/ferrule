@@ -60,6 +60,6 @@ describe("v0.9 E236: a box starts every row of every step", () => {
   // the right, each on a 4.2 mm row, before).
   test("a strip's fitting list in two columns, each as many rows as its room takes, each on a 3.9 mm row", () => {
     expect(STRIP_PAGE.row).toBe(3.9);
-    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(pg.strip!.band));
+    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(pg.strip!.band, pg.strip!.row));
   });
 });

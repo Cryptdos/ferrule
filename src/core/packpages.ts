@@ -402,7 +402,7 @@ export function packLegend(project: Project): { marks: PackGlyph[]; forms: Short
       ...(project.panel?.walls?.length ? [{ short: "C1|C2", says: "the internal wall between C1 and C2" }] : []),
       ...(items.some((it) => it.kind === "assembly") ? [{ short: "PAN1", says: "a pan assembly" }, { short: "1L1, 2TP", says: "its way 1 on line 1; its way 2 across all three lines" }] : []),
       ...(items.some((it) => it.kind === "earthbar") ? [{ short: "M5", says: "an earth bar's screws" }] : []),
-      { short: "Rail 3", says: "a piece by its number in *Cut to length*" },
+      { short: "Rail 3", says: "a rail, by its number on the layout, from the top; its cut piece is said beside it where that's another number" },
       { short: "Q10-16", says: "a part's tag, as on the drawings" },
     ],
   };
@@ -513,14 +513,15 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
 
 /** A rail's page: its list from the left, *Where you are* and the plate beside it, the rail along the foot, mm. */
 export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 129, h: 39, title: 116 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
-/** A part on the rail along the foot: its box, its number's place and its tag's, read up it (`up`) where it's too narrow across. */
+/**
+ * A part on the rail along the foot: its box, its number's place, and its one label's (v0.9 E345), where it goes: above it,
+ * over everything on the rail, read up it (`up`) where the part's too narrow for it across. A strip has none.
+ */
 interface RailBox {
   part: PackRailPart;
   box: Box;
   no: { x: number; y: number; size: number; up: boolean };
-  tag: { x: number; y: number; w: number; h: number; up: boolean };
-  /** The one above it (v0.9 E253), over everything on the rail. */
-  second?: { x: number; y: number; w: number; h: number; up: boolean };
+  label?: { x: number; y: number; w: number; h: number; up: boolean };
   /** Its figure from the rail's end: under its left edge, a row further down where the one before is in its way. */
   fig?: { x: number; y: number; level: number; text: string };
 }
@@ -540,11 +541,10 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
     const cx = box.x + box.w / 2;
     const long = textWidth(part.tag, RAIL_PAGE.tag) + 1;
     const tagUp = long > box.w - 0.4;
-    const tag = { x: cx, y: box.y + 0.8, w: tagUp ? Math.min(2.6, Math.max(box.w - 0.3, 0.6)) : long, h: tagUp ? long : 2.6, up: tagUp };
+    const tall = tagUp ? long : 2.6;
+    const label = part.strip || !part.tag ? {} : { label: { x: cx, y: mid - over * k - 0.9 - tall, w: tagUp ? Math.min(2.6, Math.max(box.w - 0.3, 0.6)) : long, h: tall, up: tagUp } };
     const size = Math.min(RAIL_PAGE.no, Math.max(RAIL_PAGE.tag, box.w * 0.72));
     const noUp = textWidth(String(part.no), size) > box.w - 0.4;
-    // Clear under its tag, on the rail where there's room.
-    const y = Math.max(box.y + box.h / 2, tag.y + tag.h + (noUp ? textWidth(String(part.no), size) / 2 : size / 2) + 0.4);
     let fig: RailBox["fig"];
     if (part.here && part.from !== undefined) {
       const text = String(part.from);
@@ -554,8 +554,7 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
       ends[level] = box.x + half;
       fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
     }
-    const second = rail.second && !part.strip && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
-    return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...second, ...(fig ? { fig } : {}) };
+    return { part, box, no: { x: cx, y: box.y + box.h / 2, size, up: noUp }, ...label, ...(fig ? { fig } : {}) };
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }

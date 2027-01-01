@@ -113,7 +113,7 @@ describe("v0.9 E906: the page", () => {
     const marks = [...Array.from({ length: 5 }, (_, i) => hole(`A${i}`, 50 * i, 0, 22.3)), hole("B", 400, 0, 22.5), hole("C", 500, 0, 3.2)];
     expect(oddSizes(marks).map((m) => m.letter)).toEqual(["A0", "A1", "A2", "A3", "A4", "B Ø22.5", "C"]);
     const door = drills("KS-01")[0]!;
-    expect(oddSizes(door.marks!.filter((m) => m.heavy)).map((m) => m.letter!).filter((l) => l.includes("Ø")).sort()).toEqual(["BQ Ø4", "BR Ø4", "BU Ø22.5", "BV Ø30", "CH Ø30"]);
+    expect(oddSizes(door.marks!.filter((m) => m.heavy)).map((m) => m.letter!).filter((l) => l.includes("Ø")).sort()).toEqual(["AS Ø22.5", "CE Ø30", "CG Ø4", "CH Ø4", "M Ø30"]);
   });
   test("of two holes close together each has its letter on its outer side, and every letter's its own hole's", () => {
     const view = { x: 0, y: 0, w: 600, h: 400 };

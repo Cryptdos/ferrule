@@ -6,11 +6,11 @@
  * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
-import { panName, panOf, panParts, panSeats, wayName } from "./pan";
+import { panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox, wayName } from "./pan";
 import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
-import { cutPieces, fusedRating } from "./schedules";
+import { cutPieces, fusedRating, fuseSaid, ratingWords } from "./schedules";
 import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
@@ -39,7 +39,7 @@ import { jumperChannels, jumperSideSaid } from "./jumpers";
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
   id: string;
-  kind: GaItem["kind"] | "cutout";
+  kind: GaItem["kind"] | "cutout" | "waycover";
   x: number;
   y: number;
   w: number;
@@ -89,6 +89,8 @@ export interface PackRow {
   fixed?: string;
   /** What it's for (v0.9 E907), and where it goes: under what it is. */
   note?: string;
+  /** A pan's way covers (v0.9 E912), all in one line: no number, a yellow mark as they are on the picture. */
+  covers?: true;
 }
 
 /**
@@ -161,25 +163,35 @@ export interface PackOutline {
 /**
  * A piece's marks in passes (v0.9 E20): a mark goes on the first pass where each of its figures, across and down, is
  * either one the pass has already or at least `gap` mm from every figure on it (*Mark-out spacing*, 15 mm to start: v0.9
- * E171; it was 5, then 10), and the pass's list has room for it (`room`: its lines, and how many a page takes); a rectangle's four sides go together. In order across then down, so at 5 mm 4, 5, 10, 12, 15, 18 and
- * 19 make 4, 10, 15; then 5, 12, 18; then 19.
+ * E171; it was 5, then 10), and the pass's list has room for it (`room`: its lines, and how many a page takes); a rectangle's four sides go together. In order across then down, what goes
+ * through before the label plates' fixings (v0.9 E912), so at 5 mm 4, 5, 10, 12, 15, 18 and 19 make 4, 10, 15; then 5, 12,
+ * 18; then 19.
  */
 export function passesOf(marks: PackMark[], gap: number = LAYOUT_RULES.markSpacing, room: { lines: (m: PackMark) => number; max: number } = { lines: () => 0, max: 0 }): PackMark[][] {
-  const passes: { marks: PackMark[]; xs: number[]; ys: number[]; lines: number }[] = [];
   const figs = (m: PackMark) => (m.kind === "rect" ? { xs: [m.x, m.x + m.w!], ys: [m.y, m.y + m.h!] } : m.kind === "oval" ? { xs: ovalCentres(m).map((c) => c[0]), ys: ovalCentres(m).map((c) => c[1]) } : { xs: [m.x], ys: [m.y] });
   const fits = (have: number[], want: number[]) => want.every((v) => have.some((h) => Math.abs(h - v) < 0.5) || have.every((h) => Math.abs(h - v) >= gap - 1e-9));
-  const sorted = [...marks].sort((a, b) => a.x - b.x || a.y - b.y);
-  for (const m of sorted) {
-    const f = figs(m);
-    // Its own figures clear of each other too, or it would never fit: a rectangle narrower than the gap goes alone.
-    let p = passes.find((q) => q.lines + room.lines(m) <= room.max && fits(q.xs, f.xs) && fits(q.ys, f.ys));
-    if (!p) passes.push((p = { marks: [], xs: [], ys: [], lines: 0 }));
-    p.marks.push(m);
-    p.lines += room.lines(m);
-    for (const v of f.xs) if (!p.xs.some((h) => Math.abs(h - v) < 0.5)) p.xs.push(v);
-    for (const v of f.ys) if (!p.ys.some((h) => Math.abs(h - v) < 0.5)) p.ys.push(v);
-  }
-  return passes.map((q) => marks.filter((m) => q.marks.includes(m)));
+  const passed = (order: readonly PackMark[]): PackMark[][] => {
+    const passes: { marks: PackMark[]; xs: number[]; ys: number[]; lines: number }[] = [];
+    for (const m of order) {
+      const f = figs(m);
+      // Its own figures clear of each other too, or it would never fit: a rectangle narrower than the gap goes alone.
+      let p = passes.find((q) => q.lines + room.lines(m) <= room.max && fits(q.xs, f.xs) && fits(q.ys, f.ys));
+      if (!p) passes.push((p = { marks: [], xs: [], ys: [], lines: 0 }));
+      p.marks.push(m);
+      p.lines += room.lines(m);
+      for (const v of f.xs) if (!p.xs.some((h) => Math.abs(h - v) < 0.5)) p.xs.push(v);
+      for (const v of f.ys) if (!p.ys.some((h) => Math.abs(h - v) < 0.5)) p.ys.push(v);
+    }
+    return passes.map((q) => marks.filter((m) => q.marks.includes(m)));
+  };
+  // What goes through first, so a row of lamps isn't split by a label plate's hole between them (v0.9 E912); the plates'
+  // fixings after, across, down or from the foot up, whichever takes the fewest passes.
+  const across = (a: PackMark, b: PackMark) => a.x - b.x || a.y - b.y;
+  const down = (a: PackMark, b: PackMark) => a.y - b.y || a.x - b.x;
+  const through = marks.filter((m) => !m.plate).sort(across);
+  const plates = marks.filter((m) => m.plate);
+  const tries = (plates.length ? [across, down, (a: PackMark, b: PackMark) => down(b, a)] : [across]).map((by) => passed([...through, ...[...plates].sort(by)]));
+  return tries.reduce((a, b) => (b.length < a.length ? b : a));
 }
 
 /**
@@ -231,8 +243,6 @@ export interface PackRail {
   long: number;
   up: boolean;
   parts: PackRailPart[];
-  /** Its label above each (v0.9 E253, one since v0.9 E345), on the trunking above it or the backplate. */
-  second: boolean;
   /** This page's lines (v0.9 E907), each in its column. */
   lines: { col: number; line: FitLine }[];
   /** How far down the page its picture goes, mm, where its list needs the room. */
@@ -365,6 +375,8 @@ export interface StripStep {
   turned?: true;
   /** Its picture's band, mm (v0.9 E571): as tall as its callouts, its blocks and what's under them take at its scale. */
   band: number;
+  /** Its list's rows closed up where that saves a page (v0.9 E912), mm apart. */
+  row?: number;
   /** Its place on its rail (v0.9 E572): the rail's drawn behind it, where it starts said over its left stretch. */
   rail: StripRail;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
@@ -391,11 +403,13 @@ export const STRIP_PAGE = {
   head: 3.2,
   first: 9,
   row: 3.9,
+  /** Closed up where that saves a page (v0.9 E912): a strip's last bracket had one of its own. */
+  close: 3.5,
   pickAt: 10,
   pic: { x: 90, w: 197, foot: PLATES_BOTTOM },
 } as const;
-/** How many rows a column of the fitting list holds, over a picture `band` mm tall (v0.9 E578). */
-export const stripColRows = (band: number): number => Math.max(4, Math.floor((STRIP_PAGE.pic.foot - band - 3 - (PLATES_TOP + STRIP_PAGE.first)) / STRIP_PAGE.row) + 1);
+/** How many rows a column of the fitting list holds, over a picture `band` mm tall (v0.9 E578), `row` mm apart. */
+export const stripColRows = (band: number, row: number = STRIP_PAGE.row): number => Math.max(4, Math.floor((STRIP_PAGE.pic.foot - band - 3 - (PLATES_TOP + STRIP_PAGE.first)) / row) + 1);
 /** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
 const DO_W = STRIP_PAGE.col.w - STRIP_PAGE.col.text - 1;
 /** A line's part, in bold (v0.9 E576): wrapped a little shorter, bold running wider than the font's measure. */
@@ -584,7 +598,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   // Its fuses by their ratings (v0.9 E480), in the order the strip first takes each; none set, *NO RATING*.
   const fuses = new Map<string, number>();
   for (const b of blocks) for (const r of fusesOf(b)) fuses.set(r, (fuses.get(r) ?? 0) + 1);
-  for (const [r, n] of fuses) pick.push({ n, what: `Fuse, 5×20 mm, ${r || "NO RATING"}` });
+  for (const [r, n] of fuses) pick.push({ n, what: fuseSaid(r) });
   // An end plate's colour in its words, as a block's is (a column of its own before, v0.9 E273).
   // The end brackets' group markers under them (v0.9 E579): *2 × Group marker, for it: X30*.
   const bom = stripBom(project, ps.rs, pieces);
@@ -625,7 +639,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     upright: ps.upright,
   };
   const lay = picLayout({ pic: pieces.map((p, i) => pic(p, i, "now")), turned: !!ps.rs.turned, rail: railOf }, STRIP_PAGE.pic);
-  const colRows = stripColRows(lay.h);
   const runOf = (n: number) => {
     const l = lines[n]!;
     const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
@@ -634,31 +647,39 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === lastPiece);
     return last < 0 ? 0 : rowsIn(n, last + 1);
   };
-  const cuts: number[] = [0];
-  const place: { col: 0 | 1; at: number }[] = [];
-  let col: 0 | 1 = 0;
-  let used = 0;
-  const newPage = (n: number) => {
-    cuts.push(n);
-    col = 0;
-    used = 0;
-  };
-  for (let n = 0; n < lines.length; n++) {
-    const run = runOf(n);
-    const here = rows[n]!.length;
-    // What's left of the page, its first column's foot and the whole of its second where it's on the first.
-    const left = colRows - used + (col === 0 ? colRows : 0);
-    if ((used > 0 || col > 0) && run > 0 && run <= 2 * colRows && run > left) newPage(n);
-    else if (used > 0 && used + here > colRows) {
-      if (col === 0) {
-        col = 1;
-        used = 0;
-      } else newPage(n);
+  const paged = (row: number) => {
+    const colRows = stripColRows(lay.h, row);
+    const cuts: number[] = [0];
+    const place: { col: 0 | 1; at: number }[] = [];
+    let col: 0 | 1 = 0;
+    let used = 0;
+    const newPage = (n: number) => {
+      cuts.push(n);
+      col = 0;
+      used = 0;
+    };
+    for (let n = 0; n < lines.length; n++) {
+      const run = runOf(n);
+      const here = rows[n]!.length;
+      // What's left of the page, its first column's foot and the whole of its second where it's on the first.
+      const left = colRows - used + (col === 0 ? colRows : 0);
+      if ((used > 0 || col > 0) && run > 0 && run <= 2 * colRows && run > left) newPage(n);
+      else if (used > 0 && used + here > colRows) {
+        if (col === 0) {
+          col = 1;
+          used = 0;
+        } else newPage(n);
+      }
+      place.push({ col, at: used });
+      used += here;
     }
-    place.push({ col, at: used });
-    used += here;
-  }
-  cuts.push(lines.length);
+    cuts.push(lines.length);
+    return { cuts, place, row };
+  };
+  // Its rows closed up a little where that saves a page (v0.9 E912).
+  const open = paged(STRIP_PAGE.row);
+  const closed = open.cuts.length > 2 ? paged(STRIP_PAGE.close) : open;
+  const { cuts, place, row } = closed.cuts.length < open.cuts.length ? closed : open;
   const out: StripStep[] = [];
   for (let c = 0; c + 1 < cuts.length; c++) {
     const from = cuts[c]!;
@@ -673,6 +694,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       side,
       ...(ps.rs.turned ? { turned: true as const } : {}),
       band: lay.h,
+      ...(row < STRIP_PAGE.row ? { row } : {}),
       rail: railOf,
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...place[from + k]!, ...(l.jumper ? { jumper: true as const } : {}), ...(l.unmarked ? { unmarked: true as const } : {}), ...(l.each ? { levels: levelsOf(from + k)! } : {}) })),
@@ -692,8 +714,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
-/** A fuse's rating as the pack says it (v0.9 E480): *2A* as *2 A*, *500mA* as *500 mA*; anything else as it's typed. */
-export const ratingWords = (r: string): string => r.replace(/^(\d+(?:[.,]\d+)?)\s*(m?A)$/i, (_, n: string, u: string) => `${n} ${u.toLowerCase() === "ma" ? "mA" : "A"}`);
 const whole = (v: number) => Math.round(v);
 const sizeOf = (it: GaItem) => `${r1(it.w)} × ${r1(it.h)}`;
 const holeText = (d: number) => `Ø${r1(d)}`;
@@ -1497,7 +1517,7 @@ function pagesOf(project: Project): PackPage[] {
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
   // titled by it, its rows its pieces, the thing heavy with no number of its own.
-  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, rowOf: (it: GaItem, no: number) => PackRow, opts: { placed?: boolean; built?: (it: GaItem) => { title: string; strip: StripStep[] } } = {}) => {
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, rowOf: (it: GaItem, no: number) => PackRow, opts: { placed?: boolean; built?: (it: GaItem) => { title: string; strip: StripStep[] }; /** What goes on after them, a line with no number. */ last?: { row: PackRow; items: PackItem[] } } = {}) => {
     const all = page.gaItems ?? [];
     // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
     const found = steel.find((s) => s.page === page);
@@ -1534,7 +1554,12 @@ function pagesOf(project: Project): PackPage[] {
     // One list, in the order it goes on, as many of its lines as a page holds (v0.9 E907; four a step before, v0.9 E22).
     const listed = (): GaItem[][] => {
       const out: GaItem[][] = [];
-      for (let i = 0; i < things.length; i += out.at(-1)!.length) out.push(things.slice(i, i + (opts.built ? 1 : fitTableRows(things.slice(i).map((it, k) => rowOf(it, i + k + 1))))));
+      for (let i = 0; i < things.length; i += out.at(-1)!.length) {
+        const rest = things.length - i;
+        const n = opts.built ? 1 : fitTableRows([...things.slice(i).map((it, k) => rowOf(it, i + k + 1)), ...(opts.last ? [opts.last.row] : [])]);
+        // The line after them keeps one of them with it, where it won't go under them all.
+        out.push(things.slice(i, i + (opts.last && n === rest && rest > 1 ? n - 1 : Math.min(n, rest))));
+      }
       return out;
     };
     for (const [i, s] of listed().entries()) {
@@ -1555,6 +1580,11 @@ function pagesOf(project: Project): PackPage[] {
         built.strip.forEach((st, k) => out.push({ title: k ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], strip: st, ...placeOf(page) }));
       } else out.push({ title: i ? `${title} (continued)` : title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), ...runsFor(s, nos), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
+    }
+    const end = things.length && !opts.built ? out.at(-1) : undefined;
+    if (opts.last && end) {
+      end.items.push(...opts.last.items);
+      end.rows.push(opts.last.row);
     }
   };
   const fittedOn = new Map<string, Set<string>>();
@@ -1712,7 +1742,19 @@ function pagesOf(project: Project): PackPage[] {
         return spec.poles === 1 ? `way ${q.pole!.way}` : wayName(spec, q.pole!.way, q.pole!.line, q.rows!);
       };
       fit(`On ${panName(asm)}: its incomer`, page, on.filter((s) => s.seat.slot).map((s) => s.it), fittedSet(page), (it, no) => ({ no, ...partOn(project, it, spec.incomer === "block" ? "in the incomer's place, screwed to the pan" : "in the incomer's place"), size: sizeOf(it) }));
-      fit(`On ${panName(asm)}: its ways`, page, onWays, fittedSet(page), (it, no) => ({ no, ...partOn(project, it, place(it)), size: sizeOf(it) }));
+      // Its way covers last, one on each pole with nothing on it (v0.9 E284): on the inventory, and fitted in no step, till
+      // v0.9 E912.
+      const free = panFreePoles(project, asm);
+      const parts = panParts(spec, asm.w, asm.h);
+      const pc = steel.find((s) => s.page === page);
+      const covers = free.map((p): PackItem => {
+        const c = wayCoverBox(parts, p);
+        const [x, y] = pc ? pc.at(asm.x + c.x, asm.y + c.y) : [asm.x + c.x, asm.y + c.y];
+        return { id: `cover:${asm.id}:${p.way}:${p.line}`, kind: "waycover", x, y, w: c.w, h: c.h, heavy: true };
+      });
+      fit(`On ${panName(asm)}: its ways`, page, onWays, fittedSet(page), (it, no) => ({ no, ...partOn(project, it, place(it)), size: sizeOf(it) }), {
+        ...(free.length ? { last: { row: { no: 0, what: `${free.length} × Way cover`, size: "", note: "one on each pole left empty, yellow on the picture", covers: true as const }, items: covers } } : {}),
+      });
     }
     const stripsHere = placedStrips(project, page);
     for (const r of rails) {
@@ -1770,7 +1812,7 @@ function pagesOf(project: Project): PackPage[] {
         const strip = stripOf(it);
         return { id: it.id, mark: String(no), ...(strip ? { what: "Terminal strip", words: "built next, on its own page", tag: strip } : saidOf(project, it)), along: from === undefined ? "touching the last" : `${from} mm` };
       };
-      const rail: PackRail = { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: drawn, second: true, lines: [] };
+      const rail: PackRail = { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: drawn, lines: [] };
       const box = (it: GaItem) => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h });
       // A run of parts along it, and the strip it stops at: a step, on a page or more.
       const runOnRail = (run: GaItem[], title: string, strip?: GaItem) => {

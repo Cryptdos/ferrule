@@ -29,7 +29,7 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     for (const ps of placedStrips(ks))
       for (const st of stripSteps(ks, ps)) {
         // As deep as its picture's band leaves (v0.9 E571).
-        const n = stripColRows(st.band);
+        const n = stripColRows(st.band, st.row);
         let last: { col: number; end: number } = { col: 0, end: 0 };
         for (const l of st.lines) {
           expect(l.at + l.rows.length).toBeLessThanOrEqual(n);
