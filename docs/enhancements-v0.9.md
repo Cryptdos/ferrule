@@ -3341,6 +3341,12 @@
   - **Label plates a list of their own:** a picture of each as it'll look, drawn as the label plates' export draws it for whoever makes them, a box to tick by it, and under it its number and its size. Two alike are one, *2 ×*, with both numbers. The parts' own legend plates are in it too, by their parts' tags: they come in the same bag, and were on no list in the pack.
   - **Tags gone from the parts and the terminal strips,** but where something's not said and has to be asked about (a transformer with no rating, a fuse with none, a part with no device picked): then they're under *Ask about*.
   - *To look at once built:* CP-02's inventory, its 62 plates; KS-01's, every colour and symbol.
+- [ ] **E934. Trunking's depth, wherever it's listed.** *Fix and tweak, ruled 1 Jan 2027, 22:20, on the pages printed; over v0.9 E18, which gave a run its depth. `ga.ts` (`trunkingSize`), `schedules.ts` (the bill, `cutOf`), `buildpack.ts` (`runWhat`), `GaProps.svelte`, `Canvas.svelte`.* *Found:* a run has a *Depth* in Properties, but a new one starts with none, no example had one set, and where it was the build pack's pages left it out (*Trunking 40 mm wide*) and the bill and the cut list said *Trunking 40 × 60*.
+  - *Your words:* "I don't think we're specifying the depth of trunking anywhere. So we've got the width, like 40mm wide trunking, but I believe we talked about this before. Trunking can have variable depths. Is that correct?"
+  - **One name for a run everywhere:** *Trunking 40 wide × 60 deep*; *Trunking 40 wide, depth not set* where none is, so it's asked about before it's ordered.
+  - **A new run starts at the depth last set,** as it does at the width last used; before one's set, at the panel's last run's.
+  - *The examples'* own depths are E913's, with the rest of what finishes them; KS-01's runs under PAN1 are 60 deep and its others have none set, to show both.
+  - *To look at once built:* KS-01's *Mark out backplate C1*, *Rail and trunking on backplate C1* and *Cut to length*; a run drawn after one set to 80.
 
 ## To rule on
 

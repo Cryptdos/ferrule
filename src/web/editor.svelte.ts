@@ -292,6 +292,8 @@ export class Editor {
   /** A schematic device (or terminal strip) being placed on a GA sheet. */
   /** The width a new run of trunking starts at: the one last used (v0.8 E190). */
   trunkingWidth = $state(40);
+  /** And the depth (v0.9 E934): the one last set, none where it was cleared; before either, the panel's last run's. */
+  trunkingDepth: number | null | undefined = $state(undefined);
   gaPlace: GaPlace | null = $state(null);
   /** What's been cut on a sheet and not pasted yet (v0.9 E756): drawn faint where it stands. */
   cut: { page: string; ids: ReadonlySet<string> } | null = $state.raw(null);

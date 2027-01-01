@@ -18,7 +18,7 @@ import { termsText } from "./points";
 import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName } from "./ga";
+import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName, trunkingSaid, trunkingSize } from "./ga";
 import { pickSaid } from "./picksaid";
 import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
@@ -957,8 +957,8 @@ export function billOfMaterials(project: Project): BomRow[] {
       if (it.kind === "rail") {
         add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "trunking") {
-        const across = Math.min(it.w, it.h);
-        add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
+        const item = trunkingSaid(it);
+        add(item, { item, maker: "", part: "", quantity: trunkingSize(it).length / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "assembly") {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
@@ -1315,8 +1315,8 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
   // Cut to whole millimetres (v0.9 E2).
   const len = Math.round(up ? it.h : it.w);
   if (it.kind === "rail") return { section: "DIN rail 35 mm", length: len };
-  // With its depth set (v0.9 E18): its width by its depth, *Trunking 40 × 60*.
-  if (it.kind === "trunking") return { section: it.depth ? `Trunking ${Math.round(up ? it.w : it.h)} × ${it.depth}` : `Trunking ${Math.round(up ? it.w : it.h)} mm wide`, length: len };
+  // Its width and its depth (v0.9 E18), by its one name (E934).
+  if (it.kind === "trunking") return { section: trunkingSaid(it), length: len };
   if (it.kind === "earthbar") return { section: `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`, length: Math.round(Math.max(it.w, it.h) * 2) / 2 };
   return null;
 }

@@ -11,7 +11,7 @@ import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
 import { cutPieces, fusedRating, fuseSaid, ratingWords } from "./schedules";
-import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
+import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, throughPage, trunkingSaid, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
@@ -959,8 +959,8 @@ export const FIXING = { one: "fixing", many: "fixings" } as const;
 const cutNumbers = (project: Project): Map<string, number> => new Map(cutPieces(project).map((p) => [p.id, p.no]));
 const runOf = (it: GaItem): Run => ({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, up: runsUp(it) });
 const isRun = (it: GaItem): boolean => it.kind === "rail" || it.kind === "trunking";
-/** A piece of rail or trunking as the pack calls it: *Trunking 40 mm wide, upright*, *DIN rail*. */
-const runWhat = (it: GaItem): string => `${it.kind === "rail" ? "DIN rail" : `Trunking ${r1(runsUp(it) ? it.w : it.h)} mm wide`}${runsUp(it) ? ", upright" : ""}`;
+/** A piece of rail or trunking as the pack calls it: *Trunking 40 wide × 60 deep, upright*, *DIN rail*. */
+const runWhat = (it: GaItem): string => `${it.kind === "rail" ? "DIN rail" : trunkingSaid(it)}${runsUp(it) ? ", upright" : ""}`;
 
 /** The centre lines to draw on a piece (v0.9 E242), in the order its rail and trunking go on. */
 export function linesOf(project: Project, piece: Piece): PackLine[] {

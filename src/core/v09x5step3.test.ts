@@ -40,7 +40,7 @@ describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since
     for (const pc of piecesOf(p)) expect(marksOf(p, pc).filter((m) => !["hole", "shaft", "rect", "oval", "unset"].includes(m.kind))).toEqual([]);
     const left = piecesOf(p).find((x) => x.name === "Left side")!;
     // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, and E226 a bracket, by their outlines.
-    expect(linesOf(p, left).map((l) => l.what)).toEqual(["Trunking 40 mm wide", "DIN rail"]);
+    expect(linesOf(p, left).map((l) => l.what)).toEqual(["Trunking 40 wide, depth not set", "DIN rail"]);
     expect(outlinesOf(p, left)).toHaveLength(3);
     expect(pages.filter((q) => q.drill?.some((g) => g.what.startsWith("Ø2:")))).toEqual([]);
   });

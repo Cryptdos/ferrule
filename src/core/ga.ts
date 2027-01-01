@@ -1954,6 +1954,18 @@ export const TRUNKING_WIDTHS = [15, 25, 40, 60, 80, 100, 120, 150];
 export function trunkingSize(it: Pick<GaItem, "w" | "h" | "upright">): { width: number; length: number } {
   return it.upright ? { width: it.w, length: it.h } : { width: it.h, length: it.w };
 }
+/**
+ * A run of trunking by the one name everywhere it's listed (v0.9 E934, ruled 1 Jan 2027, 22:20: "we've got the width … but
+ * trunking can have variable depths"): *Trunking 40 wide × 60 deep*, or *Trunking 40 wide, depth not set*.
+ */
+export function trunkingSaid(it: Pick<GaItem, "w" | "h" | "upright" | "depth">): string {
+  const wide = `Trunking ${Math.round(trunkingSize(it).width)} wide`;
+  return it.depth ? `${wide} × ${it.depth} deep` : `${wide}, depth not set`;
+}
+/** The depth a new run starts at where none's been picked since the project was opened (v0.9 E934): the panel's last run's that has one. */
+export function lastTrunkingDepth(project: Project): number | undefined {
+  return project.pages.flatMap((p) => p.gaItems ?? []).filter((it) => it.kind === "trunking" && !!it.depth).at(-1)?.depth;
+}
 /** What Ctrl+D copies on a layout (v0.8 E191): what isn't a part of the schematic, nor a detail or its frame. */
 export const duplicable = (it: Pick<GaItem, "kind">) => it.kind === "rail" || it.kind === "trunking" || it.kind === "label" || it.kind === "dim" || it.kind === "earthbar";
 

@@ -36,7 +36,11 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     expect(strip.z[1] - strip.z[0]).not.toBe(USUAL_DEPTH.strip!);
     expect(strip.z[1] - strip.z[0]).toBeGreaterThan(30);
     expect(GUESS_DEPTH.device).toBe(40);
-    expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === m.off).every((b) => b.guessed && b.z[1] === m.off + GUESS_DEPTH.trunking)).toBe(true);
+    // Trunking at its depth where one's set (the runs under PAN1's 60, v0.9 E934), else at the stand-in, dashed.
+    const runs = m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === m.off);
+    const deep = new Map(ks.pages.flatMap((x) => (x.gaItems ?? []).map((it) => [it.id, it.depth] as const)));
+    expect(new Set(runs.map((b) => !!b.guessed))).toEqual(new Set([true, false]));
+    for (const b of runs) expect([b.name, b.guessed, b.z[1]]).toEqual([b.name, deep.get(b.id) ? undefined : true, m.off + (deep.get(b.id) ?? GUESS_DEPTH.trunking)]);
   });
   test("the door's parts behind its face; the fan on the right side, against its wall", () => {
     const door = m.blocks.filter((b) => b.door);
@@ -66,7 +70,7 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     const run = pl.gaItems!.find((it) => it.kind === "trunking" && !it.upright)!;
     setTrunkingDepth(p, pl.id, run.id, 60);
     expect(depthOf(p, run)).toBe(60);
-    expect(cutList(p).totals.some((r) => r.section === "Trunking 40 × 60")).toBe(true);
+    expect(cutList(p).totals.some((r) => r.section === "Trunking 40 wide × 60 deep")).toBe(true);
     expect(panel3d(p, pl)!.blocks.find((b) => b.id === run.id)!.guessed).toBeUndefined();
     expect(enclosureBoxes(p, pl)!.backplate.some((b) => b.it.id === run.id)).toBe(true);
     const back = parseProject(JSON.parse(JSON.stringify(p)));

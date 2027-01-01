@@ -2713,7 +2713,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
     // v0.9 E242: trunking under it that butts up: a run across, two lengths end to end at the foot, an upright down each
     // side between them and a run between those, with a rail. Cut, marked and fitted in that order, whatever's higher.
-    const run = (x: number, y: number, w: number, h: number) => addGaItem(p, c1.id, { kind: "trunking", x, y, w, h, ...(h > w ? { upright: true } : {}) });
+    // v0.9 E934: each 60 deep; no other run on the panel has a depth set.
+    const run = (x: number, y: number, w: number, h: number) => addGaItem(p, c1.id, { kind: "trunking", x, y, w, h, ...(h > w ? { upright: true } : {}), depth: 60 });
     const y0 = 620;
     for (const [x, y, w, h] of [[65, y0 + 120, 320, 40], [25, y0 + 40, 40, 260], [385, y0 + 40, 40, 260], [25, y0, 400, 40], [25, y0 + 300, 160, 40], [185, y0 + 300, 240, 40]] as const) run(x, y, w, h);
     addGaItem(p, c1.id, { kind: "rail", x: 75, y: y0 + 212, w: 300, h: 35 });
@@ -2729,6 +2730,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
       "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, each after what it butts up to, the longest first: the run between the uprights goes last, though it's near the top.",
+      "Each is Trunking 40 wide × 60 deep on every list (E934); the other runs have no depth set, and say so.",
     ].join("\n") });
     renumber(p);
     refreshConductors(p);

@@ -367,8 +367,8 @@
         const std = TRUNKING_WIDTHS.includes(ts.width);
         const widths = [...new Set([...TRUNKING_WIDTHS, ts.width])].sort((a, b) => a - b);
         add({ id: "tWidth", category: c, label: "Width", value: String(ts.width), editor: { kind: "steps", unit: "mm", options: widths.map((w) => ({ value: String(w), label: String(w), ...(TRUNKING_WIDTHS.includes(w) ? {} : { off: "Not a standard width: pick one of them" }) })) }, ...(std ? {} : { warn: true, hint: "Not a standard width" }), why: "Trunking comes in standard widths, picked here" });
-        // Its depth (v0.9 E18), beside its width: the cut list gives 40 × 60, the 3D view and Check read it.
-        add(mm("tDepth", c, "Depth", it.depth, { ...here(it.depth), why: "Its depth, for the cut list, the 3D view and Check's parts that meet. Empty: none is known" }, { min: 5, placeholder: "none" }));
+        // Its depth (v0.9 E18), beside its width: every list of it says it (E934), the 3D view and Check read it.
+        add(mm("tDepth", c, "Depth", it.depth, { ...here(it.depth), why: "Its depth, for the cut list, the build pack, the 3D view and Check's parts that meet. A new run starts at the last one set" }, { min: 5, placeholder: "not set" }));
         add(mm("tLength", c, "Length", ts.length, { why: dragWhy }, { min: 5 }));
       } else if (it.kind === "rail") {
         // A DIN rail is 35 mm (v0.8 E251): only its length is typed or dragged.
@@ -561,8 +561,9 @@
   function gaChange(id: string, value: string) {
     const it = one;
     if (!it) return;
-    // The width new trunking starts at follows the last picked (v0.8 E190).
+    // The width new trunking starts at follows the last picked (v0.8 E190), and its depth (v0.9 E934).
     if (id === "tWidth") editor.trunkingWidth = Number(value);
+    if (id === "tDepth") editor.trunkingDepth = Number(value) || null;
     editor.apply((p) => gaChangeOn(p, it, id, value));
   }
   function gaChangeMany(id: string, value: string) {
@@ -572,6 +573,7 @@
       return !(own?.editor.kind === "read" && own.from === "its device");
     });
     if (id === "tWidth") editor.trunkingWidth = Number(value);
+    if (id === "tDepth") editor.trunkingDepth = Number(value) || null;
     editor.apply((p) => {
       for (const it of its) gaChangeOn(p, it, id, value);
     });
