@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_RAIL_MAX, PACK_RUNS_MAX, PACK_STEP_MAX } from "./buildpack";
+import { buildPack, PACK_RUNS_MAX, PACK_STEP_MAX } from "./buildpack";
 import { inventory } from "./inventory";
 import { cutPieces } from "./schedules";
 
@@ -53,12 +53,10 @@ describe("E383: a build pack", () => {
     expect(later.rows[0]!.size).toMatch(/^\d+ mm$/);
   });
 
-  test("a rail's parts in order along it, a step each or a few alike (E386); a device's tag and name both", () => {
+  test("a rail's parts in order along it; a device's tag and name both, and what it is (v0.9 E907)", () => {
     const on = pack.filter((p) => p.title.startsWith("On rail"));
     expect(on.length).toBeGreaterThan(0);
-    const k = on.flatMap((p) => p.rows).find((r) => r.what.startsWith("R8-8"))!;
-    expect(k.what).toBe("R8-8 · RELAY");
-    expect(k.what).toContain("·");
+    expect(on.flatMap((p) => p.rows).find((r) => r.tag === "R8-8")).toMatchObject({ what: "Relay 4CO, 24 V AC", note: "Relay" });
   });
 
   test("the door's round holes on its drill pages, a size a page, by their diameter (v0.9 E10)", () => {
@@ -73,7 +71,7 @@ describe("E383: a build pack", () => {
   test("a step holds a few things at most; what's in the box carries on, on the next page, where it's long", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
     const p = buildPack(cp);
-    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= (x.rail ? PACK_RAIL_MAX : x.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX)))).toBe(true);
+    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || !!x.rail || /^(Screwed down|On )/.test(x.title) || x.rows.length <= (x.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX)))).toBe(true);
     // A legend's plant tag filled in (E386: it had read {plant:…}).
     expect(p.flatMap((x) => x.rows).find((r) => r.what.startsWith("P13-17"))!.what).toBe("P13-17 · TH-01 FAULT");
   });

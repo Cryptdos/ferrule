@@ -11,7 +11,9 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { FIT_ROW, FIT_TABLE, fitLines, fitTable, RAIL_LIST, type FitLine } from "../../core/packfit";
+  import { LAYOUT_COLOURS } from "../../core/models3d";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
@@ -28,36 +30,11 @@
   const pages = $derived(buildPack(project));
   const T = 2.4;
   const LINE = T * 1.35;
-  /** The step's list: what to take for it, at the left, wide enough that every item of the step is listed (v0.9 E22), each with its box to tick (E236). */
-  const BOX = { x: 10, y: PLATES_TOP, w: 118 };
-  const boxCols = [
-    { title: "No.", w: 8 },
-    { title: "What", w: 73 },
-    { title: "Size, mm", w: 28 },
-  ];
-  /** With *Fixed by* (v0.9 E169), where the step's things say what holds them: the same width, the names on two lines where they're long. */
-  const FIXED_COLS = [
-    { title: "No.", w: 8 },
-    { title: "What", w: 45 },
-    { title: "Size, mm", w: 21 },
-    { title: "Fixed by", w: 35 },
-  ];
-  /** What's before its number: its box. */
-  const BOX_DONE = 9;
-  const colsOf = (pg: PackPage) => {
-    const cols = pg.rows.some((r) => r.fixed) ? FIXED_COLS : boxCols;
-    return cols.map((c, i) => ({ ...c, x: BOX_DONE + cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
-  };
-  /** A row's cells, each on as many lines as it takes: nothing's cut short. */
-  const cellsOf = (pg: PackPage, r: PackRow) => {
-    const cols = colsOf(pg);
-    return [String(r.no), r.what, r.size, r.fixed ?? ""].slice(0, cols.length).map((s, j) => cellLines(s, cols[j]!.w - 1));
-  };
-  /** A row's height, mm. */
-  const rowTall = (pg: PackPage, r: PackRow) => Math.max(PACK_ROW.row, (Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)) * LINE + 1.8);
-  /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
-   *  for dimensions that run out past the plate's edges. */
-  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
+  /** The step's list: what to take for it, at the left, each with its box to tick (v0.9 E236); set out by the core (E907). */
+  const BOX = { x: FIT_TABLE.x, y: PLATES_TOP };
+  /** The drawing's room (v0.9 E22): to the right of the step's list, from the top down to the foot; a margin round it
+   *  for numbers and dimensions that stand out past the plate's edges. */
+  const ROOM = { gap: 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
   /** A strip's page (v0.9 E73, E578): its left column (the pick list, where it goes, where you are), the fitting list in
    *  two columns at its right, the strip's picture under them along the foot. Held in the core, which wraps and pages by
@@ -116,13 +93,15 @@
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
     if (!pg.area) return null;
     const top = BOX.y - LINE;
-    // Room for the figures from the datum, where the step has them (v0.9 E111): across above it, down at its left.
-    const up = pg.runs ? 20 : ROOM.margin;
-    const left = pg.runs ? 24 : ROOM.margin;
-    const w = ROOM.r - ROOM.x - left - ROOM.margin;
+    // Where its figures from the datum are (v0.9 E111), no more round it than they and *DATUM* take, so a wide plate's as
+    // large as it can be (v0.9 E907).
+    const DATUM_W = 13;
+    const up = pg.runs ? figureFar(pg.runs, "h", true) : ROOM.margin;
+    const left = BOX.x + fitTable(pg.rows).w + ROOM.gap + (pg.runs ? Math.max(pg.datum === "right" ? 0 : DATUM_W, figureFar(pg.runs, "v", true)) : ROOM.margin);
+    const w = ROOM.r - left - (pg.runs ? (pg.datum === "right" ? DATUM_W : 2 * PACK_NO_R + 2.5) : ROOM.margin);
     const h = footOf(pg) - top - up;
     const k = Math.min(w / pg.area.w, h / pg.area.h);
-    return { x: ROOM.x + left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
+    return { x: left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
   /** What a mark-out page's list is headed (v0.9 E171): what to do, and on a drill page how many of what size. */
   const listHead = (pg: PackPage) => (pg.title === "Mark out" ? "Mark these" : pg.title === "Cut out" ? `Cut these out: ${pg.rows.map((r) => r.what).join("; ")}` : `Drill these: ${pg.rows[0]!.what}`);
@@ -152,29 +131,32 @@
   }
   /** The front edge's word's place, inside the piece: kept clear of by the letters. */
   const frontBox = (front: PackPage["front"], w: number, h: number) => (front === "left" ? { x: 0.6, y: h / 2 - 5, w: 2.6, h: 10 } : front === "right" ? { x: w - 3.2, y: h / 2 - 5, w: 2.6, h: 10 } : front === "top" ? { x: w / 2 - 5, y: 0.6, w: 10, h: 2.6 } : { x: w / 2 - 5, y: h - 3.2, w: 10, h: 2.6 });
-  /** The figures on a screw-down step (v0.9 E111), each with its check figure. */
+  /** The figures on a screw-down step (v0.9 E111), each with its check figure; whose each is, its number in a ring (v0.9 E907). */
   const RUN_T = 2;
+  const WHOSE = { r: 1.3, t: 1.8, step: 2.8 };
+  /** How far out from the edge the first ring stands, past the longest of its figures; or (`all`) how far out the last one's edge is. */
+  const figureFar = (runs: PackRun[], dir: "h" | "v", all = false): number => {
+    const mine = runs.filter((r) => r.dir === dir);
+    return 3.4 + Math.max(0, ...mine.map((r) => textWidth(runText(r), RUN_T))) + 2 + (all ? WHOSE.r + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * WHOSE.step : 0);
+  };
   /** The running figures placed (v0.9 E10): each at its tick, pushed along clear of the one before where they're close. */
-  function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v", flip: (v: number) => number): { at: number; label: number; run: PackRun }[] {
+  function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v"): { at: number; label: number; run: PackRun }[] {
     let last = -Infinity;
     return runs
       .filter((r) => r.dir === dir)
-      .map((run) => ({ run, at: (dir === "h" ? f.x : f.y) + flip(run.at) * f.k }))
+      .map((run) => ({ run, at: (dir === "h" ? f.x : f.y) + run.at * f.k }))
       .sort((a, b) => a.at - b.at)
       .map((p) => {
-        const label = Math.max(p.at, last + RUN_T * 1.15);
+        const label = Math.max(p.at, last + WHOSE.step);
         last = label;
         return { ...p, label };
       });
   }
   /** A piece's box on a wide page's plate (v0.9 E242), in page mm. */
   const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
+  const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}`;
   /** What's over a page (v0.9 E242): the operation and the piece, with *(continued)* where it is. */
   const headOf = (pg: PackPage) => (pg.head ? `${pg.head}${pg.title.endsWith(" (continued)") && !pg.head.endsWith(" (continued)") ? " (continued)" : ""}` : pg.title);
-  /** A rail page's rows in their places (v0.9 E241): down the first column, then the second. */
-  const railRows = (pg: PackPage) =>
-    railColumns(pg.rows.map((r) => r.what)).map((q, i) => ({ r: pg.rows[i]!, x: RAIL_PAGE.x + q.col * (RAIL_LIST.w + RAIL_LIST.gap), y: PLATES_TOP + PACK_ROW.head - 4 + q.y, tall: q.tall, words: wrapWords(pg.rows[i]!.what, RAIL_LIST.whatW) }));
-  const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
   /**
    * A dimension in page mm (v0.8 E386): its line beside what it measures, above it (`h`) or left of it (`v`), a level
@@ -219,19 +201,28 @@
   {/if}
 {/snippet}
 
-<!-- The running figures from a piece's datum (v0.9 E10): across along its top, down its left side, each at its tick; on a
-     mark-out, a drill page and a screw-down step alike (v0.9 E111). -->
-{#snippet figures(runs: PackRun[], at: { x: number; y: number; k: number }, from: { x: number; y: number }, width: number, fx: (x: number) => number)}
-  {#each placedRuns(runs, at, "h", fx) as a, i (i)}
-    <line class="ext" x1={a.at} y1={from.y} x2={a.at} y2={from.y - 1.5} />
-    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={from.y - 1.5} x2={a.label} y2={from.y - 3} />{/if}
-    <text class="fig" x={a.label + RUN_T * 0.35} y={from.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {from.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
+<!-- Whose figure it is (v0.9 E907): the part's number, as it's on the part, small. -->
+{#snippet whose(no: number, x: number, y: number)}
+  <circle class="noc" cx={x} cy={y} r={WHOSE.r} style:stroke-width="0.15" />
+  <text class="no" {x} y={y + (WHOSE.t * CAP_HEIGHT) / 2} font-size={WHOSE.t} text-anchor="middle">{no}</text>
+{/snippet}
+<!-- The running figures from a piece's datum (v0.9 E10) on a step that screws things down (v0.9 E111): across along its
+     top, down its left side, each at its tick, with the number of the part it's an edge of and a dashed line in to it
+     (v0.9 E907). -->
+{#snippet figures(runs: PackRun[], f: { x: number; y: number; k: number })}
+  {#each placedRuns(runs, f, "h") as a, i (i)}
+    <line class="guideline" x1={a.at} y1={f.y} x2={a.at} y2={f.y + (a.run.to ?? 0) * f.k} />
+    <line class="ext" x1={a.at} y1={f.y} x2={a.at} y2={f.y - 1.5} />
+    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={f.y - 1.5} x2={a.label} y2={f.y - 3} />{/if}
+    <text class="fig" x={a.label + RUN_T * 0.35} y={f.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {f.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
+    {#each a.run.nos ?? [] as no, n (no)}{@render whose(no, a.label, f.y - figureFar(runs, "h") - n * WHOSE.step)}{/each}
   {/each}
-  {#each placedRuns(runs, at, "v", (q) => q) as a, i (i)}
-    <line class="ext" x1={from.x} y1={a.at} x2={from.x - 1.5} y2={a.at} />
-    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={from.x - 1.5} y1={a.at} x2={from.x - 3} y2={a.label} />{/if}
-    <text class="fig" x={from.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText({ ...a.run, note: undefined })}</text>
-    {#if a.run.note}<text class="note" x={from.x + width + 1.5} y={a.label + RUN_T * 0.35}>{a.run.note}</text>{/if}
+  {#each placedRuns(runs, f, "v") as a, i (i)}
+    <line class="guideline" x1={f.x} y1={a.at} x2={f.x + (a.run.to ?? 0) * f.k} y2={a.at} />
+    <line class="ext" x1={f.x} y1={a.at} x2={f.x - 1.5} y2={a.at} />
+    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={f.x - 1.5} y1={a.at} x2={f.x - 3} y2={a.label} />{/if}
+    <text class="fig" x={f.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText(a.run)}</text>
+    {#each [...(a.run.nos ?? [])].reverse() as no, n (no)}{@render whose(no, f.x - figureFar(runs, "v") - n * WHOSE.step, a.label)}{/each}
   {/each}
 {/snippet}
 
@@ -447,6 +438,28 @@
       {/if}
     {/each}
     <line class="rule light" x1={x} y1={at + listTall(r)} x2={x + PACK_LIST.w} y2={at + listTall(r)} />
+  {/each}
+{/snippet}
+
+<!-- What's fitted, a line a part in the order it goes on (v0.9 E907): a box to tick, its number, what to pick up with what
+     it's for under it, and its tag; on a rail, how far along. -->
+{#snippet fitList(lines: { col: number; line: FitLine }[], xs: number[], at: { mark: number; what: number; tag: number }, w: number)}
+  {#each lines as q, i (i)}
+    {@const x = xs[q.col]!}
+    {@const l = q.line}
+    {@const n = fitLines(l)}
+    {@const y = l.y + (n === 1 ? FIT_ROW.one / 2 + 0.9 : 2.45)}
+    {@const dx = l.row.colour ? 3.6 : 0}
+    {@const far = / mm$/.test(l.row.along ?? "")}
+    <rect class="tick" x={x + 1} y={l.y + (l.tall - LIST_ROW.box) / 2} width={LIST_ROW.box} height={LIST_ROW.box} />
+    <text class="cell b" x={x + at.mark} y={l.y + l.tall / 2 + 0.9} text-anchor="middle">{l.row.mark}</text>
+    {#if l.row.colour}<circle class="lens" cx={x + at.what + 1.2} cy={y - 0.85} r="1.15" style:fill={LAYOUT_COLOURS.lens(l.row.colour)} />{/if}
+    {#each l.what as s, k (k)}<text class="cell" x={x + at.what + dx} y={y + k * FIT_ROW.line}>{s}</text>{/each}
+    {#each l.words as s, k (k)}<text class="why" x={x + at.what + dx} y={y + (l.what.length + k) * FIT_ROW.line}>{s}</text>{/each}
+    {#if l.row.tag}<text class="cell b" x={x + at.tag} {y} style:font-size="{Math.min(T, (T * (w - at.tag - (far ? 10.5 : 0))) / (textWidth(l.row.tag, T) * 1.06))}px">{l.row.tag}</text>{/if}
+    {#if far}<text class="figure" x={x + w} y={y + 0.2} text-anchor="end">{l.row.along}</text>
+    {:else if l.row.along}<text class="note" x={x + w} y={y + (n - 1) * FIT_ROW.line} text-anchor="end">{l.row.along}</text>{/if}
+    <line class="rule light" x1={x} y1={l.y + l.tall} x2={x + w} y2={l.y + l.tall} />
   {/each}
 {/snippet}
 
@@ -799,25 +812,18 @@
       <!-- What goes on one rail (v0.9 E238, E241), the whole of it on a page: each part by its number with how far along it
            starts, the plate small beside them with the rail picked out, and the rail itself along the foot, everything on
            it with its label and the same figures. -->
-      {@const L = railRows(pg)}
       {@const colW = RAIL_LIST.w}
+      {@const xs = [RAIL_PAGE.x, RAIL_PAGE.x + colW + RAIL_LIST.gap]}
       <text class="cell b say" x={RAIL_PAGE.x} y={PLATES_TOP}>{pg.say}</text>
-      {#each [...new Set(L.map((q) => q.x))] as x (x)}
+      {#each xs.filter((_, c) => pg.rail!.lines.some((q) => q.col === c)) as x (x)}
         <text class="cell b" {x} y={PLATES_TOP + 5.4}>Done</text>
-        <text class="cell b" x={x + 14} y={PLATES_TOP + 5.4} text-anchor="middle">No.</text>
-        <text class="cell b" x={x + RAIL_LIST.what} y={PLATES_TOP + 5.4}>What</text>
-        <text class="cell b" x={x + colW} y={PLATES_TOP + 5.4} text-anchor="end">From the {pg.rail.up ? "top" : "left end"}</text>
+        <text class="cell b" x={x + RAIL_LIST.mark} y={PLATES_TOP + 5.4} text-anchor="middle">No.</text>
+        <text class="cell b" x={x + RAIL_LIST.what} y={PLATES_TOP + 5.4}>What, and what it's for</text>
+        <text class="cell b" x={x + RAIL_LIST.tag} y={PLATES_TOP + 5.4}>Tag</text>
+        {#each ["From the", pg.rail.up ? "top" : "left end"] as w, i (w)}<text class="cell b" x={x + colW} y={PLATES_TOP + 2.5 + i * 2.9} text-anchor="end">{w}</text>{/each}
         <line class="rule" x1={x} y1={PLATES_TOP + 7} x2={x + colW} y2={PLATES_TOP + 7} />
       {/each}
-      {#each L as q (q.r.no)}
-        {@const mid = q.y + q.tall / 2}
-        <rect class="tick" x={q.x + 1} y={mid - 1.5} width="3" height="3" />
-        <text class="cell b" x={q.x + 14} y={mid + 0.9} text-anchor="middle">{q.r.no}</text>
-        {#each q.words as w, n (n)}<text class="cell" x={q.x + RAIL_LIST.what} y={mid + 0.9 + (n - (q.words.length - 1) / 2) * 2.7}>{w}</text>{/each}
-        {#if / mm$/.test(q.r.along ?? "")}<text class="figure" x={q.x + colW} y={mid + 1.1} text-anchor="end">{q.r.along}</text>
-        {:else}<text class="cell quiet" x={q.x + colW} y={mid + 0.9} text-anchor="end">{q.r.along}</text>{/if}
-        <line class="rule light" x1={q.x} y1={q.y + q.tall} x2={q.x + colW} y2={q.y + q.tall} />
-      {/each}
+      {@render fitList(pg.rail.lines, xs, RAIL_LIST, colW)}
 
       {#if pg.where}{@render whereBox(pg.where, RAIL_PAGE.side, RAIL_PAGE.plate.y + 2)}{/if}
       {@const key = pageKey(pg)}
@@ -835,8 +841,9 @@
       {#if pg.front}{@render frontAt(pg.front, pf.x, pf.y, pg.area.w * k, pg.area.h * k)}{/if}
 
       <!-- The rail, along the foot. -->
-      {@const R = railDrawn(pg.rail, { ...RAIL_PAGE.foot, h: RAIL_PAGE.foot.h - Math.max(0, 187 - footOf(pg)) })}
-      <text class="cell b say" x={RAIL_PAGE.x} y={RAIL_PAGE.foot.title}>The rail, as fitted, with its labels{pg.rail.up ? ": turned, its top at the left" : ""}</text>
+      {@const down = pg.rail.down ?? 0}
+      {@const R = railDrawn(pg.rail, { ...RAIL_PAGE.foot, y: RAIL_PAGE.foot.y + down })}
+      <text class="cell b say" x={RAIL_PAGE.x} y={RAIL_PAGE.foot.title + down}>The rail, as fitted, with its labels{pg.rail.up ? ": turned, its top at the left" : ""}</text>
       <rect class="frame" x={R.rail.x} y={R.rail.y} width={R.rail.w} height={R.rail.h} />
       {#each Array.from({ length: Math.max(0, Math.floor((pg.rail.long - 8) / 25)) }) as _, i (i)}<rect class="slot" x={R.rail.x + (8 + i * 25) * R.k} y={R.rail.y + (17.5 - 3) * R.k} width={18 * R.k} height={6 * R.k} />{/each}
       <line class="lead" x1={R.rail.x} y1={R.rail.y + R.rail.h} x2={R.rail.x} y2={R.low + 2} />
@@ -1025,29 +1032,35 @@
         {/if}
       </g>
     {:else if f && pg.area}
-      <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, its tag and name, its size or cut length. -->
-      {@const cols = colsOf(pg)}
+      <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, what it is and what it's for, its
+           tag, its size, and where its corners are from the datum (v0.9 E907); what holds them, once over the list. -->
+      {@const table = fitTable(pg.rows)}
       {@const nos = placeNumbers(pg.items, f.k, pg.area, pg.runs ? { left: 0, top: 0, right: 6, bottom: 3 } : undefined)}
-      <text class="cell b say" x={BOX.x} y={BOX.y}>Fit these</text>
+      <text class="cell b say" x={BOX.x} y={BOX.y}>{pg.say ?? "Fit these"}</text>
+      {#if table.held && !pg.say}<text class="cell todo" x={BOX.x + table.w} y={BOX.y} text-anchor="end">Each with {table.held.replace(",", "")}</text>{/if}
       <text class="cell b" x={BOX.x} y={BOX.y + 5.4}>Done</text>
-      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + col.x} y={BOX.y + 5.4}>{col.title}</text>{/each}
-      <line class="rule" x1={BOX.x} y1={BOX.y + 7} x2={BOX.x + BOX.w} y2={BOX.y + 7} />
-      {#each pg.rows as r, i (i)}
-        {@const top = BOX.y + 7 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)}
-        {@const tall = rowTall(pg, r)}
-        {@const said = Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)}
+      {#each table.cols as col, j (j)}<text class="cell b" x={BOX.x + col.x} y={BOX.y + 5.4}>{col.title}</text>{/each}
+      <line class="rule" x1={BOX.x} y1={BOX.y + FIT_TABLE.head} x2={BOX.x + table.w} y2={BOX.y + FIT_TABLE.head} />
+      {#each table.cells as cells, i (i)}
+        {@const top = BOX.y + FIT_TABLE.head + table.talls.slice(0, i).reduce((a, q) => a + q, 0)}
+        {@const tall = table.talls[i]!}
+        {@const said = Math.max(...cells.map((c, j) => c.length + (j === 1 ? table.notes[i]!.length : 0)))}
         {@const y = top + (tall - (said - 1) * LINE) / 2 + 0.9}
         <rect class="tick" x={BOX.x + 1} y={top + tall / 2 - 1.5} width="3" height="3" />
-        {#each cellsOf(pg, r) as lines, j (j)}
-          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+        {#each cells as lines, j (j)}
+          {#each lines as ln, n (n)}<text class="cell" class:b={["No.", "Tag", "Down", "Across"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
-        {#if r.note}<text class="note" x={BOX.x + cols[1]!.x} y={y + (said - 1) * LINE}>{r.note}</text>{/if}
-        <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + BOX.w} y2={top + tall} />
+        {#each table.notes[i]! as ln, n (n)}
+          {@const tag = n ? "" : table.tags[i]!}
+          <text class="why" x={BOX.x + table.cols[1]!.x} y={y + (cells[1]!.length + n) * LINE}>{#if tag}<tspan class="whytag">{tag}</tspan>{/if}{ln.slice(tag.length)}</text>
+        {/each}
+        <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + table.w} y2={top + tall} />
       {/each}
 
       {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
       {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8, footOf(pg))}
 
+      {#if pg.runs}{@render figures(pg.runs, f)}{/if}
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">
         <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.35 / f.k} />
@@ -1114,7 +1127,6 @@
         {@const s = right ? 1 : -1}
         <polygon class="datum" points="{dx},{f.y} {dx + s * 3},{f.y - 3} {dx + s * 3},{f.y}" />
         <text class="cell" x={right ? Math.min(dx + 4, PLATES_PAGE.w - 18) : dx - 4} y={f.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
-        {@render figures(pg.runs, f, f, pg.area.w * f.k, (q) => q)}
       {/if}
 
       <!-- Each of the step's things placed by dimension lines (v0.8 E386), in mm. -->
@@ -1159,6 +1171,20 @@
   .note {
     font-size: 2px;
     fill: #555;
+  }
+  /* What a part's for, under what it is (v0.9 E907). */
+  .why {
+    font-size: 2.1px;
+    fill: #444;
+  }
+  .whytag {
+    font-weight: bold;
+    fill: #000;
+  }
+  .lens {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.25;
   }
   .b {
     font-weight: bold;
@@ -1418,6 +1444,7 @@
     stroke: #999;
   }
   .item.heavy {
+    fill: #fff;
     stroke: #000;
   }
   .item.rail:not(.heavy),
@@ -1497,6 +1524,12 @@
   }
   .fix {
     fill: #000;
+  }
+  /* From a figure in to the part it's an edge of (v0.9 E907): pale, as a marking-out page's are. */
+  .guideline {
+    stroke: #b9cbe6;
+    stroke-width: 0.15;
+    stroke-dasharray: 1.2 0.9;
   }
   .ext {
     stroke: #777;

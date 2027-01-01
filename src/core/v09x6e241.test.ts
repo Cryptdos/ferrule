@@ -5,8 +5,9 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_RAIL_COL, PACK_RAIL_MAX, railColumns, type PackPage, type PackRail } from "./buildpack";
-import { RAIL_PAGE, railDrawn } from "./packpages";
+import { buildPack, type PackPage, type PackRail } from "./buildpack";
+import { fitPages, railList, type FitRow } from "./packfit";
+import { RAIL_PAGE, railDrawn, railRoom } from "./packpages";
 import { placedStrips, stripItem } from "./strips";
 import type { Project } from "./model";
 import { textWidth } from "./textwidth";
@@ -24,9 +25,9 @@ describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
         const rail = pages[0]!.rail!;
         expect(pages.flatMap((q) => q.rows.map((r) => r.no))).toEqual(rail.parts.map((q) => q.no));
         expect(rail.parts.map((q) => q.at)).toEqual(rail.parts.map((q) => q.at).sort((a, b) => a - b));
-        for (const q of pages) expect(q.rows.length).toBeLessThanOrEqual(PACK_RAIL_MAX);
-        // A page holds all it can before the next.
-        expect(pages.length).toBe(1 + Math.floor((rail.parts.length - 1) / PACK_RAIL_MAX));
+        // A page holds all it can before the next, its picture as far down as it goes (v0.9 E907; 24 a page before).
+        const rows = pages.flatMap((q) => q.rail!.lines.map((l) => l.line.row));
+        expect(pages.length).toBe(fitPages(railList(rows, Math.min(24, Math.floor(railRoom(rail) / 6) * 6))));
       }
     }
   });
@@ -44,14 +45,15 @@ describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
     const cp = buildPack(all[2]![1]);
     // 23 since v0.9 E397: its strips are longer as they're built (brackets, plates, the tolerance), so a part goes on.
     expect(cp.filter((q) => q.rail && q.title === "On rail 2").map((q) => q.rows.length)).toEqual([23]);
-    expect(cp.find((q) => q.title === "On rail 2")!.rows.map((r) => r.what)).toContain("Terminal strip X1: built up on the next page");
+    expect(cp.find((q) => q.title === "On rail 2")!.rows.find((r) => r.tag === "X1")).toMatchObject({ what: "Terminal strip", note: "built up on its own page, after this" });
   });
   test("long names take more of a column, so fewer go on a page; nothing's cut short", () => {
-    expect(railColumns(Array(30).fill("K1")).length).toBe(24);
-    expect(railColumns(Array(30).fill("K1")).filter((q) => !q.col).length).toBe(12);
-    const long = railColumns(Array(30).fill("K1 · A name long enough that it takes three lines of the column it's in, or four"));
+    const rows = (what: string): FitRow[] => Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, mark: `${i + 1}`, what, words: "Lift 1 critical fault", tag: "K1", along: "10 mm" }));
+    const first = (what: string) => railList(rows(what)).filter((q) => !q.page);
+    expect([first("Relay").length, first("Relay").filter((q) => !q.col).length]).toEqual([24, 12]);
+    const long = first("A name long enough that it takes three lines of the column it's in, or four");
     expect(long.length).toBeLessThan(24);
-    for (const q of long) expect(q.y + q.tall).toBeLessThanOrEqual(PACK_RAIL_COL);
+    expect(long[0]!.line.what.join(" ")).toBe(long[0]!.line.row.what);
   });
 });
 
@@ -102,7 +104,7 @@ describe("v0.9 E238: how far along", () => {
     }
   });
   test("parts too narrow for a figure each have theirs on rows under each other", () => {
-    const rail: PackRail = { id: "r", long: 1000, up: false, second: true, parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
+    const rail: PackRail = { id: "r", long: 1000, up: false, second: true, lines: [], parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
     expect(railDrawn(rail).levels).toBeGreaterThan(1);
     expect(railDrawn(rail).levels).toBeLessThan(5);
   });

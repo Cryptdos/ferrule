@@ -5,6 +5,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, cellLines, placeNumbers, PACK_NO_R, type PackItem, type PackPage } from "./buildpack";
 import type { Project } from "./model";
+import { fitTable } from "./packfit";
 import { plateHoles } from "./plates";
 
 const p = buildKs01(null).project;
@@ -34,10 +35,13 @@ describe("v0.9 E169: the label plate steps show their holes; a plate with none s
     expect(stuck).toBeGreaterThan(2);
     expect(steps.some((q) => q.rows.some((r) => r.fixed!.includes("Ø4")))).toBe(true);
   });
-  test("drawn: the holes as circles, a stuck-on plate dashed, and a column for what holds each", () => {
+  test("drawn: the holes as circles, a stuck-on plate dashed, and what holds each said", () => {
     expect(print).toContain("{#each it.holes ?? [] as q, i (i)}");
     expect(print).toContain("stroke-dasharray={it.stuck ?");
-    expect(print).toContain('{ title: "Fixed by", w: 35 }');
+    for (const q of steps) {
+      const t = fitTable(q.rows);
+      q.rows.forEach((r, i) => expect(r.fixed === t.held || t.notes[i]!.join(" ").endsWith(r.fixed!)).toBe(true));
+    }
   });
   test("nothing in a step's box is cut short: a long name goes on two lines", () => {
     const long = steps.flatMap((q) => q.rows).find((r) => r.what.includes("ISOLATE BEFORE OPENING"))!;

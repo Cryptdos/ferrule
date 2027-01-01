@@ -25,10 +25,11 @@ describe("v0.9 E22: like fitting jobs together, up to four a step", () => {
   });
   const pack = buildPack(buildKs01(null).project);
   const fitting = pack.filter((p) => p.area && p.items.some((i) => i.heavy) && !/^(Mark|Drill|Cut)/.test(p.title) && !p.title.includes(": terminal strip "));
-  test("no fitting step but rail and trunking (v0.9 E242) and a rail's (E241) holds more than four, and each lists every item it fits", () => {
+  test("no step of the door's holds more than four, and each lists every item it fits", () => {
     for (const p of fitting) {
       const heavy = p.items.filter((i) => i.heavy).length;
-      if (!p.title.startsWith("Rail and trunking") && !p.rail) expect(heavy).toBeLessThanOrEqual(PACK_STEP_MAX);
+      // Every other list is as long as its page (v0.9 E242, E241, E907).
+      if (/ (label plates|what's fitted)$/.test(p.title)) expect(heavy).toBeLessThanOrEqual(PACK_STEP_MAX);
       expect(p.rows.length).toBe(heavy + (p.rail?.parts.filter((q) => q.strip && q.here).length ?? 0));
     }
   });

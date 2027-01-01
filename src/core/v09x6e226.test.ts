@@ -92,10 +92,11 @@ describe("v0.9 E226: the generic part", () => {
     const of = (id: string) => steps.filter((s) => s.items.some((x) => x.id === id && x.heavy)).map((s) => s.title);
     expect([of(tray.id), of(it.id)]).toEqual([["Screwed down"], ["On TR1: what stands on it"]]);
     const rows = steps.flatMap((s) => s.rows);
-    expect(rows.find((r) => r.what === "TR1")).toMatchObject({ size: "250 × 20" });
-    expect(rows.find((r) => r.what.startsWith("UPS-01") && r.note)!.note).toBe("stands on TR1, not fixed");
+    // What it is, and its tag beside it (v0.9 E907).
+    expect(rows.find((r) => r.tag === "TR1")).toMatchObject({ what: "UPS tray", size: "250 × 20" });
+    expect(rows.find((r) => r.tag === "UPS-01" && r.note)!.note).toBe("stands on TR1, not fixed");
     const marked = piecesOf(p).flatMap((pc) => outlinesOf(p, pc)).map((o) => o.what);
-    expect([marked.filter((x) => x === "TR1").length, marked.includes("UPS-01")]).toEqual([1, false]);
+    expect([marked.filter((x) => x === "TR1 · UPS tray").length, marked.some((x) => x.includes("UPS-01"))]).toEqual([1, false]);
   });
   test("Check asks nothing of how a standing part's mounted", () => {
     const { p, pg, it, stand } = setUp();

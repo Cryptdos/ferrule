@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, dimLevels, PACK_RAIL_MAX, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
+import { buildPack, dimLevels, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
 import { plateRect } from "./ga";
 
 const { project: ks } = buildKs01(null);
@@ -22,8 +22,9 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
     for (const p of steps.filter((x) => !x.marks && !x.together && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
-      // A surface's rail and trunking all in the one step since v0.9 E242, and what goes on a rail since E241.
-      expect(p.rows.length).toBeLessThanOrEqual(p.rail ? PACK_RAIL_MAX : p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
+      // A surface's rail and trunking all in the one step since v0.9 E242, what goes on a rail since E241, and what's
+      // screwed down or on a pan as long as its page (v0.9 E907).
+      if (!p.rail && !/^(Screwed down|On )/.test(p.title)) expect(p.rows.length).toBeLessThanOrEqual(p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
       // A terminal strip on a rail is a line there, and built up on its own pages.
       const strips = new Set(p.rail?.parts.filter((q) => q.strip).map((q) => q.no));
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no).filter((n) => !strips.has(n)));
@@ -74,7 +75,8 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
   });
   test("its page: what to take at the top left, the drawing under it, dimension lines with figures", () => {
     const s = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(s).toContain("{#each pg.rows as r, i (i)}");
+    // Set out by the core since v0.9 E907.
+    expect(s).toContain("{@const table = fitTable(pg.rows)}");
     expect(s).toContain("dimLevels(pg.dims, k)");
     expect(s).toContain('<line class="dim"');
     expect(s).toContain("{d.text}</text>");

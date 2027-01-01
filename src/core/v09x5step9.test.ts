@@ -114,7 +114,7 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     expect(checkProject(p).some((f) => f.message.includes(sw.tag) && /rail|screwed/.test(f.message))).toBe(false);
     const pack = buildPack(p);
     const step = pack.find((s) => s.title.includes("On PAN1: its incomer"))!;
-    expect(step.rows![0]!.note).toBe("in the incomer's place, screwed to the pan");
+    expect(step.rows![0]!.note).toStartWith("in the incomer's place, screwed to the pan");
     expect(pack.filter((s) => s.of === "Backplate C1" && /Screwed/.test(s.title)).some((s) => JSON.stringify(s.rows).includes(sw.tag))).toBe(false);
     // The plate's marked for the pan's outline and nothing else (v0.9 E242).
     const mark = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!;

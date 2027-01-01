@@ -524,3 +524,8 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }
+/** How far down a page a rail's picture can go (v0.9 E907), mm: its figures, and its end's note under them, stay over the foot. */
+export function railRoom(rail: PackRail): number {
+  const r = railDrawn({ ...rail, parts: rail.parts.map((q) => ({ ...q, here: true })) });
+  return Math.max(0, BOTTOM - 0.8 - (r.low + 4.2 + r.levels * 3.3));
+}
