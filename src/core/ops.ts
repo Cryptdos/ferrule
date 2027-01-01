@@ -57,7 +57,6 @@ import {
   sortDigital,
   digitalVoltage,
   isOutputType,
-  type Expectation,
   type Condition,
   type Asset,
   type DoorCell,
@@ -88,7 +87,7 @@ import { tidyPowerRoles } from "./voltage";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, inPieces, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherPieces, otherSection, pinWiredAt, pinWiredText, plantDrawnOnce, pointsLeft, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewOfPoint, viewPoints, viewSections, viewTerminals, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelsKept, ensureComms, tidyConnects, channelLabel, renamePointDesign, tidyDesign, updateDesignPoint } from "./design";
 import { groupFollows, modulePorts } from "./moduleports";
-import { isPowerForm, cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, termsText, tidyRoles, withRoles } from "./points";
+import { isPowerForm, cleanPoints, formLabel, formatQuickEntry, mergePoints, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, termsText, tidyRoles, withRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalsWithoutId } from "./terminals";
 import { ownKind, ownLegs, isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { keepTap, railTap, turnLinkEnd } from "./routing";
@@ -1897,7 +1896,7 @@ export function updatePlant(
   const pins = cleanPins(patch.pins ?? item.pins, item.terminals);
   if (pins) item.pins = pins;
   else delete item.pins;
-  // A point renamed or gone: expectations and conditions that named it by name follow, or are left to Check.
+  // A point renamed or gone: what named it by name follows, or is left to Check.
   for (const old of before) {
     if (points.some((p) => p.name === old.name)) continue;
     // Matched by its pins: a point with none can't be told apart from another, so isn't followed.
@@ -1928,14 +1927,7 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
   const a = `plant:${plantId}:${from}`;
   const b = `plant:${plantId}:${to}`;
   const fix = (cs: Condition[] | undefined) => cs?.forEach((c) => c.ref === a && (c.ref = b));
-  for (const e of project.expectations) {
-    if (e.point === a) e.point = b;
-    fix(e.when);
-  }
-  for (const it of project.plant) {
-    for (const p of it.points ?? []) fix(p.follows);
-    for (const x of it.interlocks ?? []) fix(x.when);
-  }
+  for (const it of project.plant) for (const p of it.points ?? []) fix(p.follows);
   renameInLogic(project, a, b);
   // A view of it ticked for that point (E743).
   for (const v of viewsOf(project, plantId)) {
@@ -2916,43 +2908,6 @@ export function deleteClouds(project: Project, ids: string[]): void {
 export function cloudsOn(project: Project, pageId: string): { id: string; rect: [number, number, number, number]; rev: string }[] {
   const rev = project.revisions[project.revisions.length - 1];
   return rev ? rev.clouds.filter((c) => c.pageId === pageId).map((c) => ({ id: c.id, rect: c.rect, rev: rev.rev })) : [];
-}
-
-// ---------------------------------------------------------------------------
-// Expectations (controller.md §6)
-
-/** Add or replace an expectation. "should" needs an input point; both need one or two conditions. */
-export function setExpectation(project: Project, e: Omit<Expectation, "id"> & { id?: string }): string {
-  if (e.id && project.expectations.find((x) => x.id === e.id)?.interlock) throw new OpError("That one is made by an interlock: change the interlock, in Design");
-  const when = (e.when ?? []).filter((c) => c.ref).slice(0, 2).map((c) => ({ ref: c.ref, on: c.on !== false }));
-  if (!when.length) throw new OpError("Say when: pick what it depends on");
-  if (e.kind === "should") {
-    if (!e.point) throw new OpError("Pick the input it's about");
-    const r = /^plant:([^:]+):(.+)$/.exec(e.point);
-    const item = r && project.plant.find((p) => p.id === r[1]);
-    const point = item?.points?.find((p) => p.name === r![2]);
-    if (!point) throw new OpError("Pick the input it's about");
-    if (!isInputForm(point.form)) throw new OpError(`${point.name} isn't an input: "should be … when …" is for inputs. Use "Never …" for anything else`);
-  }
-  const next: Expectation = {
-    id: e.id ?? newId("x"),
-    kind: e.kind === "never" ? "never" : "should",
-    ...(e.kind === "should" ? { point: e.point, ...(e.on === false ? { on: false } : {}) } : {}),
-    when,
-    ...(when.length > 1 ? { join: e.join === "or" ? "or" : "and" } : {}),
-    ...(e.note?.trim() ? { note: e.note.trim() } : {}),
-  };
-  const missing = missingRefs(project, next);
-  if (missing.length) throw new OpError("It names something that isn't on the drawing");
-  const i = project.expectations.findIndex((x) => x.id === next.id);
-  if (i >= 0) project.expectations[i] = next;
-  else project.expectations.push(next);
-  return next.id;
-}
-
-export function deleteExpectation(project: Project, id: string): void {
-  if (project.expectations.find((x) => x.id === id)?.interlock) throw new OpError("That one is made by an interlock: remove the interlock, in Design");
-  project.expectations = project.expectations.filter((x) => x.id !== id);
 }
 
 // ---------------------------------------------------------------------------

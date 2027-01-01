@@ -2,10 +2,12 @@
  * The BMS-01 fixture (design-v0.4.x step 0): it builds, sits inside the
  * drawing area, and has the structures the sprint's findings came from.
  */
+import { happened, logicSaid } from "../core/logicask";
+import { neverRead } from "../core/logicread";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { AREA_UNITS } from "../core/geometry";
-import { compile, initialState, judge } from "../core/sim";
+import { compile, initialState } from "../core/sim";
 import { localGeometry } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { parseProject } from "../core/validate";
@@ -53,14 +55,11 @@ describe("BMS-01 fixture", () => {
     expect(s.lamps[lamp.id]).toBe(true);
   });
 
-  test("two interlocks, one with an exception (all of two conditions): their nevers hold at rest", () => {
-    const sf = plant.SFD!.interlocks![0]!;
-    const ef = plant.EFD!.interlocks![0]!;
-    expect(sf.join).toBe("and");
+  test("two *never on while*s, one with an exception (all of two at once): held by its wiring, and neither has happened at rest", () => {
+    const all = logicSaid(p).never;
+    expect(all.map((n) => n.while.length)).toEqual([2, 1]);
+    expect(all.map((n) => neverRead(p, n).held)).toEqual([true, true]);
     const c = compile(p);
-    const s = initialState(c);
-    const made = p.expectations.filter((e) => e.interlock === sf.id || e.interlock === ef.id);
-    expect(made.length).toBeGreaterThanOrEqual(2);
-    for (const e of made) expect(judge(c, s, e)).toBe("ok");
+    expect(happened(p, c, initialState(c))).toEqual([]);
   });
 });

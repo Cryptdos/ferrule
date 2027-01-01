@@ -9,7 +9,6 @@ export function showFinding(editor: Editor, f: Finding): void {
     if (f.pageId && (design || f.pageId !== editor.pageId)) editor.goToSheet(f.pageId);
     return editor.openLogic(f.logic);
   }
-  if (f.expectation) return editor.openLogic();
   if (f.devices) return void editor.showDevice(f.devices);
   if (f.strip) return void editor.openStrips(f.strip.page, f.strip.rail, f.strip.strip);
   // In Design it's the plant's row, but one that's put right on the drawing is gone to there (30 Dec 2026, 13:47).

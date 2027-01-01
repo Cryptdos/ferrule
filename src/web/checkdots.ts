@@ -57,7 +57,7 @@ function onChannel(project: Project, f: Finding): { module: string; point: strin
 export function channelFlags(project: Project, findings: Finding[]): Map<string, { level: Flag; n: number; said: string }> {
   const out = new Map<string, { level: Flag; n: number; said: string }>();
   for (const f of findings) {
-    if (f.level === "info" || f.expectation) continue;
+    if (f.level === "info") continue;
     const own = f.design?.point && project.plant.find((x) => x.id === f.design!.plant)?.module ? { module: f.design.plant, point: f.design.point } : undefined;
     const at = own ?? onChannel(project, f);
     if (!at) continue;

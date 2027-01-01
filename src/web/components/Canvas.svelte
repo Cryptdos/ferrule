@@ -81,7 +81,9 @@
   import { isGone } from "../../core/terminals";
   import { benchOf, canFlip, canRotate, contentsSheetAt, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherPieces, otherSection } from "../../core/modules";
-  import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
+  import { carryingPins, deadPins, pointRef } from "../../core/points";
+  import { happened } from "../../core/logicask";
+  import { partsFor } from "../../core/logicwires";
   import { flowOnPage } from "../../core/flow";
   import { ownLive } from "../../core/sim";
   import {
@@ -2398,14 +2400,12 @@
 
   /**
    * Simulate: a plant view's terminal boxes coloured by state (controller.md §6):
-   * filled when on, green or red when the point has an expectation.
+   * filled in blue while it's on (v0.9 E866: green or red for what was expected of it went with expectations).
    */
   const simPins = $derived.by(() => {
     if (!sim) return [];
     void sim.state;
-    const exps = editor.project.expectations;
-    const judged = sim.judged(exps);
-    const out: { key: string; x: number; y: number; w: number; h: number; on: boolean; colour: string | null; clicked: boolean; dead: string | null }[] = [];
+    const out: { key: string; x: number; y: number; w: number; h: number; on: boolean; clicked: boolean; dead: string | null }[] = [];
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
       const item = editor.project.plant.find((p) => p.id === el.params.plant);
@@ -2436,7 +2436,6 @@
           h,
           // Only the terminals that carry the point fill (v0.6 E27): one with no role, or Earth, does nothing.
           on: carries && sim.isOn(ref),
-          colour: carries && isInputForm(p.form) ? sim.inputColour(ref, exps, judged) : null,
           clicked: sim.isInput(ref),
           dead: dead.get(t.name) ?? null,
         });
@@ -2445,23 +2444,8 @@
     return out;
   });
 
-  /** Parts named by a "never" statement that has come true: ringed red. */
-  const simNever = $derived.by(() => {
-    if (!sim) return new Set<string>();
-    void sim.state;
-    const exps = editor.project.expectations.filter((e) => e.kind === "never");
-    const judged = sim.judged(exps);
-    const ids = new Set<string>();
-    for (const e of exps) {
-      if (judged.get(e.id) !== "bad") continue;
-      for (const c of e.when) {
-        const r = parsePointRef(c.ref);
-        if (!r) ids.add(c.ref);
-        else for (const el of page.elements) if (el.symbol === "plant-view" && el.params.plant === r.plant) ids.add(el.id);
-      }
-    }
-    return ids;
-  });
+  /** What a *never on while* is about, and what it's asked against, where that's come true (v0.9 E866): ringed red. */
+  const simNever = $derived(sim ? new Set(happened(editor.project, sim.circuit, sim.state).flatMap((n) => [n.ref, ...n.while.map((w) => w.ref)]).flatMap((ref) => partsFor(editor.project, ref))) : new Set<string>());
   let heldButton: string | null = null;
   /** A contactor held in at its poles while the mouse is down (v0.8 E119). */
   let heldPush: string | null = null;
@@ -3654,7 +3638,7 @@
           {/if}
         {/each}
         {#each simPins as b (b.key)}
-          <rect class="sim-pin" class:on={b.on} class:ok={b.colour === "ok"} class:bad={b.colour === "bad"} x={b.x} y={b.y} width={b.w} height={b.h} />
+          <rect class="sim-pin" class:on={b.on} x={b.x} y={b.y} width={b.w} height={b.h} />
           <!-- A point that's been clicked: an amber ring round its box, whatever its colour. -->
           {#if b.clicked}<rect class="sim-ring" x={b.x - 0.35} y={b.y - 0.35} width={b.w + 0.7} height={b.h + 0.7} />{/if}
           <!-- A terminal that does nothing in Simulate: a red X over its box, saying why on hover (v0.8 E98). -->
@@ -4362,7 +4346,7 @@
     fill: none;
     stroke: none;
   }
-  /* A point that's on fills its whole box in blue (v0.6 E17): red is live, green and red an expectation, amber clicked. */
+  /* A point that's on fills its whole box in blue (v0.6 E17): red is live, amber clicked. */
   .sim-pin {
     mix-blend-mode: multiply;
     stroke-dasharray: none;
@@ -4377,20 +4361,6 @@
     stroke: var(--sim-ring);
     stroke-width: 0.15;
     stroke-dasharray: none;
-  }
-  .sim-pin.ok {
-    stroke: var(--sim-ok);
-    stroke-width: 0.15;
-  }
-  .sim-pin.ok.on {
-    fill: var(--sim-ok-on);
-  }
-  .sim-pin.bad {
-    stroke: var(--sim-bad);
-    stroke-width: 0.15;
-  }
-  .sim-pin.bad.on {
-    fill: var(--sim-bad-on);
   }
   .sim-dead line {
     stroke: var(--sim-dead);

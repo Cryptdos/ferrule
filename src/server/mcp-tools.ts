@@ -24,8 +24,12 @@ import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
 import { contactTable, masterOf, partnerOf } from "../core/xref";
 import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawText, overRating, overText, supplyFigureLines, supplyLoads, usesLoads } from "../core/supplyload";
-import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
-import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
+import { advance, compile, describeAction, initialState, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
+import { findThing, parseQuickEntry, pointRef, things } from "../core/points";
+import { happened, logicSaid, neverSaid } from "../core/logicask";
+import { askNever, changeNever, dropNever } from "../core/logicops";
+import { askedNamed, neverRead, readLogic, refNamed } from "../core/logicread";
+import { settleProject } from "../core/elementindex";
 import { setNumberingLock } from "../core/locks";
 import { networkSchedule } from "../core/addresses";
 import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
@@ -152,10 +156,10 @@ function pointsArg(p: Project, v: unknown, own?: { id: string; points: IoPoint[]
   });
 }
 
-/** Expectations broken just now, in words (for simulate's report). */
-function brokenNow(c: Circuit, s: SimState, p: Project, list: ReturnType<typeof things>): { broken?: string[] } {
-  const bad = p.expectations.filter((e) => judge(c, s, e) === "bad").map((e) => describeExpectation(p, e, list));
-  return bad.length ? { broken: bad } : {};
+/** What's never to be, and is, just now, in words (for simulate's report; v0.9 E870). */
+function comeTrue(c: Circuit, s: SimState, p: Project): { happened?: string[] } {
+  const bad = happened(p, c, s).map((n) => neverSaid(p, n));
+  return bad.length ? { happened: bad } : {};
 }
 
 function plantByRef(p: Project, ref: string) {
@@ -1118,7 +1122,7 @@ export const TOOLS: Tool[] = [
   {
     name: "simulate",
     description:
-      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken; where the project's devices say draws or ratings, each supply's and each protective or switching device's load, live and max in amps (*Live 0.30 A · max 0.43 A of 2 A*), each load's own draw once (*0.21 A*, or *no draw set*, counting as 0, v0.8 E118), why a figure is *-- A* where no voltage is known, and a warning for each over its rating (v0.8 E103, E107) and one counting the loads with no draw. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
+      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and each *never on while* that has happened (`set_never`); where the project's devices say draws or ratings, each supply's and each protective or switching device's load, live and max in amps (*Live 0.30 A · max 0.43 A of 2 A*), each load's own draw once (*0.21 A*, or *no draw set*, counting as 0, v0.8 E118), why a figure is *-- A* where no voltage is known, and a warning for each over its rating (v0.8 E103, E107) and one counting the loads with no draw. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
     inputSchema: obj(
       {
         project,
@@ -1131,7 +1135,6 @@ export const TOOLS: Tool[] = [
       const c = compile(p);
       const tagOf = new Map<string, string>();
       for (const pg of p.pages) for (const el of pg.elements) tagOf.set(el.id, `${displayTag(el, p)}${el.label ? " " + resolveFields(el.label, p) : ""}`.trim());
-      const list = things(p);
       // Loads and ratings (v0.8 E103, E107), as Simulate shows them, in amps: each supply's and each
       // protective or switching device's figures, and a warning for each over its rating.
       const loadsAt = (s: SimState) => {
@@ -1163,7 +1166,7 @@ export const TOOLS: Tool[] = [
         energised: Object.entries(s.energised).filter(([k, v]) => v && !c.points.has(k) && !k.endsWith(":f")).map(([k]) => tagOf.get(k) ?? k),
         lit: Object.entries(s.lamps).filter(([, v]) => v).map(([k]) => tagOf.get(k) ?? k),
         pointsOn: [...c.points.keys()].filter((k) => c.states.get(k)?.(s)).map((k) => c.names.get(k) ?? k),
-        ...brokenNow(c, s, p, list),
+        ...comeTrue(c, s, p),
         ...(s.short ? { short: true } : {}),
         ...(s.unstable ? { unstable: true } : {}),
         ...loadsAt(s),
@@ -1184,43 +1187,57 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "set_expectation",
+    name: "read_logic",
     description:
-      "Add, replace or delete an expectation (controller.md §6). kind 'should': an input point should be on (or off, on: false) when the conditions hold, and the other way when they don't, e.g. point 'SF-01 Run' should be on when [{thing: 'R3-34', on: true}]. kind 'never': the conditions must never hold, e.g. [{thing: 'R3-23'}, {thing: 'R3-56'}] joined by 'and'. Things are named by tag (coil, contact, lamp, switch) or as '<plant tag> <point>'. Give id to replace one, or id with delete: true to remove it. With no kind, lists the expectations.",
+      "The drawing's logic, read off its wiring each time (v0.9 E862): what puts each relay, lamp, plant input, controller's channel and switched rail on. Give a sheet's number for its lines, a thing for its own (and the lines it goes into), or neither for all of them. Each line has what it works, when it's on in words (*PCCT live and (HP-02 in Hand or …)*), what goes with it, whether the user marked it right or it's changed since, what's wrong with it (a second supply, a back-feed and where a contact stops it, a rail wired straight to another), and each *never on while* asked of it with whether the wiring holds it and, if not, how it comes about. It says nothing of what was meant: marking a line right is the user's.",
+    inputSchema: obj({ project, sheet: { type: "integer", description: "A sheet's number" }, thing: { type: "string", description: "A tag (*R8-23*), '<plant tag> <point>', a channel (*A28-7:DO2*) or a rail (*FCCT*)" } }, ["project"]),
+    run: async (a, ctx) => {
+      const p = await ctx.storage.load(str(a, "project"));
+      settleProject(p);
+      if (typeof a.thing !== "string") return readLogic(p, typeof a.sheet === "number" ? { sheet: a.sheet } : {});
+      const ref = refNamed(p, a.thing);
+      if (!ref) throw new ArgError(`Nothing called "${a.thing}"`);
+      const on = askedNamed(p, a.thing, true).worked?.ref ?? ref;
+      const got = readLogic(p, { ref: on });
+      return got.lines.length || got.notWired ? got : { ...got, note: `Nothing on the drawing works ${a.thing}` };
+    },
+  },
+  {
+    name: "set_never",
+    description:
+      "Ask that a thing is never on while something else is so (v0.9 E865), change one, or take one away. The wiring's judged there and then for every way its contacts can be: the answer says whether it's held and, if not, how it comes about. thing: what it's about, a relay, a lamp, a rail, a plant's or a controller's input. while: all of these at once, each {thing, on (true unless false), position (a selector's, by its name)}, e.g. [{thing: 'R8-16'}] or [{thing: 'FAI-01 Healthy', on: false}]. always: true turns it round, always on while. Give id to change one, id with delete: true to take it away, or only the project to list them.",
     inputSchema: obj(
       {
         project,
         id: { type: "string" },
         delete: { type: "boolean" },
-        kind: { type: "string", enum: ["should", "never"] },
-        point: { type: "string", description: "'should': the input point, '<plant tag> <point>'" },
-        on: { type: "boolean", description: "'should': on (default) or off when the conditions hold" },
-        when: { type: "array", items: { type: "object" }, description: "One or two conditions: [{thing, on}]" },
-        join: { type: "string", enum: ["and", "or"] },
-        note: { type: "string" },
+        thing: { type: "string" },
+        while: { type: "array", items: { type: "object" }, description: "All of them at once: [{thing, on, position}]" },
+        always: { type: "boolean" },
+        why: { type: "string" },
       },
       ["project"],
     ),
     run: async (a, ctx) => {
-      const list = (p: Project) => p.expectations.map((e) => ({ id: e.id, text: describeExpectation(p, e) }));
-      if (!a.kind && !a.delete) return list(await ctx.storage.load(str(a, "project")));
+      const list = (p: Project) => logicSaid(p).never.map((n) => neverRead(p, n));
+      if (!a.thing && !a.id) return list(await ctx.storage.load(str(a, "project")));
       return edit(ctx, str(a, "project"), (p) => {
-        if (a.delete === true) {
-          op.deleteExpectation(p, str(a, "id"));
-          return list(p);
-        }
-        const point = typeof a.point === "string" ? findThing(p, a.point) : undefined;
-        if (a.kind === "should" && !point) throw new ArgError(`No point "${String(a.point)}"`);
-        const id = op.setExpectation(p, {
-          ...(typeof a.id === "string" ? { id: a.id } : {}),
-          kind: a.kind === "never" ? "never" : "should",
-          point: point?.ref,
-          on: a.on !== false,
-          when: conditionsArg(p, a.when),
-          join: a.join === "or" ? "or" : "and",
-          note: typeof a.note === "string" ? a.note : undefined,
+        if (a.delete === true) return dropNever(p, str(a, "id")), list(p);
+        const during = (Array.isArray(a.while) ? (a.while as Record<string, unknown>[]) : []).map((w) => {
+          const name = String(w?.thing ?? "");
+          const { asked } = askedNamed(p, name, w?.on !== false, typeof w?.position === "string" ? w.position : undefined);
+          if (!asked) throw new ArgError(`Nothing called "${name}"${typeof w?.position === "string" ? ` with a position "${w.position}"` : ""} that can be on or off`);
+          return asked;
         });
-        return { id, expectations: list(p) };
+        let id = typeof a.id === "string" ? a.id : "";
+        if (id) changeNever(p, id, { ...(during.length ? { while: during } : {}), ...(typeof a.always === "boolean" ? { always: a.always } : {}) });
+        else {
+          const name = str(a, "thing");
+          const { worked } = askedNamed(p, name, true);
+          if (!worked) throw new ArgError(refNamed(p, name) ? `The wiring doesn't work ${name}: ask it of what it does work` : `Nothing called "${name}"`);
+          id = askNever(p, worked.ref, during, { always: a.always === true, ...(typeof a.why === "string" ? { why: a.why } : {}) });
+        }
+        return neverRead(p, logicSaid(p).never.find((n) => n.id === id)!);
       });
     },
   },

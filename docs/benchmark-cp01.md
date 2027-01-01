@@ -77,4 +77,4 @@ Each is Ferrule's way of drawing the same thing.
 - the controller's modules and every point on the channel it's drawn to, straight or by its relay (v0.9 E890; or confirmed through its relay);
 - Check: no errors and no warnings; the modules' spare channels one info line, *Spare: 23 controller channels* (v0.8 E49); no wire's text sits on a wire: at 2.0 mm the four numbers that did between drops 3 apart (23-26, 25-8's colour, 25-10, 31-19) fit, or are written along their wires (v0.8 E153, E220, CK-85);
 - the door and backplate GAs, revision B's cloud, saving and opening again;
-- Simulate: at rest; the supply fan on fire alarm healthy and the BMS's enable once its damper is open; the override running both fans with no BMS and no fire alarm; the example's interlocks and expectations.
+- Simulate: at rest; the supply fan on fire alarm healthy and the BMS's enable once its damper is open; the override running both fans with no BMS and no fire alarm; each fan's enable never on before its damper's open, and always on with its run relay in (v0.9 E865), both held by the wiring.

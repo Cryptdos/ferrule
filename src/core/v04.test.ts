@@ -6,7 +6,8 @@ import { AvoidLib } from "libavoid-js";
 import { buildCp01 } from "../bench/cp01";
 import { checkProject } from "./checks";
 import { addController, addModule, deleteController, generateModule } from "./controllers";
-import { acceptSuggestion, suggestAllocation, addInterlock, deleteInterlock, updateInterlock, needsPins, suggestPins, toDraw, channelLabel, channelsFor, noChannelReason, unallocated, designTemplateOf, duplicatePlant, insertDesignTemplate, stepTag, tagPlan, templateCounts, addDesignPlant, addDesignPoint, addSystem, allocate, channelsOf, deleteDesignPoint, deleteSystem, moveSystem, movePlant, needsLine, pointOnChannel, pointType, renameSystem, setPlantDesign, systemGroups, updateDesignPoint } from "./design";
+import { acceptSuggestion, suggestAllocation, needsPins, suggestPins, toDraw, channelLabel, channelsFor, noChannelReason, unallocated, designTemplateOf, duplicatePlant, insertDesignTemplate, stepTag, tagPlan, templateCounts, addDesignPlant, addDesignPoint, addSystem, allocate, channelsOf, deleteDesignPoint, deleteSystem, moveSystem, movePlant, needsLine, pointOnChannel, pointType, renameSystem, setPlantDesign, systemGroups, updateDesignPoint } from "./design";
+import { askNever } from "./logicops";
 import { newProject, type IoPoint, type Project } from "./model";
 import { defaultPattern } from "./modules";
 import { addElement, addPlant, connect, deletePlant, linkContact, placePlantView, setQuickEntry, updatePin, updatePlant, updatePoint } from "./ops";
@@ -15,7 +16,6 @@ import { elementTexts } from "./tags";
 import { localGeometry } from "./symbols";
 import { confirmWiring, wiringOf } from "./wiring";
 import { placeNetworkSheet, addNetwork, deleteNetwork, devicesOn, moveOnNetwork, networkData, networkDiagram, putOnNetwork, updateNetwork } from "./network";
-import { setExpectation, deleteExpectation } from "./ops";
 import { designChecks } from "./checks";
 import { POINTS_COLS, ioSchedule, pointsSchedule, toCsv } from "./schedules";
 import { saveSheetTemplate } from "./templates";
@@ -46,7 +46,7 @@ describe("old files open unchanged (design-v0.4 §8)", () => {
     const once = roundTrip(project);
     expect(roundTrip(once)).toEqual(once);
     expect(once.plant).toEqual(project.plant);
-    expect(once.expectations).toEqual(project.expectations);
+    expect(once.logic).toEqual(project.logic!);
     expect(once.systems).toEqual(project.systems);
     expect(once.networks).toEqual(project.networks);
   });
@@ -62,7 +62,7 @@ describe("old files open unchanged (design-v0.4 §8)", () => {
 });
 
 describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
-  test("plant: system, connects-by, protocol, network, enabled-by, source, interlocks", () => {
+  test("plant: system, connects-by, protocol, network, enabled-by, source", () => {
     const p = newProject("t");
     p.networks = [{ id: "n1", name: "BMS LAN", protocol: "BACnet/IP", kind: "lan" }];
     const ef = pump(p, "EF1", [{ name: "Enable", form: "dry-in", signal: "Volt-free", goesTo: "relay" }, { name: "Fault", form: "contact" }]);
@@ -71,16 +71,14 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
       connects: "both",
       protocol: "BACnet/IP",
       network: "n1",
-      interlocks: [{ id: "il1", point: "Enable", when: [{ ref: `plant:${ef.id}:Fault`, on: true }] }],
     });
-    p.expectations.push({ id: "x1", kind: "never", when: [{ ref: `plant:${ef.id}:Enable`, on: true }, { ref: `plant:${ef.id}:Fault`, on: true }], join: "and", interlock: "il1" });
+    askNever(p, `plant:${ef.id}:Enable`, [{ ref: `plant:${ef.id}:Fault`, on: true }]);
     const back = roundTrip(p);
     const b = back.plant[0]!;
     expect(b.system).toBe("Ventilation");
     expect(b.connects).toBe("both");
     expect(b.protocol).toBe("BACnet/IP");
     expect(b.network).toBe("n1");
-    expect(b.interlocks).toEqual(ef.interlocks);
     expect(b.points!.map((q) => [q.name, q.pins, q.signal, q.goesTo])).toEqual([
       // A digital point's form says its signal, so none is held (v0.9 E797).
       ["Enable", [], undefined, "relay"],
@@ -88,7 +86,7 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
     ]);
     expect(back.systems).toEqual(["Ventilation"]);
     expect(back.networks).toEqual(p.networks);
-    expect(back.expectations[0]!.interlock).toBe("il1");
+    expect(back.logic).toEqual(p.logic!);
   });
   test("systems keep their order, and an empty one stays listed", () => {
     const p = newProject("t");
@@ -100,14 +98,12 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
     const p = newProject("t");
     const ef = pump(p, "EF1", [{ name: "Enable", form: "dry-in", channel: { module: "nope", point: "DO1" } }]);
     ef.network = "missing";
-    ef.interlocks = [{ id: "il1", point: "Gone", when: [{ ref: "x", on: true }] }];
-    p.expectations.push({ id: "x1", kind: "never", when: [{ ref: "x", on: true }], interlock: "il1" });
+    p.logic = { right: [], never: [{ id: "n1", ref: `plant:${ef.id}:Gone`, while: [{ ref: "x", on: true }] }] };
     const back = roundTrip(p);
     expect(back.plant[0]!.network).toBeUndefined();
     expect(back.plant[0]!.points![0]!.channel).toBeUndefined();
-    expect(back.plant[0]!.interlocks).toBeUndefined();
-    // A generated expectation goes with its interlock (step 8: it follows it).
-    expect(back.expectations).toHaveLength(0);
+    // What was asked of a point that's gone goes with it (v0.9 E865).
+    expect(back.logic).toBeUndefined();
   });
 });
 
@@ -277,9 +273,10 @@ describe("the Design table (§2, §3)", () => {
     const it = addDesignPlant(p);
     addDesignPoint(p, it.id, { name: "fault", form: "contact" });
     allocate(p, it.id, "fault", { module: di.id, point: "DI1" });
-    p.expectations.push({ id: "x", kind: "never", when: [{ ref: `plant:${it.id}:fault`, on: true }] });
+    it.points![0]!.follows = [{ ref: `plant:${it.id}:fault`, on: true }];
+    p.logic = { right: [], never: [{ id: "n1", ref: "elsewhere", while: [{ ref: `plant:${it.id}:fault`, on: true }] }] };
     updateDesignPoint(p, it.id, "fault", { name: "trip", signal: "Volt-free" });
-    expect(p.expectations[0]!.when[0]!.ref).toBe(`plant:${it.id}:trip`);
+    expect([it.points![0]!.follows![0]!.ref, p.logic!.never[0]!.while[0]!.ref]).toEqual([`plant:${it.id}:trip`, `plant:${it.id}:trip`]);
     expect(it.points![0]!.channel?.point).toBe("DI1");
     updateDesignPoint(p, it.id, "trip", { goesTo: "relay" });
     expect(it.points![0]!.channel?.point).toBe("DI1");
@@ -316,7 +313,7 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     addDesignPoint(p, f1.id, { name: "flow", form: "contact" });
     // A link within the group (the pump's enable follows the flow switch) and one outside it.
     p1.points![0]!.follows = [{ ref: `plant:${f1.id}:flow`, on: true }, { ref: "plant:elsewhere:x", on: true }];
-    f1.interlocks = [{ id: "il1", point: "flow", when: [{ ref: `plant:${p1.id}:fault`, on: true }] }];
+    askNever(p, `plant:${p1.id}:enable`, [{ ref: `plant:${f1.id}:flow`, on: false }]);
     allocate(p, p1.id, "fault", { module: di.id, point: "DI1" });
     return { p, p1, f1 };
   }
@@ -342,8 +339,9 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     const [p2, f2] = r.plant;
     expect([p2!.tag, f2!.tag]).toEqual(["P2", "FS2"]);
     expect(p2!.points![0]!.follows).toEqual([{ ref: `plant:${f2!.id}:flow`, on: true }, { ref: "plant:elsewhere:x", on: true }]);
-    expect(f2!.interlocks![0]!.when[0]!.ref).toBe(`plant:${p2!.id}:fault`);
-    expect(f2!.interlocks![0]!.id).not.toBe("il1");
+    const [was, now] = p.logic!.never;
+    expect([now!.ref, now!.while]).toEqual([`plant:${p2!.id}:enable`, [{ ref: `plant:${f2!.id}:flow`, on: false }]]);
+    expect(now!.id).not.toBe(was!.id);
   });
   test("a taken tag is left empty, and counted", () => {
     const { p, p1 } = pumps();
@@ -648,56 +646,6 @@ describe("one hop, proved on the example project (§5)", () => {
     connect(p, sheet.id, [k.id, "14"], [ev.id, "1"]);
     refreshConductors(p);
     expect(wiringOf(p, ef, ef.points![0]!)).toMatchObject({ kind: "via", relay: "KY1" });
-  });
-});
-
-describe("interlocks (§6)", () => {
-  function two() {
-    const p = newProject("t");
-    const p1 = pump(p, "P1", [{ name: "enable", form: "dry-in" }, { name: "speed", form: "analogue-in" }]);
-    const pu = pump(p, "PU1", [{ name: "fault", form: "contact" }]);
-    return { p, p1, pu };
-  }
-  test("an interlock makes a never expectation, marked with it; it follows edits and goes with it; hand-written ones are untouched", () => {
-    const { p, p1, pu } = two();
-    p.expectations.push({ id: "mine", kind: "never", when: [{ ref: `plant:${pu.id}:fault`, on: true }] });
-    const il = addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    const gen = () => p.expectations.filter((e) => e.interlock === il.id);
-    expect(gen()).toEqual([{ id: `x_${il.id}_0`, kind: "never", when: [{ ref: `plant:${p1.id}:enable`, on: true }, { ref: `plant:${pu.id}:fault`, on: true }], join: "and", interlock: il.id }]);
-    updateInterlock(p, p1.id, il.id, { when: { ref: `plant:${pu.id}:fault`, on: false } });
-    expect(gen()[0]!.when[1]).toEqual({ ref: `plant:${pu.id}:fault`, on: false });
-    // Renamed points follow.
-    updateDesignPoint(p, pu.id, "fault", { name: "trip" });
-    expect(gen()[0]!.when[1]!.ref).toBe(`plant:${pu.id}:trip`);
-    // Not editable as an expectation.
-    expect(() => setExpectation(p, { ...gen()[0]! })).toThrow(/interlock/);
-    expect(() => deleteExpectation(p, gen()[0]!.id)).toThrow(/interlock/);
-    deleteInterlock(p, p1.id, il.id);
-    expect(p.expectations.map((e) => e.id)).toEqual(["mine"]);
-  });
-  test("only points that can be on or off; not against itself; a point turned comms loses its interlocks", () => {
-    const { p, p1, pu } = two();
-    // An analogue point is on or off too (v0.6 E11): it can have an interlock.
-    expect(() => addInterlock(p, p1.id, "speed", { ref: `plant:${pu.id}:fault`, on: true })).not.toThrow();
-    expect(() => addInterlock(p, p1.id, "enable", { ref: `plant:${p1.id}:enable`, on: true })).toThrow(/itself/);
-    addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    updateDesignPoint(p, pu.id, "fault", { form: "comms" });
-    expect(p1.interlocks).toBeUndefined();
-    expect(p.expectations).toEqual([]);
-  });
-  test("copies keep their interlocks, each with its own expectation", () => {
-    const { p, p1, pu } = two();
-    addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    const r = duplicatePlant(p, [p1.id], 2, 1);
-    expect(r.plant.every((x) => x.interlocks?.length === 1)).toBe(true);
-    expect(p.expectations.filter((e) => e.interlock)).toHaveLength(3);
-  });
-  test("an expectation on a point that isn't drawn is a warning, with Show opening it (v0.6 E19)", () => {
-    const { p: q, p1, pu } = two();
-    const il0 = addInterlock(q, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    const f = checkProject(q).find((x) => x.expectation === `x_${il0.id}_0`);
-    expect(f?.level).toBe("warning");
-    expect(f?.message).toMatch(/: Pump enable \(P1\) isn't on any sheet$/);
   });
 });
 

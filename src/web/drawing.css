@@ -12,10 +12,7 @@
   /* Lit on the sheet from the *Logic* window (v0.9 E863): a highlighter's on paper. */
   --logic-band: #f2b200;
   --sim-ring: #e0a000;
-  --sim-ok: #1a8f3a;
-  --sim-ok-on: #c8e6c9;
   --sim-bad: #c62828;
-  --sim-bad-on: #f3c7c7;
   --sim-dead: #d42020;
   --sim-on: rgba(255, 214, 64, 0.5);
   --sim-glow: #ffe27a;

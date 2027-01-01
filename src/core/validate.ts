@@ -19,8 +19,8 @@ import { tidyLogic } from "./logicask";
 import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL } from "./version";
-import { MAX_CONDITIONS } from "./interlocks";
-import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, type Segment, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { neversFrom } from "./logicfrom";
+import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type IoPoint, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, type Segment, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
@@ -143,7 +143,6 @@ export function parseProject(input: unknown): Project {
         };
       }),
     templates: [],
-    expectations: [],
   };
 
   arr(input.pages).forEach((pg, i) => {
@@ -159,11 +158,12 @@ export function parseProject(input: unknown): Project {
     .filter((t) => typeof t.id === "string")
     .map((t, i) => parseTemplate(t, i));
 
-  project.expectations = parseExpectations(input.expectations);
+  // What's been said of its logic, and what it held as expectations and interlocks before 0.9.187 (v0.9 E865).
   const logic = parseLogic(input.logic);
-  if (logic) project.logic = logic;
+  const before = neversFrom(input, project);
+  if (logic || before.length) project.logic = { right: logic?.right ?? [], never: [...(logic?.never ?? []), ...before] };
   // Rows pinned in Simulate's panel (v0.8 E113): keys, each once.
-  const pins = arr(input.simPins).filter((x): x is string => typeof x === "string" && /^(operate|watch|power|expect):./.test(x));
+  const pins = arr(input.simPins).filter((x): x is string => typeof x === "string" && /^(operate|watch|power):./.test(x));
   if (pins.length) project.simPins = [...new Set(pins)].slice(0, 500);
   const controllers = parseControllers(input.controllers, project.plant);
   if (controllers) project.controllers = controllers;
@@ -313,7 +313,8 @@ export function parseDesignTemplate(v: unknown): DesignTemplate {
     return p as PlantItem;
   });
   const devices = parseProjectDevices(v.devices);
-  const never = parseLogic({ never: v.never })?.never ?? [];
+  const own = (ref: string) => plant.some((p) => ref.startsWith(`plant:${p.id}:`));
+  const never = [...(parseLogic({ never: v.never })?.never ?? []), ...neversFrom(v, { plant, pages: [] }).filter((n) => own(n.ref) && n.while.every((w) => own(w.ref)))];
   return { name: strOr(v.name, "Template").trim() || "Template", plant, ...(devices.length ? { devices } : {}), ...(never.length ? { never } : {}) };
 }
 
@@ -482,16 +483,6 @@ function parsePlantDesign(pl: Record<string, unknown>): Partial<PlantItem> {
     if (v) out[k] = v;
   }
   if (pl.connects === "comms" || pl.connects === "both") out.connects = pl.connects;
-  const interlocks: Interlock[] = [];
-  for (const x of arr(pl.interlocks).filter(isObj)) {
-    if (typeof x.id !== "string" || !x.id || interlocks.some((y) => y.id === x.id)) continue;
-    const point = text(x.point);
-    // An interlock takes several conditions (v0.4.x T1).
-    const when = parseConditions(x.when, MAX_CONDITIONS);
-    if (!point || !when.length) continue;
-    interlocks.push({ id: x.id, point, when, ...(when.length > 1 && (x.join === "or" || x.join === "and") ? { join: x.join } : {}) });
-  }
-  if (interlocks.length) out.interlocks = interlocks;
   // Its addresses (v0.7 E22): by network, each field text.
   const addresses = strMap2(pl.addresses);
   if (addresses) out.addresses = addresses;
@@ -734,28 +725,6 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
   const read = readPins(pins);
   if (read) out.pins = read;
   return out;
-}
-
-function parseExpectations(v: unknown): Expectation[] {
-  return arr(v)
-    .filter(isObj)
-    .filter((e) => typeof e.id === "string")
-    .map((e) => {
-      const when = parseConditions(e.when);
-      const kind = e.kind === "never" ? ("never" as const) : ("should" as const);
-      const x: Expectation = {
-        id: e.id as string,
-        kind,
-        ...(kind === "should" && typeof e.point === "string" ? { point: e.point } : {}),
-        ...(kind === "should" && e.on === false ? { on: false } : {}),
-        when,
-        ...(when.length > 1 && (e.join === "or" || e.join === "and") ? { join: e.join } : {}),
-        ...(typeof e.note === "string" && e.note ? { note: e.note } : {}),
-        ...(typeof e.interlock === "string" && e.interlock ? { interlock: e.interlock } : {}),
-      };
-      return x;
-    })
-    .filter((e) => e.when.length && (e.kind === "never" || e.point));
 }
 
 const LOGIC_KINDS = new Set<unknown>(["relay", "timer", "switch", "input", "point", "rail", "supply"] satisfies LogicKind[]);

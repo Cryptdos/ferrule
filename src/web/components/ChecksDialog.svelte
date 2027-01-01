@@ -172,7 +172,7 @@
       {@const c = f.unconfirm}
       <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>
     {/if}
-    {#if f.logic !== undefined || f.expectation}
+    {#if f.logic !== undefined}
       <!-- One of the logic's (v0.9 E864): Show opens its line, in *Logic* beside its sheet. -->
       <button
         class="go"

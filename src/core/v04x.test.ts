@@ -9,8 +9,7 @@ import { AvoidLib } from "libavoid-js";
 import { buildBms01 } from "../bench/bms01";
 import { blockHalf, cellHalfFor } from "./blocks";
 import { checkProject } from "./checks";
-import { designTemplateOf, insertDesignTemplate, addInterlockCondition, removeInterlockCondition, setPlantDesign, systemGroups, toDraw, updateInterlock } from "./design";
-import { interlockExpectations } from "./interlocks";
+import { designTemplateOf, insertDesignTemplate, setPlantDesign, systemGroups, toDraw } from "./design";
 import { parseSupplies, parseSupply } from "./supplies";
 import { refreshConductors } from "./conductors";
 import { newProject, type Element, type Project } from "./model";
@@ -266,34 +265,6 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     for (const pg of p.pages) pg.elements = pg.elements.filter((e) => e.symbol !== "supply");
     refreshConductors(p);
     expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(true);
-  });
-});
-
-describe("step 3: interlocks (T1, T11)", () => {
-  test("T1: all of: one expectation, point on and every condition; any of: one per condition", () => {
-    const { project: p, plant } = fresh();
-    const il = plant.SFD!.interlocks![0]!;
-    const ex = interlockExpectations(plant.SFD!, il);
-    expect(ex.map((e) => e.id)).toEqual([`x_${il.id}_0`]);
-    expect(ex[0]!.when.length).toBe(3);
-    // Any of: one expectation per condition.
-    updateInterlock(p, plant.SFD!.id, il.id, { join: "or" });
-    expect(interlockExpectations(plant.SFD!, il).map((e) => e.id)).toEqual([`x_${il.id}_0`, `x_${il.id}_1`]);
-    expect(p.expectations.filter((e) => e.interlock === il.id).length).toBe(2);
-    // Back to one condition: join goes.
-    removeInterlockCondition(p, plant.SFD!.id, il.id, 1);
-    expect(il.join).toBeUndefined();
-    const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.plant.find((x) => x.id === plant.SFD!.id)!.interlocks![0]!.when.length).toBe(1);
-  });
-
-  test("T1: an interlock of three conditions survives a save", () => {
-    const { project: p, plant } = fresh();
-    const il = plant.SFD!.interlocks![0]!;
-    addInterlockCondition(p, plant.SFD!.id, il.id, { ref: `plant:${plant.DMP1!.id}:Open`, on: false });
-    const back = parseProject(JSON.parse(JSON.stringify(p)));
-    const b = back.plant.find((x) => x.id === plant.SFD!.id)!.interlocks![0]!;
-    expect([b.when.length, b.join]).toEqual([3, "and"]);
   });
 });
 

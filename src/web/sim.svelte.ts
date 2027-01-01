@@ -3,7 +3,7 @@
  * clicking a switch operates it, coils pull in, lamps light and timers run. One runs while it's on, whichever
  * workbench is open.
  */
-import type { Expectation, Project } from "../core/model";
+import type { Project } from "../core/model";
 import { supplyLoads, usesLoads } from "../core/supplyload";
 import { feedLines, type FeedLine } from "../core/feeds";
 import {
@@ -17,9 +17,7 @@ import {
   nextTimer,
   operatedNow,
   hold,
-  judge,
   timerRemaining,
-  waitLeft,
   press,
   push,
   toggle,
@@ -243,25 +241,6 @@ export class Simulator {
   /** Is a part or point on just now (energised, lit, closed; a point sensed or switched on)? */
   isOn(ref: string): boolean {
     return this.circuit.states.get(ref)?.(this.state) ?? false;
-  }
-
-  /** How each expectation stands now: ok (green), bad (red), or wait while something is timing. */
-  judged(list: Expectation[]): Map<string, "ok" | "bad" | "wait"> {
-    return new Map(list.map((e) => [e.id, judge(this.circuit, this.state, e)]));
-  }
-
-  /** Seconds an expectation that's *Waiting* can still take (v0.8 E203), or null. */
-  waitLeft(e: Expectation): number | null {
-    return waitLeft(this.circuit, this.state, e);
-  }
-
-  /** An input point's colour: green or red by its expectations (red wins), grey with none. */
-  inputColour(ref: string, list: Expectation[], judged = this.judged(list)): "ok" | "bad" | "wait" | null {
-    const mine = list.filter((e) => e.kind === "should" && e.point === ref).map((e) => judged.get(e.id));
-    if (!mine.length) return null;
-    if (mine.includes("bad")) return "bad";
-    if (mine.includes("wait")) return "wait";
-    return "ok";
   }
 
   describe(a: Action): string {

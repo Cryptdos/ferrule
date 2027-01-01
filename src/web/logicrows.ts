@@ -5,9 +5,9 @@
  */
 import { asks, deadLines, logicOf, throughLines, type DrawnLogic, type Line, type Logic, type Term, type Through } from "../core/logic";
 import { inFull, lineFor, logicSaid, neverHolds, standOf, whileOf, wiredOf, withMissing, withStray, type NotHeld, type Stand } from "../core/logicask";
-import { speaker, type Speaker } from "../core/logicsaid";
+import { speakerOf, type Speaker } from "../core/logicsaid";
 import type { Wired } from "../core/logicsteady";
-import { litFor, viewsFor, type Lit } from "../core/logicwires";
+import { litFor, madeOn, viewsFor, type Lit } from "../core/logicwires";
 import type { Element, Never, Page, Project } from "../core/model";
 import { masterOf } from "../core/xref";
 import { chainOf, type ChainNode } from "./logicchain";
@@ -45,17 +45,10 @@ const partsOf = (project: Project) => new Map(project.pages.flatMap((page) => pa
 function read(project: Project, at: Listed["at"]): Read {
   const from = performance.now();
   const logic = logicOf(project);
-  const speak = speaker(project, logic);
+  const speak = speakerOf(project);
   const first = (ids: readonly string[]) => ids.map((i) => at.get(i)).find(Boolean);
-  /** A rail's: where it's made, through a contact, or by the wire or the fuse that joins it; else where it's first drawn. */
-  const madeOn = (l: Line): number => {
-    const by = new Set(asks(l.when).flatMap((t) => t.by));
-    const segs = new Set(by.size ? [] : litFor(project, logic, l, []).segs);
-    const on = (f: (p: Page) => boolean) => project.pages.find(f)?.number;
-    return on((p) => p.elements.some((e) => by.has(e.id))) ?? on((p) => p.segments.some((s) => segs.has(s.id))) ?? on((p) => p.elements.some((e) => e.symbol === "rail" && e.params.dist === l.out.ref)) ?? 0;
-  };
   const whereOf = (l: Line) => first(viewsFor(project, l.out.ref).map((v) => v.id));
-  const row = (l: Line): Row => ({ l, sheet: l.out.kind === "rail" ? madeOn(l) : (whereOf(l)?.page.number ?? 0) });
+  const row = (l: Line): Row => ({ l, sheet: l.out.kind === "rail" ? madeOn(project, logic, l) : (whereOf(l)?.page.number ?? 0) });
   /** In the drawing's order along its sheet, its rails first, so a line stays where it is as the drawing's worked on. */
   const along = (l: Line) => (l.out.kind === "rail" ? (l.straight || l.fused || l.other ? -2 : -1) : (whereOf(l)?.e.pos[0] ?? 999));
   const chains = logic.through.map((t): Chain => ({ id: "", t, nodes: chainOf(t), rs: throughLines(t).map((l) => ({ ...row(l), one: true as const })) })).filter((c) => c.rs.length);
@@ -166,16 +159,16 @@ export function pictureOf(v: Listed, l: Line, full: boolean, plain = false): Log
 }
 
 // --- Where things are, and what's lit --------------------------------------------------------------------------------------
-/** What some blocks of a line light, by their places; none, what it works. */
-export function litOf(v: Listed, l: Line, paths: readonly string[], full = false): Lit {
-  const k = `${l.id}${full ? "+" : ""} ${l.out.ref} ${paths.join(" ")}`;
-  return v.lits.get(k) ?? v.lits.set(k, litFor(v.project, v.logic, l, paths, pictureOf(v, l, full))).get(k)!;
+/** What some blocks of a line light, by their places in its picture (*In full* or not, `plain` as in Simulate); none, what it works. */
+export function litOf(v: Listed, l: Line, paths: readonly string[], full = false, plain = false): Lit {
+  const k = `${l.id}${full ? "+" : ""}${plain ? "=" : ""} ${l.out.ref} ${paths.join(" ")}`;
+  return v.lits.get(k) ?? v.lits.set(k, litFor(v.project, v.logic, l, paths, pictureOf(v, l, full, plain))).get(k)!;
 }
 /** Of some parts, the one to go to: on the sheet that's open where there is one, else the first. */
 export const nearest = (v: Listed, ids: readonly string[], open: string): string | undefined => ids.find((i) => v.at.get(i)?.page.id === open) ?? ids.find((i) => v.at.has(i));
 /** Where a block's contact is, never its coil (ruled 31 Dec 2026, 19:47); a rail, where its wire into the line leaves it. */
-export function siteOf(v: Listed, l: Line, path: string, open: string, full = false): string | undefined {
-  const x = litOf(v, l, [path], full);
+export function siteOf(v: Listed, l: Line, path: string, open: string, full = false, plain = false): string | undefined {
+  const x = litOf(v, l, [path], full, plain);
   const segs = new Set(x.segs);
   const off = x.parts.filter((i) => v.at.get(i)?.e.symbol === "rail" && v.at.get(i)!.page.segments.some((q) => segs.has(q.id) && (q.from[0] === i || q.to[0] === i)));
   return nearest(v, off.length ? off : x.parts, open);

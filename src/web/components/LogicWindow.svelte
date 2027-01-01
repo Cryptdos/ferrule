@@ -5,32 +5,34 @@
    * blocks. A press on a line's edge marks it right (E864), and it comes back if the wiring makes it something else. A block
    * pressed is lit on the sheet, its contact and the wire either side; what a line works is ringed there while you're on it. What
    * a thing is never on during (E865) is asked of the wiring as it stands, with how it would come about. On or off alone, as
-   * Simulate is, and nothing to set up: what's to be put right is put right on the sheet.
+   * Simulate is, and nothing to set up: what's to be put right is put right on the sheet. While Simulate runs it follows it, and
+   * works it (E866).
    */
   import { tick, untrack } from "svelte";
   import type { Project } from "../../core/model";
-  import { apartSaid, backSaid, lineFor, notHeldShort, otherSaid, termOf, type Stand } from "../../core/logicask";
+  import { apartSaid, backSaid, happened, lineFor, notHeldShort, otherSaid, termOf, workedOf, type Stand } from "../../core/logicask";
   import { termFor, type Line, type Logic, type Out, type Term } from "../../core/logic";
   import { askNever, changeNever, dropNever, letGo, markRight } from "../../core/logicops";
   import { placed } from "../../core/logicwires";
   import { partTag } from "../../core/tags";
   import { pickGroups } from "../../core/picklist";
   import { things } from "../../core/points";
-  import { circuitOf } from "../../core/sim";
   import { barColour, swatchCss } from "../../core/wirecolours";
   import { cardOf, cardOfNode, contactSaid, nodeChip, nodeContact, nodeSmall, type LogicCard } from "../logiccards";
   import type { ChainNode } from "../logicchain";
+  import { liveOf, stillOf } from "../logiclive";
   import { pieceAt } from "../logiclayout";
   import { asksOf, canOpen, counts, goesInto, litOf, listLogic, listsOf, outSite, pictureOf, placeOf, refsOf, sinceRight, siteOf, standing, stepTo, type Asked, type Chain, type Row, type Scope } from "../logicrows";
   import { blockWidth } from "../logicwidth";
   import { dismiss } from "../dismiss";
   import type { Editor } from "../editor.svelte";
+  import type { Simulator } from "../sim.svelte";
   import LogicBlocks from "./LogicBlocks.svelte";
   import LogicChain, { chainWidth, isRelay, type ChainCols } from "./LogicChain.svelte";
   import LogicTip from "./LogicTip.svelte";
   import Modal from "./Modal.svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, sim, onclose }: { editor: Editor; sim: Simulator | null; onclose: () => void } = $props();
 
   // --- What's read, and when ------------------------------------------------------------------------------------------
   let v = $state.raw(untrack(() => listLogic(editor.project)));
@@ -47,6 +49,19 @@
     const same = v.project === editor.project;
     if (editor.apply(fn) && same) v = listLogic(editor.project, v);
   }
+
+  // --- While Simulate runs (E866) ----------------------------------------------------------------------------------------
+  /** Its state, looked at again only as something moves: its clock alone is no change here. */
+  let still: { key: string; state: Simulator["state"] } | undefined;
+  const moved = $derived.by(() => {
+    if (!editor.simulating || !sim) return undefined;
+    const key = stillOf(sim.state);
+    if (still?.key !== key) still = { key, state: sim.state };
+    return still.state;
+  });
+  const live = $derived(moved && sim ? liveOf(v, sim) : undefined);
+  /** What's never to be, and is, as Simulate stands. */
+  const come = $derived(new Set(moved && sim ? happened(v.project, sim.circuit, moved).map((n) => n.id) : []));
 
   // --- What's listed ----------------------------------------------------------------------------------------------------
   // It opens on what's flagged, where anything is (ruled 31 Dec 2026, 18:46); else on the sheet that's open.
@@ -114,7 +129,7 @@
    */
   function light(l: Line, paths: readonly string[], go = false): void {
     at = l.id;
-    pressed = { line: l.id, paths, here: editor.showLit(litOf(v, l, paths, isFull(l)), go) };
+    pressed = { line: l.id, paths, here: editor.showLit(litOf(v, l, paths, isFull(l), !!live), go) };
   }
   /** Gone to: its sheet turned to and it brought into sight, lit there as a press lights it. */
   function go(l: Line, paths: readonly string[], id: string | undefined): void {
@@ -122,8 +137,13 @@
     if (page && page.id !== open) editor.goToSheet(page.id);
     light(l, paths, true);
   }
+  /** A block pressed: lit on the sheet; in Simulate it's worked too, and the sheet's left where it is (20:08). */
+  function press(l: Line, path: string, t: Term | undefined): void {
+    if (t) live?.press(t);
+    light(l, [path]);
+  }
   const goLine = (l: Line) => go(l, [], outSite(v, l, open));
-  const site = (l: Line, path: string) => siteOf(v, l, path, open, isFull(l));
+  const site = (l: Line, path: string) => siteOf(v, l, path, open, isFull(l), !!live);
   // What the line you're on works, ringed on its sheet for as long as you're on it (19:36: "a constant call back to what the logic is driving towards").
   $effect(() => {
     const l = v.rows.find((r) => r.l.id === at)?.l;
@@ -233,10 +253,8 @@
   /** A thing being picked: what's never on during for a line, or, before any's wired, what it's about first. */
   let asking = $state<{ line: string; what: boolean; of?: string[]; x: number; y: number } | null>(null);
   let q = $state("");
-  const circuit = $derived(circuitOf(v.project));
-  /** What can be worked: a coil, a lamp, a plant's input, a controller's. */
-  const worked = $derived(new Set(circuit.loads.map((l) => l.el)));
-  const canAsk = (ref: string) => (asking?.of ? asking.of.includes(ref) : asking?.what ? worked.has(ref) || circuit.points.has(ref) || (ref.startsWith("plant:") && !termFor(v.project, ref)) : ref !== asking?.line && !!termFor(v.project, ref));
+  /** What it can be about is what the wiring can work: a coil, a lamp, a plant's input, a controller's. */
+  const canAsk = (ref: string) => (asking?.of ? asking.of.includes(ref) : asking?.what ? workedOf(v.project, { ref, on: true })?.ref === ref : ref !== asking?.line && !!termFor(v.project, ref));
   const railPicks = $derived(asking && !asking.what ? v.rows.filter((r) => r.l.out.kind === "rail" && r.l.id !== asking!.line).map((r) => ({ ref: r.l.out.ref, text: `${v.speak.out(r.l.out).main} live` })).filter((r) => r.text.toLowerCase().includes(q.toLowerCase())) : []);
   const groups = $derived(asking ? pickGroups(things(v.project).filter((t) => canAsk(t.ref)), q) : []);
   /** Asked of a line; of one of several a chain works, or of anything, that's picked first. */
@@ -297,7 +315,7 @@
 {/snippet}
 
 {#snippet never(a: Asked, line: string)}
-  <span>{#if a.n.ref !== line}{nameOf(a.n.ref)}{" "}{/if}<button class="link" onclick={() => say((p) => changeNever(p, a.n.id, { always: !a.n.always }))} title="Press for the other: never on, always on">{a.n.ref === line ? (a.n.always ? "Always on" : "Never on") : a.n.always ? "always on" : "never on"}</button> while {#if a.during}<button class="link" onclick={() => turn(a)} title="Press for the other way about">{v.speak.whole(a.during)}</button>{:else}something that's gone{/if}</span>
+  <span>{#if a.n.ref !== line}{nameOf(a.n.ref)}{" "}{/if}<button class="link" onclick={() => say((p) => changeNever(p, a.n.id, { always: !a.n.always }))} title="Press for the other: never on, always on">{a.n.ref === line ? (a.n.always ? "Always on" : "Never on") : a.n.always ? "always on" : "never on"}</button> while {#if a.during}<button class="link" onclick={() => turn(a)} title="Press for the other way about">{v.speak.whole(a.during)}</button>{:else}something that's gone{/if}</span>{#if a.n.why}<small class="why">{a.n.why}</small>{/if}
 {/snippet}
 {#snippet takeAway(a: Asked)}
   <button class="x" onclick={() => say((p) => dropNever(p, a.n.id))} title="Take it away" aria-label="Take it away">×</button>
@@ -308,7 +326,8 @@
   {@const o = v.speak.out(l.out)}
   {@const st = standing(v, l.id)}
   {@const mine = v.asked.filter((a) => a.l?.id === l.id)}
-  {@const seen = pictureOf(v, l, isFull(l))}
+  {@const seen = pictureOf(v, l, isFull(l), !!live)}
+  {@const isOn = live?.on(l.out)}
   {@const what = l.out.kind === "relay" ? "relay" : l.out.kind === "timer" ? "timer" : ""}
   {@const on = goesInto(v, l)}
   {@const since = st.is === "changed" ? sinceRight(st.was, l.when) : undefined}
@@ -318,6 +337,10 @@
     <header>
       <button class="link name" onclick={() => light(l, [])} title="Light it on the sheet"><strong>{o.main}</strong>{#if what}{" "}{what}{/if} <span class:label={!!what}>{o.sub}</span>{#if what === "timer"}<small>{v.speak.timing(l.id)}</small>{/if}{#if l.fused?.length}<small>through {l.fused.map(tagOf).join(" and ")}</small>{:else if l.out.kind === "rail" && !l.straight && !l.other}<small>fed nowhere else</small>{/if}{#if l.holds}<small>keeps itself in</small>{/if}</button>
       {#if r.sheet}<button class="link go" class:away={r.sheet !== here} onclick={() => goLine(l)} title="Go to it, on sheet {r.sheet}" aria-label="Go to it">↗{r.sheet !== here ? ` ${r.sheet}` : ""}</button>{/if}
+      {#if live}
+        <span class="now" class:on={isOn}>{isOn ? "On" : "Off"}{live.flagOf(l.out.ref) ? ", flagged" : live.tested(l) ? ", lamp test" : ""}</span>
+        {#each live.open(l) as x (x.id)}<button class="link shut" onclick={() => sim?.operate(x.id)} title="Everything it asks for is so. Press to close this">{x.tag} is open</button>{/each}
+      {/if}
       <span class="grow"></span>
       <!-- Where it's wanted, so the line's name has all the room till then. -->
       <span class="tools"><button class="link more" onclick={(e) => ask(l.id, e.currentTarget)} title="What it's never to be on during: the wiring's asked, there and then">+ Never on while…</button></span>
@@ -329,7 +352,7 @@
       {#if st.is !== "changed"}<p class="note dead"><b>Nothing brings it on.</b> It's wired, and no way to it from a live rail can close.</p>{/if}
     {:else}
       <div class="pic">
-        <LogicBlocks x={seen} chip={v.speak.chip} out={{ main: o.main, sub: "" }} {colour} small={(t) => contactSaid(v, t)} round={roundBy(mine)} fresh={since?.came} rung={(t, path) => (pressed?.line === l.id && pressed.paths.includes(path)) || asksOf(t, picked)} goes={(t, path) => (t.missing ? undefined : placeOf(v, site(l, path), open))} ongo={(path) => go(l, [path], site(l, path))} ontip={(t, path, el) => showTip(t && (() => cardOf(v, t, open, { l, path })), el)} onchip={(_, path) => light(l, [path])} ongate={(path) => light(l, without(seen, path))} onout={() => light(l, [])} onhover={(t) => (editor.hoverRing = t?.by[0] ?? null)} />
+        <LogicBlocks x={seen} chip={v.speak.chip} out={{ main: o.main, sub: "" }} {colour} small={(t) => contactSaid(v, t)} round={live ? undefined : roundBy(mine)} fresh={since?.came} lit={live?.so(seen)} outLit={isOn} holding={live?.holding(seen)} wants={live?.wants} rung={(t, path) => (pressed?.line === l.id && pressed.paths.includes(path)) || asksOf(t, picked)} goes={(t, path) => (t.missing ? undefined : placeOf(v, site(l, path), open))} ongo={(path) => go(l, [path], site(l, path))} ontip={(t, path, el) => showTip(t && (() => cardOf(v, t, open, { l, path, full: isFull(l), plain: !!live }, live?.is(t))), el)} onchip={(t, path) => press(l, path, t)} ongate={(path) => light(l, without(seen, path))} onout={() => light(l, [])} onhover={(t) => (editor.hoverRing = t?.by[0] ?? null)} />
       </div>
     {/if}
     {#if l.straight}<p class="note bad"><b>✗ Wired straight to {v.speak.chip(l.when as Term).main}:</b> nothing switches it.</p>{/if}
@@ -344,7 +367,7 @@
     {#each mine as a (a.n.id)}
       <p class="never">
         {@render never(a, l.id)}
-        {#if a.stand?.ok}<b class="ok">✓ held by the wiring</b>{:else if a.stand}<b>✗ {notHeldShort(v.speak, a.n, a.stand)}</b>{/if}
+        {#if come.has(a.n.id)}<b>✗ It's happened</b>{:else if a.stand?.ok}<b class="ok">✓ held by the wiring</b>{:else if a.stand}<b>✗ {notHeldShort(v.speak, a.n, a.stand)}</b>{/if}
         {@render takeAway(a)}
       </p>
     {/each}
@@ -356,7 +379,7 @@
   {@const is = st.includes("changed") ? "changed" : st.every((x) => x === "right") ? "right" : "none"}
   <section class="through" data-line={c.id} style:min-width="{chainWidth(c.nodes, cols) + 34}px">
     {@render edge(is, () => rightAll(c.rs, true))}
-    <LogicChain nodes={c.nodes} {cols} chip={(k) => nodeChip(v, c.t.cause, k)} contact={(id) => nodeContact(v, id)} rung={(k) => nodeRung(c, k)} small={(k) => nodeSmall(v, c.t.cause, k)} goes={(k) => nodeAt(c, k)} ongo={(k) => goNode(c, k)} ontip={(k, el) => showTip(k && (() => cardOfNode(v, c.t.cause, k, open)), el)} onpress={(k) => light(lineIn(c, k), k.out ? [] : ["0"])} oncontact={(id) => { const r = c.rs.find((x) => (x.l.when as Term).by[0] === id); if (r) light(r.l, ["0"]); }} />
+    <LogicChain nodes={c.nodes} {cols} chip={(k) => nodeChip(v, c.t.cause, k, !!live)} lit={live && ((k) => (k.out ? live.on(k.out) : live.is({ ...c.t.cause, on: k.on })))} contact={(id) => nodeContact(v, id)} rung={(k) => nodeRung(c, k)} small={(k) => nodeSmall(v, c.t.cause, k, !!live)} goes={(k) => nodeAt(c, k)} ongo={(k) => goNode(c, k)} ontip={(k, el) => showTip(k && (() => cardOfNode(v, c.t.cause, k, open, live && ((t) => live.is(t)))), el)} onpress={(k) => (k.out ? light(lineIn(c, k), []) : press(lineIn(c, k), "0", { ...c.t.cause, on: k.on }))} oncontact={(id) => { const r = c.rs.find((x) => (x.l.when as Term).by[0] === id); if (r) light(r.l, ["0"]); }} />
     {#if is === "changed"}<b class="ch">Changed</b>{/if}
     <span class="tools"><button class="link more" onclick={(e) => (c.rs.length > 1 ? ask("", e.currentTarget, c.rs.map((r) => r.l.id)) : ask(c.id, e.currentTarget))} title="What it's never to be on during: the wiring's asked, there and then">+ Never on while…</button></span>
     {@render star(c.id)}
@@ -628,6 +651,26 @@
   .go.away {
     color: var(--text-3);
   }
+  /* What it works, as the sheet has it, in Simulate's own blue. */
+  .now {
+    flex: none;
+    padding: 1px 7px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text-3);
+    font-size: 11.5px;
+  }
+  .now.on {
+    background: color-mix(in srgb, var(--sim-pin-edge) 24%, var(--panel));
+    color: var(--text);
+    font-weight: 600;
+  }
+  .shut {
+    flex: none;
+    color: var(--warn);
+    font-size: 11.5px;
+    text-decoration: underline dotted;
+  }
   .star {
     flex: none;
     width: 18px;
@@ -732,6 +775,12 @@
   .never b {
     margin: 0 4px 0 8px;
     color: var(--error);
+  }
+  /* What was noted of it as an expectation, before 0.9.187. */
+  .never .why {
+    margin-left: 8px;
+    color: var(--text-3);
+    font-size: 11px;
   }
   .never .ok {
     color: var(--good);

@@ -2,6 +2,8 @@
  * The CP-01 example (docs/benchmark-cp01.md): what code can judge of it.
  * Layout and readability are judged by eye on the printed sheets.
  */
+import { happened, logicSaid } from "../core/logicask";
+import { neverRead } from "../core/logicread";
 import { sheetsOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
@@ -162,7 +164,7 @@ describe("CP-01 example", () => {
 });
 
 describe("CP-01 simulation", async () => {
-  const { compile, initialState, toggle, advance, judge } = await import("../core/sim");
+  const { compile, initialState, toggle, advance } = await import("../core/sim");
   const c = compile(p);
   const pt = (tag: string, point: string) => `plant:${p.plant.find((x) => x.tag === tag || x.id === tag)!.id}:${point}`;
   const R = ex.relays;
@@ -201,12 +203,9 @@ describe("CP-01 simulation", async () => {
     expect(s.energised[R.kEF!.id]).toBe(true);
   });
 
-  test("the example's own expectations hold, at rest and with the fans running: its two interlocks and two of its own", () => {
-    expect(p.expectations.map((e) => (e.interlock ? "interlock" : e.kind))).toEqual(["interlock", "interlock", "should", "should"]);
-    let s = initialState(c);
-    for (const e of p.expectations) expect(judge(c, s, e)).toBe("ok");
-    s = toggle(c, s, pt("FOS-01", "Override"));
-    s = advance(c, s, 5);
-    for (const e of p.expectations) expect(judge(c, s, e)).toBe("ok");
+  test("what the example asks of its logic is held, and hasn't happened at rest or with the fans running", () => {
+    expect(logicSaid(p).never.map((n) => neverRead(p, n).held)).toEqual([true, true, true, true]);
+    const rest = initialState(c);
+    for (const s of [rest, advance(c, toggle(c, rest, pt("FOS-01", "Override")), 5)]) expect(happened(p, c, s)).toEqual([]);
   });
 });

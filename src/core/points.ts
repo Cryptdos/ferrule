@@ -5,7 +5,7 @@
  */
 import { OTHER_WAY, isCommand } from "./iotype";
 import { isBlankKey, isPortKey, isWholeNumber, terminalLabel } from "./terminals";
-import { ANALOGUE_FORMS, INPUT_FORMS, OUTPUT_FORMS, POINT_FORMS, POINT_ROLES, DRAWN_ONLY, VOLTAGE_FORMS, type Condition, type Element, type Expectation, type IoPoint, type PinInfo, type PinRole, type PlantItem, type PointForm, type Project, plantLabel, type PortKind } from "./model";
+import { ANALOGUE_FORMS, INPUT_FORMS, OUTPUT_FORMS, POINT_FORMS, POINT_ROLES, DRAWN_ONLY, VOLTAGE_FORMS, type Condition, type Element, type IoPoint, type PinInfo, type PinRole, type PlantItem, type PointForm, type Project, plantLabel, type PortKind } from "./model";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { masterOf } from "./xref";
@@ -680,28 +680,18 @@ export function describeConditions(project: Project, cs: Condition[], join: "and
   return cs.map((c) => describeCondition(project, c, list)).join(` ${join} `);
 }
 
-/** An expectation in words: "SF-01 Run should be on when R3-34 energised", "Never: R3-23 energised and R3-56 energised". */
-export function describeExpectation(project: Project, e: Expectation, list = things(project)): string {
-  const when = describeConditions(project, e.when, e.join, list);
-  if (e.kind === "never") return `Never: ${when}`;
-  const t = list.find((x) => x.ref === e.point);
-  return `${t?.name ?? "(missing)"} should be ${e.on === false ? "off" : "on"} when ${when}`;
-}
-
-/** Refs an expectation names that don't exist (controller.md §10: an error). */
-export function missingRefs(project: Project, e: Expectation, list = things(project)): string[] {
-  const have = new Set(list.map((t) => t.ref));
-  const refs = [...(e.kind === "should" ? [e.point ?? ""] : []), ...e.when.map((c) => c.ref)];
-  return refs.filter((r) => !have.has(r));
-}
-
 /**
  * A thing named by tag as people write it ("R3-12", "SF-01 Running",
- * "SF-01:Running", "A3-23:DI2", "A3-23 DI2"), or by its ref. Where a point
- * is drawn, "(4-10)", needn't be given.
+ * "SF-01:Running", "A3-23:DI2", "A3-23 DI2"), or by its ref or its whole name.
+ * Where a point is drawn, "(4-10)", needn't be given. A relay's tag is the
+ * relay, not one of its contacts.
  */
 export function findThing(project: Project, name: string, list = things(project)): Thing | undefined {
   const key = (s: string) => s.trim().toLowerCase().replace(/\s*\(\d+-\d+\)$/, "").replace(/:/, " ");
   const n = key(name);
-  return list.find((t) => t.ref === name) ?? list.find((t) => key(t.name) === n);
+  const whole = list.find((t) => t.ref === name) ?? list.find((t) => key(t.name) === n);
+  if (whole) return whole;
+  // By its tag alone, where it's a label or a description that's said first (v0.9 E870).
+  const tagged = list.filter((t) => key(t.kind === "plant" ? `${t.tag} ${t.point ?? ""}` : (t.tag ?? "")) === n && !/ contact \d/.test(t.name));
+  return tagged.length === 1 ? tagged[0] : undefined;
 }

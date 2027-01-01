@@ -1,8 +1,10 @@
+import { happened } from "./logicask";
+import { askNever } from "./logicops";
 import { controlBusbars } from "./testing";
 import { describe, expect, test } from "bun:test";
 import { newProject, type Project } from "./model";
 import { addElement, connect, linkContact } from "./ops";
-import { advance, compile, describeAction, initialState, judge, press, settle, toggle } from "./sim";
+import { advance, compile, describeAction, initialState, press, settle, toggle } from "./sim";
 
 function ladder() {
   const p = newProject("t");
@@ -121,24 +123,25 @@ function ats(interlocked: boolean) {
   return { p, q1, q2 };
 }
 
-describe("a never, judged live (v0.6 E19: no search)", () => {
-  const never = (q1: string, q2: string) => ({ id: "r1", kind: "never" as const, when: [{ ref: q1, on: true }, { ref: q2, on: true }], join: "and" as const });
+describe("a never, judged live", () => {
   test("with no interlock, operating both switches parallels the supplies: it's broken", () => {
     const { p, q1, q2 } = ats(false);
+    for (const [a, b] of [[q1, q2], [q2, q1]] as const) askNever(p, a.id, [{ ref: b.id, on: true }]);
     const c = compile(p);
     let s = initialState(c);
-    expect(judge(c, s, never(q1.id, q2.id))).toBe("ok");
+    expect(happened(p, c, s)).toEqual([]);
     for (const i of c.inputs) s = toggle(c, s, i.el);
-    expect(judge(c, s, never(q1.id, q2.id))).toBe("bad");
+    expect(happened(p, c, s).map((n) => n.ref)).toEqual([q1.id, q2.id]);
     expect(describeAction(c, { do: "toggle", el: c.inputs[0]!.el }, false)).toMatch(/^operate S/);
   });
 
   test("interlocked, the same operations leave it holding", () => {
     const { p, q1, q2 } = ats(true);
+    for (const [a, b] of [[q1, q2], [q2, q1]] as const) askNever(p, a.id, [{ ref: b.id, on: true }]);
     const c = compile(p);
     let s = initialState(c);
     for (const i of c.inputs) s = toggle(c, s, i.el);
-    expect(judge(c, s, never(q1.id, q2.id))).toBe("ok");
+    expect(happened(p, c, s)).toEqual([]);
   });
 });
 

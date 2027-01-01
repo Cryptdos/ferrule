@@ -85,7 +85,7 @@
   import { isLitButton, panelPlaceOf } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
   import { setPanIncomer, setPanWay } from "../../core/ops";
-  import { describeExpectation, formLabel, isInputForm, isPowerForm, pointRef } from "../../core/points";
+  import { formLabel, isInputForm, isPowerForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import { levelName, numberSeats, placedStrips } from "../../core/strips";

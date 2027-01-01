@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { terminalName } from "./terminals";
 import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, PROTOCOLS, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
 import { addElement, addPlant, connect, placePlantView, updateElement, updatePin, updatePlant, updatePoint } from "./ops";
-import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, setPlantDesign, signalsFor, suggestAllocation, updateDesignPoint } from "./design";
+import { allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, setPlantDesign, signalsFor, suggestAllocation, updateDesignPoint } from "./design";
 import { addNetwork, putOnNetwork, updateNetwork } from "./network";
 import { designChecks } from "./checks";
 import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointName, pointRef, roleProblems, signalPins, things } from "./points";

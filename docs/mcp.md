@@ -69,9 +69,9 @@ An open editor tab follows changes Claude makes: it reloads the project and says
 | `schedules` | Terminal, field cable, IO (controllers' points), plant points and bill of materials schedules |
 | `save_template`, `apply_template` | Templates and stamping for other plant |
 | `renumber`, `check`, `schedules` | Tags and wire numbers, rule checks (a three-phase load's lines among them, v0.8 E124), terminal/cable schedules |
-| `simulate` | Run the relay logic through a sequence of actions (switches, push buttons, plant outputs, waiting); reports coils energised, lamps lit, plant points on and expectations broken after each, and, where devices say draws or ratings, each supply's and protective or switching device's load in amps, live and max, with a warning for each over its rating (v0.8 E103, E107); each load's own draw once, or *no draw set* with a warning counting them, and why a figure is *-- A* (v0.8 E118) |
-| `set_expectation` | List, add, replace or delete expectations: "should be on/off when …" for plant inputs, "never …" for anything |
-| `check_logic` | Search for any sequence that breaks an expectation (e.g. two contactors on together), shorts the supply or makes relays chatter |
+| `simulate` | Run the relay logic through a sequence of actions (switches, push buttons, plant outputs, waiting); reports coils energised, lamps lit, plant points on and any *never on while …* that's come true after each, and, where devices say draws or ratings, each supply's and protective or switching device's load in amps, live and max, with a warning for each over its rating (v0.8 E103, E107); each load's own draw once, or *no draw set* with a warning counting them, and why a figure is *-- A* (v0.8 E118) |
+| `read_logic` | The drawing's logic read off its wiring, in words: a sheet's lines, a thing's, or all of them, with what each works, how it stands (*right*, *changed since*, a back-feed, nothing brings it on), and each *never on while …* with whether the wiring holds it and, if not, how it comes about |
+| `set_never` | Ask that a thing is never on (or is always on) while others are, or take one away: judged from the wiring there and then, for every way its contacts can be (e.g. two contactors never in together). Marking a line *Right* is the user's, in the *Logic* window |
 | `export_pdf` | Saves the A4 PDF into an `exports` folder beside `projects` |
 
 Coordinates are grid units: x 0–150 across (2 per column, 75 columns), y 0–90 down. Sheets are referred to by number, elements and wires by id.

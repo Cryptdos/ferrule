@@ -40,7 +40,7 @@ import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
 import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip, setWires } from "../core/ops";
-import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
+import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -591,8 +591,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.everySideMeter = every.v;
   // A 24 V actuator (E126): 24 V in on 2 and 1, a 0–10 V control in on 3 from the UIO's IO7 (an analogue output),
   // and a 0–10 V feedback out on 5 to its IO8 (an analogue input), which follows the control after 10 seconds, its
-  // travel; switched off, it drops at once. 1 is its plant common, the return of both signals. An expectation: IO8
-  // should be on when IO7 is, judged once the 10 seconds are up.
+  // travel; switched off, it drops at once. 1 is its plant common, the return of both signals. That IO8 follows IO7 was an
+  // expectation till v0.9 E865: it's the actuator's doing, and no wiring's, so it isn't asked of the logic.
   const act = addPlant(p, "", "Damper actuator", ["1", "2", "3", "5"], {
     prefix: "M",
     pins: { "1": { group: "SUPPLY", common: true }, "2": { group: "SUPPLY" }, "3": { group: "SIGNALS" }, "5": { group: "SIGNALS" } },
@@ -622,9 +622,6 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // Their numbers slid along to the actuator's end, clear of the point names under IO7 and IO8.
   setWireLabelAt(p, page.id, wires.actControl.id, 0.85);
   setWireLabelAt(p, page.id, wires.actFeedback.id, 0.15);
-  setExpectation(p, { kind: "should", point: pointRef(uio.id, "IO8"), when: [{ ref: pointRef(uio.id, "IO7"), on: true }], note: "after the actuator's 10 s travel" });
-  // One on the actuator's own points (v0.9 E60's case): the Expectations window lists it by plant, IO8's by channel.
-  setExpectation(p, { kind: "never", when: [{ ref: pointRef(act.id, "Feedback"), on: true }, { ref: pointRef(act.id, "Control"), on: false }], join: "and", note: "its feedback drops at once" });
   // The DI made an 8-way from a 12: DI9 to DI12 stay where they're drawn, crossed, DI11's common still on 0 V (v0.9 E232).
   parts.diCut = placePlantView(p, page.id, di.id, [73, 78]);
   wires.diCut = w([parts.diCut, "17"], [a0, "28"]);
@@ -641,8 +638,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "The actuator (E126): IO7 on, its Feedback reads off;",
       "ten seconds on, it's on and IO8 sees it. IO7 off: it",
       "drops at once. An analogue point is on or off: 0 V,",
-      "then 10 V, nothing between. The expectation, IO8 on",
-      "when IO7 is, reads Waiting, 10 s down, then Held (E203).",
+      "then 10 V, nothing between.",
       "The views (E144): each number in its box, its name small",
       "beside it; SPARE under unused channels; a module's name",
       "inside its outline. Set the controller to Name at the",
@@ -3624,6 +3620,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "PUMP B is never on while TEST's pressed: nothing in its wiring looks at TEST, so",
       "the contact that's missing is drawn in, dashed. It's changed since it was marked",
       "right, too: it had PUMP A's contact in it then.",
+      "Functions, in Test sheets (E867): FAN has a row for coming in, and one for staying in.",
+      "In Simulate (E866) a block follows its contact, and a press on it works it. RUN B",
+      "pressed with TEST held is a fault: PUMP B, never on while TEST is, has come on.",
     ]);
     renumber(p);
     refreshConductors(p);

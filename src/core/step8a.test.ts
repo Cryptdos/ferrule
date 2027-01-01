@@ -1,6 +1,8 @@
 /**
  * Step 8a (controller.md phase 1): IO points for plant, and expectations.
  */
+import { happened } from "./logicask";
+import { askNever, changeNever } from "./logicops";
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
 import { newProject, type Project } from "./model";
@@ -8,16 +10,14 @@ import {
   addElement,
   addPlant,
   connect,
-  deleteExpectation,
   linkContact,
   placePlantView,
-  setExpectation,
   setQuickEntry,
   updatePin,
   updatePoint,
 } from "./ops";
-import { describeExpectation, formatQuickEntry, parseQuickEntry, pointRef } from "./points";
-import { advance, compile, initialState, judge, toggle } from "./sim";
+import { formatQuickEntry, parseQuickEntry, pointRef } from "./points";
+import { advance, compile, initialState, toggle } from "./sim";
 import { localGeometry, viewLayout } from "./symbols";
 import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 import { parseProject } from "./validate";
@@ -88,16 +88,16 @@ describe("pins and points", () => {
     expect(String(v.params.show)).toBe("11,2");
   });
 
-  test("points, pins and expectations survive saving and loading", () => {
+  test("points, pins and what's asked of them survive saving and loading", () => {
     const { p, pg } = project();
     const item = addPlant(p, "", "DPS", ["C", "NO"], { prefix: "DPS", points: [{ name: "Proven", form: "contact", pins: ["C", "NO"] }], pins: { C: { id: "COM" } } });
     const k = addElement(p, pg, "coil", [40, 40]);
-    setExpectation(p, { kind: "never", when: [{ ref: k.id, on: true }, { ref: pointRef(item.id, "Proven"), on: true }], join: "or" });
+    askNever(p, k.id, [{ ref: pointRef(item.id, "Proven"), on: true }]);
     const back = roundTrip(p);
     expect(back.plant[0]!.points).toEqual(item.points);
     // C was given its id COM; NO is its own id (v0.7 E4).
     expect(back.plant[0]!.pins).toEqual({ "1": { id: "COM" }, "2": { id: "NO" } });
-    expect(back.expectations).toEqual(p.expectations);
+    expect(back.logic).toEqual(p.logic!);
   });
 
 });
@@ -133,7 +133,7 @@ describe("simulating points", () => {
     expect(c.states.get(powered)!(s)).toBe(true);
   });
 
-  test("an expectation turns an input green or red, and waits while its plant is catching up", () => {
+  test("what a relay proves comes in once its plant has caught up; always on while it's in is said only at rest (v0.9 E866)", () => {
     const { p, pg } = project();
     const { cct, ov } = controlBusbars(p, pg);
     // A fan: run input from the panel; its airflow switch is proven 5 s after it runs.
@@ -157,35 +157,19 @@ describe("simulating points", () => {
     connect(p, pg, [cct.id, "80"], [dv.id, "C"]);
     connect(p, pg, [dv.id, "NO"], [pr.id, "A1"]);
     connect(p, pg, [pr.id, "A2"], [ov.id, "80"]);
-    setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: k.id, on: true }] });
-    const e = p.expectations[0]!;
-    expect(describeExpectation(p, e)).toMatch(/^Fan Run \(SF\?\) should be on when R.* energised$/);
-    const c = compile(rolesAsGuessed(p));
-    let s = initialState(c);
-    expect(judge(c, s, e)).toBe("ok");
-    // One that depends on the DPS: it waits while the DPS catches up.
-    setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: pr.id, on: true }] });
-    const e2 = p.expectations[1]!;
-    const c1 = compile(rolesAsGuessed(p));
-    s = toggle(c1, initialState(c1), sw.id);
-    expect(c1.states.get(pointRef(fan.id, "Run"))!(s)).toBe(true);
-    // The run input is judged at once (the DPS timing doesn't touch it)…
-    expect(judge(c1, s, e)).toBe("ok");
-    // …but the one about the proving relay waits until the DPS settles.
-    expect(judge(c1, s, e2)).toBe("wait");
-    expect(s.energised[pr.id]).toBe(false);
-    s = advance(c1, s, 5);
-    expect(s.energised[pr.id]).toBe(true);
-    expect(judge(c1, s, e2)).toBe("ok");
-    deleteExpectation(p, e2.id);
-    // Drafted wrong (it says off), so with the coil in the run input is red.
-    setExpectation(p, { ...e, on: false });
-    const c2 = compile(rolesAsGuessed(p));
-    expect(judge(c2, s, p.expectations[0]!)).toBe("bad");
-    // At rest too: "off when K is in" means on when it isn't, and at rest it isn't.
-    expect(judge(c2, initialState(c2), p.expectations[0]!)).toBe("bad");
-    deleteExpectation(p, e.id);
-    expect(p.expectations).toEqual([]);
+    // The proving relay always in while the fan's run relay is: not till the DPS has caught up, and not said till then.
+    askNever(p, pr.id, [{ ref: k.id, on: true }], { always: true });
+    const q = rolesAsGuessed(p);
+    const c = compile(q);
+    let s = toggle(c, initialState(c), sw.id);
+    expect(c.states.get(pointRef(fan.id, "Run"))!(s)).toBe(true);
+    expect([s.energised[pr.id], happened(q, c, s)]).toEqual([false, []]);
+    s = advance(c, s, 5);
+    expect([s.energised[pr.id], happened(q, c, s)]).toEqual([true, []]);
+    // Never on while it is, it has happened: nothing keeps it out.
+    changeNever(p, p.logic!.never[0]!.id, { always: false });
+    const r = rolesAsGuessed(p);
+    expect(happened(r, c, s).map((n) => n.ref)).toEqual([pr.id]);
   });
 
   test("a DC UPS: its output follows mains or battery; a fuse in BAT+ takes the backup away; battery and UPS share the bus", () => {
@@ -262,20 +246,13 @@ describe("simulating points", () => {
     };
     const a = coil(20);
     const b = coil(40);
-    setExpectation(p, { kind: "never", when: [{ ref: a.k.id, on: true }, { ref: b.k.id, on: true }], join: "and" });
-    const c = compile(rolesAsGuessed(p));
-    const e = p.expectations[0]!;
+    askNever(p, a.k.id, [{ ref: b.k.id, on: true }]);
+    const q = rolesAsGuessed(p);
+    const c = compile(q);
     let s = toggle(c, initialState(c), a.sw.id);
-    expect(judge(c, s, e)).toBe("ok");
+    expect(happened(q, c, s)).toEqual([]);
     s = toggle(c, s, b.sw.id);
-    expect(judge(c, s, e)).toBe("bad");
-  });
-
-  test("should be … when … is only for inputs", () => {
-    const { p, pg } = project();
-    const item = addPlant(p, "", "DPS", ["C", "NO"], { prefix: "DPS", points: [{ name: "Proven", form: "contact", pins: ["C", "NO"] }] });
-    const k = addElement(p, pg, "coil", [40, 40]);
-    expect(() => setExpectation(p, { kind: "should", point: pointRef(item.id, "Proven"), when: [{ ref: k.id, on: true }] })).toThrow(/isn't an input/);
+    expect(happened(q, c, s).map((n) => n.ref)).toEqual([a.k.id]);
   });
 });
 
@@ -297,12 +274,12 @@ describe("checks", () => {
     const v = placePlantView(p, pg, item.id, [60, 90]);
     connect(p, pg, [cct.id, "60"], [v.id, "1"]);
     const k = addElement(p, pg, "coil", [40, 40]);
-    setExpectation(p, { kind: "never", when: [{ ref: k.id, on: true }] });
+    askNever(p, pointRef(item.id, "Fan running"), [{ ref: k.id, on: true }]);
     p.pages[0]!.elements = p.pages[0]!.elements.filter((e) => e.id !== k.id);
     const found = checkProject(p).map((f) => `${f.level}: ${f.message}`);
     expect(found).toContainEqual(expect.stringMatching(/^error: Fire alarm Fan running \(FA\?\) takes a volt-free contact, and its .+ is wired to .+, which puts a voltage on it/));
     expect(found).toContainEqual(expect.stringMatching(/^warning: Input Fire alarm Damper shut \(FA\?\) isn't wired/));
     expect(found).toContainEqual(expect.stringMatching(/^info: Output Fire alarm Alarm \(FA\?\) isn't wired to anything \(spare\)/));
-    expect(found).toContainEqual(expect.stringMatching(/^error: Expectation .* names something that isn't on the drawing/));
+    expect(found).toContainEqual(expect.stringMatching(/^warning: .*Fan running .*is never on while something that's gone: take it away in Logic, or ask it again/));
   });
 });

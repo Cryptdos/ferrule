@@ -5,12 +5,15 @@
  * just update it in the draft and watch it change"). All of it is about what the wiring does, on or off, never how it's
  * drawn: a contact moved to another pole changes nothing here.
  */
-import { all, any, asks, backOf, deadLines, keyOf, logicOf, shared, termFor, throughLines, tidy, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
-import { speaker, type Speaker } from "./logicsaid";
+import { all, any, asks, backOf, deadLines, keyOf, logicOf, outNow, shared, soNow, termFor, throughLines, tidy, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
+import { speakerOf, type Speaker } from "./logicsaid";
 import { reasonIn, termKey, TooLong, wayWith, type State, type Wired } from "./logicsteady";
 import type { LogicWas, Never, Project, ProjectLogic, While } from "./model";
-import { parsePointRef } from "./points";
-import { circuitOf } from "./sim";
+import { elementById } from "./elementindex";
+import { isAnalogueForm, isInputForm, parsePointRef } from "./points";
+import { atRest, circuitOf, type Circuit, type SimState } from "./sim";
+import { contactKind, selectorPositions } from "./symbols";
+import { contactMade, masterOf } from "./xref";
 
 export type Positions = (ref: string) => number;
 /** How many positions each switch has. */
@@ -59,6 +62,35 @@ export function termOf(project: Project, w: While): Term | undefined {
   const at = (w.at ?? Array.from({ length: n }, (_, v) => v).filter((v) => (v !== 0) === w.on)).filter((v) => v < n);
   return at.length ? { ...t, on: true, at } : undefined;
 }
+
+const pointOf = (project: Project, ref: string) => { const at = parsePointRef(ref); return at && project.plant.find((p) => p.id === at.plant)?.points?.find((q) => q.name === at.point); };
+/**
+ * A thing as it's asked against: a relay's or a switch's contact is that relay in or out, that switch in the positions it's made in;
+ * a lamp is nothing to ask against.
+ */
+export function askedOf(project: Project, c: While): While | undefined {
+  const el = elementById(project, c.ref);
+  if (!el) return pointOf(project, c.ref) || project.distributions?.some((d) => d.id === c.ref) ? c : undefined;
+  if (el.symbol === "lamp") return undefined;
+  const master = masterOf(project, el)?.el;
+  if (!master) return c;
+  if (master.symbol !== "selector") return { ref: master.id, on: (el.symbol === "contact" && contactKind(el) === "nc") !== c.on };
+  const made = contactMade(project, el);
+  const at = Array.from({ length: Number(selectorPositions(master)) }, (_, v) => v).filter((v) => made.includes(v) === c.on);
+  return at.length ? { ref: master.id, on: true, at } : undefined;
+}
+/**
+ * A thing as it's asked about, where the wiring can work it: a relay, by its coil or a contact, a lamp, a rail, a plant's or a
+ * controller's input. An analogue one's there or it isn't, and has no line of its own.
+ */
+export function workedOf(project: Project, c: While): While | undefined {
+  const el = elementById(project, c.ref);
+  if (!el) { const q = pointOf(project, c.ref); return q ? (isInputForm(q.form) && !isAnalogueForm(q.form) ? c : undefined) : askedOf(project, c); }
+  if (el.symbol === "lamp") return c;
+  const a = askedOf(project, c);
+  return a && elementById(project, a.ref)?.symbol === "coil" ? a : undefined;
+}
+
 /** What it's asked against, where all of it's still there. */
 export function whileOf(project: Project, n: Never): Term[] | undefined {
   const ts = n.while.map((w) => termOf(project, w));
@@ -244,6 +276,33 @@ export function lineFor(logic: DrawnLogic, ref: string): Line | undefined {
   return by.get(ref);
 }
 
+/** What a line works by the name it's asked about: itself, or what goes with it. */
+export const outIn = (l: Line, ref: string): Out => (l.out.ref === ref ? l.out : (l.works.find((w) => w.out.ref === ref)?.out ?? l.out));
+/**
+ * Each that's come true in Simulate as it stands (v0.9 E866): what's never to be on, on with all it's asked against so; what's
+ * always to be on, off with that so, once nothing's part-way through timing.
+ */
+export function happened(project: Project, c: Circuit, s: SimState): Never[] {
+  const said = logicSaid(project).never;
+  if (!said.length) return [];
+  const logic = logicOf(project);
+  const now = soNow(logic, c, s);
+  return said.filter((n) => {
+    const l = lineFor(logic, n.ref);
+    const during = l && whileOf(project, n);
+    if (!during || !during.every(now)) return false;
+    const on = outNow(logic, s, outIn(l, n.ref));
+    return n.always ? !on && atRest(c, s) : on;
+  });
+}
+/** One in words: *R8-23 never on while R8-16 is in*. */
+export function neverSaid(project: Project, n: Never): string {
+  const s = speakerOf(project);
+  const l = lineFor(logicOf(project), n.ref);
+  const during = whileOf(project, n);
+  return `${s.out(l ? outIn(l, n.ref) : { ref: n.ref, kind: "plant" }).main} ${n.always ? "always" : "never"} on while ${during ? s.whole(during) : "something that's gone"}`;
+}
+
 /**
  * What stops a back-feed, by the way it comes round (ruled 31 Dec 2026, 19:39): an NC contact of the relay whose coil it comes
  * back past, in the wire from the last thing on the way. Put there, that relay in opens the way round and nothing else: before
@@ -292,7 +351,7 @@ export interface LogicFinding {
 export function logicFindings(project: Project): LogicFinding[] {
   const said = logicSaid(project);
   const logic = logicOf(project);
-  const s = speaker(project, logic);
+  const s = speakerOf(project);
   const by = wiredOf(project, logic, s);
   const out: LogicFinding[] = [];
   const name = (ref: string, l?: Line) => { const o = s.out(l?.out ?? { ref, kind: "plant" }); return l?.out.kind === "rail" ? o.main : [o.main, o.sub].filter(Boolean).join(" "); };

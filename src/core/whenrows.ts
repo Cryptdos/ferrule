@@ -1,7 +1,7 @@
 /**
  * *When* something is so, as the property grid's rows (E809, ruled 30 Dec 2026, 18:56 and 10:40: every setting on the grid or
- * a property list): one thing or several, each on or off in its own words, joined by *and* or *or*. The one way it's said:
- * what a point follows in Simulate, an expectation, an interlock.
+ * a property list): one thing or several, each on or off in its own words, joined by *and* or *or*: what a point
+ * follows in Simulate.
  */
 import type { GridOption, GridRow } from "./grid";
 import type { Condition } from "./model";
