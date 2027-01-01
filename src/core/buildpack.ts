@@ -934,10 +934,12 @@ export function piecesOf(project: Project): Piece[] {
 
 /**
  * Whether a thing's screwed down where it's laid out: an earth bar, a pan assembly, and a part by where it is on any
- * surface (v0.9 E222, `screwedHere`).
+ * surface (v0.9 E222, `screwedHere`), but a cut-out with nothing in it, which goes through (v0.9 E912: a backplate's was
+ * marked out by its corners and screwed down as well as cut and edged).
  */
 function screwedOn(project: Project, page: Page, it: GaItem): boolean {
   if (it.kind === "earthbar" || it.kind === "assembly") return true;
+  if (bareCutout(project, it)) return false;
   return screwedHere(project, page, it);
 }
 
