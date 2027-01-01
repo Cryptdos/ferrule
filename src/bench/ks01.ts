@@ -3409,7 +3409,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     refreshConductors(p);
     routePage(avoid, cableSheet);
   }
-  // v0.9 E861: link arrows with their words on end, both ends of each pair here.
+  // v0.9 E860 and E861: what a link arrow says with nothing typed on it, and its words on end. Both ends of each pair are
+  // here.
   const arrowSheet = sheet("Link arrows");
   page = arrowSheet;
   {
@@ -3451,7 +3452,31 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     parts.arrowLevel = pair(top(114), [114, 14], [110, 36], [lampAt(122, "LEVEL"), "+V"], "", onEnd)[1];
     parts.arrowDragged = pair(top(128), [128, 14], [134, 30], [lampAt(134, "DRAGGED"), "+V"], "", onEnd)[1];
     updateElement(p, page.id, parts.arrowDragged.id, { labelAt: [2.5, 2] });
+    // Nothing typed (v0.9 E860): a part, a button's output to a relay's coil; a rail; a wire teed to two lamps; one typed;
+    // one not linked.
+    const pb = add("pushbutton", 10, 14, { label: "RUN" });
+    w(top(10), [pb, "13"]);
+    const k = add("coil", 18, 42);
+    w([k, "A2"], [r0a, "12"]);
+    [parts.arrowPart, parts.arrowCoil] = pair([pb, "14"], [10, 26], [18, 34], [k, "A1"]);
+    parts.arrowRail = pair(top(34), [34, 14], [34, 30], [lampAt(34, "FED"), "+V"])[1];
+    const [one, two] = [lampAt(50, "ONE"), lampAt(60, "TWO")];
+    const pulled = add("contact", 50, 13);
+    linkContact(p, pulled.id, k.id);
+    w(top(50), [pulled, "13"]);
+    parts.arrowTeed = pair([pulled, "14"], [50, 20], [50, 28], [one, "+V"])[0];
+    const fork = splitSegment(p, page.id, page.segments.at(-1)!.id, [50, 34]);
+    w([fork, "j"], [two, "+V"]);
+    [parts.arrowTyped, parts.arrowSame] = pair(top(98), [98, 14], [102, 30], [lampAt(102, "TYPED"), "+V"], "TO TYPED");
+    const lone = add("link", 24, 14);
+    w(top(24), [lone, "1"]);
+    parts.arrowLone = lone;
     note(4, 66, [
+      "NOTHING TYPED (v0.9 E860): each says what its wire lands on at its other end, then",
+      "where: the button's output, the relay's coil; the rail; the nearer of the two lamps its",
+      "wire's teed to, and one more; the fan's Run, read through its terminal; Earth. TO TYPED",
+      "has a label typed, so both its ends say that: clear it and they go back. The one not",
+      "linked says its own place, struck through.",
       "ON END (v0.9 E861): the three over the fan's terminals read up the page past their tips:",
       "Properties, Look, Text, for one or as many as are picked. LEVEL's hangs from its wire;",
       "DRAGGED's keeps the place it was dragged to.",

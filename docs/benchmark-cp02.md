@@ -67,6 +67,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 ## Where it differs from the original
 
 - **The original's thirty-odd field terminals each side of a relay** are drawn as Ferrule draws them: a terminal at the boundary straight above each field pin.
+- **Nothing's typed on a link end** (v0.9 E860): a switch's Auto goes out saying the output it's for, *Module 9 DO1 (28-8)*, and the output's two ends say the switch and the relay they come from and go to, *S7-19 24* and *R7-18 A1*, straight under its terminals, *On end* (v0.9 E861).
 - **Relays aren't labelled:** their tags and contact lists say where each is used, as the original's do.
 - **The isolation valves' outputs** take the first digital output module's second sheet: with the valves under them, its eight channels don't fit one.
 - **The UPS** is drawn with a supply of its own out, so the wires past it number afresh.

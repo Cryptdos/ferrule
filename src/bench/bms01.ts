@@ -48,6 +48,7 @@ import { arrangeAsNet, ensurePanel,
   placePlantView,
   wire,
   setBoundary,
+  updateElement,
   updateProjectInfo,
   updateRevision,
   setWireKind,
@@ -345,30 +346,23 @@ function build(avoid: Avoid | null): Bms01 {
       return t;
     });
   // Link ends (A27), paired across sheets once both are drawn: plant is drawn once, on one sheet (v0.8 E88),
-  // so what's wired to it from a module's sheet or the host's arrives by link ends.
+  // so what's wired to it from a module's sheet or the host's arrives by link ends. Nothing's typed on them: each says
+  // what its wire lands on at the other end (v0.9 E860).
   const ends = new Map<string, { from?: Element; to?: Element }>();
   const endOf = (seg: { from: [string, string]; to: [string, string] }) => page.elements.find((e) => e.symbol === "link" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
   const linkOut = (key: string, from: End, x: number, y: number) => {
     const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y] }));
     ends.set(key, { ...ends.get(key), from: el });
+    return el;
   };
   const linkIn = (key: string, x: number, y: number, to: End) => {
     const el = endOf(wire(p, page.id, { free: [x, y] }, { terminal: [to[0].id, to[1]] }));
     ends.set(key, { ...ends.get(key), to: el });
+    return el;
   };
-  /**
-   * A row of link ends dropping to the terminals or pins below them, laid as a staircase: each end lower
-   * than the one to its left, so the place printed to its right is clear of the wires beyond; a gap of
-   * 7 units or more starts again at the top.
-   */
-  const stairs = (row: { x: number; draw: (y: number) => void }[], top: number, step = 3) => {
-    let y = top;
-    let last = -Infinity;
-    for (const it of [...row].sort((a, b) => a.x - b.x)) {
-      y = it.x - last >= 7 ? top : y + step;
-      it.draw(y);
-      last = it.x;
-    }
+  /** A row of link ends, level with one another, straight over the terminals or under the pins they're wired to: each one's words on end past its tip, clear of the wires either side (v0.9 E861). In lines so long, where there's less room. */
+  const onEnd = (ends: Element[], width = 0) => {
+    for (const el of ends) updateElement(p, page.id, el.id, { params: { ptext: "down", ...(width ? { labelWidth: width } : {}) } });
   };
 
   // ===========================================================================
@@ -466,20 +460,17 @@ function build(avoid: Avoid | null): Bms01 {
     enable(dv);
     // Run, fault and speed in from the module channels' link ends, and the drives' bus in from the host
     // (or the drive before), on to the next to the right.
-    const row: { x: number; draw: (y: number) => void }[] = [];
-    const sig = (pins: [string, string], k: string) =>
-      through(dv, pins.map((x) => [x, null as unknown as End]) as [string, End][]).forEach((t, i) =>
-        row.push({ x: t.pos[0], draw: (y) => linkIn(`${key}-${k}-${i}`, t.pos[0], y, [t, "1"]) }),
-      );
+    const sig = (pins: [string, string], k: string) => {
+      const ts = through(dv, pins.map((x) => [x, null as unknown as End]) as [string, End][]);
+      onEnd(ts.map((t, i) => linkIn(`${key}-${k}-${i}`, t.pos[0], 26, [t, "1"])));
+      return ts;
+    };
     sig(["RO1C", "RO1A"], "run");
     sig(["RO2C", "RO2A"], "fault");
     sig(["AI1", "AGND"], "speed");
-    sig(["A+", "B-"], "bus");
-    stairs(row, 26);
-    if (next) {
-      const bus = row.slice(-2).map((r) => page.elements.find((e) => e.symbol === "terminal" && e.pos[0] === r.x && e.pos[1] === BOUNDARY)!);
-      bus.forEach((t, i) => linkOut(`${next}-bus-${i}`, [t, "1"], 140, 16 + 8 * i));
-    }
+    const bus = sig(["A+", "B-"], "bus");
+    // On to the next drive, lower than what the bus in from the host says.
+    if (next) bus.forEach((t, i) => linkOut(`${next}-bus-${i}`, [t, "1"], 126, 44 + 3 * i));
     return dv;
   };
   const sfd = driveSheet(SFD, SF, "sfd", (dv) => {
@@ -521,15 +512,11 @@ function build(avoid: Avoid | null): Bms01 {
     through(d, [["1", [ke, "14"]], ["2", tap(c0, xOf(d, "2"))]]);
     linkContact(p, ke.id, keAhu.id);
   }
-  const row: { x: number; draw: (y: number) => void }[] = [];
   const sw = (d: Element, k: string, pins: [string, string]) =>
-    through(d, pins.map((x) => [x, null as unknown as End]) as [string, End][]).forEach((t, i) =>
-      row.push({ x: t.pos[0], draw: (y) => linkIn(`${k}-${i}`, t.pos[0], y, [t, "1"]) }),
-    );
+    onEnd(through(d, pins.map((x) => [x, null as unknown as End]) as [string, End][]).map((t, i) => linkIn(`${k}-${i}`, t.pos[0], 34, [t, "1"])));
   sw(d1, "dmp1-open", ["S1", "S2"]);
   sw(d1, "dmp1-closed", ["S4", "S5"]);
   sw(d2, "dmp2-closed", ["S4", "S5"]);
-  stairs(row, 30);
   // The extract damper's open switch, fed from 24 V, to its open relay here, clear to the right.
   const kd = add("coil", 110, 52, { label: `${tag(DMP2)}\nOPEN RELAY` });
   through(d2, [["S1", tap(c24, xOf(d2, "S1"))], ["S2", [kd, "A1"]]]);
@@ -547,8 +534,7 @@ function build(avoid: Avoid | null): Bms01 {
   const host = view(modules.host, 14, 40);
   // COM A: the drives' bus, to the supply drive's terminals by link ends and looped on there to the
   // extract drive's (v0.8 E88: each drive drawn once, on its own sheet).
-  linkOut("sfd-bus-0", [host, "1"], 6, 48);
-  linkOut("sfd-bus-1", [host, "2"], 6, 51);
+  onEnd(["1", "2"].map((pin, i) => linkOut(`sfd-bus-${i}`, [host, pin], xOf(host, pin), 46)), 9);
   // Clear of the host, now its name band is inside its outline (v0.8 E144).
   const psuM = view(modules.psu, 52, 40);
   const psuPins = chPins(modules.psu, modules.psu.points![0]!.name);
@@ -557,36 +543,44 @@ function build(avoid: Avoid | null): Bms01 {
 
   // ===========================================================================
   // Sheets 6–9: one module each, field devices below the boundary.
-  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem | string; point?: string; channel: string; pins?: [string, string] }[]) => {
+  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem | string; point?: string; channel: string; pins?: [string, string] }[], { field = 6, lines = 0, turn = 0 } = {}) => {
     page = addPage(p, title);
     setBoundary(p, page.id, BOUNDARY);
     addSection(p, page.id, title.toUpperCase(), [2, 2, 146, BOUNDARY - 4]);
     const mv = view(m, 8, 30);
-    let x = 6;
-    const row: { x: number; draw: (y: number) => void }[] = [];
-    const used = new Map<string, number>();
+    let x = field;
+    const out: [string, string][] = [];
     for (const wd of wires) {
       const [sig, com] = chPins(m, wd.channel);
       if (typeof wd.dev === "string") {
-        // Drawn on its own sheet (v0.8 E88): the channel's two pins go there by link ends, laid as a
-        // staircase; a pin with more than one (a shared common) has each a unit further right.
-        const key = wd.dev;
-        [sig!, com!].forEach((pin, i) => {
-          const n = used.get(pin) ?? 0;
-          used.set(pin, n + 1);
-          const ex = xOf(mv, pin) + n;
-          row.push({ x: ex, draw: (y) => linkOut(`${key}-${i}`, [mv, pin], ex, y) });
-        });
+        // Drawn on its own sheet (v0.8 E88): the channel's two pins go there by link ends.
+        out.push([`${wd.dev}-0`, sig!], [`${wd.dev}-1`, com!]);
         continue;
       }
       const dp = wd.dev.points!.find((q) => q.name === wd.point)!;
       const pins = wd.pins ?? [dp.pins[0]!, dp.pins[1]!];
       const dv = view(wd.dev, x, FIELD);
       devView.set(wd.dev.id, dv);
-      through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
+      const ts = through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
+      // Across at `turn`, by hand, clear of what the link ends say: the first wire's level, the second's under it.
+      if (turn)
+        for (const [i, pin] of [sig!, com!].entries()) {
+          const seg = page.segments.find((g) => g.to[0] === ts[i]!.id && g.from[0] === mv.id);
+          const [a, b] = [terminalPoint(mv, pin)!, terminalPoint(ts[i]!, "1")!];
+          if (!seg || a[0] === b[0]) continue;
+          seg.points = [a, [a[0], turn + i], [b[0], turn + i], b];
+          seg.route = "manual";
+        }
       x += 14;
     }
-    stairs(row, 38, 3);
+    // Straight under their pins, below the points' names there; a common two channels share has one either side of it.
+    onEnd(
+      out.map(([key, pin]) => {
+        const on = out.filter((o) => o[1] === pin);
+        return linkOut(key, [mv, pin], xOf(mv, pin) + (on.length > 1 ? 2 * on.findIndex((o) => o[0] === key) - 1 : 0), 43);
+      }),
+      lines,
+    );
     return page;
   };
   const devView = new Map<string, Element>();
@@ -600,7 +594,7 @@ function build(avoid: Avoid | null): Bms01 {
     { dev: "dmp1-open", channel: "DI7" },
     { dev: "dmp1-closed", channel: "DI8" },
     { dev: "dmp2-closed", channel: "DI10" },
-  ]);
+  ], { field: 30, turn: 61 });
   moduleSheet(modules.uio, "Controller: universal inputs", [
     { dev: TT1, point: "Value", channel: "IO1" },
     { dev: TT2, point: "Value", channel: "IO2" },
@@ -612,7 +606,7 @@ function build(avoid: Avoid | null): Bms01 {
     { dev: "sfd-speed", channel: "AO1" },
     { dev: "efd-speed", channel: "AO2" },
     { dev: VLV, point: "Position", channel: "AO3", pins: ["3", "2"] },
-  ]);
+  ], { field: 66, lines: 9, turn: 48 });
   // The valve's 24 V on the same sheet, from the panel's rails: its one view, with all its terminals (v0.8 E88).
   {
     page = aoSheet;

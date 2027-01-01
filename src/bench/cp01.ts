@@ -26,6 +26,7 @@ import { refreshConductors } from "../core/conductors";
 import { addController, addModule, addSpareSlot, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addSystem, allocate, setPlantDesign } from "../core/design";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
+import type { Vec } from "../core/geometry";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
@@ -56,6 +57,7 @@ import { arrangeAsNet, ensurePanel,
   setExpectation,
   setFlip,
   setWireColour,
+  updateElement,
   updateProjectInfo,
   updateRevision,
   wire,
@@ -487,18 +489,29 @@ function build(avoid: Avoid | null): Cp01 {
     w([t, "2"], [v, pin]);
     return { t, seg: a };
   };
-  // Link ends (A27): out to bare paper, or in from it. Paired across sheets once both are drawn.
+  // Link ends (A27): out to bare paper, or in from it. Paired across sheets once both are drawn; nothing typed on them, so
+  // each says what its wire lands on at the other end (v0.9 E860).
   const ends = new Map<string, { from?: Element; to?: Element }>();
   const endOf = (seg: { from: [string, string]; to: [string, string] }) => page.elements.find((e) => e.symbol === "link" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
-  const linkOut = (key: string, from: End, x: number, y: number, label = "") => {
-    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y], label }));
+  const linkOut = (key: string, from: End, x: number, y: number) => {
+    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y] }));
     ends.set(key, { ...ends.get(key), from: el });
     return el;
   };
-  const linkIn = (key: string, x: number, y: number, to: End, label = "") => {
-    const el = endOf(wire(p, page.id, { free: [x, y], label }, { terminal: [to[0].id, to[1]] }));
+  const linkIn = (key: string, x: number, y: number, to: End) => {
+    const el = endOf(wire(p, page.id, { free: [x, y] }, { terminal: [to[0].id, to[1]] }));
     ends.set(key, { ...ends.get(key), to: el });
     return el;
+  };
+  /** Its words on end, past its tip: where wires come up either side of it (v0.9 E861). In lines so long, where it's short of room. */
+  const onEnd = (el: Element, width = 0) => updateElement(p, page.id, el.id, { params: { ptext: "down", ...(width ? { labelWidth: width } : {}) } });
+  /** Its words in lines so long, one under the other, level with its tip. */
+  const inLines = (el: Element, width: number, down = 0) => updateElement(p, page.id, el.id, { params: { labelWidth: width }, ...(down ? { labelAt: [0, down] } : {}) });
+  /** A module's wire set by hand: down to `y`, across, and on down to its terminal. With nothing between the two to turn by, the router takes it down, back up under the module and down again. */
+  const across = <T extends { points: Vec[]; route: string }>(seg: T, a: Vec, b: Vec, y: number): T => {
+    seg.points = [a, [a[0], y], [b[0], y], b];
+    seg.route = "manual";
+    return seg;
   };
   const at = (pg: Page, symbol: string, x: number, y: number) => {
     const el = pg.elements.find((e) => e.symbol === symbol && e.pos[0] === x && e.pos[1] === y);
@@ -617,8 +630,8 @@ function build(avoid: Avoid | null): Cp01 {
   const h24 = add("lamp", 96, 62, { label: "24V CONTROL\nCIRCUIT HEALTHY", params: { colour: "Gn" } });
   w([f24, "2"], [h24, "+V"]);
   w([h24, "-V"], [psu, "-"]);
-  linkOut("24-8-9", [f24, "2"], 90, 82, "24VDC");
-  linkOut("0-8-9", [psu, "-"], 84, 82, "0VDC");
+  linkOut("24-8-9", [f24, "2"], 90, 82);
+  linkOut("0-8-9", [psu, "-"], 84, 82);
   const powerSheet = page;
 
   // ===========================================================================
@@ -629,8 +642,8 @@ function build(avoid: Avoid | null): Cp01 {
   const blk24 = rail(D.V24, 80, 46, 9);
   text(18, 48, "0V BLOCK\nDISTRIBUTION", "note", "end");
   text(78, 48, "24VDC BLOCK\nDISTRIBUTION", "note", "end");
-  linkIn("0-8-9", 6, 60, tap(blk0, 20), "0VDC");
-  linkIn("24-8-9", 6, 64, tap(blk24, 80), "24VDC");
+  linkIn("0-8-9", 6, 60, tap(blk0, 20));
+  linkIn("24-8-9", 14, 64, tap(blk24, 80));
   text(10, 36, "OUT ROUND THE PANEL AND BACK\nIN A 0.5 mm² RING");
   text(70, 36, "OUT ROUND THE PANEL AND BACK\nIN A 0.5 mm² RING");
 
@@ -701,7 +714,7 @@ function build(avoid: Avoid | null): Cp01 {
   // Speed: 0 V, and the BMS's 0–10 V through a changeover of the run relay.
   out(tap(r0, fx("GND")), fan, "GND");
   const cSpd = contact(fx("A1"), 30, kSF, "co");
-  linkIn("speed-SF", fx("A1"), 16, [cSpd, "14"], "SPEED");
+  linkIn("speed-SF", fx("A1"), 16, [cSpd, "14"]);
   const spd = out([cSpd, "11"], fan, "A1");
   colour([spd.seg], "Pk");
   const fanE = term(fx("A1") + 3, B, "earth");
@@ -778,13 +791,13 @@ function build(avoid: Avoid | null): Cp01 {
   const tw2 = out([cTw, "13"], tw, "2", "disconnect");
   colour([tw1.seg, tw2.seg], "Vt");
   const twSpd = term(tx("3"), B);
-  linkIn("speed-TW", tx("3"), 20, [twSpd, "1"], "SPEED");
+  onEnd(linkIn("speed-TW", tx("3"), 30, [twSpd, "1"]));
   w([twSpd, "2"], [tw, "3"]);
   out(tap(r0, tx("4")), tw, "4");
   out(tap(r0, tx("5")), tw, "5");
   const twF = term(tx("6"), B);
   w([tw, "6"], [twF, "2"]);
-  linkOut("fault-TW", [twF, "1"], tx("6"), 20, "FAULT");
+  onEnd(linkOut("fault-TW", [twF, "1"], tx("6"), 30));
   const twE = term(tx("6") + 3, B, "earth");
   const twScr = screen(tx("1"), B + 3, tx("6") - tx("1"), "6C 0.75 mm² SCREENED");
   w([twScr, "E2"], [twE, "2"]);
@@ -813,12 +826,12 @@ function build(avoid: Avoid | null): Cp01 {
   w([ue2, "2"], [fu, "E2"]);
   out(tap(r0, ux("0V")), fu, "0V");
   const uAi = term(ux("AI"), B);
-  linkIn("speed-U", ux("AI"), 24, [uAi, "1"], "SPEED");
+  onEnd(linkIn("speed-U", ux("AI"), 24, [uAi, "1"]));
   w([uAi, "2"], [fu, "AI"]);
   out(tap(r0, ux("C")), fu, "C");
   const uNo = term(ux("NO"), B);
   w([fu, "NO"], [uNo, "2"]);
-  linkOut("fault-U", [uNo, "1"], ux("NO"), 24, "FAULT");
+  onEnd(linkOut("fault-U", [uNo, "1"], ux("NO"), 24));
   const uE = term(ux("NO") + 3, B, "earth");
   const uScr = screen(ux("E1"), B + 3, ux("NO") - ux("E1"), "6C 0.75 mm² SCREENED");
   w([uScr, "E2"], [uE, "2"]);
@@ -859,7 +872,7 @@ function build(avoid: Avoid | null): Cp01 {
   // COM A: the AHU fans' bus. Each device is drawn once, on its own sheet (v0.8 E88): the bus goes out once, to the
   // supply fan's terminals by link ends, runs fan to fan in the field, and comes back from the wheel (v0.8 E205).
   strip = "X4";
-  ["1", "2", "3"].forEach((pin, i) => linkOut(`bus-SF-${BUS[i]!}`, [hostV, pin], 10, 48 + 3 * i));
+  ["1", "2", "3"].forEach((pin, i) => inLines(linkOut(`bus-SF-${BUS[i]!}`, [hostV, pin], 12, 47 + 4 * i), 9));
   text(54, B2 + 6, "COM A: AHU FANS' BUS, OUT TO THE SUPPLY FAN,\nTHEN THE EXTRACT FAN AND THE WHEEL IN THE\nFIELD; BACK FROM THE WHEEL TO ITS OWN\nTERMINALS, THE END OF LINE (120Ω).");
   // COM B: the meters' bus (v0.8 E336), out by link ends to its terminals on the meters' sheet, the last.
   ["5", "6", "7"].forEach((pin, i) => linkOut(`meters-${METERS_CORES[i]!}`, [hostV, pin], 100, 48 + 3 * i));
@@ -915,8 +928,9 @@ function build(avoid: Avoid | null): Cp01 {
   /** A volt-free input: a panel contact between the channel and 0 V. */
   const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element) => {
     const x = slot(11) + 7;
-    // Two units higher on sheet 26 (v0.8 E95): its wires to the controller's inputs stay as clear as at 6 units.
-    const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : 44, of);
+    // Two units higher on sheet 27 (v0.8 E95): its wires to the controller's inputs stay as clear as at 6 units. Two lower
+    // on sheet 28: theirs run under the words on the link ends (v0.9 E860).
+    const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : page.title === "Digital inputs 2, part 1" ? 46 : 44, of);
     colour([w([s.mv, chPins(m, ch)[0]!], [c, "13"])], "Pk");
     w([c, "14"], tap(s.v0, x));
     ret0(s, m, ch);
@@ -943,9 +957,13 @@ function build(avoid: Avoid | null): Cp01 {
     return v;
   };
   const fieldInput = (s: ModSheet, m: PlantItem, ch: string, it: PlantItem, point: string) => fieldDevice(s, m, it, [[ch, point]]);
-  /** A channel wired to a link end from another sheet. */
-  const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string, label: string) => {
-    linkIn(key, slot(17) + 2, 44, [s.mv, chPins(m, ch)[0]!], label);
+  /** A channel wired to a link end from another sheet, straight below its terminal, its words on end above the rails. */
+  const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string, y = s.v24 ? 38 : 34) => {
+    slot(17);
+    const pin = chPins(m, ch)[0]!;
+    // In two lines: under the longer names of the universal inputs' points, then above the rails; on a digital input's sheet
+    // above the contacts' wires too.
+    onEnd(linkIn(key, xOf(s.mv, pin), y, [s.mv, pin]), s.v24 ? 10 : 8);
     ret0(s, m, ch);
   };
   const spare = (ch: string, y = MB + 4) => text(slot(12) + 6, y, `${ch}\nSPARE`, "note", "middle");
@@ -955,12 +973,15 @@ function build(avoid: Avoid | null): Cp01 {
     cur = Math.max(cur, x + span + 8);
   };
   /** A two-wire temperature sensor on a universal input. */
-  const sensor = (s: ModSheet, ch: string, it: PlantItem) => {
+  const sensor = (s: ModSheet, ch: string, it: PlantItem, turn = 0) => {
     const x = cur + 3;
     const v = view(it, x, MF);
     const a = term(x, MB);
     const b = term(xOf(v, "C"), MB);
-    colour([w([s.mv, chPins(UI, ch)[0]!], [a, "1"])], "Pk");
+    const pin = chPins(UI, ch)[0]!;
+    const sig = w([s.mv, pin], [a, "1"]);
+    if (turn) across(sig, terminalPoint(s.mv, pin)!, terminalPoint(a, "1")!, turn);
+    colour([sig], "Pk");
     w([a, "2"], [v, "S"]);
     w([v, "C"], [b, "2"]);
     w([b, "1"], tap(s.v0, xOf(v, "C")));
@@ -977,7 +998,7 @@ function build(avoid: Avoid | null): Cp01 {
     for (const [pin, to, point] of outs) {
       const t = term(xOf(v, pin), MB);
       w([t, "2"], [v, pin]);
-      if (to.startsWith("link:")) linkOut(to.slice(5), [t, "1"], xOf(v, pin), 44, "HUMIDITY");
+      if (to.startsWith("link:")) linkOut(to.slice(5), [t, "1"], xOf(v, pin), 44);
       else {
         colour([w([s.mv, chPins(UI, to)[0]!], [t, "1"])], "Pk");
         ret0(s, UI, to);
@@ -997,7 +1018,7 @@ function build(avoid: Avoid | null): Cp01 {
   panelInput(s, DI[0]!, "DI3", kOpen);
   fieldInput(s, DI[0]!, "DI4", DP.panel, "Proven");
   fieldInput(s, DI[0]!, "DI5", DP.bag, "Proven");
-  linkedInput(s, DI[0]!, "DI6", "fault-TW", "THERMAL WHEEL\nFAULT");
+  linkedInput(s, DI[0]!, "DI6", "fault-TW", 42);
   allocate(p, TW.id, "Fault", { module: DI[0]!.id, point: "DI6" });
   fieldInput(s, DI[0]!, "DI7", DP.sf, "Proven");
   fieldInput(s, DI[0]!, "DI8", DP.xbag, "Proven");
@@ -1016,17 +1037,17 @@ function build(avoid: Avoid | null): Cp01 {
   panelInput(s, DI[0]!, "DI16", overrides[1]![0]!);
   // Module 4, the second DI-16: the extract fan units, their fire alarm group, the transfer switches.
   s = moduleSheet(DI[1]!, "Digital inputs 2, part 1", eight("DI", 1));
-  linkedInput(s, DI[1]!, "DI1", "fault-U0", "FAN FAIL");
+  linkedInput(s, DI[1]!, "DI1", "fault-U0");
   fieldInput(s, DI[1]!, "DI2", UNIT_DP[0]!, "Proven");
-  linkedInput(s, DI[1]!, "DI3", "fault-U1", "FAN FAIL");
+  linkedInput(s, DI[1]!, "DI3", "fault-U1");
   fieldInput(s, DI[1]!, "DI4", UNIT_DP[1]!, "Proven");
   panelInput(s, DI[1]!, "DI5", healthy[2]!);
   panelInput(s, DI[1]!, "DI6", overrides[2]![0]!);
-  linkedInput(s, DI[1]!, "DI7", "fault-U2", "FAN FAIL");
+  linkedInput(s, DI[1]!, "DI7", "fault-U2");
   fieldInput(s, DI[1]!, "DI8", UNIT_DP[2]!, "Proven");
   UNITS.forEach((u, i) => allocate(p, u.id, "Fan fail", { module: DI[1]!.id, point: `DI${[1, 3, 7, 9][i]}` }));
   s = moduleSheet(DI[1]!, "Digital inputs 2, part 2", eight("DI", 9));
-  linkedInput(s, DI[1]!, "DI9", "fault-U3", "FAN FAIL");
+  linkedInput(s, DI[1]!, "DI9", "fault-U3");
   fieldInput(s, DI[1]!, "DI10", UNIT_DP[3]!, "Proven");
   ATS.forEach((t, i) =>
     fieldDevice(s, DI[1]!, t, [
@@ -1059,54 +1080,59 @@ function build(avoid: Avoid | null): Cp01 {
     ["H", "link:humidity-ret", "Humidity"],
   ]);
   s = moduleSheet(UI, "Universal inputs, part 2", eight("UI", 9), "both");
-  linkedInput(s, UI, "UI9", "humidity-ret", "RETURN AIR\nHUMIDITY");
+  linkedInput(s, UI, "UI9", "humidity-ret");
   allocate(p, HT.ret.id, "Humidity", { module: UI.id, point: "UI9" });
   sensor(s, "UI10", TT.retWheel);
   powered(s, PT.extract, [["OUT", "UI11", "Value"]]);
-  for (const [it, ch, key, label] of [
-    [VLV.chw, "UI12", "fb-chw", "COOLING VALVE\nFEEDBACK"],
-    [VLV.lthw, "UI13", "fb-lthw", "HEATING VALVE\nFEEDBACK"],
-    [VLV.riserH, "UI14", "fb-riserH", "RISER HEATING\nVALVE FEEDBACK"],
-    [VLV.riserC, "UI15", "fb-riserC", "RISER COOLING\nVALVE FEEDBACK"],
+  for (const [it, ch, key] of [
+    [VLV.chw, "UI12", "fb-chw"],
+    [VLV.lthw, "UI13", "fb-lthw"],
+    [VLV.riserH, "UI14", "fb-riserH"],
+    [VLV.riserC, "UI15", "fb-riserC"],
   ] as const) {
-    linkedInput(s, UI, ch, key, label);
+    linkedInput(s, UI, ch, key);
     allocate(p, it.id, "Feedback", { module: UI.id, point: ch });
   }
-  sensor(s, "UI16", TT.offFan);
+  sensor(s, "UI16", TT.offFan, 40);
 
   strip = "X7";
   // Modules 7 and 8, the AO-8s: valves, and the fans' speeds out to their sheets.
-  const valveOut = (sh: ModSheet, m: PlantItem, ch: string, it: PlantItem, fb: string) => {
+  const valveOut = (sh: ModSheet, m: PlantItem, ch: string, it: PlantItem, fb: string, turn: number) => {
     const [vo] = chPins(m, ch);
     const v = view(it, cur + 3, MF);
     out(tap(sh.v0, xOf(v, "SN")), v, "SN", "plain", "", MB);
     out(tap(sh.v24!, xOf(v, "SP")), v, "SP", "fuse", "1A", MB);
-    colour([out([sh.mv, vo!], v, "Y", "plain", "", MB).seg], "Pk");
+    const y = out([sh.mv, vo!], v, "Y", "plain", "", MB);
+    colour([across(y.seg, terminalPoint(sh.mv, vo!)!, terminalPoint(y.t, "1")!, turn)], "Pk");
     const t = term(xOf(v, "X"), MB);
     w([t, "2"], [v, "X"]);
-    linkOut(fb, [t, "1"], xOf(v, "X"), 44, "FEEDBACK");
+    // Under the rails, in the room before the next valve's terminals.
+    inLines(linkOut(fb, [t, "1"], xOf(v, "X"), 58), 8);
     ret0(sh, m, ch);
     past(v, it.terminals);
     drained(xOf(v, "SN"), xOf(v, "X") - xOf(v, "SN"));
     allocate(p, it.id, "Position", { module: m.id, point: ch });
   };
-  const speedOut = (sh: ModSheet, m: PlantItem, ch: string, key: string, it: PlantItem, x: number, y = 44) => {
-    linkOut(key, [sh.mv, chPins(m, ch)[0]!], x, y, "SPEED");
+  /** A fan's speed, out to its sheet by a link end straight below its terminal, its words on end. */
+  const speedOut = (sh: ModSheet, m: PlantItem, ch: string, key: string, it: PlantItem) => {
+    const pin = chPins(m, ch)[0]!;
+    onEnd(linkOut(key, [sh.mv, pin], xOf(sh.mv, pin), sh.v24 ? 36 : 38));
     ret0(sh, m, ch);
     allocate(p, it.id, "Speed", { module: m.id, point: ch });
   };
   s = moduleSheet(AO[0]!, "Analogue outputs 1", eight("AO", 1), "both");
-  valveOut(s, AO[0]!, "AO1", VLV.chw, "fb-chw");
-  valveOut(s, AO[0]!, "AO2", VLV.lthw, "fb-lthw");
-  valveOut(s, AO[0]!, "AO6", VLV.riserH, "fb-riserH");
-  valveOut(s, AO[0]!, "AO7", VLV.riserC, "fb-riserC");
+  // Each position across over the rails, but the second's, under them: the fans' speeds are in its way above.
+  valveOut(s, AO[0]!, "AO1", VLV.chw, "fb-chw", 44);
+  valveOut(s, AO[0]!, "AO2", VLV.lthw, "fb-lthw", 55);
+  valveOut(s, AO[0]!, "AO6", VLV.riserH, "fb-riserH", 44);
+  valveOut(s, AO[0]!, "AO7", VLV.riserC, "fb-riserC", 40);
   spare("AO8");
-  // The fans' speeds to the right of the module, above the valves' feedback.
-  speedOut(s, AO[0]!, "AO3", "speed-SF", SF, 98, 36);
-  speedOut(s, AO[0]!, "AO4", "speed-TW", TW, 114, 36);
-  speedOut(s, AO[0]!, "AO5", "speed-EF", EF, 130, 36);
+  speedOut(s, AO[0]!, "AO3", "speed-SF", SF);
+  speedOut(s, AO[0]!, "AO4", "speed-TW", TW);
+  speedOut(s, AO[0]!, "AO5", "speed-EF", EF);
   s = moduleSheet(AO[1]!, "Analogue outputs 2", eight("AO", 1), "0", false);
-  UNITS.forEach((u, i) => speedOut(s, AO[1]!, `AO${i + 1}`, `speed-U${i}`, u, slot(16) + 2));
+  UNITS.forEach((u, i) => speedOut(s, AO[1]!, `AO${i + 1}`, `speed-U${i}`, u));
+  slot(64);
   for (const ch of ["AO5", "AO6", "AO7", "AO8"]) spare(ch, 44);
 
   // Modules 9 and 10, the DO-8s: each output switches 24 V to an interposing relay.

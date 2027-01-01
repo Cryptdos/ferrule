@@ -922,7 +922,7 @@ describe("step 10b: serial ports (M7, T5)", () => {
     // Cut the loop on to the second drive (the link ends leaving the first's sheet): it's on the bus in Design only, and
     // Check says nothing of it (v0.9 E376: Design adds what isn't drawn yet).
     const page = drives2[0]!.pg;
-    const onward = new Set(page.elements.filter((e) => e.symbol === "link" && e.params.source !== false && e.pos[0] === 140).map((e) => e.id));
+    const onward = new Set(page.elements.filter((e) => e.symbol === "link" && e.params.source !== false && e.pos[0] === 126).map((e) => e.id));
     page.segments = page.segments.filter((s) => !onward.has(s.from[0]) && !onward.has(s.to[0]));
     expect(networkChain(p, drives).devices).toEqual([EFD]);
     expect(msgs()).toEqual([]);

@@ -77,6 +77,7 @@
   import { deviceKeyOf, newDevice } from "../newdevice";
   import Icon from "./Icon.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
+  import { arrowSaid, wiredTo } from "../../core/linksaid";
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
   import { coreCode, coreParts, swatchCss } from "../../core/wirecolours";
   import { AUTO, wireRows, wiresRows } from "../../core/wirepage";
@@ -181,7 +182,8 @@
     editor.project.pages.flatMap((pg) =>
       pg.elements
         .filter((e) => e.symbol === "link" && e.id !== one?.id)
-        .map((el) => ({ el, label: `${linkPlace(pg, el)}${el.label ? " " + resolveFields(el.label, editor.project) : ""}` })),
+        // By its place, then its label, or what its own wire comes to where it has none (v0.9 E860).
+        .map((el) => ({ el, label: [linkPlace(pg, el), el.label ? resolveFields(el.label, editor.project) : wiredTo(editor.project, { page: pg, el })].filter(Boolean).join(" ") })),
     ),
   );
 
@@ -218,6 +220,12 @@
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
     el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
+  /** What an empty label's box shows: what it prints instead, and whose that is (v0.8 E362, v0.9 E860). */
+  function labelFrom(el: Element): string {
+    const says = arrowSaid(editor.project, el);
+    const coil = mainContactsCoilLabel(editor.project, el);
+    return says ? `from its ${says.from}: ${says.text}` : coil ? `from its coil: ${coil}` : "";
+  }
   /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
   const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
   /**
@@ -380,7 +388,7 @@
     if (el.symbol === "plant-view" && el.label) add({ id: "oldLabel", category: c, label: "Its own label", value: "", shown: "clear it to remove it", editor: { kind: "read" }, alert: true, why: "Plant views no longer have their own label: what it says belongs in the plant's information (Plant) or a Text annotation. Clear it to remove it." });
     if (labelled(el)) {
       // A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). Held: it offers the fields.
-      add({ id: "label", category: c, label: "Label", value: el.label ?? "", editor: { kind: "held" }, why: "Its label: {fields} read as they print. A contactor's main contacts print their coil's where they have none", ...(el.label ? { from: "here" } : {}) });
+      add({ id: "label", category: c, label: "Label", value: el.label ?? "", editor: { kind: "held" }, why: el.symbol === "link" ? "What it says before its place. With nothing typed, what its wire lands on at its other end, as it's printed there" : "Its label: {fields} read as they print. A contactor's main contacts print their coil's where they have none", ...(el.label ? { from: "here" } : {}) });
       // Its legend on the door (v0.8 E375): empty, it reads the label.
       if ((el.symbol === "lamp" && !master) || el.symbol === "pushbutton" || el.symbol === "selector")
         add({ id: "legend", category: c, label: "Legend", value: typeof el.params.legend === "string" ? el.params.legend : "", editor: { kind: "held" }, why: "What its legend on the door reads. Empty: its label. The door, a detail and the plates' export read this; the schematic, schedules and cross-references keep the label", ...(typeof el.params.legend === "string" && el.params.legend ? { from: "here" } : {}) });
@@ -1152,7 +1160,7 @@
   {#if one}
     {#if r.id === "label"}
       <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
-      <RowField {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} />
+      <RowField {editor} value={one.label} placeholder={labelFrom(one)} onchange={(v) => patch({ label: v })} />
     {:else if r.id === "legend"}
       <!-- Its legend on the door (v0.8 E375): empty, it reads the label. -->
       <RowField {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} />

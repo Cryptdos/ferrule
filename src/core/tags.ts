@@ -19,6 +19,7 @@ import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
 import { PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
 import { panelRows } from "./panelrows";
 import { cableCores, cableCrossings, labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
+import { arrowSaid } from "./linksaid";
 import { mapEntriesOf } from "./ctrlmap";
 import { makerModel, moduleTitle, otherPieces, otherSection, otherViewPlaces } from "./modules";
 import { contentsRows, legendEntries, revisionRows, wireSizeRows } from "./annotations";
@@ -247,14 +248,13 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
       t.cable = { xs: cableCrossings(page, el).map((c) => c.x), text: [type, counted && n && (type || size) ? `${n}C` : "", size ? sizeText(size) : ""].filter(Boolean).join(" ") };
     }
   } else if (el.symbol === "link") {
-    // A linked destination says what its source says, unless told not to (70).
-    if (el.params.source === false && el.params.sameLabel !== false && el.links[0]) {
-      const src = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === el.links[0]);
-      if (src?.label) t.label = resolveFields(src.label, project, { el: el.id });
-    }
+    // A linked destination says what its source says, unless told not to (70); with nothing typed, each says what its
+    // wire lands on at the other end (v0.9 E860).
+    const says = arrowSaid(project, el);
+    if (says) t.label = says.text;
     // Its wire's label, when the wire is too short to carry it (A27).
     const page = project.pages.find((pg) => pg.elements.includes(el)) ?? project.pages.find((pg) => pg.elements.some((e) => e.id === el.id));
-    // Its own place (v0.8 E35), printed when it has no label: worked out as its partner's bracket is.
+    // Its own place (v0.8 E35), printed when it has nothing to say: worked out as its partner's bracket is.
     if (page) t.own = linkPlace(page, el);
     const seg = page?.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
     if (page && seg) {

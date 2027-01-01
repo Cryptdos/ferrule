@@ -10,6 +10,7 @@ import { supplyOf } from "./conductors";
 import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
 import { isDrawnPart } from "./drawnparts";
+import { arrowSaid } from "./linksaid";
 import { deviceById } from "./ga";
 import type { GridOption, GridRow } from "./grid";
 import { EARTH_DIST, WIRE_SIZES, plantLabel, type Conductor, type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment } from "./model";
@@ -257,8 +258,12 @@ export function tableCell(project: Project, t: TThing, key: string): TCell {
   switch (key) {
     case "type":
       return { text: requireSymbol(el.symbol).name };
-    case "label":
+    case "label": {
+      // A link arrow says its source's, or, with nothing typed, what its wire lands on (v0.9 E860).
+      const says = arrowSaid(project, el);
+      if (says) return { text: says.text, value: el.label, faint: true, edit: { kind: "text" }, title: says.from === "source" ? "Its source's" : "From its wire: what it lands on at its other end. Typed over, it says what's typed" };
       return { text: el.label, value: el.label, edit: { kind: "text" } };
+    }
     case "legend": {
       if (!takesLegend(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const own = typeof el.params.legend === "string" ? el.params.legend : "";
