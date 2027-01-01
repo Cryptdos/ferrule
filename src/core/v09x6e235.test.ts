@@ -10,7 +10,8 @@ import { INV, inventory, inventoryPages } from "./inventory";
 import { newProject, type Project } from "./model";
 import { addGaItem, addProjectDevice, ensurePanel, setPanelSize } from "./ops";
 import { panelPlates } from "./ga";
-import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
+import { PACK_BOTTOM } from "./packpages";
+import { PLATES_TOP } from "./platesheet";
 import { cutPieces } from "./schedules";
 
 const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["BMS-01", buildBms01]] as const).map(([n, b]) => [n, b(null).project]);
@@ -81,7 +82,7 @@ describe("v0.9 E235: its pages", () => {
       for (const lines of pages) {
         for (const l of lines) {
           expect(l.y).toBeGreaterThanOrEqual(PLATES_TOP);
-          expect(l.y).toBeLessThanOrEqual(PLATES_BOTTOM + 0.01);
+          expect(l.y).toBeLessThanOrEqual(PACK_BOTTOM + 0.01);
         }
         const rows = lines.filter((l) => l.t === "got" || l.t === "cut");
         // A row 4.7 mm since v0.9 E911, its box 3.

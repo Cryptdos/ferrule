@@ -61,7 +61,8 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     expect(pp).toContain("initial={!!pg.step || !!pg.inventory}");
     expect(pp).not.toContain("Tick when done");
     for (const pg of buildPack(ks)) expect("done" in pg).toBe(false);
-    expect(footOf({})).toBe(200);
+    // To its border, the set's details in its head (v0.9 E932, 22:22).
+    expect(footOf({})).toBe(203);
     // Beside its title, at the one place on every page (v0.9 E932; the page's top right corner before).
     expect(head).toContain("x={B.x} y={B.y} width={B.w} height={B.h}");
     expect(PACK_HEAD.x + PACK_HEAD.room).toBeLessThan(PACK_HEAD.box.x);

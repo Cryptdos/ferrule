@@ -9,9 +9,9 @@ import { deviceLabels } from "./devicelabels";
 import { gaItemDevice, gaItemName, gaWords } from "./ga";
 import { bareSaid } from "./picksaid";
 import type { Project } from "./model";
-import { PACK_LINE, wrapWords } from "./packpages";
+import { PACK_BOTTOM, PACK_LINE, wrapWords } from "./packpages";
 import { doorLooms } from "./packend";
-import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
+import { PLATES_TOP } from "./platesheet";
 import { billOfMaterials, cutList, cutPieces, natural } from "./schedules";
 
 /** A length to cut: how many, how long, and the pieces by number, each with its box. */
@@ -143,7 +143,7 @@ export function inventoryPages(inv: Inventory): InvLine[][] {
   };
   const put = (l: InvLine extends infer L ? (L extends { y: number } ? Omit<L, "y"> : never) : never, at: number) => pages.at(-1)!.push({ ...l, y: at } as InvLine);
   const heading = (text: string, cells: [number, string][], need: number, more = false) => {
-    if (pages.at(-1)!.length && y + 14 + need > PLATES_BOTTOM) fresh();
+    if (pages.at(-1)!.length && y + 14 + need > PACK_BOTTOM) fresh();
     else if (pages.at(-1)!.length) y += 5;
     put({ t: "title", text: more ? `${text} (continued)` : text }, y + 0.6 * PACK_LINE);
     put({ t: "head", cells }, y + 7.2);
@@ -155,7 +155,7 @@ export function inventoryPages(inv: Inventory): InvLine[][] {
     s.rows.forEach((r, i) => {
       const lines = Array.from({ length: Math.ceil(r.pieces.length / INV.piece.a) }, (_, k) => r.pieces.slice(k * INV.piece.a, (k + 1) * INV.piece.a));
       const tall = CUT_ROW + (lines.length - 1) * 5 + (i === s.rows.length - 1 && s.foot ? 5 : 0);
-      const broke = y + tall > PLATES_BOTTOM;
+      const broke = y + tall > PACK_BOTTOM;
       if (broke) {
         fresh();
         heading("Cut to length", cutHead, CUT_ROW, true);
@@ -178,7 +178,7 @@ export function inventoryPages(inv: Inventory): InvLine[][] {
       const bs = wrapWords(b(r), (c(r) ? INV.got.c : INV.r) - INV.got.b - 3);
       const cs = wrapWords(c(r), INV.r - INV.got.c);
       const tall = GOT_ROW + (Math.max(what.length, bs.length, cs.length) - 1) * PACK_LINE;
-      if (y + tall - GOT_ROW > PLATES_BOTTOM) {
+      if (y + tall - GOT_ROW > PACK_BOTTOM) {
         fresh();
         heading(title, cells, GOT_ROW, true);
       }

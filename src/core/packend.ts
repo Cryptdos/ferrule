@@ -7,8 +7,8 @@ import { glandSide } from "./forshow";
 import { doorOwner, doorPanes, gaSize, panelFront, plateCell } from "./ga";
 import { FINISHING_PARTS, type GaItem, type GlandSide, type Project } from "./model";
 import { PACK_ROW, piecesOf } from "./buildpack";
-import { PACK_LINE, wrapWords } from "./packpages";
-import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
+import { PACK_BOTTOM, PACK_LINE, wrapWords } from "./packpages";
+import { PLATES_TOP } from "./platesheet";
 
 /** A piece of steel by its name in a line: *Door*, *Door, leaf 1*, *Door C1:R2*, *Backplate C1*. */
 const said = (name: string) => name.replace(/: Leaf (\d+)$/, ", leaf $1").replace(/: (?=C\d)/, " ");
@@ -88,11 +88,11 @@ export function togetherPages(list: { into: string[]; looms?: string[]; bonds: [
       pages.push([]);
       y = PLATES_TOP + PACK_ROW.head + 4;
     };
-    if (y + 2 * TOGETHER.row > PLATES_BOTTOM - 8) fresh();
+    if (y + 2 * TOGETHER.row > PACK_BOTTOM - 8) fresh();
     head();
     for (const r of rows) {
       const [what, ...more] = wrapWords(r.what, (r.to ? TOGETHER.to : TOGETHER.r) - TOGETHER.what - 2);
-      if (y + more.length * PACK_LINE > PLATES_BOTTOM - 8) {
+      if (y + more.length * PACK_LINE > PACK_BOTTOM - 8) {
         fresh();
         head();
       }
@@ -149,14 +149,14 @@ export function finishPages(project: Project): FinishLine[][] {
     const lines = project.finishingChecks[k].map((l) => wrapWords(l, FINISH.r - FINISH.what));
     if (!lines.length) continue;
     const tall = (words: string[]) => FINISH.row + (words.length - 1) * PACK_LINE;
-    if (y + FINISH.row + tall(lines[0]!) > PLATES_BOTTOM) {
+    if (y + FINISH.row + tall(lines[0]!) > PACK_BOTTOM) {
       pages.push([]);
       y = top;
     }
     pages.at(-1)!.push({ t: "sub", text, y });
     y += FINISH.row;
     for (const words of lines) {
-      if (y + tall(words) - FINISH.row > PLATES_BOTTOM - 3) {
+      if (y + tall(words) - FINISH.row > PACK_BOTTOM - 3) {
         pages.push([{ t: "sub", text: `${text} (continued)`, y: top }]);
         y = top + FINISH.row;
       }

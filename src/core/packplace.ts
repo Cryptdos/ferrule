@@ -9,7 +9,7 @@
  * where can be tested without a page. A rail's page and a terminal strip's have their picture along the foot and aren't.
  */
 import type { PackPage, PackRun } from "./buildpack";
-import { DATUM_SIDE, EDGE, edgeFigures, LETTER_T, listColumns, pageKey, PACK_MIN_K, PACK_ROW, PACK_TOP, PACK_WHERE, WIDE, wrapWords, type EdgeFigure } from "./packpages";
+import { DATUM_SIDE, EDGE, edgeFigures, LETTER_T, listColumns, pageKey, PACK_BOTTOM, PACK_MIN_K, PACK_ROW, PACK_TOP, PACK_WHERE, WIDE, wrapWords, type EdgeFigure } from "./packpages";
 import { textWidth } from "./textwidth";
 
 /** The piece's part of its page: how far down it starts and ends, how far across it goes, and the gap after the line beside its lists. */
@@ -20,7 +20,7 @@ export const PIECE_PAGE = { top: 8, foot: 203, right: 289, gap: 3 } as const;
  */
 export const PACK_SPLIT = { table: 111, drill: 136, one: 134, two: 179, under: 142, beside: 176 } as const;
 /** How far down a list may go with *Where you are* and the key under it. */
-export const OVER_WHERE = 200 - PACK_WHERE.h - PACK_WHERE.head - 2;
+export const OVER_WHERE = PACK_BOTTOM - PACK_WHERE.h - PACK_WHERE.head - 2;
 
 export type PieceKind = "wide" | "fit" | "drill" | "marks" | "table";
 /** What a page with a piece on it is; none for one that isn't of a piece, or has its picture along the foot. */
@@ -141,10 +141,11 @@ export const readable = (pg: PackPage): boolean => pieceFrame(pg).k >= PACK_MIN_
 /**
  * The head of every page of the pack, a piece's, a rail's and a terminal strip's alike (ruled 1 Jan 2027, 20:50): its title
  * and under it the page, then *Initial when done*, at the one place whatever's on the page (its top right corner before,
- * v0.9 E578). `room` is how wide the title may be, `box` where the initials go, and `foot` the line along the page's foot
- * with the set's details, which the head had (v0.8 E385), mm.
+ * v0.9 E578), and along its foot, under them, the set's details on one small line (22:22, in the head as v0.8 E385 had
+ * them: "tucked out of the way rather than being muddled with the drawing details"). `room` is how wide the title may be,
+ * `box` where the initials go, and `details` that line, mm.
  */
-export const PACK_HEAD = { x: 10, room: 65, h: 24, box: { x: 79, y: 11.4, w: 28, h: 8 }, foot: 203.4 } as const;
+export const PACK_HEAD = { x: 10, room: 65, h: 24.8, box: { x: 79, y: 10, w: 28, h: 7.4 }, details: 23 } as const;
 /** A page's title: on one line as large as 5 mm, or on two where it's long, broken where they're nearest the one length. */
 export function packTitle(title: string): { lines: string[]; size: number } {
   const wide = (t: string) => Math.max(0.1, textWidth(t, 1));
@@ -159,7 +160,7 @@ export function packTitle(title: string): { lines: string[]; size: number } {
   return { lines, size: Math.max(3.2, Math.min(4.4, PACK_HEAD.room / longer(lines))) };
 }
 /**
- * The set's details on one line along a page's foot, `room` mm wide: the project, its panel and its client by name, then
+ * The set's details on one line along a page's head, `room` mm wide: the project, its panel and its client by name, then
  * its revision, its serial number and when it was exported. Smaller where they're long, 2.2 mm down to 1.8; past that the
  * longest name's cut short, and never what says which panel's and which issue's it is.
  */

@@ -9,7 +9,7 @@ import { buildLargest } from "../bench/largest";
 import { buildPack, type PackPage } from "./buildpack";
 import { panelPlates } from "./ga";
 import type { Project } from "./model";
-import { listColumns, listRoom, listTall, PACK_LIST, PACK_MIN_K, PACK_TOP, pageKey, sideKey, WIDE } from "./packpages";
+import { footOf, listColumns, listRoom, listTall, PACK_LIST, PACK_MIN_K, PACK_TOP, pageKey, sideKey, WIDE } from "./packpages";
 import { OVER_WHERE, PACK_HEAD, PACK_SPLIT, packDetails, packTitle, pageSplit, PIECE_PAGE, pieceFrame, pieceKey, pieceKind, readable, whereUnder, wideFoot } from "./packplace";
 import { exportDetails } from "./titleblock";
 import { textWidth } from "./textwidth";
@@ -63,7 +63,7 @@ describe("v0.9 E932: every piece large enough to read", () => {
       if (kind === "wide") {
         // Where you are under the list wherever it goes there: its piece has the more of the page for it.
         expect([...at, split === PACK_SPLIT.under, whereUnder(q)]).toEqual([...at, wideFoot(q) <= OVER_WHERE, wideFoot(q) <= OVER_WHERE]);
-        expect(wideFoot(q)).toBeLessThanOrEqual(200);
+        expect(wideFoot(q)).toBeLessThanOrEqual(203);
       }
       if (kind === "marks") {
         const key = pageKey(q);
@@ -95,7 +95,7 @@ describe("v0.9 E932: every piece large enough to read", () => {
       const list = listColumns(q.list!, key.marks.length + key.forms.length);
       if (!list.keyIn || list.cols[1].length) continue;
       const tall = sideKey(key, PACK_SPLIT.one - 96).tall;
-      expect([name, said(q), PACK_TOP + 47 + tall < 202]).toEqual([name, said(q), true]);
+      expect([name, said(q), PACK_TOP + 47 + tall < 203]).toEqual([name, said(q), true]);
     }
     expect(listRoom(0).first).toBeGreaterThan(36 * listTall({ lines: [{ what: "x" }] }));
   });
@@ -120,7 +120,18 @@ describe("v0.9 E932: one head for every page", () => {
     expect(packTitle("Step 32 · Rail and trunking on backplate C2 (continued)").lines).toEqual(["Step 32 · Rail and trunking", "on backplate C2 (continued)"]);
     expect(packTitle("Step 69 · On rail 1, on backplate C1: terminal strip X30").lines).toEqual(["Step 69 · On rail 1,", "on backplate C1: terminal strip X30"]);
   });
-  test("the set's details on one line along the foot, each plain or said by what it is, clear of the piece", () => {
+  // "based on the length that it's come out at, you could actually fit that back in the top bar under everything … More
+  // consistent there, being tucked out of the way rather than being muddled with the drawing details" (22:22).
+  test("the set's details in the head, under everything in it, and nothing of a page's own below the border or behind them", () => {
+    expect(head).toContain("y={PACK_HEAD.details} font-size={details.size}");
+    // Under the second line of a title, the page, and the words under the initials' box; over the head's rule.
+    const words = PACK_HEAD.box.y + PACK_HEAD.box.h + 2.2;
+    expect([PACK_HEAD.details - 2.2 * 0.75 > words, PACK_HEAD.details - 2.2 * 0.75 > 19.2 + 0.6, PACK_HEAD.details + 0.6 < PACK_HEAD.h, PACK_HEAD.h < PACK_TOP - 4]).toEqual([true, true, true, true]);
+    // The foot they had is the lists': down to the border, 205.
+    expect(footOf()).toBe(203);
+    for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.fit)) for (const l of q.fit!.lines) expect([name, said(q), l.line.y + l.line.tall <= 203]).toEqual([name, said(q), true]);
+  });
+  test("they're on one line, each plain or said by what it is, clear of the piece", () => {
     const narrow = Math.min(...Object.values(PACK_SPLIT)) - PACK_HEAD.x - 3;
     const ks = exportDetails(all[0]![1], new Date(2027, 0, 1));
     expect(packDetails(ks, 270)).toEqual({ text: "Kitchen sink · KS-01 TEST PANEL · Example Client · Revision H · Serial no. 100-2026-005 · Exported 01/01/2027", size: 2.2 });

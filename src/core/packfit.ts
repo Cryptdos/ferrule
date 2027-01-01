@@ -9,7 +9,7 @@
  * assembly, on a frame or standing on something).
  */
 import type { PackRow } from "./buildpack";
-import { LIST_ROW, listRoom, PACK_LINE, PACK_LIST, PACK_TOP, wrapWords } from "./packpages";
+import { LIST_ROW, listRoom, PACK_BOTTOM, PACK_LINE, PACK_LIST, PACK_TOP, wrapWords } from "./packpages";
 
 /** A line of a list beside a picture. */
 export interface FitRow {
@@ -105,7 +105,7 @@ export const oneLine = (words: string): string => words.split(/\n/).map((w) => w
  * line's letter, its words and its two figures (their right-hand ends) are in one, and where the columns start and end,
  * mm; `figure`, what a figure takes with a gap before it, and `lens`, a lamp's colour.
  */
-export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 67.4, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: 199, lens: 3.6 } as const;
+export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 67.4, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: PACK_BOTTOM - 1, lens: 3.6 } as const;
 /**
  * Its lines, in `two` columns or the first alone: its label plates, then what goes through it. Where that's more than a page anyway, its plates are on theirs
  * and what goes through starts the next, if it takes no more pages so.
@@ -155,7 +155,7 @@ export interface DrillPlaced {
  * The list's place, mm: how wide, how many holes across (a cut-out has a row to itself, its two figures in columns at `at`),
  * a row's height, its heading's, and the room down the page over *Where you are*.
  */
-export const DRILL_LIST = { x: PACK_LIST.x, w: PACK_LIST.w + 42, across: 12, at: [80, 102], row: 5.6, head: 8, gap: 2, top: PACK_TOP + 3, foot: 158 } as const;
+export const DRILL_LIST = { x: PACK_LIST.x, w: PACK_LIST.w + 42, across: 12, at: [80, 102], row: 5.6, head: 8, gap: 2, top: PACK_TOP + 3, foot: PACK_BOTTOM - 42 } as const;
 /** A piece's drilling laid out, a size at a time, on as many pages as it takes: one, but for a piece with a couple of hundred holes. */
 export function drillList(groups: readonly DrillGroup[]): DrillPlaced[] {
   const L = DRILL_LIST;

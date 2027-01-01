@@ -24,7 +24,7 @@ import { blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrul
 import { terminalColourName } from "./devices";
 import { picLayout, type StripRail } from "./strippic";
 import { blockWords } from "./termnames";
-import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "./platesheet";
+import { PLATES_PAGE, PLATES_TOP } from "./platesheet";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
@@ -32,7 +32,7 @@ import { locatedById, withElementIndex } from "./elementindex";
 import { deviceLabels } from "./devicelabels";
 import { OVER_WHERE, PACK_SPLIT, pageSplit, pieceFrame, readable } from "./packplace";
 import { drillList, fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type DrillPlaced, type FitLine, type FitRow } from "./packfit";
-import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_LIST, PACK_MIN_K, PACK_ROW, PACK_TOP, WIDE, type ListRow, type PackWhere } from "./packpages";
+import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_BOTTOM, PACK_LIST, PACK_MIN_K, PACK_ROW, PACK_TOP, WIDE, type ListRow, type PackWhere } from "./packpages";
 import { bareSaid, pickSaid, whySaid } from "./picksaid";
 import { jumperChannels, jumperSideSaid } from "./jumpers";
 
@@ -406,7 +406,7 @@ export const STRIP_PAGE = {
   /** Closed up where that saves a page (v0.9 E912): a strip's last bracket had one of its own. */
   close: 3.5,
   pickAt: 10,
-  pic: { x: 90, w: 197, foot: PLATES_BOTTOM },
+  pic: { x: 90, w: 197, foot: PACK_BOTTOM },
 } as const;
 /** How many rows a column of the fitting list holds, over a picture `band` mm tall (v0.9 E578), `row` mm apart. */
 export const stripColRows = (band: number, row: number = STRIP_PAGE.row): number => Math.max(4, Math.floor((STRIP_PAGE.pic.foot - band - 3 - (PLATES_TOP + STRIP_PAGE.first)) / row) + 1);

@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * The head of a build pack's page (v0.9 E932): its title and the page under it, then *Initial when done* (v0.9 E578),
-   * each at the one place on every page; over the page's lists alone where it draws a piece (`split`: where they end),
-   * which has the rest of the page, top to foot, and right across any other. The set's details are one small line along
-   * the foot, and the company's logo in the top right corner, or beside them where the piece is there.
+   * and under them all the set's details on one small line, each at the one place on every page; over the page's lists
+   * alone where it draws a piece (`split`: where they end), which has the rest of the page, top to foot, and right across
+   * any other. The company's logo is in the top right corner, or at the end of the details where the piece is there.
    */
   import type { Project } from "../../core/model";
   import { PACK_HEAD, packDetails, packTitle } from "../../core/packplace";
@@ -13,26 +13,26 @@
   const head = $derived(packTitle(title));
   const two = $derived(head.lines.length > 1);
   const logo = $derived(project.logo ? project.assets?.[project.logo] : undefined);
-  const SMALL = { w: 14, h: 4 };
+  const SMALL = { w: 14, h: 3.4 };
   const details = $derived(packDetails(exportDetails(project, date), (split ?? width - 5) - PACK_HEAD.x - 3 - (logo && split ? SMALL.w + 2 : 0)));
 </script>
 
 <g>
-  {#each head.lines as l, i (i)}<text class="title" x={PACK_HEAD.x} y={two ? 11.2 + i * head.size * 1.12 : 13.6} font-size={head.size}>{l}</text>{/each}
-  <text class="sub" x={PACK_HEAD.x} y={two ? 21.3 : 19.8}>{sub}</text>
+  {#each head.lines as l, i (i)}<text class="title" x={PACK_HEAD.x} y={two ? 10.4 + i * head.size * 1.08 : 12.4} font-size={head.size}>{l}</text>{/each}
+  <text class="sub" x={PACK_HEAD.x} y={two ? 19.2 : 17.8}>{sub}</text>
   {#if initial}
     {@const B = PACK_HEAD.box}
     <!-- The builder's initials once every step on the page is done as stated: no tick box (v0.9 E578). -->
-    <line class="split" x1={B.x - 2} y1="7" x2={B.x - 2} y2={PACK_HEAD.h - 2} />
-    <text class="ititle" x={B.x} y={B.y - 1.4}>Initial when done</text>
+    <line class="split" x1={B.x - 2} y1="7" x2={B.x - 2} y2={B.y + B.h + 2.4} />
+    <text class="ititle" x={B.x} y={B.y - 1.3}>Initial when done</text>
     <rect class="ibox" x={B.x} y={B.y} width={B.w} height={B.h} />
-    <text class="inote" x={B.x} y={B.y + B.h + 2.5}>All steps completed as stated</text>
+    <text class="inote" x={B.x} y={B.y + B.h + 2.2}>All steps completed as stated</text>
   {/if}
   {#if logo && !split}<image href={logo.data} x={width - 10 - EXPORT_LOGO.w} y={5 + (PACK_HEAD.h - 5 - EXPORT_LOGO.h) / 2} width={EXPORT_LOGO.w} height={EXPORT_LOGO.h} preserveAspectRatio="xMaxYMid meet" />
-  {:else if logo}<image href={logo.data} x={split! - 3 - SMALL.w} y={PACK_HEAD.foot - 3.1} width={SMALL.w} height={SMALL.h} preserveAspectRatio="xMaxYMid meet" />{/if}
+  {:else if logo}<image href={logo.data} x={split! - 3 - SMALL.w} y={PACK_HEAD.details + 0.7 - SMALL.h} width={SMALL.w} height={SMALL.h} preserveAspectRatio="xMaxYMid meet" />{/if}
   <line x1="5" y1={PACK_HEAD.h} x2={split ?? width - 5} y2={PACK_HEAD.h} />
   {#if split}<line x1={split} y1="5" x2={split} y2="205" />{/if}
-  <text class="details" x={PACK_HEAD.x} y={PACK_HEAD.foot} font-size={details.size}>{details.text}</text>
+  <text class="details" x={PACK_HEAD.x} y={PACK_HEAD.details} font-size={details.size}>{details.text}</text>
 </g>
 
 <style>

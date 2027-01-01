@@ -53,7 +53,9 @@ export const LIST_ROW = { one: 4.5, box: 3, note: 3.6 } as const;
 const TOP = 30;
 /** Where a page's content starts, mm down it. */
 export const PACK_TOP = TOP;
-const BOTTOM = 200;
+const BOTTOM = 203;
+/** How far down the page what's on it goes, mm: to its border, the set's details being in the head (v0.9 E932). */
+export const PACK_BOTTOM = BOTTOM;
 /** The foot of what's on a page (v0.9 E578: its whole height, the step's *Tick when done* gone from under it). */
 export const footOf = (_pg?: unknown): number => BOTTOM;
 /** What the list's own heading and its head row take, mm. */

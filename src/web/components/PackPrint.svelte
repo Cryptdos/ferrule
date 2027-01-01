@@ -21,8 +21,8 @@
   import ExportHead from "./ExportHead.svelte";
   import PackHead from "./PackHead.svelte";
   import { figureFar, pageSplit, PACK_SPLIT, pieceFrame, pieceKey, runText, WHOSE, whereUnder, whoseOf, type PieceFrame } from "../../core/packplace";
-  import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { footOf, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
+  import { footOf, PACK_BOTTOM, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -484,8 +484,8 @@
     <ExportHead {project} title="The finished panel" sub="Build pack · page 1 of {pages.length + front}" width={PLATES_PAGE.w} />
     {#each shots.slice(0, SHOTS.length) as src, i (i)}
       {@const s = SHOTS[i]!}
-      <image href={src} x={s.x} y={PLATES_TOP} width={s.w} height={PLATES_BOTTOM - PLATES_TOP - 12} preserveAspectRatio="xMidYMid meet" />
-      <text class="cell b" x={s.x + s.w / 2} y={PLATES_BOTTOM - 6} text-anchor="middle">{s.says}</text>
+      <image href={src} x={s.x} y={PLATES_TOP} width={s.w} height={PACK_BOTTOM - PLATES_TOP - 12} preserveAspectRatio="xMidYMid meet" />
+      <text class="cell b" x={s.x + s.w / 2} y={PACK_BOTTOM - 6} text-anchor="middle">{s.says}</text>
     {/each}
   </svg>
 {/if}
@@ -530,7 +530,7 @@
       <!-- The legend: the marks and the abbreviations (v0.9 E173, E234), at the pack's front. -->
       {@const words = packLegend(project)}
       <!-- Every one of them above the page's foot, however many there come to be. -->
-      {@const step = Math.min(8.2, (198 - PLATES_TOP - 10) / (Math.max(words.marks.length, words.forms.length) - 1))}
+      {@const step = Math.min(8.2, (PACK_BOTTOM - 2 - PLATES_TOP - 10) / (Math.max(words.marks.length, words.forms.length) - 1))}
       <text class="ttitle" x="10" y={PLATES_TOP + LINE * 0.6}>Marks</text>
       {#each words.marks as g, i (g)}
         {@const y = PLATES_TOP + 10 + i * step}
