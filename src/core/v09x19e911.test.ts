@@ -33,21 +33,20 @@ describe("v0.9 E911: terminal strips a list of their own on the inventory", () =
       expect(at).not.toContain(-1);
     }
   });
-  test("under its own heading after Parts to fit, its tags the strips', or a fuse's terminals; none where a panel has no strip", () => {
+  test("under its own heading after Parts to fit, the label plates last (v0.9 E933); none where a panel has no strip", () => {
     for (const [name, p] of all) {
       const titles = inventoryPages(inventory(p)).flat().flatMap((l) => (l.t === "title" ? [l.text.replace(" (continued)", "")] : []));
-      expect([name, [...new Set(titles)]]).toEqual([name, ["Cut to length", "Fixings", "Parts to fit", "Terminal strips"]]);
+      expect([name, [...new Set(titles)]]).toEqual([name, ["Cut to length", "Fixings", "Parts to fit", "Terminal strips", "Label plates"]]);
     }
-    const cp02 = inventory(all[1]![1]).strips;
-    expect(cp02.find((r) => /^End bracket/.test(r.what))!.tags).toMatch(/^X\d/);
     const p = newProject("t");
     ensurePanel(p);
     addGaItem(p, panelPlates(p)[0]!.id, { kind: "rail", x: 50, y: 50, w: 400, h: 35 });
     expect(inventory(p).strips).toEqual([]);
     expect(inventoryPages(inventory(p)).flat().some((l) => l.t === "title" && /strips/.test(l.text))).toBe(false);
   });
-  test("it takes no more pages than it did: CP-01 2, CP-02 2, DB-01 1, BMS-01 2, KS-01 6 (7 before)", () => {
-    expect(all.map(([, p]) => inventoryPages(inventory(p)).length)).toEqual([2, 2, 1, 2, 6]);
+  test("how many pages it takes: with every plate's picture on it (v0.9 E933), two more at most", () => {
+    const pages = all.map(([, p]) => inventoryPages(inventory(p)).length);
+    for (const [i, n] of [2, 2, 1, 2, 6].entries()) expect([all[i]![0], pages[i]! <= n + 2]).toEqual([all[i]![0], true]);
   });
 });
 

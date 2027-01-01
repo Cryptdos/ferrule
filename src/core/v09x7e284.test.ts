@@ -82,10 +82,10 @@ describe("v0.9 E284: covers over a pan assembly's unused ways", () => {
   });
   test("on the build inventory: Way cover, one a pole left uncovered; KS-01's thirteen", () => {
     const { p } = board();
-    expect(inventory(p).parts.find((x) => x.what === "Way cover")).toMatchObject({ n: "15", tags: "PAN1" });
+    expect(inventory(p).parts.find((x) => x.what === "Way cover")).toEqual({ n: "15", what: "Way cover" });
     const ks = buildKs01(null).project;
     expect(panFreePoles(ks, ks.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "assembly")!)).toHaveLength(13);
-    expect(inventory(ks).parts.find((x) => x.what === "Way cover")).toMatchObject({ n: "13", tags: "PAN1" });
+    expect(inventory(ks).parts.find((x) => x.what === "Way cover")).toEqual({ n: "13", what: "Way cover" });
   });
 });
 

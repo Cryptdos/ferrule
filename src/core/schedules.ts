@@ -843,6 +843,10 @@ interface BomRow {
   own?: true;
   /** One of a terminal strip's (v0.9 E911): a block, a plate, a bracket, a jumper, a cover, a fuse or a marker. */
   strip?: true;
+  /** A label plate, which the build pack's inventory shows by what it looks like (v0.9 E933). */
+  plate?: true;
+  /** Something it's picked by isn't said (v0.9 E933): its rating, its voltage, its device. */
+  ask?: true;
 }
 
 /**
@@ -933,17 +937,21 @@ export function billOfMaterials(project: Project): BomRow[] {
       // code first went).
       for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each", strip: true }, tag);
       // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
-      const fuses = new Map<string, string[]>();
+      const fuses = new Map<string, { tags: string[]; names: string[] }>();
       for (const p of ps.pieces) {
         if (p.piece?.kind !== "block") continue;
         p.piece.levels.forEach((l) => {
           if (l.fn !== "fuse") return;
           const e = els.get(l.on ?? "");
           const r = fusedRating(project, e);
-          fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
+          // By its number, or where nothing's on it by its strip, which is where it's asked about (v0.9 E933).
+          const f = fuses.get(r) ?? { tags: [], names: [] };
+          f.tags.push(e ? displayTag(e, project) : "");
+          f.names.push(e ? displayTag(e, project) : ps.rs.strip);
+          fuses.set(r, f);
         });
       }
-      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true }, tags);
+      for (const [r, { tags, names }] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true, ...(r ? {} : { ask: true as const }) }, tags, names);
     }
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {
@@ -965,7 +973,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each", cut: true }, []);
         else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, maker: "", part: "", quantity: 1, unit: "each", cut: true }, []);
       } else if (it.kind === "label") {
-        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")], [plateTag(it)]);
+        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each", plate: true }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")], [plateTag(it)]);
       } else if (it.kind === "device") {
         const refs = (it.refs ?? []).map((r) => els.get(r)).filter((e): e is Element => !!e);
         const first = refs[0];
@@ -975,9 +983,10 @@ export function billOfMaterials(project: Project): BomRow[] {
         const dev = gaItemDevice(project, it);
         // What it's picked by (v0.9 E914), and counted by: a lamp's colour, a relay's poles, its voltage, the ways a
         // distribution block needs (v0.5 A23), whatever its device's name leaves out.
-        const picked = pickSaid(project, it).what;
+        const { what: picked, unsaid } = pickSaid(project, it);
+        const ask = unsaid.length ? { ask: true as const } : {};
         if (dev) {
-          add(`dev:${dev.id}:${picked}`, { item: picked, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
+          add(`dev:${dev.id}:${picked}`, { item: picked, maker: dev.maker, part: dev.part, quantity: qty, unit: "each", ...ask }, tags);
           // A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), listed under it, its part its device's.
           const cb = contactorBlock(project, it);
           if (cb) add(`auxblk:${dev.id}`, { item: `${dev.name}: contact block, ${cb.n > 2 ? 4 : 2} way`, maker: cb.part ? dev.maker : "", part: cb.part, quantity: 1, unit: "each" }, tags);

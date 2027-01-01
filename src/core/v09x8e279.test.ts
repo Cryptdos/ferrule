@@ -15,7 +15,7 @@ describe("v0.9 E279, ruled 22 Dec 2026: every cut-out marked, and a grommet for 
     addGaItem(p, plate.id, { kind: "device", x: 295, y: 790, w: 92, h: 92, text: "Window", cutout: "92 x 92" });
     const lines = inventory(p).parts.filter((x) => x.what.startsWith("Grommet"));
     expect(lines.find((x) => x.what === "Grommet, Ø25")).toMatchObject({ n: "2" });
-    expect(lines.find((x) => x.what === "Grommet, 92 × 92, 0.37 m")).toMatchObject({ n: "1", tags: "Window" });
+    expect(lines.find((x) => x.what === "Grommet, 92 × 92, 0.37 m")).toMatchObject({ n: "1" });
     const marks = buildPack(p).flatMap((q) => q.marks ?? []);
     // On the marking out and its drill step alike: each a hole, both there.
     const holes = marks.filter((m) => m.of === "Hole A" || m.of === "Hole B");

@@ -56,7 +56,7 @@ describe("v0.9 E279: an oval cut-out, edged with a grommet strip", () => {
     const cut = pages.find((pg) => pg.drill && pg.marks?.some((x) => x.kind === "oval" && x.heavy))!;
     expect(cut.drill!.map((g) => g.what)).toContain("120 × 40 mm oval, its ends round: 1 cut-out");
     // A grommet by its size, then its length, since its ruling of 22 Dec 2026.
-    expect(inventory(p).parts.find((x) => x.what.includes("oval"))).toMatchObject({ n: "1", what: "Grommet, 120 × 40 oval, 0.29 m", tags: "Cable pass" });
+    expect(inventory(p).parts.find((x) => x.what.includes("oval"))).toEqual({ n: "1", what: "Grommet, 120 × 40 oval, 0.29 m" });
     expect(PACK_MARKS.oval[0]).toBe("an oval cut-out, by its end centres");
     const print = readFileSync("src/web/components/PackPrint.svelte", "utf8");
     expect(print).toContain('{:else if g === "oval"}');

@@ -5,8 +5,8 @@
    */
   import type { Project } from "../../core/model";
   import { platesToMake } from "../../core/platemake";
-  import { symbolPaths } from "../../core/plates";
   import ExportHead from "./ExportHead.svelte";
+  import MadePlate from "./MadePlate.svelte";
   import { cutoutLabel, engravingBoxes, layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
 
   let { project }: { project: Project } = $props();
@@ -50,19 +50,8 @@
       <g transform="translate({cell.x} {cell.y})">
         <text class="tag" x="0" y="-10.5">{p.tag}</text>
         <text class="scale" x={cell.w} y="-10.5" text-anchor="end">{scaleNote(cell.scale)}</text>
-        <rect class="plate" x="0" y="0" width={p.w * k} height={p.h * k} style:fill={p.colour.fill} />
-        {#if p.symbol}
-          {@const sk = (p.symbol.size * k) / 100}
-          <g transform="translate({p.symbol.x * k} {p.symbol.y * k}) scale({sk})">
-            {#each symbolPaths(p.symbol.value, p.symbol.arrow) as sp, i (i)}<path d={sp.d} style:fill={sp.fill ? p.colour.text : "none"} style:stroke={p.colour.text} style:stroke-width={Math.max(3, 0.25 / sk)} />{/each}
-          </g>
-        {/if}
-        {#each [...p.lines, ...p.captions] as t, i (i)}
-          <text class="engr" x={t.at[0] * k} y={t.at[1] * k} font-size={t.mm * k} text-anchor={t.anchor} dominant-baseline="central" style:fill={p.colour.text} transform={t.angle ? `rotate(${t.angle} ${t.at[0] * k} ${t.at[1] * k})` : undefined}>{t.text}</text>
-        {/each}
+        <MadePlate {p} {k} />
         {#each p.cutouts as c, i (i)}
-          {#if c.d}<circle class="cut" cx={c.at[0] * k} cy={c.at[1] * k} r={(c.d * k) / 2} />
-          {:else}<rect class="cut" x={(c.at[0] - (c.w ?? 0) / 2) * k} y={(c.at[1] - (c.h ?? 0) / 2) * k} width={(c.w ?? 0) * k} height={(c.h ?? 0) * k} />{/if}
           <line class="ctr" x1={c.at[0] * k - 2} y1={c.at[1] * k} x2={c.at[0] * k + 2} y2={c.at[1] * k} />
           <line class="ctr" x1={c.at[0] * k} y1={c.at[1] * k - 2} x2={c.at[0] * k} y2={c.at[1] * k + 2} />
           <!-- Its size clear of the centre mark (v0.8 E308): inside the hole where it fits, else on a short leader. -->
@@ -71,7 +60,6 @@
           {#if cl.leader}<line class="ctr" x1={cl.leader[0]} y1={cl.leader[1]} x2={cl.leader[2]} y2={cl.leader[3]} />{/if}
           <text class="dim" x={cl.x} y={cl.y}>{ct}</text>
         {/each}
-        {#each p.holes.at as q, i (i)}<circle class="hole" cx={q[0] * k} cy={q[1] * k} r={Math.max(0.3, (p.holes.d * k) / 2)} />{/each}
         <!-- Ordinates from its top left corner: along its top, then down its left. -->
         {#each o.xs as x, i (x)}
           <polyline class="ord" points="{x * k},-0.8 {x * k},-2 {fx[i]},-2.8" />
@@ -126,16 +114,6 @@
   }
   .dim {
     font-size: 1.9px;
-  }
-  .plate {
-    stroke: #000;
-    stroke-width: 0.35;
-  }
-  .cut,
-  .hole {
-    fill: #fff;
-    stroke: #000;
-    stroke-width: 0.25;
   }
   .ord {
     fill: none;

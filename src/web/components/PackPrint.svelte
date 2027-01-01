@@ -15,10 +15,11 @@
   import { LAYOUT_COLOURS } from "../../core/models3d";
   import { buildPack, cellLines, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, type PackItem, type PackMark, type PackPage, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
-  import { INV } from "../../core/inventory";
+  import { INV, INV_PLATE } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
+  import MadePlate from "./MadePlate.svelte";
   import PackHead from "./PackHead.svelte";
   import { figureFar, pageSplit, PACK_SPLIT, pieceFrame, pieceKey, runText, WHOSE, whereUnder, whoseOf, type PieceFrame } from "../../core/packplace";
   import { PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
@@ -517,6 +518,17 @@
           {/each}{/each}
         {:else if l.t === "total"}<text class="note" x={INV.long.at} y={l.y}>{l.text}</text>
         {:else if l.t === "rule"}<line class="rule light" x1={INV.x} y1={l.y} x2={INV.r} y2={l.y} />
+        {:else if l.t === "plate"}
+          <!-- A plate by what it looks like (v0.9 E933): its picture, the tag it goes by and its size under it. -->
+          {@const px = l.x + INV_PLATE.tick}
+          <rect class="tick" x={l.x} y={l.y} width="3" height="3" />
+          {#if l.n > 1}<text class="cell b" x={l.x} y={l.y + 6.4}>{l.n} ×</text>{/if}
+          <MadePlate p={l.plate} x={px} y={l.y} k={l.k} />
+          {#each l.under as u, n (n)}
+            {@const uy = l.y + l.plate.h * l.k + 0.3 + (n + 1) * INV_PLATE.line}
+            {#if u.b}<text class="b" x={px} y={uy} style:font-size="{INV_PLATE.t}px">{u.b}</text>{/if}
+            {#if u.text}<text class="quiet" x={px + u.at} y={uy} style:font-size="{INV_PLATE.t}px">{u.text}</text>{/if}
+          {/each}
         {:else}
           <rect class="tick" x={INV.x} y={l.y - 2.4} width="3" height="3" />
           <text class="cell b" x={INV.got.n} y={l.y} text-anchor="end">{l.n}</text>
