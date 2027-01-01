@@ -73,15 +73,11 @@ describe("v0.9 E554: the builder's note in the pack under its block", () => {
     expect(tight.len).toBeLessThanOrEqual(40);
   });
 
-  test("its leader keeps off a number of its block's under the strip", () => {
-    const c = noteCallouts([{ w: 6, note: "Note" }], [100], 1, room, 2, textWidth, () => [103]).items[0]!;
-    expect(Math.abs(c.from[0]! - 103)).toBeGreaterThanOrEqual(1.3);
-  });
-
-  test("the pack draws them under the strip, in blue, out from dashed leaders", () => {
+  // On from its block's number since v0.9 E909 (v09x19e909.test.ts): over the strip or under it.
+  test("the pack draws them in blue, out from dashed leaders", () => {
     const pack = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
     // Laid out in the core with the rest of its picture since v0.9 E571.
-    expect(pack).toContain("{@const nu = lay.nu}");
+    expect(pack).toContain("{#each side.notes.items as c, n (n)}");
     expect(pack).toContain('<g class="sp-note {at}">');
     expect(pack).toMatch(/\.sp-nwords \{\s*font-family: inherit;\s*fill: #1f5fa8;/);
     expect(pack).toMatch(/\.sp-nleader \{\s*stroke: #1f5fa8;[^}]*stroke-dasharray/);

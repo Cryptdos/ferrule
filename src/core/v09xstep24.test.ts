@@ -25,9 +25,8 @@ describe("v0.9 E25: push rivets, a label plate's standard fixing", () => {
 describe("v0.9 E23: a plate fixed by holes says its fixings", () => {
   test("KS-01's PHASES plate's step: its rivets and its two holes", () => {
     const { project: p } = buildKs01(null);
-    const rows = buildPack(p).flatMap((pg) => pg.rows ?? []);
-    const row = rows.find((r) => r.what.includes("PHASES"))!;
-    // Short, in its own column, since v0.9 E169; which rivet is in the inventory.
-    expect(row.fixed).toBe("2 × push rivet Ø3.2");
+    const page = buildPack(p).find((pg) => pg.fit?.lines.some((l) => l.line.row.words === "PHASES"))!;
+    // Once over the door's plates since v0.9 E905, as most of them are so; which rivet is in the inventory.
+    expect(page.fit!.held).toBe("Each plate with 2 × push rivet Ø3.2");
   });
 });

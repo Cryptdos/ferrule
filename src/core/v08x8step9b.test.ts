@@ -68,10 +68,11 @@ describe("E167: a fused terminal's rating", () => {
     const rail = addGaItem(p, ga.id, { kind: "rail", x: 10, y: 30, w: 200, h: 35 });
     layStrip(p, ga.id, rail.id, "X1", [t1.id, t2.id, t3.id]);
     // Its fuses; a fuse holder a fused level is a line of its own since v0.9 E411.
-    const rows = billOfMaterials(p).filter((r) => /^Fuse (?!holder)/.test(r.item));
+    const rows = billOfMaterials(p).filter((r) => /^Fuse,/.test(r.item));
     expect(rows.map((r) => [r.item, r.quantity])).toEqual([
-      ["Fuse (rating not set), for a fused terminal", 1],
-      ["Fuse 2A, for a fused terminal", 2],
+      // By the pack's name for it since v0.9 E912 (*Fuse 2A, for a fused terminal* before).
+      ["Fuse, 5×20 mm, 2 A", 2],
+      ["Fuse, 5×20 mm, NO RATING", 1],
     ]);
   });
   test("CP-01: its fused terminals' ratings were their labels; the labels are labels again", () => {

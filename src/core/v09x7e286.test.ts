@@ -105,7 +105,7 @@ describe("v0.9 E286: the second device label, on the trunking above it, and draw
     const labels = deviceLabels(p);
     expect(labels.filter((l) => l.where.endsWith("; no trunking above it: on the backplate above it")).map((l) => l.tag)).toContain("R8-8");
     const parts = buildPack(p).flatMap((q) => (q.rail ? railDrawn(q.rail).parts : [])).filter((b) => !b.part.strip && b.part.tag);
-    expect(parts.every((b) => !!b.second)).toBe(true);
+    expect(parts.every((b) => !!b.label)).toBe(true);
   });
   test("KS-01: drawn on the layout, on the lid of the run above, and in 3D on it", () => {
     const { project: p } = buildKs01(null);

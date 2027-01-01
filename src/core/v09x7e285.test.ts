@@ -71,17 +71,20 @@ describe("v0.9 E285: shapes for the generic part", () => {
     expect([t.x, t.y, t.z]).toEqual([[0, 300], [-15, 120], [0, 200]]);
     expect(sled.filter((s) => s.t === "prism")).toHaveLength(2);
   });
-  test("KS-01: a pocket inside the door and its tray a sled with the UPS standing on it, in 3D", () => {
-    const { project: p } = buildKs01(null);
-    const v = panel3d(p)!;
-    const pocket = v.blocks.find((x) => x.name === "Drawing pocket")!;
+  // KS-01's tray was one till v0.9 E931, a shelf since (v09x19e931.test.ts).
+  test("KS-01's pocket inside the door, in 3D; a part standing on a sled has its foot on the sled's top edge", () => {
+    const pocket = panel3d(buildKs01(null).project)!.blocks.find((x) => x.name === "Drawing pocket")!;
     expect(pocket.door).toBe(true);
     expect(pocket.model!.some((s) => s.t === "text" && s.s === "DRAWINGS")).toBe(true);
-    const tray = v.blocks.find((x) => x.name === "TRAY")!;
-    expect(tray.model!.filter((s) => s.t === "prism")).toHaveLength(2);
-    // The UPS stands on its tray: its foot on the sled's top edge.
-    const ups = v.blocks.find((x) => x.name.includes("T14-23"))!;
-    expect(ups.y[1]).toBe(tray.y[0]);
+    const { p, plate } = panel();
+    const sled = addGaDevice(p, plate.id, { name: "Tray", tag: "TR1", x: 50, y: 600, w: 300, h: 120 });
+    setGenericShape(p, plate.id, sled.id, "sled");
+    const box = addGaDevice(p, plate.id, { name: "Box", tag: "BX1", x: 100, y: 200, w: 60, h: 90, depth: 60 });
+    updateGaItem(p, plate.id, box.id, { stands: sled.id });
+    const v = panel3d(p)!;
+    const [tray, on] = ["TR1", "BX1"].map((n) => v.blocks.find((x) => x.name === n)!);
+    expect(tray!.model!.filter((s) => s.t === "prism")).toHaveLength(2);
+    expect(on!.y[1]).toBe(tray!.y[0]);
   });
   test("its Properties: Shape, and a pocket's paper", () => {
     const g = readFileSync("src/web/components/GaProps.svelte", "utf8");

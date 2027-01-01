@@ -5,8 +5,9 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_RAIL_COL, PACK_RAIL_MAX, railColumns, type PackPage, type PackRail } from "./buildpack";
-import { RAIL_PAGE, railDrawn } from "./packpages";
+import { buildPack, type PackPage, type PackRail } from "./buildpack";
+import { fitPages, railList, type FitRow } from "./packfit";
+import { RAIL_PAGE, railDrawn, railRoom } from "./packpages";
 import { placedStrips, stripItem } from "./strips";
 import type { Project } from "./model";
 import { textWidth } from "./textwidth";
@@ -14,19 +15,24 @@ import { textWidth } from "./textwidth";
 const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["BMS-01", buildBms01]] as const).map(([n, b]) => [n, b(null).project]);
 const rails = (p: Project) => buildPack(p).filter((q) => q.rail);
 
-describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
-  test("each rail with anything on it once, its parts in order along it, every one on one page and none twice", () => {
+describe("v0.9 E241: what goes on one rail, up to a strip and on from it (v0.9 E907), is one step", () => {
+  test("every part on a rail on one page and none twice, in order along it; a strip's line before its own pages", () => {
     for (const [name, p] of all) {
       const by = new Map<string, PackPage[]>();
       for (const q of rails(p)) by.set(q.rail!.id, [...(by.get(q.rail!.id) ?? []), q]);
       for (const pages of by.values()) {
-        expect([name, new Set(pages.map((q) => q.step)).size]).toEqual([name, 1]);
         const rail = pages[0]!.rail!;
-        expect(pages.flatMap((q) => q.rows.map((r) => r.no))).toEqual(rail.parts.map((q) => q.no));
+        const listed = pages.flatMap((q) => q.rows.map((r) => r.no));
+        expect(listed).toEqual([...new Set(listed)].sort((a, b) => a - b));
+        // All but a strip with nothing before it to stop at, which has its own pages alone.
+        expect([name, rail.parts.filter((q) => !listed.includes(q.no) && !q.strip)]).toEqual([name, []]);
         expect(rail.parts.map((q) => q.at)).toEqual(rail.parts.map((q) => q.at).sort((a, b) => a - b));
-        for (const q of pages) expect(q.rows.length).toBeLessThanOrEqual(PACK_RAIL_MAX);
-        // A page holds all it can before the next.
-        expect(pages.length).toBe(1 + Math.floor((rail.parts.length - 1) / PACK_RAIL_MAX));
+        // A page holds all it can before the next, its picture as far down as it goes (v0.9 E907; 24 a page before).
+        for (const step of new Set(pages.map((q) => q.step))) {
+          const mine = pages.filter((q) => q.step === step);
+          const rows = mine.flatMap((q) => q.rail!.lines.map((l) => l.line.row));
+          expect(mine.length).toBe(fitPages(railList(rows, Math.min(24, Math.floor(railRoom(rail) / 6) * 6))));
+        }
       }
     }
   });
@@ -36,22 +42,23 @@ describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
       const strips = pack.flatMap((q, i) => (q.rail?.parts ?? []).filter((x) => x.strip && x.here).map((x) => ({ x, i, title: q.title })));
       for (const s of strips) {
         // Its rail's page names the rail and its cut piece; the strip's names the rail alone (v0.9 E390).
-        const at = pack.findIndex((q) => q.title === `${s.title.replace(" (continued)", "").replace(/, cut piece \d+$/, "")}: terminal strip ${s.x.tag}`);
-        expect(at).toBeGreaterThan(s.i);
-        expect(pack.slice(s.i + 1, at).every((q) => q.rail?.id === pack[s.i]!.rail!.id || q.strip)).toBe(true);
+        const at = pack.findIndex((q) => q.title === `${/^On rail \d+/.exec(s.title)![0]}: terminal strip ${s.x.tag}`);
+        // Straight after it, and the last on its page (v0.9 E907): it's built before what's to its right.
+        expect([at, pack[s.i]!.rows.at(-1)!.tag]).toEqual([s.i + 1, s.x.tag]);
       }
     }
     const cp = buildPack(all[2]![1]);
     // 23 since v0.9 E397: its strips are longer as they're built (brackets, plates, the tolerance), so a part goes on.
-    expect(cp.filter((q) => q.rail && q.title === "On rail 2").map((q) => q.rows.length)).toEqual([23]);
-    expect(cp.find((q) => q.title === "On rail 2")!.rows.map((r) => r.what)).toContain("Terminal strip X1: built up on the next page");
+    expect(cp.filter((q) => q.rail && /^On rail 2\b/.test(q.title)).reduce((n, q) => n + q.rows.length, 0)).toBe(23);
+    expect(cp.find((q) => q.title === "On rail 2")!.rows.find((r) => r.tag === "X1")).toMatchObject({ what: "Terminal strip", note: "built next, on its own page" });
   });
   test("long names take more of a column, so fewer go on a page; nothing's cut short", () => {
-    expect(railColumns(Array(30).fill("K1")).length).toBe(24);
-    expect(railColumns(Array(30).fill("K1")).filter((q) => !q.col).length).toBe(12);
-    const long = railColumns(Array(30).fill("K1 · A name long enough that it takes three lines of the column it's in, or four"));
+    const rows = (what: string): FitRow[] => Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, mark: `${i + 1}`, what, words: "Lift 1 critical fault", tag: "K1", along: "10 mm" }));
+    const first = (what: string) => railList(rows(what)).filter((q) => !q.page);
+    expect([first("Relay").length, first("Relay").filter((q) => !q.col).length]).toEqual([24, 12]);
+    const long = first("A name long enough that it takes three lines of the column it's in, or four");
     expect(long.length).toBeLessThan(24);
-    for (const q of long) expect(q.y + q.tall).toBeLessThanOrEqual(PACK_RAIL_COL);
+    expect(long[0]!.line.what.join(" ")).toBe(long[0]!.line.row.what);
   });
 });
 
@@ -102,7 +109,7 @@ describe("v0.9 E238: how far along", () => {
     }
   });
   test("parts too narrow for a figure each have theirs on rows under each other", () => {
-    const rail: PackRail = { id: "r", long: 1000, up: false, second: true, parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
+    const rail: PackRail = { id: "r", long: 1000, up: false, lines: [], parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
     expect(railDrawn(rail).levels).toBeGreaterThan(1);
     expect(railDrawn(rail).levels).toBeLessThan(5);
   });

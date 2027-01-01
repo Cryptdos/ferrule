@@ -53,6 +53,8 @@ export const CONDUCTOR_CSS: Record<string, string> = { Bn: "#7a4a24", Bk: "#2226
 export const TERMINAL_CSS: Record<string, string> = { Be: "#d3c7ad", Lg: "#c9ccce", Gy: "#8c9499", Bu: "#2b62b8", Bn: "#7a4a24", Bk: "#25282c", Ye: "#e2b41e", Og: "#d9752a", Rd: "#b5271d", Wh: "#ecece7", Gn: "#2f8f4a" };
 export const LAYOUT_COLOURS = {
   lens: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[0],
+  /** The same lit, for the build pack (v0.9 E905): told apart in black and white too, where unlit red and green are one grey. */
+  lit: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[1],
   cap: (code: string | undefined): string => CAP[code ?? "Bk"] ?? CAP.Bk!,
   estop: TONE.red,
   handle: (grey: boolean): { collar: string; grip: string; ink: string } => (grey ? { collar: TONE.dark, grip: "#708593", ink: TONE.white } : { collar: TONE.yellow, grip: TONE.red, ink: TONE.black }),

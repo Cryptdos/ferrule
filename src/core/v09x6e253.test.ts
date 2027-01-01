@@ -63,16 +63,16 @@ describe("v0.9 E253: device labels", () => {
     const got = inventory(p).fixings.find((f) => f.what.startsWith("device label"))!;
     expect([got.what, Number(got.n)]).toEqual(["device label, 1 each", deviceLabels(p).length]);
     expect(parseProject(JSON.parse(JSON.stringify({ ...p, layoutRules: { secondLabel: "none" } }))).layoutRules).toBeUndefined();
-    expect(buildPack(p).filter((q) => q.rail).every((q) => q.rail!.second)).toBe(true);
   });
-  test("the rail's picture shows both, the second over everything on the rail", () => {
+  // It had another on the device till v0.9 E912: the one it has goes on the trunking above it (v0.9 E345).
+  test("the rail's picture shows it where it goes, over everything on the rail", () => {
     for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.rail)) {
       const d = railDrawn(q.rail!);
       const top = Math.min(...d.parts.map((b) => b.box.y));
       for (const b of d.parts) {
         // Every device's one label (v0.9 E345), wherever it goes.
-        expect(!!b.second).toBe(!b.part.strip && !!b.part.tag);
-        if (b.second) expect(b.second.y + b.second.h).toBeLessThan(top);
+        expect(!!b.label).toBe(!b.part.strip && !!b.part.tag);
+        if (b.label) expect(b.label.y + b.label.h).toBeLessThan(top);
       }
     }
   });

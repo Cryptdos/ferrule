@@ -10,7 +10,7 @@ import { newProject, type GaItem, type Page, type Project } from "./model";
 import { addGaDevice, addGaItem, addPlant, addProjectDevice, deleteGaItems, dropGaDevice, ensurePanel, moveGaItems, rotateGaItems, setPanelSize, updateGaItem, updateProjectDevice } from "./ops";
 import { panel3d } from "./panel3d";
 import { billOfMaterials } from "./schedules";
-import { standsFor } from "./stands";
+import { SHELF, standsFor } from "./stands";
 import { parseProject } from "./validate";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -92,10 +92,11 @@ describe("v0.9 E226: the generic part", () => {
     const of = (id: string) => steps.filter((s) => s.items.some((x) => x.id === id && x.heavy)).map((s) => s.title);
     expect([of(tray.id), of(it.id)]).toEqual([["Screwed down"], ["On TR1: what stands on it"]]);
     const rows = steps.flatMap((s) => s.rows);
-    expect(rows.find((r) => r.what === "TR1")).toMatchObject({ size: "250 × 20" });
-    expect(rows.find((r) => r.what.startsWith("UPS-01") && r.note)!.note).toBe("stands on TR1, not fixed");
+    // What it is, and its tag beside it (v0.9 E907).
+    expect(rows.find((r) => r.tag === "TR1")).toMatchObject({ what: "UPS tray", size: "250 × 20" });
+    expect(rows.find((r) => r.tag === "UPS-01" && r.note)!.note).toBe("stands on TR1, not fixed");
     const marked = piecesOf(p).flatMap((pc) => outlinesOf(p, pc)).map((o) => o.what);
-    expect([marked.filter((x) => x === "TR1").length, marked.includes("UPS-01")]).toEqual([1, false]);
+    expect([marked.filter((x) => x === "TR1 · UPS tray").length, marked.some((x) => x.includes("UPS-01"))]).toEqual([1, false]);
   });
   test("Check asks nothing of how a standing part's mounted", () => {
     const { p, pg, it, stand } = setUp();
@@ -147,13 +148,14 @@ describe("v0.9 E226: the generic part", () => {
     const { p } = setUp();
     expect(deviceRows(p).some((r) => r.tag === "TR1")).toBe(false);
   });
-  test("KS-01, sheet 13: the second UPS on a tray, and a bracket on the left side, with no finding of any", () => {
+  // On a shelf's floor since v0.9 E931 (a tray's top edge before).
+  test("KS-01, sheet 13: the second UPS on its shelf, and a bracket on the left side, with no finding of any", () => {
     const { project: p, plant } = buildKs01(null);
     const plate = panelPlates(p)[1]!;
-    const tray = plate.gaItems!.find((x) => x.tag === "TRAY")!;
+    const shelf = plate.gaItems!.find((x) => x.tag === "SH1")!;
     const ups = plate.gaItems!.find((x) => x.module === plant.ups2!.id)!;
     const bracket = page(p, "side-left").gaItems!.find((x) => x.text === "Cable bracket")!;
-    expect([ups.stands, ups.y + ups.h]).toEqual([tray.id, tray.y]);
-    expect([tray, ups, bracket].flatMap((x) => said(p, x))).toEqual([]);
+    expect([ups.stands, ups.y + ups.h]).toEqual([shelf.id, shelf.y + shelf.h - SHELF.t]);
+    expect([shelf, ups, bracket].flatMap((x) => said(p, x))).toEqual([]);
   });
 });

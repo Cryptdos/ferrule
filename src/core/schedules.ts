@@ -4,7 +4,7 @@
 import { blockEndSaid } from "./runs";
 import { panFreePoles } from "./pan";
 import { fitOrder } from "./fitorder";
-import { isSocket, socketWords } from "./sockets";
+import { isSocket } from "./sockets";
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { BUILD_ORDER } from "./panel";
@@ -18,7 +18,8 @@ import { termsText } from "./points";
 import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
+import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName, trunkingSaid, trunkingSize } from "./ga";
+import { pickSaid } from "./picksaid";
 import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
@@ -28,7 +29,7 @@ import { pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText, notPicked, terminalColourName } from "./devices";
-import { blockWays, earthConductors, earthWires, isDrain, isEarthBar, isEarthWire, isFieldWire, isOnEarth, legWire, routeOf } from "./wires";
+import { earthConductors, earthWires, isDrain, isEarthBar, isEarthWire, isFieldWire, isOnEarth, legWire, routeOf } from "./wires";
 import { markingSupply, railFedTests, supplyOf } from "./conductors";
 import { lineSize, wireSizes } from "./wiresizes";
 import { lockedBlank } from "./locks";
@@ -840,6 +841,12 @@ interface BomRow {
   cut?: true;
   /** Screwed down with fixings of its own maker's (a pan assembly), which aren't counted. */
   own?: true;
+  /** One of a terminal strip's (v0.9 E911): a block, a plate, a bracket, a jumper, a cover, a fuse or a marker. */
+  strip?: true;
+  /** A label plate, which the build pack's inventory shows by what it looks like (v0.9 E933). */
+  plate?: true;
+  /** Something it's picked by isn't said (v0.9 E933): its rating, its voltage, its device. */
+  ask?: true;
 }
 
 /**
@@ -850,6 +857,11 @@ export function fusedRating(project: Project, e: Element | undefined): string {
   if (!e) return "";
   return ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
 }
+
+/** A fuse's rating as it's read (v0.9 E480): *2A* as *2 A*, *500mA* as *500 mA*; anything else as it's typed. */
+export const ratingWords = (r: string): string => r.replace(/^(\d+(?:[.,]\d+)?)\s*(m?A)$/i, (_, n: string, u: string) => `${n} ${u.toLowerCase() === "ma" ? "mA" : "A"}`);
+/** A fused terminal's fuse by the one name everywhere it's counted (v0.9 E912): *Fuse, 5×20 mm, 2 A*; *NO RATING* where none's set. */
+export const fuseSaid = (r: string): string => `Fuse, 5×20 mm, ${r ? ratingWords(r) : "NO RATING"}`;
 
 /** A line of the *Terminal blocks* schedule (v0.9 E564): a kind of block, or another of the strips' parts. */
 export interface TermBlockRow {
@@ -923,26 +935,30 @@ export function billOfMaterials(project: Project): BomRow[] {
       // A block by its full name (v0.9 E565, as drafted: *Push-in, feed-through, 4 mm², beige*), its colour said, beige too,
       // with no *Terminal block* words and no code: its code is the terminal blocks schedule's (v0.9 E564; v0.9 E490's
       // code first went).
-      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
+      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each", strip: true }, tag);
       // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
-      const fuses = new Map<string, string[]>();
+      const fuses = new Map<string, { tags: string[]; names: string[] }>();
       for (const p of ps.pieces) {
         if (p.piece?.kind !== "block") continue;
         p.piece.levels.forEach((l) => {
           if (l.fn !== "fuse") return;
           const e = els.get(l.on ?? "");
           const r = fusedRating(project, e);
-          fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
+          // By its number, or where nothing's on it by its strip, which is where it's asked about (v0.9 E933).
+          const f = fuses.get(r) ?? { tags: [], names: [] };
+          f.tags.push(e ? displayTag(e, project) : "");
+          f.names.push(e ? displayTag(e, project) : ps.rs.strip);
+          fuses.set(r, f);
         });
       }
-      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
+      for (const [r, { tags, names }] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true, ...(r ? {} : { ask: true as const }) }, tags, names);
     }
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {
         add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "trunking") {
-        const across = Math.min(it.w, it.h);
-        add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
+        const item = trunkingSaid(it);
+        add(item, { item, maker: "", part: "", quantity: trunkingSize(it).length / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "assembly") {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
@@ -957,7 +973,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each", cut: true }, []);
         else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, maker: "", part: "", quantity: 1, unit: "each", cut: true }, []);
       } else if (it.kind === "label") {
-        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")], [plateTag(it)]);
+        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each", plate: true }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")], [plateTag(it)]);
       } else if (it.kind === "device") {
         const refs = (it.refs ?? []).map((r) => els.get(r)).filter((e): e is Element => !!e);
         const first = refs[0];
@@ -965,10 +981,12 @@ export function billOfMaterials(project: Project): BomRow[] {
         const tags = it.module ? [modTag] : refs.map((e) => displayTag(e, project) + (it.part === "handle" ? " handle" : ""));
         const qty = 1;
         const dev = gaItemDevice(project, it);
-        // A distribution block is a line of its own, saying the ways it needs (v0.5 A23).
-        const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";
+        // What it's picked by (v0.9 E914), and counted by: a lamp's colour, a relay's poles, its voltage, the ways a
+        // distribution block needs (v0.5 A23), whatever its device's name leaves out.
+        const { what: picked, unsaid } = pickSaid(project, it);
+        const ask = unsaid.length ? { ask: true as const } : {};
         if (dev) {
-          add(block ? `blk:${it.id}` : `dev:${dev.id}`, { item: dev.name + block, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
+          add(`dev:${dev.id}:${picked}`, { item: picked, maker: dev.maker, part: dev.part, quantity: qty, unit: "each", ...ask }, tags);
           // A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), listed under it, its part its device's.
           const cb = contactorBlock(project, it);
           if (cb) add(`auxblk:${dev.id}`, { item: `${dev.name}: contact block, ${cb.n > 2 ? 4 : 2} way`, maker: cb.part ? dev.maker : "", part: cb.part, quantity: 1, unit: "each" }, tags);
@@ -977,14 +995,9 @@ export function billOfMaterials(project: Project): BomRow[] {
         // The generic part (v0.4.x M5, v0.9 E226): by its name, with its tag.
         if (!refs.length && !it.module && !it.refs?.length) {
           // Its short codes filled in (v0.9 E36).
-          const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
-          // A louvre (v0.9 E358): by its size, for the builder to source, counted, as grommets and way covers are.
-          if (it.shape === "louvre") {
-            const what = `Louvre, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}`;
-            add(`louvre:${what}`, { item: what, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
-            continue;
-          }
-          add(`own:${nm || "Device"}`, { item: nm || "Device", maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
+          const tg = gaWords(project, it.tag);
+          // A louvre by its size (v0.9 E358), and a shelf with its name (v0.9 E931), counted, as grommets and way covers are.
+          add(`own:${picked}`, { item: picked, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
           continue;
         }
         // A controller's module: by its type until a model's picked.
@@ -1002,14 +1015,12 @@ export function billOfMaterials(project: Project): BomRow[] {
         }
         // A socket outlet in words (v0.9 E219): nothing's left to pick, as it has no device.
         if (first && isSocket(first)) {
-          add(`socket:${socketWords(first)}`, { item: socketWords(first), maker: "", part: "", quantity: qty, unit: "each" }, tags);
+          add(`socket:${picked}`, { item: picked, maker: "", part: "", quantity: qty, unit: "each" }, tags);
           continue;
         }
         // No device picked: counted by what it is as it's drawn (v0.9 E224), so what's still to choose shows. A handle
         // goes with its isolator's device (v0.9 E93): with one there, there's none to pick for it.
-        const handle = it.part === "handle";
-        const what = handle ? "Isolator handle" : first ? partSays(project, first) : gaWords(project, it.text) || "Device";
-        add(block ? `blk:${it.id}` : `gen:${what}`, { item: (handle && first && deviceById(project, first.device) ? what : notPicked(what)) + block, maker: "", part: "", quantity: qty, unit: "each" }, tags);
+        add(`gen:${picked}`, { item: it.part === "handle" && first && deviceById(project, first.device) ? picked : notPicked(picked), maker: "", part: "", quantity: qty, unit: "each" }, tags);
       }
     }
     const list = [...rows.values()].map(({ tagList, ...r }) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, tags: [...new Set(tagList)].sort(natural).join(" ") }));
@@ -1017,9 +1028,6 @@ export function billOfMaterials(project: Project): BomRow[] {
   }
   return out;
 }
-
-/** ", needs at least 5 ways": what a distribution block's line on the bill of materials adds. */
-const waysNeeded = (n: number) => `, needs at least ${n} way${n === 1 ? "" : "s"}`;
 
 // ---------------------------------------------------------------------------
 // Points lists (controller.md §7)
@@ -1307,8 +1315,8 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
   // Cut to whole millimetres (v0.9 E2).
   const len = Math.round(up ? it.h : it.w);
   if (it.kind === "rail") return { section: "DIN rail 35 mm", length: len };
-  // With its depth set (v0.9 E18): its width by its depth, *Trunking 40 × 60*.
-  if (it.kind === "trunking") return { section: it.depth ? `Trunking ${Math.round(up ? it.w : it.h)} × ${it.depth}` : `Trunking ${Math.round(up ? it.w : it.h)} mm wide`, length: len };
+  // Its width and its depth (v0.9 E18), by its one name (E934).
+  if (it.kind === "trunking") return { section: trunkingSaid(it), length: len };
   if (it.kind === "earthbar") return { section: `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`, length: Math.round(Math.max(it.w, it.h) * 2) / 2 };
   return null;
 }

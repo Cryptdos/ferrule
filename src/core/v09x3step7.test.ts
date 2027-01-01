@@ -12,6 +12,23 @@ const cp02 = () => {
   return { project: structuredClone(cpBuilt.project) };
 };
 
+/** A strip of `n` blocks on a rail by itself, a jumper over those from one to another. */
+async function forty(n: number, from: number, to: number) {
+  const { newProject } = await import("./model");
+  const { addElement, addGaItem, addGaPage, addStripJumper, layStrip } = await import("./ops");
+  const { placedStrips } = await import("./strips");
+  const { stripSteps } = await import("./buildpack");
+  const p = newProject("x");
+  const pg = p.pages[0]!.id;
+  const t = Array.from({ length: n }, (_, i) => addElement(p, pg, "terminal", [4 + 3 * (i % 40), 20 + 10 * Math.floor(i / 40)], { params: { strip: "X9" } }));
+  const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
+  const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
+  const blocks = layStrip(p, plate, rail.id, "X9", t.map((e) => e.id), { at: 0 });
+  pushIn(p);
+  addStripJumper(p, plate, rail.id, "X9", blocks.slice(from, to).map((b) => b.id), 0);
+  return stripSteps(p, placedStrips(p).find((q) => q.rs.strip === "X9")!);
+}
+
 describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goes", () => {
   const { project: ks } = buildKs01(null);
   pushIn(ks);
@@ -46,18 +63,18 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     const l = x5.strip!.lines;
     expect(l.map((x) => x.no)).toEqual(l.map((_, i) => i + 1));
     // Its part, then what to do under it, since v0.9 E576: no *click it on*; where it's clipped on said for its first
-    // piece only, from the rail's end (v0.9 E572); its markers' side said.
+    // piece only, from the rail's end (v0.9 E572); its markers in their column, their side said once over the list (v0.9 E910).
     expect(l[0]).toMatchObject({ part: "End bracket, 8 mm", do: ["Clip it on 10 mm from the rail's left end"] });
     // Named in full whatever its strip's setup since v0.9 E478 (its size and connection were left out where its strip's).
-    expect(l[1]).toMatchObject({ no: 2, marker: "25-37", part: "Push-in, feed-through, 2.5 mm², grey", do: ["Marker in on the field side: 25-37"] });
-    expect(l[1]!.rows.join(" ")).toBe(`${l[1]!.part} ${l[1]!.do.join(" ")}`);
+    expect(l[1]).toMatchObject({ no: 2, marker: "25-37", part: "Push-in, feed-through, 2.5 mm², grey", do: [] });
+    expect(l[1]!.rows).toEqual([l[1]!.part]);
     // Its channel too, where its side has two (v0.9 E402): a feed-through's has.
     expect(l[4]).toMatchObject({ no: 5, marker: "", part: "Jumper, 3 way", do: ["Into 25-37, 25-40, 25-42, channel 1"], jumper: true });
     // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
-    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", part: "Push-in, feed-through / feed-through, 2.5 mm², blue", do: ["Markers in on the field side: 25-53 on the lower level, 25-51 on the upper"] });
+    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", part: "Push-in, feed-through / feed-through, 2.5 mm², blue", do: ["on the lower level", "on the upper level"], levels: [{ marker: "25-53", row: 1 }, { marker: "25-51", row: 2 }] });
     // A screw earth in a push-in strip says so; its first has no marker since v0.9 E449, its last is given one.
-    expect(l.find((x) => x.part.startsWith("Screw, earth") && x.do[0] === "No marker")).toBeTruthy();
-    expect(l.find((x) => x.marker === "25-64")!.do).toEqual(["Marker in on the field side: 25-64"]);
+    expect(l.find((x) => x.part.startsWith("Screw, earth") && x.unmarked)).toBeTruthy();
+    expect(l.find((x) => x.marker === "25-64")!.do).toEqual([]);
     expect(l.at(-1)).toMatchObject({ part: "End bracket, 8 mm", do: [] });
   });
   test("a strip that shows its name on its brackets (v0.9 E405): its marker in each, before it's clicked on", () => {
@@ -74,53 +91,35 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   });
   // Two columns a page since v0.9 E578, each as many rows as the room over the picture takes, a step kept whole in one
   // (26 lines a page before).
-  test("over a page: the pick list on the first only, lines numbered on, earlier pages' pieces done, titled continued", () => {
-    const { project: cp } = cp02();
-    const pages = buildPack(cp).filter((pg) => pg.strip?.name === "X1");
+  test("over a page: the pick list on the first only, lines numbered on, earlier pages' pieces done", async () => {
+    const pages = await forty(80, 0, 2);
     expect(pages.length).toBe(2);
-    const first = pages[0]!.strip!.lines;
+    const first = pages[0]!.lines;
     expect(first.some((l) => l.col === 1)).toBe(true);
-    const rows = stripColRows(pages[0]!.strip!.band);
+    const rows = stripColRows(pages[0]!.band);
     for (const l of first) expect(l.at + l.rows.length).toBeLessThanOrEqual(rows);
-    expect(pages[1]!.strip!.pick).toBeUndefined();
-    expect(pages[1]!.title).toMatch(/\(continued\)$/);
-    expect(pages[1]!.strip!.lines[0]!.no).toBe(first.length + 1);
-    expect(pages[1]!.strip!.lines[0]).toMatchObject({ col: 0, at: 0 });
-    expect(pages[1]!.strip!.pic.some((q) => q.at === "done")).toBe(true);
-    expect(pages[0]!.strip!.pic.some((q) => q.at === "later")).toBe(true);
+    expect([!!pages[0]!.pick, !!pages[1]!.pick]).toEqual([true, false]);
+    expect(pages[1]!.lines[0]!.no).toBe(first.length + 1);
+    expect(pages[1]!.lines[0]).toMatchObject({ col: 0, at: 0 });
+    expect(pages[1]!.pic.some((q) => q.at === "done")).toBe(true);
+    expect(pages[0]!.pic.some((q) => q.at === "later")).toBe(true);
   }, 60000);
-  // Two columns a page since v0.9 E578, each as deep as its picture's band leaves (v0.9 E571), each line two rows (its
-  // part, then what to do, v0.9 E576): a run of four blocks starting where fewer than its ten rows are left on the page
-  // starts the next (blocks 25 to 28 before, at 26 lines a page).
-  test("the break rule on a strip of 40: a jumper that would cross the page starts the second; one longer than a page breaks as any other", async () => {
-    const { newProject } = await import("./model");
-    const { addElement, addGaItem, addGaPage, addStripJumper, layStrip } = await import("./ops");
-    const { placedStrips } = await import("./strips");
-    const { stripSteps } = await import("./buildpack");
-    const make = (from: number, to: number) => {
-      const p = newProject("x");
-      const pg = p.pages[0]!.id;
-      const t = Array.from({ length: 40 }, (_, i) => addElement(p, pg, "terminal", [4 + 3 * (i % 40), 40], { params: { strip: "X9" } }));
-      const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
-      const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
-      const blocks = layStrip(p, plate, rail.id, "X9", t.map((e) => e.id), { at: 0 });
-      pushIn(p);
-      addStripJumper(p, plate, rail.id, "X9", blocks.slice(from, to).map((b) => b.id), 0);
-      return stripSteps(p, placedStrips(p).find((q) => q.rs.strip === "X9")!);
-    };
-    // A column holds its bracket and `col1` blocks, the next `col2`; the run's first block `b` leaves eight or nine rows.
-    const n = stripColRows(make(0, 2)[0]!.band);
-    const col1 = Math.floor((n - 2) / 2);
-    const col2 = Math.floor(n / 2);
+  // Two columns a page since v0.9 E578, each as deep as its picture's band leaves (v0.9 E571), a block a row (its part; its
+  // markers' side was another, till v0.9 E910): a run of four blocks starting where fewer than its rows are left on the page
+  // starts the next.
+  test("the break rule on a strip of 80: a jumper that would cross the page starts the second; one longer than a page breaks as any other", async () => {
+    // A column holds its bracket, two rows, and `col1` blocks, the next `col2`; the run's first block `b` leaves four rows.
+    const n = stripColRows((await forty(80, 0, 2))[0]!.band);
+    const [col1, col2] = [n - 2, n];
     const b = col1 + col2 - 3;
     // Lines: its bracket, then a block each; block b is line b + 1, the jumper after the run's last.
-    const steps = make(b - 1, b + 3);
+    const steps = await forty(80, b - 1, b + 3);
     expect(steps).toHaveLength(2);
     expect(steps[0]!.lines).toHaveLength(b);
     expect(steps[0]!.lines.at(-1)).toMatchObject({ col: 1 });
     expect(steps[1]!.lines.slice(0, 5).map((l) => l.jumper ?? false)).toEqual([false, false, false, false, true]);
-    // Over all forty it's longer than a page: the page fills as any other, both its columns.
-    const long = make(0, 40);
+    // Over all eighty it's longer than a page: the page fills as any other, both its columns.
+    const long = await forty(80, 0, 80);
     expect(long[0]!.lines).toHaveLength(1 + col1 + col2);
   });
   // Its fitting list in two columns, the strip under them along the foot, since v0.9 E578.

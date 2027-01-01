@@ -315,7 +315,7 @@
     }
     if (it.kind === "device" && !x.doorDevice && canStand(ip, it) && !seatOf(proj, ip, it)) {
       // On a generic part (v0.9 E196, E226), a tray say, not screwed down: its foot's on it, and it goes with it.
-      add({ id: "stands", category: c, label: "Stands on", value: it.stands ?? "", editor: { kind: "select", options: [gopt("", "Nothing: it's fitted"), ...standsFor(ip, it).map((s) => gopt(s.id, gaItemName(proj, s)))] }, ...here(it.stands), why: "On another part it only stands: its foot's on the part's top edge, it goes with it, and the pack doesn't mark it out" });
+      add({ id: "stands", category: c, label: "Stands on", value: it.stands ?? "", editor: { kind: "select", options: [gopt("", "Nothing: it's fitted"), ...standsFor(ip, it).map((s) => gopt(s.id, gaItemName(proj, s)))] }, ...here(it.stands), why: "On another part it only stands: its foot's on the part's top edge, or on a shelf's floor, it goes with it, and the pack doesn't mark it out" });
     }
     if (it.kind === "device" && !it.refs?.length && !it.module) {
       // The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's.
@@ -325,10 +325,11 @@
       // An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it.
       add({ id: "genCutout", category: c, label: "Cut-out", value: it.cutout ?? "", editor: { kind: "text", placeholder: "e.g. 186 x 138" }, ...here(it.cutout), why: "In mm: 22.3 round, 92 x 92, or 120 x 40 oval" });
       add(mm("genDepth", c, "Depth", it.depth, { ...here(it.depth), why: "How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over" }, { min: 1, step: 1, placeholder: "Not set" }));
-      // How it's drawn in 3D (v0.9 E285): a box, a drawing pocket or a UPS sled. Only how it's drawn: still the generic part.
+      // How it's drawn in 3D (v0.9 E285): a box, a drawing pocket, a UPS sled, a shelf (v0.9 E931) or a louvre. Still the generic part.
       add({ id: "genShape", category: c, label: "Shape", value: it.shape ?? "", editor: chooserFor([gopt("", SHAPE_NAMES.box), ...GENERIC_SHAPES.map((sh) => gopt(sh, SHAPE_NAMES[sh]))]), ...here(it.shape), why: "How it's drawn in 3D: still a generic part, with its size, its depth and its cut-out, on the bill by its name" });
       if (it.shape === "pocket") add({ id: "paper", category: c, label: "Its paper", value: it.h >= it.w ? "portrait" : "landscape", editor: dd([gopt("portrait", "A4 portrait"), gopt("landscape", "A4 landscape")]), why: "An A4 pocket, portrait (240 × 320 mm) or landscape (320 × 240 mm)" });
       else if (it.shape === "sled") add({ id: "sledIs", category: c, label: "A sled", value: "a steel tray along its top", editor: { kind: "read" }, why: "A steel tray along its top edge, braced to the plate under each end: what stands on it stands on the tray" });
+      else if (it.shape === "shelf") add({ id: "shelfIs", category: c, label: "A shelf", value: "a back, a floor and two sides", editor: { kind: "read" }, why: "Its outline is its back, screwed to the plate: what stands on it stands on its floor, inside that outline" });
       const on = standingOn(ip, it);
       if (on.length) add({ id: "standingOn", category: c, label: on.length === 1 ? "Stands on it" : "Stand on it", value: on.map((s) => gaItemName(proj, s)).join(", "), editor: { kind: "read" }, why: "What stands on it moves with it" });
     }
@@ -366,8 +367,8 @@
         const std = TRUNKING_WIDTHS.includes(ts.width);
         const widths = [...new Set([...TRUNKING_WIDTHS, ts.width])].sort((a, b) => a - b);
         add({ id: "tWidth", category: c, label: "Width", value: String(ts.width), editor: { kind: "steps", unit: "mm", options: widths.map((w) => ({ value: String(w), label: String(w), ...(TRUNKING_WIDTHS.includes(w) ? {} : { off: "Not a standard width: pick one of them" }) })) }, ...(std ? {} : { warn: true, hint: "Not a standard width" }), why: "Trunking comes in standard widths, picked here" });
-        // Its depth (v0.9 E18), beside its width: the cut list gives 40 × 60, the 3D view and Check read it.
-        add(mm("tDepth", c, "Depth", it.depth, { ...here(it.depth), why: "Its depth, for the cut list, the 3D view and Check's parts that meet. Empty: none is known" }, { min: 5, placeholder: "none" }));
+        // Its depth (v0.9 E18), beside its width: every list of it says it (E934), the 3D view and Check read it.
+        add(mm("tDepth", c, "Depth", it.depth, { ...here(it.depth), why: "Its depth, for the cut list, the build pack, the 3D view and Check's parts that meet. A new run starts at the last one set" }, { min: 5, placeholder: "not set" }));
         add(mm("tLength", c, "Length", ts.length, { why: dragWhy }, { min: 5 }));
       } else if (it.kind === "rail") {
         // A DIN rail is 35 mm (v0.8 E251): only its length is typed or dragged.
@@ -560,8 +561,9 @@
   function gaChange(id: string, value: string) {
     const it = one;
     if (!it) return;
-    // The width new trunking starts at follows the last picked (v0.8 E190).
+    // The width new trunking starts at follows the last picked (v0.8 E190), and its depth (v0.9 E934).
     if (id === "tWidth") editor.trunkingWidth = Number(value);
+    if (id === "tDepth") editor.trunkingDepth = Number(value) || null;
     editor.apply((p) => gaChangeOn(p, it, id, value));
   }
   function gaChangeMany(id: string, value: string) {
@@ -571,6 +573,7 @@
       return !(own?.editor.kind === "read" && own.from === "its device");
     });
     if (id === "tWidth") editor.trunkingWidth = Number(value);
+    if (id === "tDepth") editor.trunkingDepth = Number(value) || null;
     editor.apply((p) => {
       for (const it of its) gaChangeOn(p, it, id, value);
     });

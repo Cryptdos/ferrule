@@ -30,8 +30,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
   });
 
   test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
-    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^(?:The|Inside the) .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill", "Cut out", "Rail and trunking", "Screwed down", "The door", "Wall C1|C2, left face: what's fitted", "On the rails", "On TRAY: what stands on it", "Put together", "Finish and sign off"]);
+    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^On (rail|PAN).*/, "On the rails")))];
+    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill and cut", "Rail and trunking", "Screwed down", "Fit", "On the rails", "On SH1: what stands on it", "Put together", "Finish and sign off"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
@@ -67,13 +67,10 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(marks2.every((m) => m.x >= 0 && m.x <= 200)).toBe(true);
   });
 
-  test("drill, a bit size at a time on each piece, those holes heavy; a rectangle isn't drilled", () => {
-    const drills = pack.filter((p) => p.title.startsWith("Drill"));
-    for (const p of drills) {
-      const d = Number(p.title.slice("Drill Ø".length));
-      const heavy = p.marks!.filter((m) => m.heavy);
-      expect(heavy.length).toBe(p.rows[0]!.no);
-      expect(heavy.every((m) => m.d === d && m.kind === "hole")).toBe(true);
+  test("drilled, a bit size at a time on each piece, on one page (v0.9 E906); a rectangle isn't drilled", () => {
+    for (const p of pack.filter((q) => q.drill)) for (const g of p.drill!.filter((q) => q.what.startsWith("Ø"))) {
+      const d = Number(/^Ø([\d.]+)/.exec(g.what)![1]);
+      for (const e of g.rows.flatMap((r) => r.each)) expect(p.marks!.find((m) => m.letter === e.letter)).toMatchObject({ kind: "hole", d, heavy: true });
     }
     const door = piecesOf(ks).find((x) => x.name === "Door")!;
     expect([...drillsOf(marksOf(ks, door)).values()].flat().some((m) => m.kind === "rect")).toBe(false);
@@ -86,7 +83,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind)).toEqual(["shaft"]);
     const outs = outlinesOf(ks, plate).map((o) => o.what);
     // An M4 bar's too since v0.9 E343.
-    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
+    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · Isolator 2P 20 A", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(linesOf(ks, plate).length).toBeGreaterThan(5);
     const inside = piecesOf(ks).find((x) => x.kind === "inside")!;
     const im = marksOf(ks, inside);

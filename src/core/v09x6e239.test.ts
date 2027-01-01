@@ -7,7 +7,7 @@ import { buildPack, type PackPage } from "./buildpack";
 import { panelFront, panelPlates } from "./ga";
 import { PACK_T, PACK_WHERE, whereOf, wherePlace } from "./packpages";
 import { textWidth } from "./textwidth";
-import { exportDetails, exportHeadPlace } from "./titleblock";
+import { PACK_HEAD, packTitle } from "./packplace";
 
 /** v0.9 E239: *Where you are* says where you are: the piece's name on it, each looking like what it is, and in the step's title. */
 const ks = buildKs01(null).project;
@@ -67,23 +67,17 @@ describe("v0.9 E239: where you are", () => {
     // A rail named as the layout badges it since v0.9 E390, its cut piece beside it where the two differ; a strip's own
     // pages name the rail alone (its cut pieces are 13 and 26 since v0.9 E341's trunking and E343's M4 bar on C2; 27 since
     // v0.9 E402's rail 10 for X22, piece 20, came before it; 28 since v0.9 E584's rail 11 for X25, piece 21, did).
-    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 1, cut piece 28, on the left side"]) expect(heads).toContain(h);
+    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Drill and cut the door", "Cut-outs in the right side", "On rail 1, cut piece 28, on the left side"]) expect(heads).toContain(h);
   });
 
-  // Since v0.9 E578 a step's page has *Initial when done* in the head's corner, the details narrower beside it, and a
-  // long title smaller, down to 3.6 mm, to clear them (5 mm always, the details 62 mm a column from the right, before).
-  test("no title runs into the set's details at its right", () => {
-    for (const [i, pack] of packs.entries()) {
-      const lines = exportDetails([ks, db, cp][i]!, new Date());
-      expect(lines.length).toBeGreaterThan(0);
-      const rows = Math.ceil(lines.length / 2);
-      for (const pg of pack) {
-        const t = `${pg.step ? `Step ${pg.step} · ` : ""}${pg.head ?? pg.title}${pg.title.endsWith(" (continued)") && pg.head ? " (continued)" : ""}`;
-        const at = exportHeadPlace(297, { logo: false, initial: !!pg.step || !!pg.inventory, title: t, labels: lines.map((l) => l.label), rows });
-        const left = at.labelsAt - Math.max(...lines.slice(0, rows).map((l) => textWidth(l.label, 2.2)));
-        expect(at.title).toBeGreaterThanOrEqual(3.6);
-        expect([t, 10 + textWidth(t, at.title) < left]).toEqual([t, true]);
-      }
+  // Since v0.9 E932 a title has the head to itself, over a line or two, as far as *Initial when done* beside it, and the
+  // details are along the page's foot (they were at its right, clear of it, v0.9 E578).
+  test("no title runs into Initial when done, or is too small to read", () => {
+    for (const pack of packs) for (const pg of pack) {
+      const t = `${pg.step ? `Step ${pg.step} · ` : ""}${pg.head ?? pg.title}${pg.title.endsWith(" (continued)") && pg.head ? " (continued)" : ""}`;
+      const { lines, size } = packTitle(t);
+      expect([t, lines.join(" "), lines.length <= 2, size >= 3.4]).toEqual([t, t, true, true]);
+      for (const l of lines) expect([t, PACK_HEAD.x + textWidth(l, size) <= PACK_HEAD.x + PACK_HEAD.room + 1e-6]).toEqual([t, true]);
     }
   });
 });

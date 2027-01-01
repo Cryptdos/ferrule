@@ -20,7 +20,7 @@ describe("v0.9 E574: no fuse holder, a fused block's holder part of it", () => {
   });
   test("its fuses still lines of their own: on the pick list by rating, on the bill, and What this rail takes' Fuses", () => {
     expect(stripSteps(ks, strip("X22"))[0]!.pick!.map((r) => `${r.n} × ${r.what}`)).toContain("2 × Fuse, 5×20 mm, 2 A");
-    expect(billOfMaterials(ks).some((r) => /^Fuse 2A, for a fused terminal$/.test(r.item))).toBe(true);
+    expect(billOfMaterials(ks).some((r) => r.item === "Fuse, 5×20 mm, 2 A")).toBe(true);
     const ps = strip("X22");
     const takes = railTakes(ks, { strips: placedStrips(ks).filter((q) => q.rail.id === ps.rail.id) } as never);
     expect(takes.find((l) => l.what === "Fuses")?.n).toBe(2);

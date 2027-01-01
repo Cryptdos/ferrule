@@ -27,7 +27,7 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
   test("KS-01: its one door has wired parts: one line on the inventory, one to tick, and the box once", () => {
     const { project } = buildKs01(null);
     expect(doorLooms(project)).toEqual(["Door"]);
-    expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit", tags: "Door" }]);
+    expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "sub").map((l) => (l as { text: string }).text)).toEqual(["Into the enclosure", "Door loom", "Bonding"]);
     const rows = ls.filter((l) => l.t === "row" && /loom/i.test(l.what));
@@ -39,25 +39,25 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
 
-  test("two leaves with wired parts on one (CP-01): the leaf by name, one line, one tick, the box once", () => {
+  test("two leaves with wired parts on one (CP-01): one line, one tick by the leaf's name, the box once", () => {
     const { project } = buildCp01(null);
     expect(piecesOf(project).filter((pc) => pc.kind === "door").map((pc) => pc.name)).toEqual(["Door: Leaf 1", "Door: Leaf 2"]);
     expect(doorLooms(project)).toEqual(["Door, leaf 1"]);
-    expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit", tags: "Door, leaf 1" }]);
+    expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what)).map((l) => (l as { what: string }).what)).toEqual([`Door, leaf 1: ${LOOM}`]);
     // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
     expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
 
-  test("a wired part on each leaf: a loom each, counted on one line with both names; the box still once", () => {
+  test("a wired part on each leaf: a loom each, counted on one line; the box still once", () => {
     const { project } = buildCp01(null);
     const front = door(project);
     const leaf2 = piecesOf(project).find((pc) => pc.name === "Door: Leaf 2")!.cell!;
     const lamp = (front.gaItems ?? []).find((it) => it.kind === "device" && it.part !== "handle" && it.refs?.length)!;
     front.gaItems!.push({ ...lamp, id: "e269-l2", x: leaf2.x + 60, y: leaf2.y + 200 });
     expect(doorLooms(project)).toEqual(["Door, leaf 1", "Door, leaf 2"]);
-    expect(loomRows(project)).toEqual([{ n: "2", what: "Door loom, type and size to suit", tags: "Door, leaf 1  Door, leaf 2" }]);
+    expect(loomRows(project)).toEqual([{ n: "2", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "sub").map((l) => (l as { text: string }).text)).toContain("Door looms");
     expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what))).toHaveLength(2);

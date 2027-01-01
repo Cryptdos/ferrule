@@ -125,7 +125,7 @@
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
   import { leftOutText } from "../../core/copy";
-  import { doorOwner, detailAround, railNumber, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
+  import { doorOwner, detailAround, lastTrunkingDepth, railNumber, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
   import { SHOWN_PLATE, shownWidth } from "../../core/shownplate";
@@ -1456,7 +1456,9 @@
           return;
         }
         let id = "";
-        editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "trunking", x: run.x, y: run.y, w: run.w, h: run.h, ...(run.upright ? { upright: true as const } : {}) }).id));
+        // At the depth last set, as at its width (v0.9 E934).
+        const depth = editor.trunkingDepth === undefined ? lastTrunkingDepth(editor.project) : editor.trunkingDepth;
+        editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "trunking", x: run.x, y: run.y, w: run.w, h: run.h, ...(run.upright ? { upright: true as const } : {}), ...(depth ? { depth } : {}) }).id));
         if (id) editor.selection = [id];
         return;
       }

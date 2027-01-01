@@ -83,7 +83,8 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
   /**
    * What a relay's for: its coil's own label; with none, what its contacts work, read off the wiring (ruled 31 Dec 2026, 20:26: "this
    * is not fully descriptive if there was no lamp, or the lamp had no label"): a plant's point it's in the line of, on its own
-   * sheet first, then what it works by itself; its lamp's name last, saying that's what it is.
+   * sheet first, then what it works by itself; its lamp's name last, saying that's what it is. One that only passes a signal
+   * on works nothing a name can be read off: what works it, *SEF-01 running* (v0.9 E907).
    */
   const line = new Map(logic.lines.map((l) => [l.id, l]));
   const label = (raw: string) => calm(resolveFields(raw, project).replace(/\s+/g, " ").trim());
@@ -98,7 +99,10 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
     const plant = [...works.filter((w) => w.on).map((w) => w.out.ref), ...into].flatMap((r) => { const p = point(r); return p && !p.item.module ? [{ ...p, page: list.get(r)?.page }] : []; });
     const at = plant.find((p) => p.page === here) ?? plant[0];
     const lamp = works.find((w) => w.out.kind === "lamp" && list.get(w.out.ref)?.desc);
-    const said = own ? label(own) : at ? `for ${at.item.tag || bare(at.item.description)} ${at.q.name}` : lamp ? `lights ${calm(list.get(lamp.out.ref)!.desc!)}` : "";
+    // Said as nothing while it's worked out, as what works it may be a relay named for this one.
+    known.set(ref, "");
+    const passes = () => { const t = logic.through.find((q) => q.effects.some((e) => e.out.ref === ref)); return t ? words([t.cause]) : ""; };
+    const said = own ? label(own) : at ? `for ${at.item.tag || bare(at.item.description)} ${at.q.name}` : lamp ? `lights ${calm(list.get(lamp.out.ref)!.desc!)}` : passes();
     known.set(ref, said);
     return said;
   };

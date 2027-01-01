@@ -71,19 +71,19 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     const [mark] = step(p, "Mark out");
     expect(mark!.head).toBe("Mark out the backplate");
     expect(mark!.lines!.map((l) => [l.no, l.what, l.at, l.check, l.up, l.from, l.to])).toEqual([
-      [1, "Trunking 40 mm wide", 40, 910, false, 20, 730],
-      [2, "Trunking 40 mm wide", 770, 180, false, 20, 730],
-      [3, "Trunking 40 mm wide, upright", 40, 710, true, 60, 590],
-      [4, "Trunking 40 mm wide, upright", 470, 280, true, 60, 590],
-      [5, "Trunking 40 mm wide", 590, 360, false, 60, 450],
-      [6, "Trunking 40 mm wide", 590, 360, false, 500, 730],
+      [1, "Trunking 40 wide, depth not set", 40, 910, false, 20, 730],
+      [2, "Trunking 40 wide, depth not set", 770, 180, false, 20, 730],
+      [3, "Trunking 40 wide, depth not set, upright", 40, 710, true, 60, 590],
+      [4, "Trunking 40 wide, depth not set, upright", 470, 280, true, 60, 590],
+      [5, "Trunking 40 wide, depth not set", 590, 360, false, 60, 450],
+      [6, "Trunking 40 wide, depth not set", 590, 360, false, 500, 730],
       [7, "DIN rail", 162, 788, false, 505, 735],
       [8, "DIN rail", 352, 598, false, 505, 735],
       [9, "DIN rail", 682, 268, false, 30, 720],
       [10, "DIN rail", 862, 88, false, 30, 720],
     ]);
     // What's screwed down: an outline in one row, no hole of its own to drill.
-    expect(mark!.outlines!.map((o) => [o.what, o.size, o.down, o.across])).toEqual([["PAN1", "350 × 475", [80, 555], [80, 430]]]);
+    expect(mark!.outlines!.map((o) => [o.what, o.size, o.down, o.across])).toEqual([["PAN1 · Pan assembly, 8 way TP", "350 × 475", [80, 555], [80, 430]]]);
     expect(mark!.marks).toEqual([]);
     expect(buildPack(p).some((q) => q.of.startsWith("Backplate") && q.title.startsWith("Drill"))).toBe(false);
   });
@@ -110,7 +110,7 @@ describe("v0.9 E242: marked out by a centre line each", () => {
   });
   test("its key: only what's on the page", () => {
     const p = small();
-    expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner"]);
+    expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner", "edges"]);
     expect(pageKey(step(p, "Rail and trunking")[0]!).marks).toContain("trunking");
   });
   test("past 20 pieces it goes on over the page, trunking before rail, the numbers running on", () => {

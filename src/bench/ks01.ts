@@ -2261,7 +2261,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   const cutSheet = sheet("Cut list");
   page = cutSheet;
   parts.cutList = add("cutlist", 10, 14);
-  note(10, 74, ["CUT LIST (E382): every rail, trunking and earth bar on the layouts by section and length, numbered as the layouts number them on screen. The two 150 mm rails inside the door (sheet 22) are one row, 2 of them."]);
+  // Beside it, as it's as tall as what's to cut.
+  note(66, 14, ["CUT LIST (E382): every rail, trunking and earth bar on the layouts by section and length, numbered as the layouts number them on screen. The two 150 mm rails inside the door (sheet 22) are one row, 2 of them. Trunking by its width and its depth (E934): the runs under PAN1 60 deep, the rest with none set."]);
   // ---------------------------------------------------------------- 33. Analogue checks (v0.8.x16, step 18)
   // E340, E341: a second universal module, its device taking only driven signals on its inputs (no 4–20 mA on IO4),
   // 0–10 V out, and not powering a loop. Each case on one channel; the points allocated first, then the device's
@@ -2667,13 +2668,13 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // so. *Backplate stands off* at 0: it goes.
   updateProjectDevice(p, psu.device!, { d: 130, mounting: ["backplate"] });
   addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 257, y: 500, w: 40, h: 90, refs: [], module: psu.id });
-  // v0.9 E226: a tray below it, a generic part 200 wide, 20 high and 120 deep, and the second UPS (T14-23) standing on it:
-  // on the bill by its name and marked out as anything screwed down is; what stands on it isn't, and goes with it.
-  const tray = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Tray", tag: "TRAY", x: 30, y: 770, w: 200, h: 20, depth: 120 });
-  // v0.9 E285: drawn as a UPS sled, its tray along its top edge, the UPS standing on it.
-  setGenericShape(p, panelPlates(p)[1]!.id, tray.id, "sled");
+  // v0.9 E931: a shelf below it, a generic part 180 wide, 120 high and 120 deep (a tray 20 high drawn as a UPS sled before,
+  // v0.9 E226 and E285), and the second UPS (T14-23) standing on its floor, inside its outline: on the bill by its name and
+  // its size, its back marked out and screwed down; what stands on it isn't, and goes with it.
+  const shelf = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Shelf", tag: "SH1", x: 30, y: 670, w: 180, h: 120, depth: 120 });
+  setGenericShape(p, panelPlates(p)[1]!.id, shelf.id, "shelf");
   const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
-  updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
+  updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: shelf.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
   // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
@@ -2713,7 +2714,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
     // v0.9 E242: trunking under it that butts up: a run across, two lengths end to end at the foot, an upright down each
     // side between them and a run between those, with a rail. Cut, marked and fitted in that order, whatever's higher.
-    const run = (x: number, y: number, w: number, h: number) => addGaItem(p, c1.id, { kind: "trunking", x, y, w, h, ...(h > w ? { upright: true } : {}) });
+    // v0.9 E934: each 60 deep; no other run on the panel has a depth set.
+    const run = (x: number, y: number, w: number, h: number) => addGaItem(p, c1.id, { kind: "trunking", x, y, w, h, ...(h > w ? { upright: true } : {}), depth: 60 });
     const y0 = 620;
     for (const [x, y, w, h] of [[65, y0 + 120, 320, 40], [25, y0 + 40, 40, 260], [385, y0 + 40, 40, 260], [25, y0, 400, 40], [25, y0 + 300, 160, 40], [185, y0 + 300, 240, 40]] as const) run(x, y, w, h);
     addGaItem(p, c1.id, { kind: "rail", x: 75, y: y0 + 212, w: 300, h: 35 });
@@ -2729,6 +2731,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
       "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, each after what it butts up to, the longest first: the run between the uprights goes last, though it's near the top.",
+      "Each is Trunking 40 wide × 60 deep on every list (E934); the other runs have no depth set, and say so.",
     ].join("\n") });
     renumber(p);
     refreshConductors(p);
@@ -2983,7 +2986,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "wired. X21: a terminal a leg, on standard blocks. X25: a",
       "terminal a ring, one wire in and two out, on a block of",
       "three. One number and one marker a terminal; each with its",
-      "note for the builder (E484, E554).",
+      "note for the builder (E484, E554), in the pack in blue on",
+      "from its number, which is on a line to its marker (E909).",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",
       "mains and extra-low voltage meet (v0.9 E406). Flash",
@@ -3193,7 +3197,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
         "WHAT TO CHECK",
         "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30's blocks; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
         "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks, each knife and fuse where its face has it, none on a screw (E558). X33's fused block beige, 6.1 mm, its fuse a black add-on on its top standing through its flash cover (E561).",
-        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice. X31 MARKED ON THE PANEL SIDE (v0.9 E559): its brackets' group markers in their middle, as every push-in strip's are.",
+        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (its list says on both sides, once over it, E910), its flash cover on its crown; the bill and the Terminal markers export count each twice. X31 MARKED ON THE PANEL SIDE (v0.9 E559): its brackets' group markers in their middle, as every push-in strip's are.",
       ].join("\n"),
     });
   }

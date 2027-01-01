@@ -158,7 +158,7 @@ describe("step 8d1: devices are picked in Design (A70)", () => {
     expect(gaItemDevice(p, a)?.id).toBe(relay.id);
     // Not placed yet: it's placed at its device's size.
     expect(gaCandidates(p, () => "").find((c) => c.refs[0] === k2.id)).toMatchObject({ w: 16, h: 80 });
-    expect(billOfMaterials(p).find((r) => r.item === "Relay 2CO")).toMatchObject({ maker: "Maker", part: "R2", quantity: 1 });
+    expect(billOfMaterials(p).find((r) => r.item === "Relay 2CO, coil voltage not set")).toMatchObject({ maker: "Maker", part: "R2", quantity: 1 });
     // Round trip.
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.pages[0]!.elements.find((e) => e.id === k1.id)!.device).toBe(relay.id);

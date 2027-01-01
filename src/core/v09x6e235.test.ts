@@ -10,7 +10,8 @@ import { INV, inventory, inventoryPages } from "./inventory";
 import { newProject, type Project } from "./model";
 import { addGaItem, addProjectDevice, ensurePanel, setPanelSize } from "./ops";
 import { panelPlates } from "./ga";
-import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
+import { PACK_BOTTOM } from "./packpages";
+import { PLATES_TOP } from "./platesheet";
 import { cutPieces } from "./schedules";
 
 const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["BMS-01", buildBms01]] as const).map(([n, b]) => [n, b(null).project]);
@@ -37,15 +38,17 @@ describe("v0.9 E235: one list at the front", () => {
       for (const r of inv.cut.flatMap((s) => s.rows)) expect(r.pieces).toHaveLength(r.n);
     }
   });
-  test("CP-02's four DI modules on one line, a tag each; KS-01's rail there once, its metres in all", () => {
+  test("CP-02's four DI modules on one line; KS-01's rail there once, its metres in all", () => {
+    // No tags since v0.9 E933: which each is, its step says.
     const cp = inventory(all[2]![1]).parts.filter((r) => r.what === "Generic DI-16X");
-    expect(cp.map((r) => [r.n, r.tags!.split("  ").length])).toEqual([["4", 4]]);
+    expect(cp.map((r) => [r.n, r.tags])).toEqual([["4", undefined]]);
     const ks = inventory(all[0]![1]);
     // An M4 bar's since v0.9 E343.
-    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 mm wide", "Trunking 30 mm wide", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
+    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 wide × 60 deep", "Trunking 40 wide, depth not set", "Trunking 30 wide, depth not set", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(ks.parts.find((r) => r.what.startsWith("Pan assembly"))!.what).toBe("Pan assembly, 8 way TP, fixings to suit");
-    // A label plate by its number, as its step has it, not its words.
-    expect(ks.parts.find((r) => r.what === "Label plate 80 × 40 mm")!.tags).toBe("LP27  LP28  LP29");
+    // A label plate by what it looks like, its number under it (v0.9 E933); by its size alone before.
+    expect(ks.parts.filter((r) => /^Label plate/.test(r.what))).toEqual([]);
+    expect(ks.plates.filter((r) => r.plate.w === 80 && r.plate.h === 40).map((r) => r.marks)).toEqual([["LP27"], ["LP28"], ["LP29"]]);
   });
   test("everything on it is in a step, and every step's things are on it: each thing laid out is fitted once", () => {
     for (const [name, p] of all) {
@@ -81,10 +84,11 @@ describe("v0.9 E235: its pages", () => {
       for (const lines of pages) {
         for (const l of lines) {
           expect(l.y).toBeGreaterThanOrEqual(PLATES_TOP);
-          expect(l.y).toBeLessThanOrEqual(PLATES_BOTTOM + 0.01);
+          expect(l.y).toBeLessThanOrEqual(PACK_BOTTOM + 0.01);
         }
         const rows = lines.filter((l) => l.t === "got" || l.t === "cut");
-        for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(5 - 1e-9);
+        // A row 4.7 mm since v0.9 E911, its box 3.
+        for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(4.7 - 1e-9);
         expect(lines[0]!.t).toBe("title");
       }
       for (const lines of pages.slice(1)) expect(lines.filter((l) => l.t === "title").length).toBeGreaterThan(0);

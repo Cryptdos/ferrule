@@ -27,7 +27,7 @@ describe("v0.9 E236: a box starts every row of every step", () => {
   test("every step has rows to tick: lines to draw and corners to mark, marks, pieces, parts, a strip's lines or what's put together", () => {
     for (const pack of Object.values(packs))
       for (const pg of pack.filter((x) => x.step))
-        expect([pg.title, (pg.drawn ? pg.drawn.lines.length + pg.drawn.outlines.length : 0) + (pg.list?.length ?? 0) + pg.rows.length + (pg.strip?.lines.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
+        expect([pg.title, (pg.drawn ? pg.drawn.lines.length + pg.drawn.outlines.length : 0) + (pg.list?.length ?? 0) + pg.rows.length + (pg.strip?.lines.length ?? 0) + (pg.fit?.lines.length ?? 0) + (pg.drill?.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
   });
 
   test("a list's rows, a little further apart, are within their columns, clear of the key and of what's to tick at the foot", () => {
@@ -44,14 +44,14 @@ describe("v0.9 E236: a box starts every row of every step", () => {
         expect(cols[0].reduce((a, r) => a + listTall(r), 0)).toBeLessThanOrEqual(room.first + 1e-6);
         seen++;
       }
-    expect(seen).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(7); // Marking out alone since v0.9 E906.
     expect(LIST_HEAD).toBeGreaterThan(PACK_LINE);
   });
 
   test("a hole has its box marking out and its box again drilling: two jobs", () => {
-    const door = packs.ks01.filter((x) => x.of.startsWith("Door") && x.list?.length);
+    const door = packs.ks01.filter((x) => x.of.startsWith("Door"));
     const marked = door.filter((x) => x.title === "Mark out").flatMap((x) => x.list!.flatMap((r) => r.lines.map((l) => l.letter).filter(Boolean)));
-    const drilled = door.filter((x) => x.title.startsWith("Drill")).flatMap((x) => x.list!.flatMap((r) => r.lines.map((l) => l.letter).filter(Boolean)));
+    const drilled = door.flatMap((x) => x.drill ?? []).flatMap((g) => g.rows.flatMap((r) => r.each.map((e) => e.letter)));
     expect(drilled.length).toBeGreaterThan(10);
     for (const l of drilled) expect(marked).toContain(l);
   });
@@ -60,6 +60,6 @@ describe("v0.9 E236: a box starts every row of every step", () => {
   // the right, each on a 4.2 mm row, before).
   test("a strip's fitting list in two columns, each as many rows as its room takes, each on a 3.9 mm row", () => {
     expect(STRIP_PAGE.row).toBe(3.9);
-    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(pg.strip!.band));
+    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(pg.strip!.band, pg.strip!.row));
   });
 });

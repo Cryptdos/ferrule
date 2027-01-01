@@ -7,14 +7,16 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, ovalCentres, type PackMark, type PackPage } from "./buildpack";
 import { layoutRules, panelPlates } from "./ga";
 import { newProject } from "./model";
-import { edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, whereOf, EDGE_T, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
+import { EDGE, edgeFigures, frontEdge, listColumns, markBox, markLetter, packLegend, pageKey, placeLetters, spread, whereOf, LETTER_T, PACK_MARKS } from "./packpages";
+import { PACK_SPLIT, PIECE_PAGE, pieceFrame } from "./packplace";
 import { textWidth } from "./textwidth";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const ks = buildKs01(null).project;
 const pack = buildPack(ks);
 const all = [pack, buildPack(buildCp02(null).project), buildPack(buildCp01(null).project)];
-const marked = (pages: PackPage[]) => pages.filter((p) => p.marks);
+// Those that mark a piece out: one that's drilled and cut has its letters and no figures (v0.9 E906).
+const marked = (pages: PackPage[]) => pages.filter((p) => p.marks && !p.drill);
 const piece = (p: PackPage) => p.of.replace(/ \((part|pass) .*/, "");
 
 describe("v0.9 E171: a letter by each mark and a list, with fewer figures round the edge", () => {
@@ -73,34 +75,39 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
     // One too long for its two columns takes more passes: 120 lamps at 60 mm.
     const rows = Array.from({ length: 90 }, () => ({ lines: [{ letter: "A", what: "x" }] }));
     expect(listColumns(rows, 4).fits).toBe(false);
-    expect(Math.max(...all.flat().filter((p) => p.marks).map((p) => p.list!.length))).toBeLessThan(80);
+    expect(Math.max(...all.flatMap(marked).map((p) => p.list!.length))).toBeLessThan(80);
   });
   test("round the edge, the figures from the datum alone, none on another or on another's line", () => {
     // A page of centre lines and outlines has its figures in its rows (v0.9 E242).
     for (const pages of all) for (const p of marked(pages).filter((x) => !x.drawn)) {
-      const f = markFrame(p);
+      const f = pieceFrame(p);
       for (const dir of ["h", "v"] as const) {
         const figs = dir === "h" ? f.across : f.down;
         expect(figs.length).toBe(p.runs!.filter((r) => r.dir === dir).length);
-        for (const a of figs) for (const b of figs) {
-          if (a === b) continue;
-          const half = (q: typeof a) => (dir === "h" ? textWidth(q.run.text, EDGE_T) : EDGE_T * 0.74) / 2;
-          if (a.level === b.level) expect(Math.abs(a.label - b.label)).toBeGreaterThan(half(a) + half(b));
-        }
+        // In one row, in order, each clear of the next (v0.9 E907: staggered on levels before), and no further off than it need be.
+        for (const [i, a] of figs.slice(1).entries()) expect(a.label - figs[i]!.label).toBeGreaterThan(EDGE.step - 1e-6);
+        expect(figs.map((a) => a.at)).toEqual([...figs.map((a) => a.at)].sort((x, y) => x - y));
+        for (const a of figs) if (figs.every((o) => o === a || Math.abs(o.at - a.at) >= EDGE.step * figs.length)) expect(a.label).toBeCloseTo(a.at, 6);
       }
       // The piece and what's round it on the page's right, clear of the list.
-      expect(f.x).toBeGreaterThan(MARK_ROOM.x);
-      expect(f.x + f.view.w * f.k).toBeLessThanOrEqual(MARK_ROOM.r);
-      expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(MARK_ROOM.b + 0.01);
+      expect(f.x).toBeGreaterThan(PACK_SPLIT.one);
+      expect(f.x + f.view.w * f.k).toBeLessThanOrEqual(PIECE_PAGE.right);
+      expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(PIECE_PAGE.foot + 0.01);
     }
     const run = (at: number) => ({ dir: "h" as const, at, text: String(at) });
+    expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.label)).toEqual(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.at));
+    // Three close together, about their own middle, in order.
     const close = edgeFigures([run(150), run(160), run(175)], 0.11, "h");
-    expect(new Set(close.map((c) => c.level)).size).toBeGreaterThan(1);
-    expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.level)).toEqual([0, 0]);
+    expect(close.map((c) => c.run.text)).toEqual(["150", "160", "175"]);
+    expect(close.reduce((n, c) => n + c.label - c.at, 0)).toBeCloseTo(0, 6);
+    // Kept between its ends; those clear of a crowd stay at their own lines.
+    expect(spread([0, 1, 2, 50], 3, 1, 49)).toEqual([1, 4, 7, 49]);
+    expect(spread([10, 20, 21, 40], 3)).toEqual([10, 19, 22, 40]);
+    expect(spread([], 3)).toEqual([]);
   });
   test("a letter touches no other letter and no mark of its page", () => {
     for (const pages of all) for (const p of marked(pages)) {
-      const f = markFrame(p);
+      const f = pieceFrame(p);
       const places = placeLetters(p.marks!, f.k, f.view);
       const box = (l: (typeof places)[number]) => ({ x: l.at[0] - textWidth(l.letter, LETTER_T) / 2, y: l.at[1] - 0.85, w: textWidth(l.letter, LETTER_T), h: 1.7 });
       const over = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -152,7 +159,8 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
     expect(pack[0]!.title).toBe("Legend");
     expect(pack[0]!.step).toBeUndefined();
     const words = packLegend(ks);
-    expect(words.marks).toEqual(Object.keys(PACK_MARKS) as never);
+    // Every mark, but those of a fitted piece's key that are DATUM there (v0.9 E905).
+    expect(Object.keys(PACK_MARKS).filter((g) => !words.marks.includes(g as never))).toEqual(["place", "nearest", "middle"]);
     const short = words.forms.map((f) => f.short);
     for (const s of ["(127)", "CL", "Ø22.3", "LP3", "C1|C2", "PAN1", "M5"]) expect(short).toContain(s);
     expect(words.forms.find((f) => f.short === "CL")!.says).toContain("centre line");
@@ -171,8 +179,9 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
       if (!p.drawn || !p.area!.cut) expect(key.marks).toContain(p.area!.cut ? "edges" : "datum");
       expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));
     }
-    const plates = pack.find((p) => p.title === "The door: label plates")!;
-    expect(pageKey(plates).marks).toEqual(["phole", "stuck"]);
+    // The door's first page is its plates, what goes through it next dashed; its second, the plates light (v0.9 E905).
+    const door = pack.filter((p) => p.fit && p.of === "Door");
+    expect(door.map((p) => pageKey(p).marks)).toEqual([["nearest", "next", "phole", "stuck"], ["middle", "fitted"]]);
   });
   test("every mark in the list at the front is drawn", () => {
     const print = src("web/components/PackPrint.svelte");
@@ -183,9 +192,13 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
 test("v0.9 E174: the company logo at the right of every export's head, where there is one; with none, the head is as it was", () => {
   const head = src("web/components/ExportHead.svelte");
   expect(head).toContain("{#if logo}<image href={logo.data}");
-  // Its columns laid out in the core since v0.9 E578 (narrower again where the initial box takes the corner).
+  // Its columns laid out in the core since v0.9 E578.
   const tb = src("core/titleblock.ts");
-  expect(tb).toContain("const col = opts.initial ? 52 : opts.logo ? 54 : 62;");
-  expect(tb).toContain("const valueW = opts.initial ? 31 : opts.logo ? 33 : 40;");
+  expect(tb).toContain("const col = opts.logo ? 54 : 62;");
+  expect(tb).toContain("const valueW = opts.logo ? 33 : 40;");
+  // A build pack's page (v0.9 E932): in its corner, or small along the foot of one whose piece is there.
+  const pack = src("web/components/PackHead.svelte");
+  expect(pack).toContain("{#if logo && !split}<image href={logo.data}");
+  expect(pack).toContain("{:else if logo}<image href={logo.data}");
   for (const f of ["PackPrint", "PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
 });

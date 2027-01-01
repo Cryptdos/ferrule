@@ -81,15 +81,17 @@ describe("E267: the build pack and Check", () => {
     expect(pack.findIndex((q) => q.title === "Put together")).toBe(i + 1);
     const pg = pack[i]!;
     expect(pg.head).toBe("On the frame: the left side");
-    const row = pg.rows.find((r) => r.what.includes("DOOR SWITCH"))!;
+    // What it is, where it goes under it, and its tag beside it (v0.9 E907).
+    const row = pg.rows.find((r) => r.tag === "AS-17-66")!;
     expect(row.fixed).toBe("the frame's own fixings");
     expect(row.note).toBe("Front left post, 725 mm up from the bottom, nearest hole");
+    expect(row.what).toMatch(/door switch/i);
     // Its posts and rails drawn light; the part heavy and numbered.
     expect(pg.items.filter((it) => it.kind === "frame" && !it.heavy).length).toBe(4);
     expect(pg.items.find((it) => it.id === sw.id)?.heavy).toBe(true);
     // No mark for it anywhere, and not in a Screwed down step.
     for (const q of pack) expect((q.marks ?? []).some((m) => m.of === "AS-17-66")).toBe(false);
-    expect(pack.some((q) => q.title.startsWith("Screwed down") && q.of.startsWith("Left side") && q.rows.some((r) => r.what.includes("DOOR SWITCH")))).toBe(false);
+    expect(pack.some((q) => q.title.startsWith("Screwed down") && q.of.startsWith("Left side") && q.rows.some((r) => r.tag === "AS-17-66"))).toBe(false);
     void left;
   });
   test("Check: one of the three on a framed side or top and not over the frame (CK-138)", () => {

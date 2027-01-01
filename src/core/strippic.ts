@@ -4,9 +4,11 @@
  * ruled 27 Dec 2026, 08:43), the same for every strip, at the next standard scale down only where a long strip won't fit
  * the band's width (*Scale 1:3* said in its corner); **each block's number written at 3 mm** up its leader, the numbers
  * its band is read by; its band as tall as its callouts, its blocks and what's under them take, never shrinking the
- * blocks. All in page millimetres.
+ * blocks. **Each number's line goes down to its block's marker** (v0.9 E909), on the side its markers are on. All in page
+ * millimetres.
  */
 import type { StripPic } from "./buildpack";
+import { spread } from "./packpages";
 import { noteCallouts, type NoteCall } from "./stripnums";
 import { textWidth } from "./textwidth";
 
@@ -48,41 +50,100 @@ export function railWords(rail: { from: number; upright: boolean }): string[] {
   return mm > 0 ? [`${mm} mm from`, end] : ["At", end];
 }
 
-/** Callouts over a strip, staggered onto rows (v0.9 E486). */
+/** Callouts on one side of a strip, over it or under it, fanned out onto rows (v0.9 E486, E909). */
 export interface PicCalls {
-  items: { i: number; x: number; from: number; row: number; text: string; len: number }[];
-  /** Each row's offset from the strip's top. */
+  /**
+   * Each number's block (`i`), where its line leaves the block (`from`) and where its words are (`x`), its row out from the
+   * strip, its words and how long they are; where its line goes to on the block and where it leaves it (`LineOn`); its
+   * note for the builder, carried on from it. One with no words is a block's with a note and no number.
+   */
+  items: ({ i: number; x: number; from: number; row: number; text: string; len: number; note?: string } & Omit<LineOn, "side">)[];
+  /** Each row's start, mm out from the strip's edge; where the lines have come to their own numbers' places (`lead`), straight out as far as `clear`, past a partition plate's end. */
   rowAt: number[];
+  lead: number;
+  clear: number;
   /** The room they take, mm. */
   h: number;
 }
 
+/** A number's line on its block (v0.9 E909), mm from the strip's middle on its side: to just inside its marker (`to`), from the block's edge. */
+interface LineOn {
+  side: "field" | "panel";
+  to?: number;
+  edge: number;
+}
 /**
- * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name where it carries its
- * group marker (v0.9 E580), written up a dashed leader from its top; staggered onto the next row up where its
- * neighbour's would touch (`from` where a leader leaves the block, `x` where its words are).
+ * Where a piece's number's line goes (v0.9 E909, ruled 1 Jan 2027, 07:31: "Those terminal tags will need to go to where the
+ * marker is located"): to its marker as it's drawn, on its strip's markers' side or, where a block's is only ever on the
+ * other, on that; of a block's levels' the nearest the middle, so the line goes through each in the order its numbers
+ * are written. A piece with no number: none, its line from its edge on `side`.
  */
-export function picCallouts(pic: readonly StripPic[], xs: readonly (number | undefined)[], k: number): PicCalls {
-  const items: PicCalls["items"] = [];
-  const last: number[] = [];
+function lineOn(q: StripPic, side: "field" | "panel"): LineOn {
+  const marks = q.mark ? q.shapes.flatMap((s) => (s.t === "rect" && (s.role === "marker" || s.role === "group") ? [{ y: s.y, h: s.h, mid: s.y + s.h / 2 }] : [])) : [];
+  const on = (w: number) => marks.filter((m) => m.mid * w > -0.05).sort((m, n) => Math.abs(m.mid) - Math.abs(n.mid))[0];
+  const first = (q.mark ?? side) === "panel" ? 1 : -1;
+  const way = marks.length && !on(first) ? -first : first;
+  const m = on(way);
+  const edge = Math.max(
+    0,
+    ...q.shapes.flatMap((s) => (s.t === "rect" ? [s.y, s.y + s.h] : s.t === "circle" ? [s.cy - s.r, s.cy + s.r] : s.t === "line" ? [s.y1, s.y2] : s.t === "poly" ? s.pts.map((p) => p[1]) : [])).map((y) => y * way),
+  );
+  return { side: way > 0 ? "panel" : "field", edge, ...(m ? { to: Math.max(0, (way > 0 ? m.y + m.h : -m.y) - 0.6) } : {}) };
+}
+
+/** How far a number may stand from its block along the strip, on one row, two, three or four, before the next is tried, mm. */
+const NEAR = { 1: 7, 2: 6, 3: 6, 4: Infinity } as const;
+const ROWS = [1, 2, 3, 4] as const;
+
+/**
+ * Its callouts on one side of the strip (v0.9 E486; either side since v0.9 E909): each block's number, and a bracket's the
+ * strip's name where it carries its group marker (v0.9 E580), on the side its marker is (`turned` on its rail, the other
+ * way up), written along the end of its line. **Fanned out in their order along the strip, so no line crosses another's or
+ * another's number** (v0.9 E909): on one row where that keeps each by its own block, else on two or more, each row's lines
+ * between the numbers of the rows before it. Under the strip, a block with a note and no number takes its place among them.
+ */
+export function picCallouts(pic: readonly StripPic[], turned: boolean, xs: readonly (number | undefined)[], k: number, under = false, room: { lo?: number; hi?: number; clear?: number } = {}): PicCalls {
+  const here = under !== turned ? "panel" : "field";
+  const raw = pic.flatMap((q, i) => {
+    if (xs[i] === undefined || (!q.callout && !(under && q.note))) return [];
+    const { side, ...on } = lineOn(q, here);
+    return side === here ? [{ i, from: xs[i]! + (q.w * k) / 2, text: q.callout ?? "", ...(q.note ? { note: q.note } : {}), ...on }] : [];
+  });
   const pitch = PIC_CALL.t + PIC_CALL.gap;
-  pic.forEach((q, i) => {
-    if (xs[i] === undefined || !q.callout) return;
-    const x = xs[i]! + (q.w * k) / 2;
+  const at = (rows: number) => spread(raw.map((c) => c.from), pitch / rows, room.lo, room.hi);
+  const n = ROWS.find((r) => at(r).every((x, m) => Math.abs(x - raw[m]!.from) <= NEAR[r]))!;
+  const last: number[] = [];
+  const items = at(n).map((x, m) => {
     let row = 0;
     while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
     last[row] = x;
-    items.push({ i, x, from: x, row, text: q.callout, len: textWidth(q.callout, PIC_CALL.t) });
+    return { ...raw[m]!, x, row, len: raw[m]!.text ? textWidth(raw[m]!.text, PIC_CALL.t) : 0 };
   });
+  // Its lines slant only as far as the first row, longer where they've further to go, so they're read apart.
+  const clear = room.clear ?? 0;
+  const lead = clear + Math.max(PIC_CALL.lead, ...items.map((c) => Math.abs(c.x - c.from) * 0.6));
   const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
   const rowAt: number[] = [];
-  let at = PIC_CALL.lead;
+  let out = lead;
   for (let r = 0; r < rows; r++) {
-    rowAt.push(at);
-    at += Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len)) + PIC_CALL.row;
+    rowAt.push(out);
+    const long = Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len));
+    out += long ? long + PIC_CALL.row : 0;
   }
-  return { items, rowAt, h: rows ? at : 0 };
+  return { items, rowAt, lead, clear, h: rows ? out : 0 };
 }
+
+/** The notes for the builder on one side of a strip (v0.9 E554), each carried on from its number (v0.9 E909), by their pieces. */
+export interface PicNotes {
+  items: NoteCall[];
+  rows: number;
+  h: number;
+}
+const picNotes = (pic: readonly StripPic[], calls: PicCalls, room: { left: number; right: number }): PicNotes => {
+  const of = new Map(calls.items.map((c) => [c.i, c]));
+  const laid = noteCallouts(pic.map((_, i) => ({ w: 0, ...(of.get(i)?.note ? { note: of.get(i)!.note! } : {}) })), pic.map((_, i) => of.get(i)?.x), 1, room, PIC_NOTE.t, textWidth);
+  return { ...laid, h: laid.rows ? PIC_NOTE.lead + laid.rows * PIC_NOTE.row : 0 };
+};
 
 /** A strip's picture laid out in its band: where each piece starts, its scale, and what's over and under it. */
 export interface PicLayout {
@@ -94,8 +155,11 @@ export interface PicLayout {
   w: number;
   /** Its tallest piece (but a partition, which stands proud), in its own mm. */
   tall: number;
+  /** Its numbers over it and under it, each on its markers' side (v0.9 E909), and its notes on from them. */
   co: PicCalls;
-  nu: { items: NoteCall[]; rows: number; h: number };
+  cu: PicCalls;
+  no: PicNotes;
+  nu: PicNotes;
   /** From the band's top to the strip's top, and from the strip's foot to the band's foot; the band's height. */
   over: number;
   under: number;
@@ -130,16 +194,20 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail
     return at;
   });
   const tall = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h));
-  const co = picCallouts(st.pic, xs, k);
-  const laid = noteCallouts(st.pic, xs, k, { left: band.x + PIC_BAND.tag, right: band.x + band.w }, PIC_NOTE.t, textWidth);
-  const nu = { ...laid, h: laid.rows ? PIC_NOTE.lead + laid.rows * PIC_NOTE.row : 0 };
   // A partition stands proud of the blocks either side: its overhang is in the room over and under the strip.
   const proud = Math.max(0, ...st.pic.filter((q) => q.partition).map((q) => q.h - tall)) * k * 0.5;
+  // Its numbers keep to the strip and the rail past its end, clear of where it starts, written over the rail at its left.
+  const along = { clear: proud, lo: xs[0]! + PIC_CALL.t / 2, hi: Math.min(band.x + band.w - PIC_CALL.t / 2, xs[0]! + w + PIC_RAIL.right) };
+  const co = picCallouts(st.pic, !!st.turned, xs, k, false, along);
+  const cu = picCallouts(st.pic, !!st.turned, xs, k, true, along);
+  const notes = { left: band.x + PIC_BAND.tag, right: band.x + band.w };
+  const no = picNotes(st.pic, co, notes);
+  const nu = picNotes(st.pic, cu, notes);
   // Where the strip starts, written over the rail's left stretch, may stand above a short strip's top.
   const across = PIC_RAIL.across * k;
   const written = st.rail ? Math.max(0, across / 2 + PIC_RAIL.gap + words.length * PIC_RAIL.row - (tall * k) / 2) : 0;
-  const over = PIC_BAND.pad + Math.max(co.h, proud, written);
-  const under = Math.max(proud, nu.h ? PIC_BAND.under + nu.h : 0) + PIC_BAND.scaleRow;
+  const over = PIC_BAND.pad + Math.max(co.h + no.h, proud, written);
+  const under = Math.max(proud, cu.h + nu.h) + PIC_BAND.scaleRow;
   const first = st.pic.findIndex((q) => q.kind !== "gap");
   const rail = st.rail
     ? {
@@ -152,5 +220,5 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail
         across,
       }
     : undefined;
-  return { n, k, xs, w, tall, co, nu, over, under, h: over + tall * k + under, ...(rail ? { rail } : {}) };
+  return { n, k, xs, w, tall, co, cu, no, nu, over, under, h: over + tall * k + under, ...(rail ? { rail } : {}) };
 }

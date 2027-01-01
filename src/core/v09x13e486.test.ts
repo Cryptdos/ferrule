@@ -31,14 +31,11 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
   test("a ring's block of three connections: its one number over it", () => {
     expect(pic("X25").filter((q) => q.kinds.length).map((q) => q.callout)).toEqual(["41-62", "41-69"]);
   });
-  test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
+  // Fanned out, and down to its marker, since v0.9 E909 (v09x19e909.test.ts); staggered where neighbours' would touch before.
+  test("on a thin dashed leader from its block, written along it", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    // Laid out in the core since v0.9 E571, which pages the list over the picture's band.
-    const core = readFileSync(new URL("./strippic.ts", import.meta.url), "utf8");
-    expect(src).toContain(`<line class="sp-leader" x1={c.from}`);
-    expect(src).toContain(`transform="rotate(-90 {c.x} {ty})"`);
-    expect(core).toContain("const pitch = PIC_CALL.t + PIC_CALL.gap;");
-    expect(core).toContain("while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;");
+    expect(src).toContain(`<polyline class="sp-leader" points="{c.from},`);
+    expect(src).toContain(`transform="rotate(-90 {tx} {ty})"`);
     expect(src).toContain("stroke-dasharray: 0.8 0.6;");
   });
 });

@@ -18,7 +18,8 @@ const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.
 describe("v0.9 E252: tick when done, turned round by v0.9 E578", () => {
   test("no step has a tick list at its foot: every page's foot is its own", () => {
     for (const p of [ks, buildCp02(null).project]) for (const pg of buildPack(p)) expect("done" in pg).toBe(false);
-    expect(footOf({})).toBe(200);
+    // To its border, the set's details in its head (v0.9 E932, 22:22).
+    expect(footOf({})).toBe(203);
     expect(print).not.toContain("Tick when done");
   });
   test("the finishing checks still on the last page, to sign off, the project's own list", () => {

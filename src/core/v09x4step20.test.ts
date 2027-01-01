@@ -284,15 +284,17 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
     const pack = buildPack(p);
     const steps = pack.filter((pg) => JSON.stringify(pg).includes("PAN1"));
     expect(steps.some((s) => s.title.includes("On PAN1: its incomer"))).toBe(true);
-    // Four to a step, as any run of parts is.
+    // All on one page (v0.9 E907; four to a step before), each its way, then what it's for.
     const ways = steps.filter((s) => s.title.includes("On PAN1: its ways"));
-    expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "3L2", "4L1", "5TP"]);
+    expect(ways.length).toBe(1);
+    // Its way covers a line of their own after them (v0.9 E912).
+    expect(ways.flatMap((s) => s.rows!).filter((r) => !r.covers).map((r) => r.note!.split(" · ")[0])).toEqual(["1L1", "1L2", "1L3", "2TP", "3L2", "4L1", "5TP"]);
     expect(ga.pan!.kind).toBe("assembly");
     // Each with its top where it is: towards the busbar, the left's at their right and the right's at their left.
     expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right", "left", "right"]);
     // Marked by its outline, as what's screwed down is (v0.9 E242); its four fixings drawn on it, not marked.
     const mark = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!;
-    expect([mark.marks, mark.outlines!.map((o) => [o.what, o.fixings?.length])]).toEqual([[], [["PAN1", 4]]]);
+    expect([mark.marks, mark.outlines!.map((o) => [o.what, o.fixings?.length])]).toEqual([[], [["PAN1 · Pan assembly, 8 way TP", 4]]]);
   });
   test("it stands in the 3D view as one piece, what's on it on it", () => {
     const { project: p, ga } = ks;

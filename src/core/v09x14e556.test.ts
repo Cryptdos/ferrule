@@ -110,8 +110,8 @@ describe("v0.9 E556: markers on both sides", () => {
     const step = stripSteps(p, placedStrips(p)[0]!)[0]!;
     // A sub-item of its blocks since v0.9 E579, two of each said (*Marker, 5.1 mm, 1 to 3* by its width before).
     expect(step.pick!.find((l) => /^Marker,/.test(l.what))).toMatchObject({ n: 6, what: "Marker, for it: 1 to 3, two of each", sub: true });
-    // The side said under its part since v0.9 E576: *on both sides*.
-    expect(step.lines.filter((l) => l.do.some((d) => / in on both sides/.test(d)))).toHaveLength(3);
+    // The sides said once over the list since v0.9 E910.
+    expect(step.side).toBe("on both sides");
   });
 
   test("counted twice in the Terminal markers schedule, each at both ends said; its export lists each channel for each side", () => {
@@ -135,7 +135,8 @@ describe("v0.9 E556: markers on both sides", () => {
     setBlocks(p, page, rail, "X1", [first.id], { levels: 2 });
     setStripSettings(p, "X1", { markers: "both" });
     const step = stripSteps(p, placedStrips(p)[0]!)[0]!;
-    expect(step.lines.some((l) => l.do.some((d) => /^Markers in on both sides: .* on the lower level, .* on the upper$/.test(d)))).toBe(true);
+    // Each level's marker by the row that says which level it goes on (v0.9 E910).
+    expect([step.side, step.lines.some((l) => l.levels?.length === 2 && l.do.some((d) => / the lower level$/.test(d)))]).toEqual(["on both sides", true]);
   });
 
   test("KS-01's case: X30 marked on both sides", () => {

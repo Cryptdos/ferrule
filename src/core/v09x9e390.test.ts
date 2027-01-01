@@ -19,7 +19,8 @@ describe("v0.9 E390: the pack names a rail as the layout does", () => {
     const piece = cutPieces(ks).find((c) => c.id === rail.id)!.no;
     expect(no).not.toBe(piece);
     expect(strip.head).toBe(`On rail ${no}, on backplate C2: terminal strip X0`);
-    expect(pack.some((p) => p.head === `On rail ${no}, cut piece ${piece}, on backplate C2`)).toBe(true);
+    // X0 is the first thing on it, so the rail's first page goes on from it (v0.9 E907).
+    expect(pack.some((p) => p.head === `On rail ${no}, cut piece ${piece}, after X0, on backplate C2`)).toBe(true);
   });
   test("where the rail's number and its cut piece's are one, it says the rail alone", () => {
     for (const pg of pack.filter((p) => p.title.startsWith("On rail "))) {

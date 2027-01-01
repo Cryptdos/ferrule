@@ -3960,13 +3960,14 @@ export function addGaDevice(project: Project, pageId: string, d: { name: string;
 
 /** A drawing pocket's size to start (v0.9 E285), mm: an A4 one, portrait or landscape, and its depth. */
 export const POCKET = { portrait: { w: 240, h: 320 }, landscape: { w: 320, h: 240 }, d: 30 } as const;
-/** A UPS sled's depth to start (v0.9 E285), mm, where its part has none. */
+/** A UPS sled's depth to start (v0.9 E285), or a shelf's (v0.9 E931), mm, where its part has none. */
 export const SLED_D = 200;
 
 /**
- * How a generic part's drawn (v0.9 E285): *Box* (null), *Drawing pocket* or *UPS sled*, only how it's drawn (R52). A
- * pocket starts at an A4 portrait one's size, about its middle, and depth; a sled at 200 deep where its part has no
- * depth; one still called *Generic part* takes the shape's name. Its size and depth stay its own after.
+ * How a generic part's drawn (v0.9 E285): *Box* (null), *Drawing pocket*, *UPS sled*, *Shelf* or *Louvre*, only how it's
+ * drawn (R52), but that what stands on a shelf stands on its floor (v0.9 E931). A pocket starts at an A4 portrait one's
+ * size, about its middle, and depth; a sled or a shelf at 200 deep where its part has no depth; one still called
+ * *Generic part* takes the shape's name. Its size and depth stay its own after.
  */
 export function setGenericShape(project: Project, pageId: string, id: string, shape: GenericShape | null): void {
   offTrunking(project, pageId, () => {
@@ -3974,6 +3975,7 @@ export function setGenericShape(project: Project, pageId: string, id: string, sh
     if (!it || !isGeneric(it)) throw new OpError("Only a generic part has a shape");
     if (!shape) {
       delete it.shape;
+      seatStanding(gaPage(project, pageId));
       return;
     }
     it.shape = shape;
@@ -3982,7 +3984,9 @@ export function setGenericShape(project: Project, pageId: string, id: string, sh
       sizedAbout(it, POCKET.portrait);
       if (!it.depth) it.depth = POCKET.d;
     }
-    if (shape === "sled" && !it.depth) it.depth = SLED_D;
+    if ((shape === "sled" || shape === "shelf") && !it.depth) it.depth = SLED_D;
+    // What stands on it goes to a shelf's floor, or back to a tray's top (v0.9 E931).
+    seatStanding(gaPage(project, pageId));
   });
 }
 /** A drawing pocket turned to A4 portrait or landscape (v0.9 E285), about its middle. */
@@ -4144,7 +4148,7 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (patch.depth) it.depth = r(patch.depth);
     else delete it.depth;
   }
-  // The generic part it stands on (v0.9 E196, E226): put on its top edge, wherever it was; none, left where it is.
+  // The generic part it stands on (v0.9 E196, E226): put on its top edge, or a shelf's floor (v0.9 E931), wherever it was; none, left where it is.
   if ("stands" in patch) {
     const page = gaPage(project, pageId);
     if (!patch.stands) delete it.stands;

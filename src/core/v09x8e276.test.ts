@@ -48,6 +48,6 @@ describe("v0.9 E276, ruled 22 Dec 2026: a contactor's added contact block is a s
     const { p, d } = rig(3);
     updateProjectDevice(p, d.id, { auxBlockPart: "CB-4" });
     const rows = billOfMaterials(p).filter((r) => /Contactor 9 A/.test(r.item));
-    expect(rows.map((r) => [r.item, r.part, r.quantity])).toEqual([["Contactor 9 A", "C-9", 1], ["Contactor 9 A: contact block, 4 way", "CB-4", 1]]);
+    expect(rows.map((r) => [r.item, r.part, r.quantity])).toEqual([["Contactor 9 A, needs at least 3 poles, coil voltage not set", "C-9", 1], ["Contactor 9 A: contact block, 4 way", "CB-4", 1]]);
   });
 });

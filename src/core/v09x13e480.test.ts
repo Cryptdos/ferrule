@@ -2,9 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import { buildCp01 } from "../bench/cp01";
 import { buildKs01 } from "../bench/ks01";
-import { ratingWords, stripSteps } from "./buildpack";
+import { stripSteps } from "./buildpack";
 import type { Project } from "./model";
-import { billOfMaterials } from "./schedules";
+import { billOfMaterials, ratingWords } from "./schedules";
 import { placedStrips, type PlacedStrip } from "./strips";
 import { pushIn } from "./pushin.testkit";
 
@@ -26,7 +26,8 @@ describe("v0.9 E480: a fused block's fuse named in the pack", () => {
     expect(pick.slice(at, at + 2)).toEqual(["2 × Fuse, 5×20 mm, 1 A", "1 × Fuse, 5×20 mm, NO RATING"]);
     expect(pick.some((r) => /Fuse holder/.test(r))).toBe(false);
     // The bill counts them by the same ratings (v0.8 E167).
-    expect(billOfMaterials(ks).filter((r) => /^Fuse (1A|\(rating not set\)), for a fused terminal$/.test(r.item) && r.sheet === "Wall C1|C2: left face").map((r) => `${r.quantity} × ${r.item}`).sort()).toEqual(["1 × Fuse (rating not set), for a fused terminal", "2 × Fuse 1A, for a fused terminal"]);
+    // By the same name since v0.9 E912 (*Fuse 1A, for a fused terminal* before).
+    expect(billOfMaterials(ks).filter((r) => /^Fuse,/.test(r.item) && r.sheet === "Wall C1|C2: left face").map((r) => `${r.quantity} × ${r.item}`).sort()).toEqual(["1 × Fuse, 5×20 mm, NO RATING", "2 × Fuse, 5×20 mm, 1 A"]);
   });
   test("a rating said with its unit spaced: 2A as 2 A, 500mA as 500 mA, anything else as typed", () => {
     expect([ratingWords("2A"), ratingWords("500mA"), ratingWords("1.6 A"), ratingWords("T2A")]).toEqual(["2 A", "500 mA", "1.6 A", "T2A"]);

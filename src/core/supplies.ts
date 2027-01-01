@@ -43,7 +43,7 @@ export function parseSupplies(text: string): SupplyType[] {
   return out;
 }
 
-const formatSupply = (s: SupplyType & { to?: number }) => `${s.v}${s.to ? `–${s.to}` : ""} V ${s.ac ? "AC" : "DC"}`;
+export const formatSupply = (s: SupplyType & { to?: number }) => `${s.v}${s.to ? `–${s.to}` : ""} V ${s.ac ? "AC" : "DC"}`;
 const formatSupplies = (s: (SupplyType & { to?: number })[]) => s.map(formatSupply).join(", ");
 /** The same supply: AC or DC alike, and the voltage within 3% (400 V's 230.9 V to a line and Neutral is 230 V). */
 const same = (a: SupplyType, b: SupplyType) => a.ac === b.ac && Math.abs(a.v - b.v) <= 0.03 * Math.max(a.v, b.v);
@@ -338,6 +338,37 @@ export function conductorBand(project: Project, c = circuitOf(project)): (conduc
 }
 
 /**
+ * What's between a load's two ends, every switch closed (v0.6 E30): the supplies whose conductors they're on, those it's wired
+ * from before any a switch away (v0.9 E153); or, on no supply's conductors at all, a transformer or a power supply wired
+ * straight to it. `gives` is none where that one doesn't say.
+ */
+function acrossLoad(r: Reach, at: (node: string) => On[], l: Circuit["loads"][number]): { name: string; gives?: SupplyType }[] {
+  const [ona, onb] = [at(l.a), at(l.b)];
+  if (!ona.length && !onb.length) {
+    const ends = [r.uf.find(l.a), r.uf.find(l.b)];
+    return r.supplies.filter((s) => ends.some((e) => s.phases.has(e))).map((s) => ({ name: s.name, ...(s.gives ? { gives: s.gives } : {}) }));
+  }
+  const by = new Map<string, { s: Supply; a?: ConductorRole; b?: ConductorRole; own?: true }>();
+  const own = (o: On) => (o.behind ? {} : { own: true as const });
+  for (const o of ona) by.set(o.supply.id, { ...(by.get(o.supply.id) ?? { s: o.supply }), a: o.dist.role, ...own(o) });
+  for (const o of onb) by.set(o.supply.id, { ...(by.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role, ...own(o) });
+  const across = [...by.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
+  return (across.some((x) => x.own) ? across.filter((x) => x.own) : across).map((x) => ({ name: x.s.name, gives: { v: voltageAcross(x.s, x.a!, x.b!), ac: systemOf(x.s.system).ac } }));
+}
+/** What each load is fed with, as it's wired (v0.9 E914), by its id: what a coil or a lamp whose device says no voltage is picked by. */
+export function fedWith(project: Project, c = circuitOf(project)): Map<string, SupplyType> {
+  const r = reach(project, c);
+  const at = onEnds(project, r);
+  const out = new Map<string, SupplyType>();
+  for (const l of c.loads) {
+    if (out.has(l.el) || l.lines?.length === 3) continue;
+    const gives = acrossLoad(r, at, l).find((x) => x.gives)?.gives;
+    if (gives) out.set(l.el, { ...gives, v: Math.round(gives.v) });
+  }
+  return out;
+}
+
+/**
  * M11: a load that says what it accepts, fed from a supply that gives
  * something else (*K3 takes 24 V AC; it's fed from G1, 24 V DC*), and one
  * line counting the loads that don't say. Loads no supply reaches are F2's.
@@ -359,35 +390,17 @@ export function supplyChecks(project: Project, c = circuitOf(project)): SupplyFi
       else if (three) out.push(three);
       continue;
     }
-    const ends = [r.uf.find(l.a), r.uf.find(l.b)];
-    const ona = at(l.a);
-    const onb = at(l.b);
-    // Fed from a supply's conductors (v0.6 E30): what's between them, every switch closed.
-    const bySupply = new Map<string, { s: Supply; a?: ConductorRole; b?: ConductorRole; own?: true }>();
-    const own = (o: On) => (o.behind ? {} : { own: true as const });
-    for (const o of ona) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), a: o.dist.role, ...own(o) });
-    for (const o of onb) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role, ...own(o) });
-    const across = [...bySupply.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
-    // The one it's wired from, not another a switch away (v0.9 E153).
-    const fed = across.some((x) => x.own) ? across.filter((x) => x.own) : across;
-    // Or, on no supply's conductors at all, from a transformer or a power supply wired straight to it.
-    const from = ona.length || onb.length ? [] : r.supplies.filter((s) => ends.some((e) => s.phases.has(e)));
-    if (!fed.length && (ona.length || onb.length)) continue;
-    if (!fed.length && !from.length) continue;
+    const fed = acrossLoad(r, at, l);
+    if (!fed.length) continue;
     if (!takes.length) {
       unstated++;
       continue;
     }
     const who = c.names.get(l.el) ?? l.el;
     const ids = /^plant:/.test(l.el) ? [] : [l.el];
-    for (const x of fed) {
-      const gives = { v: voltageAcross(x.s, x.a!, x.b!), ac: systemOf(x.s.system).ac };
-      if (takes.some((t) => takesIt(t, gives))) continue;
-      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${x.s.name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
-    }
-    for (const s of from) {
-      if (!s.gives || takes.some((t) => takesIt(t, s.gives!))) continue;
-      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...s.gives, v: Math.round(s.gives.v) })}`, ids });
+    for (const { name, gives } of fed) {
+      if (!gives || takes.some((t) => takesIt(t, gives))) continue;
+      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
     }
   }
   out.push(...lineChecks(c, at));
