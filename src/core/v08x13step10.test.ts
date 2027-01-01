@@ -40,13 +40,16 @@ describe("E317: terminal markers", () => {
     expect(terminalMarkers(p)[0]!.markers.map((m) => m.text)).toEqual(["6", "7"]);
   });
 
-  test("KS-01's X5: its eleven in the order they're fitted; X7's name on both its brackets", () => {
+  // Ten since v0.9 E915: its first earth's block has none (v0.9 E449), its last's given one.
+  test("KS-01's X5: its ten in the order they're fitted; X7's name on both its brackets", () => {
     const { project: p } = buildKs01(null);
     const x5 = terminalMarkers(p).find((s) => s.strip === "X5")!;
     expect(x5.carriers).toBe(0);
-    expect(x5.markers.length).toBe(11);
+    expect(x5.markers.length).toBe(10);
     const els = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "terminal" && e.params.strip === "X5");
-    expect(x5.markers.map((m) => m.text)).toEqual(els.sort((a, b) => a.pos[0] - b.pos[0]).map((e) => displayTag(e, p)));
+    const along = els.sort((a, b) => a.pos[0] - b.pos[0]);
+    const first = along.findIndex((e) => e.params.function === "earth");
+    expect(x5.markers.map((m) => m.text)).toEqual(along.filter((_, i) => i !== first).map((e) => displayTag(e, p)));
     expect(terminalMarkers(p).find((s) => s.strip === "X7")!.carriers).toBe(2);
   });
 });

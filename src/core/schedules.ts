@@ -19,7 +19,7 @@ import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
-import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
 import { type CoreLeg, coreEnds, coreLegs, coreMark, hasLvCore, isFieldPlant, markedCables, plantAt } from "./cables";
@@ -587,7 +587,7 @@ interface StripMarkers {
 /**
  * The terminal markers schedule (v0.8 E317): a row a strip, its markers in the order they're fitted, from its rails
  * (v0.9 E397), then any of its numbers on no block yet, in Draft's order; and how many of its name its brackets take
- * where it shows it as a group marker.
+ * where it shows it as a group marker. None for a block that has none (v0.9 E915), an earth's to start, on a block or not.
  */
 export function terminalMarkers(project: Project): StripMarkers[] {
   const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { pg, e }] as const)));
@@ -606,10 +606,10 @@ export function terminalMarkers(project: Project): StripMarkers[] {
       for (const p of ps.pieces) {
         if (p.kind === "bracket") brackets++;
         // One marker a level (v0.9 E904), its number's.
-        if (p.piece?.kind === "block") for (const id of blockNumbers(p.piece)) mark(id);
+        if (p.piece?.kind === "block") for (const id of blockNumbers(p.piece)) blockMarked(p.piece) ? mark(id) : laid.add(id);
       }
     }
-    for (const e of stripTerminals(project, strip)) mark(e.id);
+    for (const e of stripTerminals(project, strip)) if (terminalFn(e) !== "earth") mark(e.id);
     const st = stripSettingsOf(project, strip);
     const group = st.group ? brackets : 0;
     return { strip, markers, carriers: group, on: group ? `its end bracket${group > 1 ? "s" : ""}` : "", ends: markerEnds(st.markers) };
