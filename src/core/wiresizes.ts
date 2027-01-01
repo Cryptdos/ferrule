@@ -22,8 +22,10 @@
 import { isFieldPlant } from "./cables";
 import { projectMemo } from "./elementindex";
 import { roleFeeds, WIRE_ROWS, type Distribution, type Element, type Page, type PlantItem, type PointForm, type Project, type Segment, type WireRow } from "./model";
+import { panLines, pansOf } from "./pan";
 import { parsePointRef } from "./points";
 import { circuitOf } from "./sim";
+import { jumperSpan } from "./strips";
 import { isBar, mainPoles, poleMates, requireSymbol } from "./symbols";
 import { arrowConductor } from "./wirecolours";
 import { earthPin, fieldEnd, isEarthEnd, isOnEarth } from "./wires";
@@ -396,6 +398,68 @@ export function sizeFrom(project: Project, w: WireSized): string {
   if (w.kind) return WIRE_ROWS[w.kind];
   const d = w.line ? project.distributions.find((x) => x.id === w.line) : undefined;
   return d ? `${d.name || "its supply"}'s` : "";
+}
+/** A line with nowhere to step down (v0.9 E928): its sizes, the biggest first, and where its biggest comes in. */
+export interface NoStepDown {
+  line: Distribution;
+  sizes: string[];
+  /** The breakers a smaller size comes back from that it doesn't go through: one pole more on each would take it down with the live. */
+  breakers: { page: Page; el: Element; poles: number }[];
+  page: Page;
+  at: string;
+}
+/**
+ * The lines with places of more than one size on them and nowhere to go from one to the next (v0.9 E928, ruled 1 Jan 2027,
+ * 10:24): no terminal with a size each side, no group of its terminals jumpered together, and no distribution block. Each is
+ * the designer's to draw, as it's fitted in the panel; Ferrule adds none. A pan assembly's lines are on its busbars, which
+ * are made for it.
+ */
+export function noStepDowns(project: Project): NoStepDown[] {
+  const f = feedsOf(project);
+  const { lengths, joints, up, line, els } = f;
+  const by = wireSizes(project);
+  const sized = (i: number): WireSized | undefined => (lengths[i]!.field ? undefined : by.get(lengths[i]!.legs[0]!.seg.id));
+  const places = new Map<string, number[]>();
+  line.forEach((d, i) => { if (d !== undefined && sized(i)?.size) places.set(d, [...(places.get(d) ?? []), i]); });
+  const most = (a: string, b: string) => parseFloat(b) - parseFloat(a);
+  /** Each joint's sizes: of a terminal, or of a block or rail on no supply, more than one is a step down. */
+  const steps = (j: Joint) => new Set(j.lengths.flatMap((i) => sized(i)?.size || [])).size > 1;
+  let bridged: string[][] | undefined;
+  const out: NoStepDown[] = [];
+  for (const d of project.distributions) {
+    const its = places.get(d.id) ?? [];
+    const sizes = [...new Set(its.map((i) => sized(i)!.size))].sort(most);
+    if (sizes.length < 2) continue;
+    // Out from its places through terminals, as far as the first part that opens: what's drawn on it.
+    const seen = new Set(its);
+    const terms = new Set<string>();
+    let can = pansOf(project).some(({ it }) => panLines(project, it).has(d.id)) || project.pages.some((pg) => pg.elements.some((e) => e.symbol === "busbar" && e.params.dist === d.id));
+    for (const i of seen)
+      for (const n of lengths[i]!.joints) {
+        const j = joints[n]!;
+        const el = els.get(j.el);
+        if (el?.symbol === "terminal") terms.add(el.id);
+        if ((el?.symbol === "terminal" || isBar(el)) && steps(j)) can = true;
+        for (const m of j.lengths) if (line[m] === undefined) seen.add(m);
+      }
+    if (can) continue;
+    bridged ??= project.pages.flatMap((pg) => (pg.gaItems ?? []).flatMap((r) => (r.strips ?? []).flatMap((rs) => (rs.jumpers ?? []).map((k) => jumperSpan(rs, k).bridged.flatMap((b) => b.levels[k.level]?.on ?? [])))));
+    if (bridged.some((ids) => ids.filter((id) => terms.has(id)).length > 1)) continue;
+    const breakers = new Map<string, NoStepDown["breakers"][number]>();
+    if (!roleFeeds(d.role))
+      for (const i of its) {
+        const u = up[f.at.get(sized(i)!.hand ?? "") ?? -1];
+        const el = u?.pole && u.via ? els.get(u.via) : undefined;
+        const poles = el?.symbol === "isolator" ? mainPoles(el).length : 0;
+        if (poles !== 1 && poles !== 3) continue;
+        breakers.set(el!.id, { page: project.pages.find((pg) => pg.elements.includes(el!))!, el: el!, poles });
+      }
+    // Where it comes in: its first place of the biggest size, by sheet.
+    const first = its.filter((i) => sized(i)!.size === sizes[0]).flatMap((i) => lengths[i]!.legs).sort((a, b) => project.pages.indexOf(a.page) - project.pages.indexOf(b.page))[0]!;
+    const bar = [first.seg.from[0], first.seg.to[0]].find((id) => first.page.elements.some((e) => e.id === id && isBar(e) && e.params.dist === d.id));
+    out.push({ line: d, sizes, breakers: [...breakers.values()], page: first.page, at: bar ?? first.seg.id });
+  }
+  return out;
 }
 /** One panel leg's size (v0.9 E921); an earth wire's and a field core's are their own (`legWire`). */
 export const sizeOfLeg = (project: Project, seg: Pick<Segment, "id">): WireSized => wireSizes(project).get(seg.id) ?? { size: "" };

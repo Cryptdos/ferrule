@@ -86,6 +86,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Supply fan Power (U#) takes 230 V AC; with no neutral it's across 400 V",
   "warning: TIED Power (M#): U isn't wired to a supply; V and W are on Controls 24V",
   "warning: TWO ON L2 Power (M#): V and W are both on L2",
+  "warning: N 2 goes from 2.5 to 1.0 with nowhere to step down: make F# double pole, or put a terminal or a distribution block on N 2",
   "warning: 240 of 325 things have no device yet (R#, R#, R#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
   "warning: Right side: M# meets F# on Backplate C2 inside the enclosure (depths 80 and 60 mm)",
   "warning: Right side: M# meets Q# on Backplate C2 inside the enclosure (depths 80 and 120 mm)",

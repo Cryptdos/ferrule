@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { setWires } from "./ops";
 import type { Element, Segment } from "./model";
 import { sizesPanel } from "./sizes.testkit";
-import { sizeOfLeg } from "./wiresizes";
+import { noStepDowns, sizeOfLeg } from "./wiresizes";
 
 /** A repeatable run of numbers, 0 to n − 1. */
 const dice = (seed: number) => { let s = seed * 2654435761 + 1; return (n: number) => { s = (Math.imul(s ^ (s >>> 15), 2246822519) ^ (s >>> 13)) >>> 0; return s % n; }; };
@@ -17,6 +17,7 @@ describe("v0.9 E921: every wire's size against the same worked out by hand, at r
   test("three hundred panels, some circuits through a double-pole breaker and some sharing a neutral", () => {
     let wires = 0;
     let taken = 0;
+    let stepped = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const r = dice(seed);
       const [line, neutral] = [SIZES[3 + r(4)]!, SIZES[3 + r(4)]!];
@@ -25,8 +26,12 @@ describe("v0.9 E921: every wire's size against the same worked out by hand, at r
       const strip = { params: { strip: "X1" } };
       const want: [Segment, string][] = [];
       const hands: [Segment, string][] = [];
+      const atRail: string[] = [];
       const shareAt = r(3) === 0 ? put("terminal", 70, 78, strip) : undefined;
       const shared: (string | undefined)[] = [];
+      /** What lands on the shared terminal; and whether any terminal on the neutral has a size each side. */
+      const landing: string[] = [];
+      let down = false;
       const n = 1 + r(3);
       for (let c = 0; c < n; c++) {
         const x = 20 + 40 * c;
@@ -74,19 +79,27 @@ describe("v0.9 E921: every wire's size against the same worked out by hand, at r
         const got = ret.map((_, i) => (i0 < 0 ? plain[i]! : i === i0 ? mine[i0]! : i < i0 ? (load.hand ? load.size : mine[i0]!) : base));
         if (i0 >= 0) hands.push([ret[i0]!, mine[i0]!]);
         ret.forEach((s, i) => want.push([s, got[i]!]));
-        if (over) want.push([over, top.hand ? top.size : neutral]);
-        else if (joins) shared.push(i0 >= 0 ? undefined : load.hand ? load.size : undefined);
+        if (over) { want.push([over, top.hand ? top.size : neutral]); atRail.push(top.hand ? top.size : neutral); }
+        else if (joins) { shared.push(i0 >= 0 ? undefined : load.hand ? load.size : undefined); landing.push(got[last]!); }
+        else atRail.push(got[last]!);
+        if (!q && got.some((z, i) => i > 0 && z !== got[i - 1])) down = true;
         if (load.hand) taken++;
       }
       if (shareAt) {
         const s = w([shareAt, "2"], on(foot, 70));
         const size = shared.length && shared.every(Boolean) ? most(shared as string[]) : neutral;
         want.push([s, size]);
+        atRail.push(size);
+        if (landing.some((z) => z !== size)) down = true;
       }
       for (const [s, size] of hands) setWires(p, pg.id, [s.id], { size });
       for (const [s, size] of want) expect(sizeOfLeg(p, s).size, `seed ${seed}, ${s.from.join(":")} to ${s.to.join(":")}`).toBe(size);
       wires += want.length;
+      // And E928: told of the neutral where its places differ and no terminal steps it down, and nowhere else.
+      const told = noStepDowns(p).some((x) => x.line.name === "N");
+      expect(told, `seed ${seed}: ${atRail.join(" ")}`).toBe(new Set(atRail).size > 1 && !down);
+      if (told) stepped++;
     }
-    expect([wires > 2500, taken > 150]).toEqual([true, true]);
+    expect([wires > 2500, taken > 150, stepped > 60]).toEqual([true, true, true]);
   });
 });

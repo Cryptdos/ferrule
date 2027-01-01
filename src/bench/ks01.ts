@@ -3744,7 +3744,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     note(4, 73, [
       "SIZES (v0.9 E921, E928): Mains is 2.5, Controls 1.0. A size is set once, and prints there:",
       "FOLLOWS' wire is 1.0 past its breaker, and its neutral with it, as far as the rail. WITH IT's",
-      "neutral goes down in the breaker. AT A TERMINAL's is 0.75, then 1.0 past X38.",
+      "neutral goes down in the breaker. AT A TERMINAL's is 0.75, then 1.0 past X38. So Check",
+      "says N has nowhere to step down for FOLLOWS, its breaker having one pole; not for 0V.",
     ]);
     renumber(p);
     refreshConductors(p);
