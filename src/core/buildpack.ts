@@ -344,13 +344,16 @@ export interface StripPic {
   h: number;
   shapes: TermShape[];
   /**
-   * Its callout above the strip (v0.9 E486, ruled 23:02): a block's number on a dashed leader, a level's first, the lower
-   * first (*11-01 / 11-02*); an end bracket's the strip's name. None on a plate or a gap, or on a block with no number.
+   * Its callout (v0.9 E486, ruled 23:02): a block's number on a leader, a level's first, the lower first (*11-01 /
+   * 11-02*); an end bracket's the strip's name. None on a plate or a gap, or on a block with no number or no marker.
    */
   callout?: string;
+  /** Which side of its strip its marker goes on, where it has a callout (v0.9 E909): the side its number's written on. */
+  mark?: "field" | "panel";
   /**
-   * Its note for the builder (v0.9 E554, as drafted): under the strip, on a leader from the block, in blue; its
-   * terminals' notes in Draft, or a spare's own (v0.9 E553), each once, joined by *;*. The step's list says them as before (v0.9 E484).
+   * Its note for the builder (v0.9 E554), in blue: on from its number, whichever side that's on (v0.9 E909), or under the
+   * strip on a leader from a block with no number; its terminals' notes in Draft, or a spare's own (v0.9 E553), each once,
+   * joined by *;*. The step's list says them as before (v0.9 E484).
    */
   note?: string;
 }
@@ -595,17 +598,21 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const shapes = pieces.map((p) => stripPieceShapes(project, ps, p, { middle: false, text: false }));
   // A bracket's height as the geometry draws it: its strip's tallest block's, short of its ends.
   const bracketH = (Math.max(0, ...pieces.map((q) => q.h + 2 * Math.abs(q.off ?? 0))) || 45) * 0.86;
+  // Its numbers on its markers' side (v0.9 E909): the field side where they're on both.
+  const mark = st.markers === "panel" ? ("panel" as const) : ("field" as const);
   const pic = (p: BuiltPiece, i: number, at: StripPic["at"]): StripPic => {
-    if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]!, ...(p.kind === "bracket" && named(i) ? { callout: strip } : {}) };
+    if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]!, ...(p.kind === "bracket" && named(i) ? { callout: strip, mark } : {}) };
     // A bracket's callout only where it carries the strip's group marker (v0.9 E580, as drafted: on every bracket
     // before, as if it had one, from v0.9 E486).
     const tags = numbersOn(p);
     // Its callout (v0.9 E486): each level's marker, the lower first (R56), as its marker says them.
-    const call = levelsLowerFirst(tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ");
+    // **One terminal is one block, with one marker, however many wires it takes** (ruled 1 Jan 2027, 07:33): one number a
+    // block, or a level of one; a block with no marker, an earth's to start, has none here (v0.9 E909).
     const b = p.piece?.kind === "block" ? p.piece : undefined;
-    // Its note for the builder under the strip (v0.9 E554).
+    const call = b && blockMarked(b) ? levelsLowerFirst(tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ") : "";
+    // Its note for the builder (v0.9 E554).
     const note = b ? blockBuilderNotes(project, b).join("; ") : "";
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h + 2 * Math.abs(p.off ?? 0), shapes: shapes[i]!, ...(call ? { callout: call } : {}), ...(note ? { note } : {}) };
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h + 2 * Math.abs(p.off ?? 0), shapes: shapes[i]!, ...(call ? { callout: call, mark } : {}), ...(note ? { note } : {}) };
   };
   // Pages (v0.9 E578): two columns of rows each, as many as the room over the picture takes; a step kept whole in one
   // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered

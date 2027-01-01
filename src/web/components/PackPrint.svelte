@@ -1031,15 +1031,13 @@
       {/each}
       <!-- The strip along the foot, under the two columns: fitted on earlier pages grey, this page's solid, still to come
            outlined. Laid out by the core (v0.9 E571): a third of full size, the next scale down only where it won't fit
-           the band's width; its callouts over it (v0.9 E486) and its notes under it (v0.9 E554), its band as tall as they
-           take. -->
+           the band's width; its numbers on their markers' side (v0.9 E486, E909) and its notes on from them (v0.9 E554), its band
+           as tall as they take. -->
       {@const lay = picLayout(st, STRIP_PAGE.pic)}
       {@const whole = stripBand(pg)}
       {@const sp = { xs: lay.xs, k: lay.k, w: lay.w }}
       {@const band = { y: whole.y + lay.over, h: lay.tall * lay.k }}
       {@const py = band.y}
-      {@const co = lay.co}
-      {@const stripTop = py}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
         <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -1097,31 +1095,37 @@
         {@const jy = py + band.h / 2 + (st.turned ? -1 : 1) * (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
-           written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
-      {#each co.items as c, n (n)}
-        {@const q = st.pic[c.i]!}
-        {@const ty = stripTop - co.rowAt[c.row]!}
-        <g class="sp-call {q.at}">
-          <line class="sp-leader" x1={c.from} y1={py + band.h / 2 - (q.h * sp.k) / 2} x2={c.x} y2={ty + 0.3} />
-          <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="start" dominant-baseline="central">{c.text}</text>
-        </g>
-      {/each}
-      <!-- A block's note for the builder under the strip and its rail (v0.9 E554), in blue: out from the foot of a dashed leader from
-           its block, neighbours with the same note joined by a line to share it; faint as its piece is where it's fitted
-           on another page. -->
-      {@const nu = lay.nu}
-      {#each nu.items as c, n (n)}
-        {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
-        {@const ny = py + band.h + 3 + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
-        <g class="sp-note {at}">
-          {#each c.from as fx, m (m)}
-            {@const q = st.pic[c.first + m]!}
-            <line class="sp-nleader" x1={fx} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={fx} y2={ny} />
-          {/each}
-          <line class="sp-nleader" x1={c.anchor === "start" ? Math.min(...c.from) : c.x} y1={ny} x2={c.anchor === "start" ? c.x : Math.max(...c.from)} y2={ny} />
-          <text class="sp-nwords" x={c.anchor === "start" ? c.x + 0.4 : c.x - 0.4} y={ny} font-size={NOTE.t} text-anchor={c.anchor} dominant-baseline="central">{c.text}</text>
-        </g>
+      <!-- Each block's number (v0.9 E486), a bracket's the strip's name, on the side its marker's on (v0.9 E909): its line
+           from just into its marker, solid to the block's edge, then dashed, slanting to its number's place and straight on
+           to it, its number written along it; its note for the builder (v0.9 E554) on from that in blue, neighbours with the
+           same note sharing it. Faint as its piece is where it's fitted on another page. -->
+      {#each [{ calls: lay.co, notes: lay.no, way: -1 }, { calls: lay.cu, notes: lay.nu, way: 1 }] as side (side.way)}
+        {@const mid = py + band.h / 2}
+        {@const edge = mid + (side.way * band.h) / 2}
+        {#each side.calls.items as c, n (n)}
+          {@const q = st.pic[c.i]!}
+          {@const own = mid + side.way * c.edge * sp.k}
+          {@const ty = edge + side.way * side.calls.rowAt[c.row]!}
+          {@const tx = c.x + (CALL.t * CAP_HEIGHT) / 2}
+          <g class="sp-call {q.at}" class:noted={!c.text}>
+            {#if c.to !== undefined}{#each ["case", ""] as cls (cls)}<line class="sp-own {cls}" x1={c.from} y1={own} x2={c.from} y2={mid + side.way * c.to * sp.k} />{/each}{/if}
+            <polyline class="sp-leader" points="{c.from},{own} {c.from},{edge + side.way * side.calls.clear} {c.x},{edge + side.way * side.calls.lead} {c.x},{ty - side.way * 0.3}" />
+            <!-- Its digits' middle on its line, so a line beside it is as far from it either way. -->
+            {#if c.text}<text class="sp-callout" x={tx} y={ty} transform="rotate(-90 {tx} {ty})" font-size={CALL.t} text-anchor={side.way < 0 ? "start" : "end"}>{c.text}</text>{/if}
+          </g>
+        {/each}
+        {#each side.notes.items as c, n (n)}
+          {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
+          {@const ny = edge + side.way * (side.calls.h + NOTE.lead + c.row * NOTE.row + NOTE.t / 2)}
+          <g class="sp-note {at}">
+            {#each c.from as fx, m (m)}
+              {@const from = side.calls.items.find((q) => q.i === c.first + m)!}
+              <line class="sp-nleader" x1={fx} y1={edge + side.way * (side.calls.rowAt[from.row]! + (from.text ? from.len + 0.5 : -0.3))} x2={fx} y2={ny} />
+            {/each}
+            <line class="sp-nleader" x1={c.anchor === "start" ? Math.min(...c.from) : c.x} y1={ny} x2={c.anchor === "start" ? c.x : Math.max(...c.from)} y2={ny} />
+            <text class="sp-nwords" x={c.anchor === "start" ? c.x + 0.4 : c.x - 0.4} y={ny} font-size={NOTE.t} text-anchor={c.anchor} dominant-baseline="central">{c.text}</text>
+          </g>
+        {/each}
       {/each}
       <!-- Its scale as a scale is said (v0.9 E571, ruled 08:43), small in the picture's bottom right corner. -->
       <text class="sp-scale" x={STRIP_PAGE.pic.x + STRIP_PAGE.pic.w} y={STRIP_PAGE.pic.foot - 1} text-anchor="end" font-size={PIC_BAND.scale} style:font-size="{PIC_BAND.scale}px">Scale 1:{lay.n}</text>
@@ -1486,7 +1490,17 @@
     fill: #8a8f94;
   }
   /* A block's callout over the strip (v0.9 E486): a thin dashed leader, its number along it. */
+  /* A number's line over its own block (v0.9 E909), a white edge to it, so it's read across what's drawn there. */
+  .sp-own {
+    stroke: #000;
+    stroke-width: 0.2;
+  }
+  .sp-own.case {
+    stroke: #fff;
+    stroke-width: 0.6;
+  }
   .sp-leader {
+    fill: none;
     stroke: #000;
     stroke-width: 0.15;
     stroke-dasharray: 0.8 0.6;
@@ -1495,6 +1509,11 @@
     font-family: inherit;
     fill: #000;
   }
+  .sp-call.noted .sp-leader {
+    stroke: #1f5fa8;
+  }
+  .sp-call.done .sp-own:not(.case),
+  .sp-call.later .sp-own:not(.case),
   .sp-call.done .sp-leader,
   .sp-call.later .sp-leader {
     stroke: #8a8f94;

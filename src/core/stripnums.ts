@@ -101,7 +101,7 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
   return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35 };
 }
 
-/** A note for the builder under a strip's picture (v0.9 E554): the blocks it's from, its leaders and its words' row. */
+/** A note for the builder by a strip's picture (v0.9 E554): the blocks it's from, its leaders and its words' row. */
 export interface NoteCall {
   /** The pictured pieces it's from, the first and the last: neighbours with the same note share it, said once. */
   first: number;
@@ -112,19 +112,18 @@ export interface NoteCall {
   text: string;
   x: number;
   anchor: "start" | "end";
-  /** Its row under the strip, from 0 nearest it; and its words' length. */
+  /** Its row, from 0 nearest the strip; and its words' length. */
   row: number;
   len: number;
 }
 
 /**
- * The notes for the builder under a strip's picture (v0.9 E554, as drafted: under the strip, on a leader from its block).
- * Each note runs along under the strip, out from the foot of its leader, so a sentence reads as one; neighbouring blocks
- * with the same note share it, each with its leader down to a line joining them. A note goes on the row nearest the strip where neither its words nor its
- * line touch another's, and no leader crosses another's words; it runs left of its leaders where it would run off the
+ * The notes for the builder on one side of a strip's picture (v0.9 E554), each on from its block's number (v0.9 E909;
+ * under the strip, on a leader from its block, before). Each note runs along the strip, out from the end of its leader, so
+ * a sentence reads as one; neighbouring blocks with the same note share it, each with its leader to a line joining them. A
+ * note goes on the row nearest the strip where neither its words nor its line touch another's, and no leader crosses another's words; it runs left of its leaders where it would run off the
  * picture, and is cut short, with *…*, where it's longer than the picture's width. `pics` and `xs` are the picture's
- * pieces and where each starts, `k` its scale, `[left, right]` the picture's room along the strip; `avoid(i)` is where a
- * block's number under the strip stands, which its leader keeps off.
+ * pieces and where each starts, `k` its scale, `[left, right]` the picture's room along the strip.
  */
 export function noteCallouts(
   pics: readonly { w: number; note?: string }[],
@@ -133,10 +132,8 @@ export function noteCallouts(
   room: { left: number; right: number },
   size: number,
   measure: (s: string, size: number) => number,
-  avoid: (i: number) => readonly number[] = () => [],
 ): { items: NoteCall[]; rows: number } {
   const gap = size * 0.4;
-  const clear = size / 2 + 0.3;
   const groups: { first: number; last: number; text: string }[] = [];
   pics.forEach((q, i) => {
     const text = q.note?.trim() ?? "";
@@ -145,12 +142,7 @@ export function noteCallouts(
     if (prev && prev.last === i - 1 && prev.text === text) prev.last = i;
     else groups.push({ first: i, last: i, text });
   });
-  const leader = (i: number): number => {
-    const x0 = xs[i]!;
-    const w = pics[i]!.w * k;
-    const taken = avoid(i);
-    return [0.5, 0.2, 0.8].map((f) => x0 + w * f).find((x) => taken.every((a) => Math.abs(a - x) >= clear)) ?? x0 + w / 2;
-  };
+  const leader = (i: number): number => xs[i]! + (pics[i]!.w * k) / 2;
   const width = Math.max(0, room.right - room.left);
   const cut = (text: string): string => {
     if (measure(text, size) <= width) return text;
