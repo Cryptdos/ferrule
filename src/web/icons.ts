@@ -40,7 +40,6 @@ export const ICONS = {
   more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
   points: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/>',
   channel: '<path d="M4 12h5M15 12h5"/><path d="M9 8v8M15 8v8"/>',
-  interlock: '<rect x="6" y="11" width="12" height="9" rx="1"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
   network: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
   /** Network equipment's three kinds (v0.9 E662), each its own: a switch's row of ports, a converter's two ways, a patch point's sockets. */
   netswitch: '<rect x="3" y="8" width="18" height="9" rx="1"/><path d="M6 12h2v2H6zM10 12h2v2h-2zM14 12h2v2h-2zM18 12h0.5"/>',

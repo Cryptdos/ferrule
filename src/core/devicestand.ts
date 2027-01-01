@@ -42,7 +42,7 @@ export function standProject(project: Project, dev: Dev): Project {
     distributions: [],
     revisions: [],
     templates: [],
-    expectations: [],
+    logic: undefined,
     assets: {},
     strips: {},
     tagPatterns: {},

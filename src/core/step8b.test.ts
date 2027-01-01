@@ -1,6 +1,9 @@
 /**
  * Step 8b (controller.md phase 3): controllers, their modules and references.
  */
+import { happened } from "./logicask";
+import { askNever } from "./logicops";
+import { neverRead } from "./logicread";
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
 import { addController, addModule, addModuleFromDevice, addSpareSlot, deleteController, generateModule, moveSlot, placeModulesOnGa, removeSlot, saveModuleDevice, updateModule } from "./controllers";
@@ -8,10 +11,10 @@ import { gaCandidates } from "./ga";
 import { billOfMaterials, ioSchedule, plantPointsSchedule } from "./schedules";
 import { newProject, type Project } from "./model";
 import { defaultPattern, generatePins, moduleTitle, moduleTypeName, slotAddress, controllerTag } from "./modules";
-import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, connect, addPage, linkContact, pairLinkEnds, placePlantView, setDevices, setExpectation, updatePoint } from "./ops";
-import { describeExpectation, findThing, pointRef, things } from "./points";
+import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, connect, addPage, linkContact, pairLinkEnds, placePlantView, setDevices, updatePoint } from "./ops";
+import { findThing, pointRef, things } from "./points";
 import { renumber } from "./renumber";
-import { compile, initialState, judge, toggle } from "./sim";
+import { compile, initialState, toggle } from "./sim";
 import { localGeometry, viewLayout } from "./symbols";
 import { elementTexts } from "./tags";
 import { saveSheetTemplate } from "./templates";
@@ -133,7 +136,7 @@ describe("controllers and modules", () => {
     expect(findThing(p, "a1-23 do5 (2-10)")?.ref).toBe(pointRef(dout.id, "DO5"));
   });
 
-  test("a DI senses a panel contact wired round from the controller's 24 V; its expectation goes green", () => {
+  test("a DI senses a panel contact wired round from the controller's 24 V; what's asked of it is judged as any point's is", () => {
     const { p, pg } = project();
     const { cct, ov } = controlBusbars(p, pg, 60, 85);
     const c = addController(p, "Outstation");
@@ -150,15 +153,13 @@ describe("controllers and modules", () => {
     connect(p, pg, [v.id, sig!], [kc.id, "13"]);
     connect(p, pg, [kc.id, "14"], [v.id, com!]);
     renumber(p);
-    setExpectation(p, { kind: "should", point: pointRef(di.id, "DI1"), when: [{ ref: k.id, on: true }] });
-    const e = p.expectations[0]!;
-    expect(describeExpectation(p, e)).toBe(`A1-31:DI1 should be on when ${k.tag} energised`);
-    const cc = compile(rolesAsGuessed(p));
-    let s = initialState(cc);
-    expect(judge(cc, s, e)).toBe("ok");
-    s = toggle(cc, s, sw.id);
+    askNever(p, pointRef(di.id, "DI1"), [{ ref: k.id, on: true }], { always: true });
+    const q = rolesAsGuessed(p);
+    expect(neverRead(q, q.logic!.never[0]!)).toMatchObject({ asked: `BMS DI1 always on while ${k.tag} is in`, held: true });
+    const cc = compile(q);
+    const s = toggle(cc, initialState(cc), sw.id);
     expect(cc.states.get(pointRef(di.id, "DI1"))!(s)).toBe(true);
-    expect(judge(cc, s, e)).toBe("ok");
+    expect(happened(q, cc, s)).toEqual([]);
     // DI2 isn't wired: a module's channel is a spare, counted on one info line (v0.8 E49).
     expect(checkProject(p).some((f) => /A1-31:DI2 isn't wired/.test(f.message))).toBe(false);
     expect(checkProject(p).some((f) => f.level === "info" && /^Spare: \d+ controller channels?$/.test(f.message))).toBe(true);

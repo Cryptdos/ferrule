@@ -10,9 +10,8 @@
    */
   import { tick, untrack } from "svelte";
   import type { Project } from "../../core/model";
-  import { apartSaid, backSaid, happened, lineFor, notHeldShort, otherSaid, termOf, type Stand } from "../../core/logicask";
+  import { apartSaid, backSaid, happened, lineFor, notHeldShort, otherSaid, termOf, workedOf, type Stand } from "../../core/logicask";
   import { termFor, type Line, type Logic, type Out, type Term } from "../../core/logic";
-  import { circuitOf } from "../../core/sim";
   import { askNever, changeNever, dropNever, letGo, markRight } from "../../core/logicops";
   import { placed } from "../../core/logicwires";
   import { partTag } from "../../core/tags";
@@ -254,10 +253,8 @@
   /** A thing being picked: what's never on during for a line, or, before any's wired, what it's about first. */
   let asking = $state<{ line: string; what: boolean; of?: string[]; x: number; y: number } | null>(null);
   let q = $state("");
-  const circuit = $derived(circuitOf(v.project));
-  /** What can be worked: a coil, a lamp, a plant's input, a controller's. */
-  const worked = $derived(new Set(circuit.loads.map((l) => l.el)));
-  const canAsk = (ref: string) => (asking?.of ? asking.of.includes(ref) : asking?.what ? worked.has(ref) || circuit.points.has(ref) || (ref.startsWith("plant:") && !termFor(v.project, ref)) : ref !== asking?.line && !!termFor(v.project, ref));
+  /** What it can be about is what the wiring can work: a coil, a lamp, a plant's input, a controller's. */
+  const canAsk = (ref: string) => (asking?.of ? asking.of.includes(ref) : asking?.what ? workedOf(v.project, { ref, on: true })?.ref === ref : ref !== asking?.line && !!termFor(v.project, ref));
   const railPicks = $derived(asking && !asking.what ? v.rows.filter((r) => r.l.out.kind === "rail" && r.l.id !== asking!.line).map((r) => ({ ref: r.l.out.ref, text: `${v.speak.out(r.l.out).main} live` })).filter((r) => r.text.toLowerCase().includes(q.toLowerCase())) : []);
   const groups = $derived(asking ? pickGroups(things(v.project).filter((t) => canAsk(t.ref)), q) : []);
   /** Asked of a line; of one of several a chain works, or of anything, that's picked first. */
@@ -318,7 +315,7 @@
 {/snippet}
 
 {#snippet never(a: Asked, line: string)}
-  <span>{#if a.n.ref !== line}{nameOf(a.n.ref)}{" "}{/if}<button class="link" onclick={() => say((p) => changeNever(p, a.n.id, { always: !a.n.always }))} title="Press for the other: never on, always on">{a.n.ref === line ? (a.n.always ? "Always on" : "Never on") : a.n.always ? "always on" : "never on"}</button> while {#if a.during}<button class="link" onclick={() => turn(a)} title="Press for the other way about">{v.speak.whole(a.during)}</button>{:else}something that's gone{/if}</span>
+  <span>{#if a.n.ref !== line}{nameOf(a.n.ref)}{" "}{/if}<button class="link" onclick={() => say((p) => changeNever(p, a.n.id, { always: !a.n.always }))} title="Press for the other: never on, always on">{a.n.ref === line ? (a.n.always ? "Always on" : "Never on") : a.n.always ? "always on" : "never on"}</button> while {#if a.during}<button class="link" onclick={() => turn(a)} title="Press for the other way about">{v.speak.whole(a.during)}</button>{:else}something that's gone{/if}</span>{#if a.n.why}<small class="why">{a.n.why}</small>{/if}
 {/snippet}
 {#snippet takeAway(a: Asked)}
   <button class="x" onclick={() => say((p) => dropNever(p, a.n.id))} title="Take it away" aria-label="Take it away">×</button>
@@ -778,6 +775,12 @@
   .never b {
     margin: 0 4px 0 8px;
     color: var(--error);
+  }
+  /* What was noted of it as an expectation, before 0.9.187. */
+  .never .why {
+    margin-left: 8px;
+    color: var(--text-3);
+    font-size: 11px;
   }
   .never .ok {
     color: var(--good);

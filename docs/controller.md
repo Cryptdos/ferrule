@@ -53,7 +53,7 @@ The pin **number** is what's wired, so it's always there. The id and group are s
 - **Shared commons** (`⊥`, `C1`) are one pin used by several points, drawn once.
 - **Universal IO (UIO, UI)** is set per point to one of the forms above, as on the real kit.
 - **Supply out points are sources.** Each picks a distribution from the project's list (design-v0.2 §2), e.g. `L (EPS)` or `24V DC aux`, and in simulation energises it. It's live when the device is on: clicked on and off like an output, or following the device's own supply in (a PSU is on when its input is). This replaces drawing a stand-in *Incoming supply* next to plant that provides power, as was needed for the inverter on ATS-1.
-- **PSUs, DC UPSs and batteries are plant**, built from ordinary points: no special part, no special type. They need nothing new beyond one thing, *follows* using the same plain conditions as expectations (up to two, joined with **and** / **or**), so one condition language serves both. For example, a DC UPS with a separate battery:
+- **PSUs, DC UPSs and batteries are plant**, built from ordinary points: no special part, no special type. They need nothing new beyond one thing, *follows* using plain conditions (up to two, joined with **and** / **or**). For example, a DC UPS with a separate battery:
 
   | Plant | Point | Form | Behaviour |
   |---|---|---|---|
@@ -103,7 +103,7 @@ A controller is a device of kind **controller**:
 - **From datasheets.** Real models (a 16-channel UIO module, an 18-point room controller) are entered once from the datasheet with the generator and table, then saved in the device library with their GA size and datasheet. Ferrule ships no makers' data.
 - **Every module has its own tag**, by where its view is drawn, like any other part: a DI module drawn at sheet 3, column 23 is `A3-23`. The tag tells you straight away which sheet to turn to.
 - **Point references** are `module tag:point`, e.g. `A3-23:DI2`. That works whether the maker numbers channels per module or per controller, and matches how it's said on site: "this controller, DI2", with the tag saying where it is.
-- **A reference always lands where the point is.** Engineers learn to read `A3-23` as "sheet 3, column 23" and expect to find what they're after right there; that must never fail. So when a point is drawn on a continuation of its module (a split view, below), every reference to it adds where *that point* is drawn: `A3-23:DO5 (4-10)`. That applies on link arrows, contact tables, expectations and the IO schedule, and double-clicking jumps there. Points on the module's first view need nothing extra: `A3-23:DO2` is at 3-23.
+- **A reference always lands where the point is.** Engineers learn to read `A3-23` as "sheet 3, column 23" and expect to find what they're after right there; that must never fail. So when a point is drawn on a continuation of its module (a split view, below), every reference to it adds where *that point* is drawn: `A3-23:DO5 (4-10)`. That applies on link arrows, contact tables, the logic and the IO schedule, and double-clicking jumps there. Points on the module's first view need nothing extra: `A3-23:DO2` is at 3-23.
 - **One module, one tag.** A split module is still one physical module with one label, so it keeps one tag (from its first view) on the GA, its label and the schedule. The continuation's title row says where it carries on from: `A3-23 · DO-8 · DO5–8, continued from 3-23`. (Considered and set aside for now: giving each part of a split module its own tag. It makes references land in the right place too, but names one module two ways. To be revisited if B doesn't work out in use.)
 - **The controller as a whole** is its modules together. It has a description (e.g. *AHU-1 outstation*) and is identified by its host module's tag; the modules list it in their title row (*part of A2-5, AHU-1 outstation*). The GA places its modules together.
 
@@ -168,41 +168,27 @@ All that linking has to be easy (also design-v0.2 §6):
 ### Outputs: click them
 
 - **Controller DOs:** click to toggle. The contact closes or opens (or the powered output goes live), and the circuit reacts.
-- **Plant outputs** (a DPS, a fault relay, a UPS output): click to toggle, or **follow** up to two conditions joined with and/or, with an optional delay ("proven 5 s after SF-01 runs", "on when Mains on or Battery on"). The conditions are written exactly like expectations. Following is the only automatic behaviour.
+- **Plant outputs** (a DPS, a fault relay, a UPS output): click to toggle, or **follow** up to two conditions joined with and/or, with an optional delay ("proven 5 s after SF-01 runs", "on when Mains on or Battery on"). Following is the only automatic behaviour.
 - Analogue outputs aren't simulated.
 
-### Expectations: one way to check the whole drawing
+### What it should do: the wiring's own logic
 
-An **expectation** is a plain statement about how the drawing should behave. It's checked live while you simulate, and exhaustively by **Check logic**. It replaces the separate "never both on" rules: one checking idea for everything.
+What puts each thing on is **read off the wiring** (v0.9 E862), in *Logic…*, beside the sheet: nobody writes it out, so the two can't drift apart. Expectations, *should be … when …*, went with it (v0.9 E865): a relay's wiring is what it should do, and a line gone through is marked *Right* and comes back if the wiring's changed.
 
-Two kinds:
+What the wiring can't say by itself is what must never be:
 
-> **`A3-23:DI2` should be on when `K3-12` is energised**
->
-> **Never: `K3-23` energised and `K3-56` energised**
+> **`K3-23` never on while `K3-56` is in**
 
-- **Should be … when …** belongs to an input: a controller DI (or a UI used as one), or a **plant input**, such as SF-01's run input should be on when K3-34 is energised. That checks plant against controllers and panel logic, as well as controllers against plant.
-- **Never …** can name anything: two contactors of a changeover, a fan running while its fire damper is shut.
-- *Things and states:* a coil (energised), a contact (closed), a point or DO (on), a lamp (lit). Up to two conditions joined with **and** or **or**. No maths and no timers.
-- Expectations are kept with the project in one list (**Expectations…** beside Check), and each input also shows its own in its properties.
-
-While simulating:
-
-| | Means |
-|---|---|
-| Input terminal **green** | It sees what its expectation says |
-| Input terminal **red** | It doesn't: something is wired, linked or drafted wrong |
-| Input terminal grey | No expectation: on or off only |
-| **Never** statement comes true | Warning bar with the statement, and the parts involved ringed red |
+- It's asked of a thing that's worked (a relay, a rail, a plant's or a controller's input), against one or more others, each on or off; *always on while …* is the other way about.
+- **It's judged from the wiring there and then,** for every way the contacts can be, and where it isn't held it says how it comes about. No sequences are tried, and nothing has to be simulated.
+- In Simulate, one that comes true is a fault in the panel, its parts ringed red.
 
 An input's sensed state comes from the circuit: a dry input is on when its loop to its common is closed; a powered input when its pin is live.
 
-**Check logic** tries every combination of outputs, plant states and operator inputs, and reports any expectation that can fail, with the shortest way to get there and a replay.
-
 ### Seeing it
 
-- **Terminal boxes are coloured** by state at the module: filled when on, green or red when the point has an expectation. No separate LED dots.
-- The simulation panel lists every device's points by module, with live states and colours. Red inputs come first. Clicking one jumps to it.
+- **Terminal boxes are coloured** by state at the module: filled in blue when on. No separate LED dots.
+- The simulation panel lists every device's points by module, with their live states. Clicking one jumps to it.
 
 ## 7. Points list
 
@@ -228,7 +214,7 @@ RS485 and other comms are **pins and groups only**: drawn on the module and plan
 ## 10. Checks
 
 - A dry input wired to a live conductor (voltage onto a volt-free input): **error**.
-- An expectation naming something that doesn't exist: **error**.
+- A *never on while …* the wiring doesn't hold: **error**.
 - An input wired to nothing: **warning**.
 - A DO wired to nothing: **info** (spare).
 - An analogue point wired to a digital one: **warning**.
@@ -244,7 +230,7 @@ RS485 and other comms are **pins and groups only**: drawn on the module and plan
 | Prefix | A (project decision, noted in designations) |
 | References | Modules tagged by where they're drawn; points `A3-23:DI2`; a point drawn on a continuation adds its own position, `A3-23:DO5 (4-10)`, so a reference always lands where the point is |
 | Simulation | A wiring and logic check, not an emulator: click outputs, follow with delay, no analogue, no rules language |
-| Expectations | One system: "should be … when …" for inputs (controller and plant), "never …" for anything; replaces "never both on" rules |
+| What it should do | Read off the wiring (v0.9 E862); *never on while …* asked of it (E865), in place of expectations |
 | Module views | Split across views and sheets as needed, like plant |
 | State display | Colour the terminal boxes |
 | Finding modules | A Controller map table (Annotate): modules in rail order with tag, bus address, maker, model, type, where each is drawn, and spare slots |

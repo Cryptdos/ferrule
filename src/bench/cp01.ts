@@ -24,7 +24,8 @@ import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
 import { addController, addModule, addSpareSlot, placeModulesOnGa } from "../core/controllers";
-import { addInterlock, addSystem, allocate, setPlantDesign } from "../core/design";
+import { addSystem, allocate, setPlantDesign } from "../core/design";
+import { askNever } from "../core/logicops";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
@@ -53,7 +54,6 @@ import { arrangeAsNet, ensurePanel,
   placePlantView,
   setBoundary,
   setDevices,
-  setExpectation,
   setFlip,
   setWireColour,
   updateElement,
@@ -1226,12 +1226,12 @@ function build(avoid: Avoid | null): Cp01 {
   // --- Sheet order: the network diagram is sheet 21 ------------------------------------
   movePage(p, netSheet.id, p.pages.indexOf(unitSheets[3]!) + 1);
 
-  // --- Interlocks and expectations ----------------------------------------------------
+  // --- What's asked of the logic (v0.9 E865) ------------------------------------------
   // Neither fan runs before its damper is open: the damper's end switch is in its run relay's coil.
-  addInterlock(p, SF.id, "Enable", { ref: pointRef(DMP1.id, "Open"), on: false });
-  addInterlock(p, EF.id, "Enable", { ref: pointRef(DMP2.id, "Open"), on: false });
-  setExpectation(p, { kind: "should", point: pointRef(SF.id, "Enable"), when: [{ ref: kSF.id, on: true }] });
-  setExpectation(p, { kind: "should", point: pointRef(EF.id, "Enable"), when: [{ ref: kEF.id, on: true }] });
+  for (const [fan, damper, k] of [[SF, DMP1, kSF], [EF, DMP2, kEF]] as const) {
+    askNever(p, pointRef(fan.id, "Enable"), [{ ref: pointRef(damper.id, "Open"), on: false }]);
+    askNever(p, pointRef(fan.id, "Enable"), [{ ref: k.id, on: true }], { always: true });
+  }
 
   // ===========================================================================
   // The door, front, at true scale, a surface of the panel (v0.9 E1), shown on sheet 3; the backplate on sheet 5.

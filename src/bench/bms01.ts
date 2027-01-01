@@ -23,7 +23,8 @@ import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
-import { addInterlock, addInterlockCondition, addSystem, allocate, setPlantDesign, updateInterlock } from "../core/design";
+import { addSystem, allocate, setPlantDesign } from "../core/design";
+import { askNever } from "../core/logicops";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import { isStripCand, layStripAt, withStrips } from "./strips";
 import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
@@ -631,14 +632,12 @@ function build(avoid: Avoid | null): Bms01 {
   // Sheet 10: the network diagram.
   placeNetworkSheet(p);
 
-  // --- Interlocks ---------------------------------------------------------------
+  // --- What's asked of the logic (v0.9 E865) --------------------------------------
   // The supply fan drive is never enabled while the fire alarm isn't healthy,
   // unless the firemans override is on: two conditions, all of them (T1).
-  const ilSf = addInterlock(p, SFD.id, "Enable", { ref: pointRef(FA.id, "Healthy"), on: false });
-  addInterlockCondition(p, SFD.id, ilSf.id, { ref: pointRef(FOS.id, "Override"), on: false });
-  updateInterlock(p, SFD.id, ilSf.id, { join: "and" });
+  askNever(p, pointRef(SFD.id, "Enable"), [{ ref: pointRef(FA.id, "Healthy"), on: false }, { ref: pointRef(FOS.id, "Override"), on: false }]);
   // The extract fan drive is never enabled before its damper is open.
-  addInterlock(p, EFD.id, "Enable", { ref: pointRef(DMP2.id, "Open"), on: false });
+  askNever(p, pointRef(EFD.id, "Enable"), [{ ref: pointRef(DMP2.id, "Open"), on: false }]);
 
   // ===========================================================================
   // Sheets 11–12: the backplate and the door, at true scale.

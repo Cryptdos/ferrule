@@ -1,8 +1,8 @@
 /**
- * One list for picking a thing in a condition (v0.8 E172): a point's *Follows*, each line of *+ and/or…*, an
- * interlock's conditions and an expectation's. Each line reads in full, its tag first (*PSU-01, 24 V DC power
- * supply, 24V out*); the lines are grouped by kind, plant first, then parts on the drawing, each group in natural
- * order by tag (2 before 10); a box filters them as you type, on tag, description or point.
+ * One list for picking a thing in a condition (v0.8 E172): a point's *Follows*, each line of *+ and/or…*, and what a
+ * *never on while …* asks about. Each line reads in full, its tag first (*PSU-01, 24 V DC power supply, 24V out*); the
+ * lines are grouped by kind, plant first, then parts on the drawing, each group in natural order by tag (2 before 10); a
+ * box filters them as you type, on tag, description or point.
  */
 import type { Thing } from "./points";
 

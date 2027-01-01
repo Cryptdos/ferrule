@@ -29,7 +29,7 @@ import { blockSlot } from "./cores";
 import { blockTerminalSaid, setWhat } from "./runs";
 import { logicFindings } from "./logicask";
 import { viewsFor } from "./logicwires";
-import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
+import { contactPins, elementName, isAnalogueForm, isInputForm, plantCommons, pointName, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, sectionTitle, terminalNames } from "./symbols";
@@ -90,8 +90,6 @@ export interface Finding {
   unconfirm?: { plant: string; point: string };
   /** A row in Design's Devices view it's about (v0.5 A31): Show goes there. */
   devices?: string;
-  /** An expectation it's about (v0.6 E19): Show opens it, in the Expectations window. */
-  expectation?: string;
   /** What it's about in the drawing's logic (v0.9 E864), by its line: Show opens it there. */
   logic?: string;
   /** Points with no channel yet, as one line (v0.9 E298): its *Suggest…* opens Suggest. */
@@ -235,7 +233,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Supplies and loads.
   [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same wire number|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
   // Plant and controller.
-  [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|Expectation|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
+  [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
   // Numbering and tags, the text that says them included.
   [/[Nn]umber|Renumber|[Tt]ag |tag,|released|label overlaps|sits on|colour code sits|has no colour/, "Numbering and tags"],
 ];
@@ -690,36 +688,14 @@ function checkAll(project: Project): Finding[] {
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
-/** A point a ref names that's on no sheet, by its name (v0.6 E19): drawn when one of its terminals is shown on a view. */
-function undrawnPoint(project: Project, ref: string): string | undefined {
-  const m = /^plant:([^:]+):(.+)$/.exec(ref);
-  const plant = m && project.plant.find((p) => p.id === m[1]);
-  const point = plant?.points?.find((q) => q.name === m![2]);
-  if (!plant || !point) return undefined;
-  const shown = project.pages.some((pg) =>
-    pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id && point.pins.some((t) => String(e.params.show ?? "").split(",").includes(t))),
-  );
-  return shown ? undefined : pointName(project, plant, point);
-}
-
 /**
- * Field IO checks (controller.md §10): expectations that name something
- * missing; dry inputs wired to a live conductor; inputs wired to nothing;
+ * Field IO checks (controller.md §10): dry inputs wired to a live conductor; inputs wired to nothing;
  * outputs wired to nothing (spare); a module's channels wired to nothing, counted
  * on one line (v0.8 E49); analogue points wired to digital ones.
  */
 function pointChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const list = things(project);
-  for (const e of project.expectations) {
-    if (missingRefs(project, e, list).length) {
-      out.push({ level: "error", message: `Expectation "${describeExpectation(project, e, list)}" names something that isn't on the drawing`, ids: [], expectation: e.id });
-      continue;
-    }
-    // A point on no sheet (v0.6 E19): Simulate can't judge an expectation on it, so it never comes true or false.
-    const away = [...(e.kind === "should" && e.point ? [e.point] : []), ...e.when.map((c) => c.ref)].map((r) => undrawnPoint(project, r)).find(Boolean);
-    if (away) out.push({ level: "warning", message: `${describeExpectation(project, e, list)}: ${away} isn't on any sheet`, ids: [], expectation: e.id });
-  }
   if (!project.plant.some((it) => it.points?.length)) return out;
   const c = circuitOf(project);
   // Everything joined by wire, regardless of switches: conductors, busbars, distributions, views to their device.
@@ -1422,7 +1398,7 @@ function gaItemName(project: Project, it: { refs?: string[]; module?: string; ta
 /** A project worked on in Design: it has systems, a controller, or plant with Design's fields. */
 function usesDesign(project: Project): boolean {
   if (project.systems?.length || project.controllers?.length || project.networks?.length) return true;
-  return project.plant.some((p) => p.system || p.connects || p.interlocks?.length || (p.points ?? []).some((q) => q.signal || q.goesTo || q.channel));
+  return project.plant.some((p) => p.system || p.connects || (p.points ?? []).some((q) => q.signal || q.goesTo || q.channel));
 }
 
 /** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". A run (v0.8 E295) is its network's, never plant. By R51 (v0.9

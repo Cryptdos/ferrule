@@ -21,7 +21,7 @@
  * No analogue values or power flow: a socket outlet is a load (v0.8 E111), and so is a motor, which is plant (v0.9 E216).
  */
 import { withDevice } from "./drives";
-import type { Condition, Element, Expectation, PlantItem, Project } from "./model";
+import type { Condition, Element, PlantItem, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, linePins, throughPins, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { outputLimit, pointsAsUsed, viewsOf } from "./modules";
@@ -1220,129 +1220,21 @@ export function nextTimer(c: Circuit, s: SimState): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// Expectations (controller.md §6), judged live as the panel is operated. Check logic went in v0.6 (E19).
+// What's done by hand, and whether it's settled.
 
 /** Something done by hand in Simulate, for Claude's simulate tool to report step by step. */
 export type Action = { do: "toggle"; el: string; back?: true } | { do: "press"; el: string } | { do: "flag"; el: string; now?: true } | { do: "wait"; seconds: number };
 
 /**
- * Nothing is part-way through timing (a flasher doesn't count: it never
- * stops). "Should be … when …" is only judged at rest, so an input that
- * follows a few seconds behind isn't red while it catches up.
+ * Nothing is part-way through timing (a flasher doesn't count: it never stops). *Always on while* is judged at rest alone, so
+ * what follows a few seconds behind isn't said to have happened while it catches up (v0.9 E866).
  */
-export function atRest(c: Circuit, s: SimState, only?: Set<string>): boolean {
+export function atRest(c: Circuit, s: SimState): boolean {
   for (const [id, t] of c.timers) {
     if (t.mode === "flash-on" || t.mode === "flash-off") continue;
-    if (only && !only.has(id)) continue;
     if (timerEvent(t.mode, t.delay, s.since[id], s.t) !== null) return false;
   }
   return true;
-}
-
-/**
- * How an expectation stands now: "ok" (green), "bad" (red, or a never
- * statement come true), or "wait" while something is still timing.
- */
-export function judge(c: Circuit, s: SimState, e: Expectation): "ok" | "bad" | "wait" {
-  const met = conditionsMet(c, s, e.when, e.join);
-  if (e.kind === "never") return met ? "bad" : "ok";
-  // Only timers this expectation depends on hold it: a fail timer elsewhere doesn't.
-  if (!atRest(c, s, timersFor(c, e))) return "wait";
-  const want = met ? e.on !== false : e.on === false;
-  const is = c.states.get(e.point ?? "")?.(s) ?? false;
-  return is === want ? "ok" : "bad";
-}
-
-/**
- * How long an expectation that's *Waiting* can still take (v0.8 E203): the longest any timer it depends on has left,
- * in seconds, or null where it isn't waiting on one.
- */
-export function waitLeft(c: Circuit, s: SimState, e: Expectation): number | null {
-  if (e.kind === "never") return null;
-  let left: number | null = null;
-  for (const id of timersFor(c, e)) {
-    const r = timerRemaining(c, s, id);
-    if (r !== null && (left === null || r > left)) left = r;
-  }
-  return left;
-}
-
-const timerCache = new WeakMap<Circuit, Map<string, Set<string>>>();
-
-/**
- * The timers between an input and its conditions: those one side depends on
- * and the other doesn't (a plant output's delay, a timer relay in the path).
- * A timer upstream of both moves them together, so it doesn't hold the
- * expectation.
- */
-export function timersFor(c: Circuit, e: Expectation): Set<string> {
-  let cache = timerCache.get(c);
-  if (!cache) timerCache.set(c, (cache = new Map()));
-  const k = [e.point ?? "", ...e.when.map((w) => w.ref)].join("|");
-  let out = cache.get(k);
-  if (!out) {
-    const timersOf = (refs: string[]) => {
-      const seen = trace(c, refs).seen;
-      return new Set([...c.timers.keys()].filter((id) => seen.has(id) || (id.endsWith(":f") && seen.has(id.slice(0, -2)))));
-    };
-    const a = timersOf(e.point ? [e.point] : []);
-    const b = timersOf(e.when.map((w) => w.ref));
-    out = new Set([...a, ...b].filter((id) => a.has(id) !== b.has(id)));
-    cache.set(k, out);
-  }
-  return out;
-}
-
-/** What the given things depend on: the inputs that can change them, and every load, output and part passed on the way. */
-function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
-  const uf = new UnionFind();
-  const rails = new Set([...c.supplies.flatMap((x) => [...x.phases, ...x.ret]), ...c.railNodes]);
-  for (const l of c.links) if (!rails.has(l.a) && !rails.has(l.b)) uf.union(l.a, l.b);
-  const linksByComp = new Map<string, Link[]>();
-  for (const l of c.links) {
-    for (const x of [l.a, l.b]) {
-      if (rails.has(x)) continue;
-      const k = uf.find(x);
-      if (!linksByComp.has(k)) linksByComp.set(k, []);
-      linksByComp.get(k)!.push(l);
-    }
-  }
-  const loadById = new Map(c.loads.map((l) => [l.el, l]));
-  const inputIds = new Set(c.inputs.map((i) => i.el));
-  const followerOf = new Map(c.followers.map((f) => [f.id, f]));
-  const out = new Set<string>();
-  for (const x of c.supplies) if (x.when && inputIds.has(x.when)) out.add(x.when);
-  // A switched source's nodes (a plant's powered or analogue output, v0.8 E203): what's fed from one depends on it,
-  // so its own conditions, and its delay, are followed back too. A distribution or an incoming supply isn't switched.
-  const sourceAt = new Map<string, string[]>();
-  for (const x of c.supplies) {
-    if (!x.when || inputIds.has(x.when)) continue;
-    for (const n of [...x.phases, ...x.ret]) sourceAt.set(n, [...(sourceAt.get(n) ?? []), x.when]);
-  }
-  const seen = new Set<string>();
-  const queue = [...refs];
-  while (queue.length) {
-    const id = queue.pop()!;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (inputIds.has(id)) out.add(id);
-    const f = followerOf.get(id);
-    if (f) queue.push(...f.when.map((w) => w.ref));
-    // A contact (or other switched part) named directly: what drives it.
-    for (const l of c.links) if (l.el === id && l.src !== id) queue.push(l.src);
-    const load = loadById.get(id);
-    if (!load) continue;
-    for (const x of [load.a, load.b]) {
-      queue.push(...(sourceAt.get(x) ?? []));
-      if (rails.has(x)) continue;
-      for (const l of linksByComp.get(uf.find(x)) ?? []) {
-        if (inputIds.has(l.src)) out.add(l.src);
-        else queue.push(l.src);
-        for (const n of [l.a, l.b]) queue.push(...(sourceAt.get(n) ?? []));
-      }
-    }
-  }
-  return { inputs: out, seen };
 }
 
 /** Describe an action for people. */
