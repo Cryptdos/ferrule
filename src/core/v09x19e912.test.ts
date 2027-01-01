@@ -9,6 +9,7 @@ describe("v0.9 E912: the datum", () => {
   test("its square corner on the datum, its edges in line with the piece's, drawn once for every page and key that has it", () => {
     expect(print).toContain('points="{x},{y} {right ? x + size : x - size},{y} {x},{y - size}"');
     expect(print.match(/class="datum"/g)!.length).toBe(1);
-    expect(print.match(/\{@render datumAt\(/g)!.length).toBe(4);
+    expect(print.match(/\{@render datumAt\(/g)!.length).toBe(2);
+    expect(print.match(/\{@render datumOf\(/g)!.length).toBe(4);
   });
 });

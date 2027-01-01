@@ -105,7 +105,7 @@ export const oneLine = (words: string): string => words.split(/\n/).map((w) => w
  * line's letter, its words and its two figures (their right-hand ends) are in one, and where the columns start and end,
  * mm; `figure`, what a figure takes with a gap before it, and `lens`, a lamp's colour.
  */
-export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 68.6, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: 199, lens: 3.6 } as const;
+export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 67.4, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: 199, lens: 3.6 } as const;
 /**
  * Its lines: its label plates, then what goes through it. Where that's more than a page anyway, its plates are on theirs
  * and what goes through starts the next, if it takes no more pages so.
@@ -144,7 +144,7 @@ const WHAT = "What, and what it's for";
  * down"): the list is narrower for it, and the plate beside it larger.
  */
 const COLS = {
-  placed: [["No.", 8], [WHAT, 50], ["Across, mm", 16], ["Down, mm", 14]],
+  placed: [["No.", 8], [WHAT, 49], ["Across, mm", 17], ["Down, mm", 14]],
   sized: [["No.", 8], [WHAT, 62], ["Size, mm", 20]],
 } as const;
 /** What holds the most of them: said once over the list, and by the line of any other. */

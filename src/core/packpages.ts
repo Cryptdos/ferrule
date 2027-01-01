@@ -36,10 +36,11 @@ export interface ListLine {
   down?: string;
   what: string;
 }
-/** A mark's lines, kept together; a `note` runs the list's full width (*K to T: 10 at 100 mm centres*). */
+/** A mark's lines, kept together; a `note` runs the list's full width (*K to T: 10 at 100 mm centres*), as what's done `first` does. */
 export interface ListRow {
   lines: ListLine[];
   note?: true;
+  first?: true;
 }
 
 /** The text's size and its lines' pitch on the pack, mm. */
@@ -337,6 +338,20 @@ export function frontEdge(page: Page): "left" | "right" | "top" | "bottom" | und
   return view === "side-right" || wall?.face === "right" ? "left" : "right";
 }
 
+/** What's written on a piece before anything's marked (v0.9 E930), so nobody turns it round after: a square plate reads the same four ways up. */
+export const writeFirst = (word: "TOP" | "FRONT"): string => `First, write ${word} along its ${word.toLowerCase()} edge`;
+/** *TOP* or *FRONT* on a piece's drawing (v0.9 E172, E930), mm: how long the word is, how deep, and how far in from its edge. */
+export const EDGE_WORD = { w: 10, h: 2.6, in: 1 } as const;
+/**
+ * Where *TOP* goes on a piece `w` page mm wide (v0.9 E930): inside its top edge, at the middle, or as near it as it's clear
+ * of what's drawn there (`boxes`, in page mm from the piece's corner).
+ */
+export function topPlace(w: number, boxes: readonly Box[] = []): Box {
+  const at = (mid: number): Box => ({ x: mid - EDGE_WORD.w / 2, y: EDGE_WORD.in, w: EDGE_WORD.w, h: EDGE_WORD.h });
+  for (let off = 0; off <= w / 2 - EDGE_WORD.w / 2 - 1; off += 1) for (const s of off ? [-1, 1] : [1]) if (!boxes.some((b) => over(at(w / 2 + s * off), b, 0.3))) return at(w / 2 + s * off);
+  return at(w / 2);
+}
+
 // ---------------------------------------------------------------------------
 // What the marks and the short forms mean (v0.9 E173)
 
@@ -356,6 +371,7 @@ export const PACK_MARKS = {
   nearest: ["mm from this corner, to each plate's nearest corner", ""],
   middle: ["mm from this corner, to the middle of each", ""],
   edges: ["in mm from its top and left edges, not its cut corner", "a backplate's DATUM: measured from its top and left edges, in mm, not from its cut corner"],
+  top: ["", "TOP: the piece's top edge, as the panel stands: written on the steel before anything's marked"],
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
   now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
   fitted: ["fitted already", "fitted already"],

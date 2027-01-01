@@ -31,7 +31,7 @@ import { buttsWords, type Run } from "./fitorder";
 import { locatedById, withElementIndex } from "./elementindex";
 import { deviceLabels } from "./devicelabels";
 import { fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type FitLine, type FitRow } from "./packfit";
-import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
+import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 import { bareSaid, pickSaid, whySaid } from "./picksaid";
 import { jumperChannels, jumperSideSaid } from "./jumpers";
 
@@ -292,6 +292,10 @@ export interface PackPage {
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
   where?: PackWhere;
   front?: "left" | "right" | "top" | "bottom";
+  /** Whether its top edge is the panel's (v0.9 E930): all but the panel's top and bottom and a level wall's faces, which go by their front. */
+  top?: true;
+  /** On a piece's first page, what's written along that edge before anything's marked (v0.9 E930). */
+  first?: "TOP" | "FRONT";
   /** The *Legend* (v0.9 E173, E234): the pack's first page of words. */
   legend?: true;
   /** *Rail and trunking* (v0.9 E242): its pieces fitted in order, a row each, what each butts up to (v0.9 E342: no count). */
@@ -1300,7 +1304,17 @@ function pagesOf(project: Project): PackPage[] {
   const letters = new Map<PackMark, number>();
   const lettered = new Map<Piece, number>();
   // Where each page is on the panel, and a wall's front edge (v0.9 E172).
-  const placeOf = (page: Page, cell?: { x: number; y: number; w: number; h: number }, part?: { x: number; y: number; w: number; h: number }): Partial<PackPage> => ({ where: whereOf(project, page, cell, part), ...(frontEdge(page) ? { front: frontEdge(page)! } : {}) });
+  const placeOf = (page: Page, cell?: { x: number; y: number; w: number; h: number }, part?: { x: number; y: number; w: number; h: number }): Partial<PackPage> => {
+    const front = frontEdge(page);
+    return { where: whereOf(project, page, cell, part), ...(front ? { front } : {}), ...(front === "top" || front === "bottom" ? {} : { top: true as const }) };
+  };
+  // Before anything's marked on a piece, which way up it is (v0.9 E930, ruled 1 Jan 2027, 20:02): the first line of its first page.
+  const begun = new Set<Piece>();
+  const firstOn = (pc: Piece): { first?: "TOP" | "FRONT" } => {
+    if (begun.has(pc)) return {};
+    begun.add(pc);
+    return { first: placeOf(pc.page).top ? "TOP" : "FRONT" };
+  };
   const markPages = (pc: Piece, title: string, these: PackMark[], rowsFor: (pass: PackMark[]) => PackRow[] = () => [], all?: PackMark[]) => {
     const datum = pc.kind === "inside" ? "right" : "left";
     // A row level with one on another leaf of the same door.
@@ -1308,6 +1322,8 @@ function pagesOf(project: Project): PackPage[] {
     const wins = splitOf(pc);
     // Room for what's ticked at its foot (v0.9 E252), where it drills or cuts.
     const foot = title === "Mark out" ? undefined : footOf({});
+    // (So the letters' pages can be tried again, it's asked for once.)
+    const first = title === "Mark out" ? firstOn(pc) : {};
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const holds = (m: PackMark) => (m.kind === "oval" ? ovalCentres(m).some(([x, y]) => inWin(x, y)) : inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
@@ -1360,7 +1376,8 @@ function pagesOf(project: Project): PackPage[] {
             runs,
             centres: centresOf(pass),
             datum,
-            list: [...listed.map((m) => listRow({ ...m, letter: say(m) }, title, across, down)), ...notes],
+            ...(!i && !k ? first : {}),
+            list: [...(!i && !k && first.first ? [{ first: true as const, lines: [{ what: writeFirst(first.first) }] }] : []), ...listed.map((m) => listRow({ ...m, letter: say(m) }, title, across, down)), ...notes],
             ...placeOf(pc.page, pc.cell, parts.length > 1 ? win : undefined),
           };
           return pg;
@@ -1383,8 +1400,7 @@ function pagesOf(project: Project): PackPage[] {
     const drawn = { lines: linesOf(project, pc), outlines: outlinesOf(project, pc) };
     if (!drawn.lines.length && !drawn.outlines.length) return false;
     const ms = marks.get(pc)!;
-    // A backplate's has a line to tick at its foot (v0.9 E252).
-    const room = PACK_ROW.room - (pc.kind === "plate" ? 14 : 0);
+    const { room } = PACK_ROW;
     const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
     const [W, H] = [whole(pc.w), whole(pc.h)];
     const cl = (v: number, all: number) => (Math.abs(2 * v - all) <= 1 ? " CL" : "");
@@ -1392,7 +1408,9 @@ function pagesOf(project: Project): PackPage[] {
     const down = (y: number) => `${y} (${H - y})${cl(y, H)}`;
     type Part = { lines: PackLine[]; outlines: PackOutline[]; list: ListRow[]; marks: PackMark[]; used: number };
     const fresh = (): Part => ({ lines: [], outlines: [], list: [], marks: [], used: 0 });
-    const pages: Part[] = [fresh()];
+    const first = firstOn(pc);
+    // Its first line's what's written on it.
+    const pages: Part[] = [{ ...fresh(), used: first.first ? PACK_ROW.row - PACK_ROW.gap : 0 }];
     const put = (tall: number, first: (p: Part) => boolean, add: (p: Part) => void) => {
       let pg = pages.at(-1)!;
       const need = () => tall + (first(pg) ? PACK_ROW.head + (pg.used ? PACK_ROW.gap : 0) : 0);
@@ -1414,9 +1432,10 @@ function pagesOf(project: Project): PackPage[] {
       last.list = rows;
       last.marks = inOrder.map((m, i) => ({ ...m, letter: markLetter(i) }));
     }
-    for (const q of pages)
+    for (const [i, q] of pages.entries())
       out.push({
         title: "Mark out",
+        ...(i ? {} : first),
         head: pieceSaid(pc.page, pc.name, "Mark out"),
         of: pc.name,
         area: areaOf(pc.page, pc.w, pc.h),
