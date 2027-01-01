@@ -12,7 +12,7 @@ import type { Avoid, ConnRef } from "libavoid-js";
 import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
 import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, spareChannels, textBounds, type Prim } from "./symbols";
-import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
+import { contactTableAt, contactTableRect, contactTableW, gridPast, isMaster, tableRowsOf } from "./xref";
 import { endDir as faceOf, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
 /** How far a wire runs straight out of a terminal before it may turn. */
@@ -69,7 +69,7 @@ function textRect(el: Element, p: Extract<Prim, { t: "text" }>): Rect | null {
 /** How far past a terminal block's edge, or a view's pin row, wires are kept: just short of the stub (v0.4.x F6). */
 const ROW_CLEAR = STUB_LEN - BUFFER - 0.05;
 
-function obstacleRect(el: Element): Rect | null {
+function obstacleRect(el: Element, past = false): Rect | null {
   // Annotations (text, boxes, tables, pictures) are drawn over; wires don't avoid them.
   if (NOT_OBSTACLES.has(el.symbol) || benchOf(el) === "annotate") return null;
   const g = localGeometry(el, "");
@@ -107,18 +107,28 @@ function obstacleRect(el: Element): Rect | null {
   // come down into it from above or up from below.
   const lt = el.symbol === "lamp" ? g.terminals.find((t) => t.name === "LT") : undefined;
   if (lt) x1 = Math.min(x1, lt.at[0] - INSET);
+  // Out past the line two of its terminals are on, for wires being taken round it (v0.9 E902): a contact's blade is all to
+  // one side of that line, so its box stops at it, and the router's wire beside the box rounds onto the line.
+  if (past)
+    for (const [i, t] of ts.entries())
+      for (const o of ts.slice(i + 1)) {
+        if (o[0] === t[0]) [x0, x1] = [Math.min(x0, t[0] - INSET), Math.max(x1, t[0] + INSET)];
+        if (o[1] === t[1]) [y0, y1] = [Math.min(y0, t[1] - INSET), Math.max(y1, t[1] + INSET)];
+      }
   if (x1 - x0 < 0.2 || y1 - y0 < 0.2) return null;
   return { x: el.pos[0] + x0, y: el.pos[1] + y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /**
  * A coil's contact table on the sheet (v0.8 E74): an obstacle as its tag is, so a wire looping
- * round the coil keeps off it. Its rows are the coil's contacts, read from the coil alone.
+ * round the coil keeps off it. Its rows are the coil's contacts, read from the coil alone. Where it starts, `over` or not:
+ * whether it's over past a wire (v0.9 E902) is the router's own doing, and never what it routes by.
  */
-function tableRect(el: Element): Rect | null {
+function tableRect(el: Element, over = false): Rect | null {
   if (!isMaster(el) || !tableRowsOf(el) || benchOf(el) !== "draft") return null;
   const rows = tableRowsOf(el);
-  const t = contactTableRect(rows, contactTableAt(el, localGeometry(el, "").body, rows), contactTableW(el));
+  const at = { ...el, params: { ...el.params, xrefOver: over } };
+  const t = contactTableRect(rows, contactTableAt(at, localGeometry(el, "").body, rows), contactTableW(el));
   return { x: el.pos[0] + t.x, y: el.pos[1] + t.y, w: t.w, h: t.h };
 }
 
@@ -396,7 +406,7 @@ const length = (pts: Vec[]) => pts.slice(1).reduce((n, p, i) => n + Math.abs(p[0
  * crossings, then shortest) that clears every part and every other wire.
  */
 function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false, near?: { past: number }): void {
-  const rects = [blockRect(page), ...page.elements.map(obstacleRect)].filter((r): r is Rect => !!r);
+  const rects = [blockRect(page), ...page.elements.map((el) => obstacleRect(el))].filter((r): r is Rect => !!r);
   // A route the router gave that runs along a rail its wire isn't wired to is replaced too (v0.8 E74),
   // and the routes put in its place keep off tags and contact tables as well as parts.
   const strict = e74 ? [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])])] : rects;
@@ -470,7 +480,7 @@ function jogOntoRails(page: Page, segs: Segment[]): void {
     // Across the rail's line: `k` along it, `o` out from it.
     const [k, o] = t.rail.rot % 180 === 0 ? [0, 1] : [1, 0];
     if (last[k] === near[k]) continue;
-    const rects = page.elements.filter((e) => e.id !== t.rail.id).map(obstacleRect).filter((r): r is Rect => !!r);
+    const rects = page.elements.filter((e) => e.id !== t.rail.id).map((e) => obstacleRect(e)).filter((r): r is Rect => !!r);
     const strict = [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])])];
     const others = page.segments.filter((x) => x.id !== seg.id && x.conductor !== seg.conductor && x.points.length >= 2).map((x) => x.points);
     const own = page.segments.filter((x) => x.id !== seg.id && x.conductor === seg.conductor && x.points.length >= 2).map((x) => x.points);
@@ -515,7 +525,7 @@ function acrossOnce(page: Page, seg: Segment, past?: number): void {
   if (!a || !b || !way) return;
   const atFrom = !!findElement(page, seg.from[0])?.params.pmod;
   const wanted = past === undefined ? way.far / 2 : atFrom ? past + 1 : way.far - past - 1;
-  const rects = [blockRect(page), ...page.elements.map(obstacleRect)].filter((r): r is Rect => !!r);
+  const rects = [blockRect(page), ...page.elements.map((el) => obstacleRect(el))].filter((r): r is Rect => !!r);
   const strict = [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])])];
   const list = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   const others = page.segments.filter((o) => o.id !== seg.id && o.conductor !== seg.conductor && o.points.length >= 2).map((o) => o.points);
@@ -605,11 +615,118 @@ export function turnLinkEnd(page: Page, el: Element): void {
 }
 
 /**
+ * The parts a wire is wired to that it goes straight through, in at one of their terminals and out at another (v0.9 E902):
+ * on paper it shorts them. Not a terminal's or a plant's, whose row of terminals is kept clear of as one.
+ */
+function throughOwn(page: Page, seg: Segment): string[] {
+  return [...new Set([seg.from[0], seg.to[0]])].filter((id) => {
+    const el = findElement(page, id);
+    if (!el || NOT_OBSTACLES.has(el.symbol) || benchOf(el) !== "draft" || el.symbol === "terminal" || el.symbol === "plant-view") return false;
+    const ts = localGeometry(el, "").terminals.map((t) => [el.pos[0] + t.at[0], el.pos[1] + t.at[1]] as Vec);
+    return seg.points.some((q, i) => {
+      const p = seg.points[i - 1];
+      if (!p) return false;
+      const [k, o] = p[0] === q[0] ? [0, 1] : [1, 0];
+      return ts.filter((t) => Math.abs(t[k]! - p[k]!) < 0.01 && t[o]! >= Math.min(p[o]!, q[o]!) - 0.01 && t[o]! <= Math.max(p[o]!, q[o]!) + 0.01).length > 1;
+    });
+  });
+}
+
+/**
+ * A wire that goes straight through a part it's wired to is routed again round it, by itself (v0.9 E902, ruled 1 Jan 2027,
+ * 06:49); where it has no way by itself, with what else is wired to that part, as that was routed round it. No other wire
+ * moves, and with no way round for them either, they stay as they were.
+ */
+function roundItsPart(avoid: Avoid, page: Page, auto: { seg: Segment; a: Vec; b: Vec }[]): void {
+  for (const x of auto) {
+    if (!throughOwn(page, x.seg).length) continue;
+    repairRoutes(page, [x.seg], true, true);
+    const parts = throughOwn(page, x.seg);
+    if (!parts.length) continue;
+    const group = auto.filter((o) => parts.includes(o.seg.from[0]) || parts.includes(o.seg.to[0]));
+    const was = group.map((g) => g.seg.points);
+    routeWith(avoid, page, group, true);
+    repairRoutes(page, group.map((g) => g.seg), false);
+    jogOntoRails(page, group.map((g) => g.seg));
+    // Out of the way now, so by itself as it would have been.
+    repairRoutes(page, [x.seg], true, true);
+    if (group.some((g) => throughOwn(page, g.seg).length)) group.forEach((g, i) => (g.seg.points = was[i]!));
+  }
+}
+
+/**
+ * A wire straight up or down just inside a coil's box, wide since its tag went in it (v0.8 E136), is over on the first grid
+ * line clear of it, still straight (v0.9 E902, ruled 1 Jan 2027, 06:52: "it just adds minimal padding to the wire coming
+ * back up … without interfering with the relay's box"), and the coil's contact table over past it. No new route: only a
+ * run between two corners, and only where there's room, for the run and for the table; else it stays as it was routed.
+ */
+function besideCoils(page: Page, segs: Segment[]): void {
+  const coils = page.elements.filter((el) => el.symbol === "coil");
+  if (!coils.length) return;
+  const bars = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
+  const rects = [blockRect(page), ...page.elements.map((el) => obstacleRect(el))].filter((r): r is Rect => !!r);
+  const words = page.elements.flatMap((el) => judgedTextRects(page, el));
+  const over = new Set<string>();
+  for (const el of coils) {
+    const b = localGeometry(el, "").body;
+    const [top, foot] = [el.pos[1] + b.y, el.pos[1] + b.y + b.h];
+    for (const s of [-1, 1] as const) {
+      const edge = s < 0 ? -b.x : b.x + b.w;
+      const clear = el.pos[0] + s * (edge + gridPast(edge));
+      for (const seg of segs) {
+        const i = seg.points.findIndex((p, k) => k > 0 && k < seg.points.length - 2 && p[0] === clear - s && seg.points[k + 1]![0] === clear - s && Math.min(p[1], seg.points[k + 1]![1]) < foot && Math.max(p[1], seg.points[k + 1]![1]) > top);
+        if (i < 0) continue;
+        const was = seg.points;
+        const now = simplifyRoute(was.map((p, k) => (k === i || k === i + 1 ? [clear, p[1]] : p) as Vec));
+        const others = page.segments.filter((o) => o.id !== seg.id && o.conductor !== seg.conductor && o.points.length >= 2).map((o) => o.points);
+        const own = page.segments.filter((o) => o.id !== seg.id && o.conductor === seg.conductor && o.points.length >= 2).map((o) => o.points);
+        // Its table, where the run would go through it, goes over past it, if nothing's there.
+        const before = s > 0 && typeof el.params.xrefDx !== "number" ? tableRect(el) : null;
+        const after = before && textHits(now, [before]) > textHits(was, [before]) ? tableRect(el, true) : null;
+        const tables = page.elements.flatMap((t) => (t.id === el.id && after ? [after] : (tableRect(t, over.has(t.id) || (t.params.xrefOver === true && stillPast(page, t, segs))) ?? [])));
+        const cost = (pts: Vec[]) => [textHits(pts, rects), textHits(pts, [...words, ...tables]), touches(pts, others), wireCrossings(pts, others), railCrossings(pts, bars, seg), onForeignBar(pts, bars, seg) ? 1 : 0, hugs(pts, bars.map((x) => x.line), rects), along(pts, own)];
+        const [o, n] = [cost(was), cost(now)];
+        if (n.some((x, k) => x > o[k]! + 1e-6)) continue;
+        if (after && before) {
+          const taken = (r: Rect) => [...rects, ...words, ...tables.filter((t) => t !== after)].filter((x) => overlaps(r, x)).length + textHits(now, [r]) + [...others, ...own].reduce((m, x) => m + textHits(x, [r]), 0);
+          if (taken(after) > taken(before) - textHits(now, [before])) continue;
+          over.add(el.id);
+        }
+        seg.points = now;
+      }
+    }
+  }
+  for (const el of coils) {
+    if (over.has(el.id)) el.params.xrefOver = true;
+    else if (el.params.xrefOver !== undefined && !stillPast(page, el, segs)) delete el.params.xrefOver;
+  }
+}
+
+/** How many times a route touches a wire it isn't joined to: a shared corner, or along it. */
+function touches(pts: Vec[], others: Vec[][]): number {
+  let n = 0;
+  for (const o of others) for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < o.length - 1; j++) if (meet(pts[i]!, pts[i + 1]!, o[j]!, o[j + 1]!) === "touch") n++;
+  return n;
+}
+
+/** Is a coil's table still over for a wire that isn't being routed now, straight down between the two? */
+function stillPast(page: Page, el: Element, routed: Segment[]): boolean {
+  const t = tableRect(el);
+  return !!t && page.segments.some((s) => !routed.includes(s) && textHits(s.points, [t]) > 0);
+}
+
+/**
  * Updates the points of every wire on a page: auto wires are routed,
  * manual wires are refitted to their terminals (and fall back to auto if
  * they can't be kept square).
  */
 export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = {}): void {
+  const auto = routeWires(avoid, page, opts);
+  if (avoid && auto.length) besideCoils(page, auto);
+}
+
+/** The wires of a page routed, all but what's tidied by a coil: those it routed. */
+function routeWires(avoid: Avoid | null, page: Page, opts: RouteOptions): Segment[] {
   turnLinkEnds(page);
   applyStripLines(page);
   fitBlock(page);
@@ -635,12 +752,13 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
     }
     auto.push({ seg, a, b });
   }
-  if (!auto.length) return;
+  const routed = auto.map((x) => x.seg);
+  if (!auto.length) return routed;
 
   if (!avoid) {
     for (const { seg, a, b } of auto) seg.points = simpleRoute(a, b, endDir(page, seg.from));
-    jogOntoRails(page, auto.map((x) => x.seg));
-    return;
+    jogOntoRails(page, routed);
+    return routed;
   }
 
   // As it always has; then each wire that runs along or turns on a rail it isn't wired to is routed
@@ -649,8 +767,9 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
   // replaces. A sheet with no such wire routes exactly as before.
   const barList = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   routeWith(avoid, page, auto);
-  repairRoutes(page, auto.map((x) => x.seg), false);
-  jogOntoRails(page, auto.map((x) => x.seg));
+  repairRoutes(page, routed, false);
+  jogOntoRails(page, routed);
+  roundItsPart(avoid, page, auto);
   // A wire into a terminal facing away from its other end turns just past the stub: one that runs on
   // further before it turns (up to a rail's line, or round a loop) is routed again too.
   const farTurn = (x: { seg: Segment; a: Vec; b: Vec }) =>
@@ -691,7 +810,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
     })
     .filter((x) => x.again)
     .sort((p, q) => p.a[0] - q.a[0] || p.a[1] - q.a[1] || p.b[0] - q.b[0] || p.b[1] - q.b[1]);
-  if (!wrong.length) return;
+  if (!wrong.length) return routed;
   // E74's rework (v0.8.x4): a route put in place of the router's first is kept only where it's no
   // worse. One that runs along a rail where the old didn't, or through more of the parts' text (the
   // wire's own parts' too), or crosses more rails or wires, or runs much longer, is dropped and the old
@@ -699,7 +818,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
   const text = page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])]);
   const lines = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   // Parts' outlines; the terminal block's edge is the stubs' to cross, so it isn't counted.
-  const rects = page.elements.map(obstacleRect).filter((r): r is Rect => !!r);
+  const rects = page.elements.map((el) => obstacleRect(el)).filter((r): r is Rect => !!r);
   const again = (wires: typeof wrong, once = false) => {
     // Those wires alone, the rest kept as routed: nothing else on the sheet moves.
     const old = new Map(wires.map((x) => [x.seg.id, x.seg.points]));
@@ -748,6 +867,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
   const through = () => wrong.filter((x) => textHits(x.seg.points, names) > 0).map((x) => ({ ...x, near: atModule(x.seg) }));
   if (names.length) again(through());
   if (names.length) again(through(), true);
+  return routed;
 }
 
 /**
@@ -832,8 +952,8 @@ function wireCrossings(pts: Vec[], others: Vec[][]): number {
   return n;
 }
 
-/** One run of the router over a sheet's wires. */
-function routeWith(avoid: Avoid, page: Page, auto: { seg: Segment; a: Vec; b: Vec }[]): void {
+/** One run of the router over a sheet's wires; `round`, each part's box out past the line its terminals are on (v0.9 E902). */
+function routeWith(avoid: Avoid, page: Page, auto: { seg: Segment; a: Vec; b: Vec }[], round = false): void {
   const router = new avoid.Router(avoid.RouterFlag.OrthogonalRouting);
   try {
     router.setRoutingParameter(avoid.RoutingParameter.shapeBufferDistance, BUFFER);
@@ -844,7 +964,7 @@ function routeWith(avoid: Avoid, page: Page, auto: { seg: Segment; a: Vec; b: Ve
     const blk = blockRect(page);
     if (blk) router.addShape({ x: blk.x, y: blk.y, width: blk.w, height: blk.h });
     for (const el of page.elements) {
-      const r = obstacleRect(el);
+      const r = obstacleRect(el, round);
       if (r) router.addShape({ x: r.x, y: r.y, width: r.w, height: r.h });
       // Tags, ratings and colour codes beside a symbol get their own small obstacles,
       // so a wire doesn't run through them. (Tags and labels are often placed

@@ -3,7 +3,8 @@
  * distribute, v0.8 E199): a short menu for what's under the pointer, each item with its key, so the menu teaches them.
  *
  * - **A part:** its Properties, Go to device ↗ (where it has one), Rotate (where it turns), Flip (where it flips),
- *   Cut, Copy, Delete, Show in Table; a link end with a partner, Go to its other end.
+ *   Cut, Copy, Delete, Show in Table; a link end with a partner, Go to its other end; a label plate shown on the sheet,
+ *   Go to it on the panel ↗ (v0.9 E926).
  * - **A wire:** Fix its number (Unfix where it's fixed), Go to its other end (where it ends on a linked link end).
  * - **Several picked:** Cut, Copy, Delete, Align.
  * - **The sheet:** Paste, Select all, Characters and fields.
@@ -15,7 +16,7 @@ import type { AlignHow } from "../core/align";
 import { KEYS, type KeyId } from "./keys";
 
 export type MenuOn = "part" | "wire" | "several" | "sheet";
-export type MenuItemId = "props" | "device" | "rotate" | "flip" | "cut" | "copy" | "delete" | "table" | "fixNumber" | "unfixNumber" | "otherEnd" | "paste" | "all" | "chars" | `align:${AlignHow}`;
+export type MenuItemId = "props" | "device" | "rotate" | "flip" | "cut" | "copy" | "delete" | "table" | "fixNumber" | "unfixNumber" | "otherEnd" | "plate" | "paste" | "all" | "chars" | `align:${AlignHow}`;
 
 export interface SheetMenuItem {
   id: MenuItemId;
@@ -38,6 +39,8 @@ export interface MenuFacts {
   inTable?: boolean;
   numberFixed?: boolean;
   otherEnd?: boolean;
+  /** One of the panel's label plates, shown here (v0.9 E926). */
+  plate?: boolean;
 }
 
 const keyOf = (id: KeyId): string => KEYS.find((r) => r.id === id)?.key ?? "";
@@ -58,6 +61,7 @@ export function sheetMenu(f: MenuFacts): SheetMenuItem[] {
     out.push({ id: "props", label: "Properties" });
     if (f.hasDevice) out.push({ id: "device", label: "Go to device ↗" });
     if (f.otherEnd) out.push({ id: "otherEnd", label: "Go to its other end" });
+    if (f.plate) out.push({ id: "plate", label: "Go to it on the panel ↗" });
     if (f.turns) out.push({ id: "rotate", label: "Rotate", key: keyOf("menu-rotate"), sep: true });
     if (f.flips) out.push({ id: "flip", label: "Flip", ...(f.turns ? {} : { sep: true }) });
     out.push({ id: "cut", label: "Cut", key: keyOf("menu-cut"), sep: true });

@@ -60,12 +60,12 @@
     handleAngles,
     handlePoints,
     plateShowsText,
-    plateTag,
-    type DrawnGaItem, plateCutBand } from "../../core/ga";
+    type DrawnGaItem } from "../../core/ga";
   import { textUnits } from "../../core/geometry";
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
-  import { fitPlateText, fitPlateWords, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
+  import PlateFace from "./PlateFace.svelte";
+  import { legendPlateBox, plateColours, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
   import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
@@ -700,19 +700,7 @@
       {#if !d.back}
         <!-- A label plate at true size and in its true place: its engraving, as large as it really is where that reads;
              where its words won't fit at their engraved height (never under 1.8 mm on paper), its tag in their place (v0.8 E1). -->
-        <!-- In its colours (v0.8 E23): its back, and its symbol and holes in its text's colour. -->
-        {@const pc = plateColours(it)}
-        <rect class="plate" {x} {y} width={w} height={h} style:fill={pc.fill} />
-        <rect class="plate-in" x={x + Math.min(0.3, w * 0.05)} y={y + Math.min(0.3, h * 0.08)} width={Math.max(0, w - 2 * Math.min(0.3, w * 0.05))} height={Math.max(0, h - 2 * Math.min(0.3, h * 0.08))} style:stroke={pc.text} />
-        {@const sb = symbolBox(it, ga.view === "door-back")}
-        {#if sb}
-          {@const k = u(sb.size) / 100}
-          <g transform="translate({X(it.x + sb.x)} {Y(it.y + sb.y)}) scale({k})">
-            {#each symbolPaths(it.symbol, it.arrow) as sp, i (i)}<path d={sp.d} class="psym" style:fill={sp.fill ? pc.text : "none"} style:stroke={pc.text} style:stroke-width={Math.max(4, 0.12 / k)} />{/each}
-          </g>
-        {/if}
-        {@const hs = plateHoles(it, ga.view === "door-back")}
-        {#each hs.at as q, i (i)}<circle class="phole" cx={X(it.x + q[0])} cy={Y(it.y + q[1])} r={Math.max(0.1, u(hs.d) / 2)} style:stroke={pc.text} />{/each}
+        <PlateFace {project} {page} {it} {x} {y} k={u(1)} part="face" />
         <!-- Its words are drawn after the devices (v0.8 E252), below. -->
       {/if}
     {:else if it.kind === "device"}
@@ -1179,34 +1167,9 @@
       <text class="tag" x={cx} y={onCaps(cy, u(l.mm))} font-size={u(l.mm)} text-anchor="middle" transform={l.up ? `rotate(-90 ${cx} ${cy})` : undefined}>{l.tag}</text>
     </g>
   {/each}
-  <!-- Label plates' words, over what's on them (v0.8 E252): in one of nine places (v0.4.x T12), clear of the edge by
-       half their height; a tag in the middle where they won't fit. -->
+  <!-- Label plates' words, over what's on them (v0.8 E252). -->
   {#each drawn.filter((d) => d.it.kind === "label" && !d.back) as d (d.it.id + (d.own ? "" : "~") + "words")}
-    {@const it = d.it}
-    {@const x = X(it.x)}
-    {@const y = Y(it.y)}
-    {@const w = u(it.w)}
-    {@const h = u(it.h)}
-    <!-- Its fields filled in (v0.8 E23), each line at its own height, in the room its symbol leaves (as if the plate began past it). -->
-    {@const words = (resolveFields(it.text || "LABEL", project, { page }) || "LABEL").split("\n")}
-    {@const tb = plateTextBox(it, ga.view === "door-back")}
-    {@const tx = X(it.x + tb.x)}
-    {@const tw = u(tb.w)}
-    <!-- Wrapped at its spaces to the plate (v0.8 E373), each line at its engraved height, to scale (E374): a drawing of
-         what's made, so under 1.8 mm on paper where the layout is small, as a detail shows it larger. Where it won't fit
-         the plate it's drawn anyway, amber on screen. Its tag is no longer drawn in its words' place. -->
-    <!-- Split above and below its cut-out (v0.9 E287), at a blank line in its text. -->
-    {@const fitted = fitPlateWords(it, words, plateRoom(it, ga.view === "door-back"), textWidth)}
-    {@const sizes = fitted.sizes.map((m) => u(m))}
-    {@const showWords = true}
-    {@const lines = showWords ? fitted.lines : [plateTag(it)]}
-    {@const fit = showWords ? { size: sizes[0]!, halo: false } : fitLabel(lines[0]!, tw * 0.92, h, SMALLEST)}
-    {@const lineSizes = showWords ? sizes : [fit.size]}
-    {@const cb = it.textAt === "split" ? plateCutBand(project, page, it) : null}
-    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)), it.textAt === "split" ? { above: fitted.above ?? 1, band: cb ? { top: Y(it.y + cb.top), bottom: Y(it.y + cb.bottom) } : null } : undefined)}
-    {#each lines as line, i (i)}
-      <text class="tag" class:halo={fit.halo} class:overfit={!fitted.fits} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={fitted.fits ? plateColours(it).text : undefined} style:stroke={plateColours(it).fill}>{line}</text>
-    {/each}
+    <PlateFace {project} {page} it={d.it} x={X(d.it.x)} y={Y(d.it.y)} k={u(1)} part="words" />
   {/each}
   <!-- Each DIN rail's number in a circle at its left end (v0.9 E17), on screen only, as Check names it. -->
   {#each drawn.filter((d) => railNo.has(d.it.id)) as d (d.it.id + (d.own ? "" : "~") + "railno")}
@@ -1248,13 +1211,6 @@
   }
   :global(body.printing) .ga .uparrow {
     display: none;
-  }
-  /* A plate's text too big for it (v0.8 E373): amber on screen, black when printed. */
-  .ga text.overfit {
-    fill: var(--warn);
-  }
-  :global(body.printing) .ga text.overfit {
-    fill: #000;
   }
   /* A door device's face where it's larger than its cut-out, or carries its own plate (v0.8 E377). */
   .ga .face {
@@ -1396,16 +1352,10 @@
     stroke-width: 0.08;
   }
   .device,
-  .legend,
-  .plate {
+  .legend {
     fill: #fff;
     stroke: #000;
     stroke-width: 0.15;
-  }
-  .plate-in {
-    fill: none;
-    stroke: #000;
-    stroke-width: 0.06;
   }
   .phole {
     fill: #fff;

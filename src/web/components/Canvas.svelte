@@ -128,6 +128,7 @@
   import { doorOwner, detailAround, railNumber, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
+  import { SHOWN_PLATE, shownWidth } from "../../core/shownplate";
   import { railTap } from "../../core/routing";
   import { distanceToRoute, dragLeg, dragTapLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, PlantItem, Segment } from "../../core/model";
@@ -186,7 +187,7 @@
     | { kind: "secmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "secsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
-    | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
+    | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean; /** A label plate shown (v0.9 E926): only ever its own shape. */ plate: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
     | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string; mirror?: boolean }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView; fromStart?: boolean; at0?: Vec }
@@ -409,8 +410,10 @@
   function resizable(): { el: Element; size: Vec; corner: Vec } | null {
     if (live || editor.selection.length !== 1) return null;
     const el = page.elements.find((e) => e.id === editor.selection[0]);
-    if (!el || !["image", "box", "highlight"].includes(el.symbol) || el.rot !== 0) return null;
-    const size: Vec = [Number(el.params.w) || 20, Number(el.params.h) || 10];
+    if (!el || !["image", "box", "highlight", SHOWN_PLATE].includes(el.symbol) || el.rot !== 0) return null;
+    // A label plate shown (v0.9 E926) is held by how wide it is, its height its plate's shape's.
+    const b = el.symbol === SHOWN_PLATE ? geoms.get(el.id)?.body : undefined;
+    const size: Vec = b ? [b.w, b.h] : [Number(el.params.w) || 20, Number(el.params.h) || 10];
     return { el, size, corner: [el.pos[0] + size[0], el.pos[1] + size[1]] };
   }
 
@@ -1164,7 +1167,7 @@
     if ((el && sel.includes(el.id) && sel.length > 1) || (w && sel.includes(w.seg.id) && sel.length > 1)) f = { on: "several" };
     else if (el) {
       editor.selection = [el.id];
-      f = { on: "part", hasDevice: !!deviceOf(el), turns: canRotate(el) && turnsOf(el.symbol).length > 1, flips: canFlip(el), inTable: true, otherEnd: el.symbol === "link" && !!partnerOf(editor.project, el) };
+      f = { on: "part", hasDevice: !!deviceOf(el), turns: canRotate(el) && turnsOf(el.symbol).length > 1, flips: canFlip(el), inTable: true, otherEnd: el.symbol === "link" && !!partnerOf(editor.project, el), plate: el.symbol === SHOWN_PLATE };
     } else if (w) {
       editor.selection = [w.seg.id];
       const cond = editor.project.conductors.find((c) => c.id === w.seg.conductor);
@@ -1195,6 +1198,11 @@
       }
       case "otherEnd": {
         const to = el && el.symbol === "link" ? partnerOf(editor.project, el)?.el.id : seg ? wireOtherEnd(seg) : undefined;
+        if (to) editor.goTo(to);
+        return;
+      }
+      case "plate": {
+        const to = el && linkedTarget(editor.project, el);
         if (to) editor.goTo(to);
         return;
       }
@@ -1963,7 +1971,7 @@
     // The corner handle of a selected picture, box or label plate sizes it.
     const sized = resizable();
     if (sized && Math.abs(pt[0] - sized.corner[0]) < 0.9 && Math.abs(pt[1] - sized.corner[1]) < 0.9) {
-      gesture = { kind: "elsize", id: sized.el.id, start: pt, size: sized.size, delta: [0, 0], keepShape: sized.el.symbol === "image" };
+      gesture = { kind: "elsize", id: sized.el.id, start: pt, size: sized.size, delta: [0, 0], keepShape: sized.el.symbol === "image", plate: sized.el.symbol === SHOWN_PLATE };
       return;
     }
     // A picked wire's end (v0.9 E233), by the square on it: dragged to another terminal, a wire or bare paper.
@@ -2294,6 +2302,11 @@
       g.delta = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
     } else if (g.kind === "elsize") {
       let d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
+      // A label plate's corner goes along its own diagonal, to where the pointer's nearest it (v0.9 E926, ruled 17:09).
+      if (g.plate) {
+        const wide = shownWidth(g.size, [pointer[0] - g.start[0], pointer[1] - g.start[1]]);
+        d = [wide - g.size[0], ((wide - g.size[0]) * g.size[1]) / g.size[0]];
+      }
       // A picture keeps its shape (hold Shift to stretch it).
       if (g.keepShape && !held(e, "picture-stretch")) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
       g.delta = d;
@@ -2704,7 +2717,7 @@
     } else if (g.kind === "elsize" && (g.delta[0] || g.delta[1])) {
       const w = Math.max(2, g.size[0] + g.delta[0]);
       const h = Math.max(2, g.size[1] + g.delta[1]);
-      editor.apply((p) => updateElement(p, editor.pageId, g.id, { params: { w, h } }));
+      editor.apply((p) => updateElement(p, editor.pageId, g.id, { params: g.plate ? { w } : { w, h } }));
     } else if ((g.kind === "cloudmove" || g.kind === "cloudsize") && (g.delta[0] || g.delta[1])) {
       const rect = sectionPreview({ ...g, kind: g.kind === "cloudsize" ? "secsize" : "secmove" });
       editor.apply((p) => updateCloud(p, g.id, { rect }));
@@ -2804,7 +2817,7 @@
     const d = hot.drag;
     if (!d || d.from !== "list" || (d.bench !== "draft" && d.bench !== "annotate") || d.bench !== editor.mode) return null;
     const it = paletteItems(d.bench).find((x) => x.key === d.key);
-    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key, ...(d.params ? { params: d.params } : {}) } : null;
+    return it && !it.tool && !it.opens && it.symbol ? { bench: d.bench, key: d.key, ...(d.params ? { params: d.params } : {}) } : null;
   }
 
   /** Where what's held goes: a network's block lines up under what it's wired to (`lineUp`); anything else is at the pointer. */
@@ -3846,7 +3859,8 @@
         {#if sz}
           {@const g = gesture?.kind === "elsize" ? gesture : null}
           {@const w = Math.max(2, sz.size[0] + (g?.delta[0] ?? 0))}
-          {@const h = Math.max(2, sz.size[1] + (g?.delta[1] ?? 0))}
+          {@const h = Math.max(g?.plate || sz.el.symbol === SHOWN_PLATE ? 0 : 2, sz.size[1] + (g?.delta[1] ?? 0))}
+          {#if g?.plate}<g class="ghost"><ElementView el={{ ...sz.el, id: "ghost", params: { ...sz.el.params, w } }} project={editor.project} /></g>{/if}
           {#if g}<rect class="band" x={sz.el.pos[0]} y={sz.el.pos[1]} width={w} height={h} />{/if}
           <rect class="handle corner" x={sz.el.pos[0] + w - 0.6} y={sz.el.pos[1] + h - 0.6} width="1.2" height="1.2" />
         {/if}

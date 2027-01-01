@@ -64,6 +64,7 @@
   import { asLeft, asTyped } from "../numberbox";
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
+  import { plateChoices, SHOWN_PLATE, shownPlate } from "../../core/shownplate";
   import { retaken } from "../scene3d";
   import { stateReader } from "../../core/states3d";
   import type { Simulator } from "../sim.svelte";
@@ -219,7 +220,7 @@
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
-    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
+    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon", SHOWN_PLATE].includes(el.symbol) && !isDrawnPart(el) && !(el.symbol === "plant-view" && !el.label);
   /** What an empty label's box shows: what it prints instead, and whose that is (v0.8 E362, v0.9 E860). */
   function labelFrom(el: Element): string {
     const says = arrowSaid(editor.project, el);
@@ -346,6 +347,11 @@
     const proj = editor.project;
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
+    // One of the panel's label plates (v0.9 E926): which, and the way to it; its words, colours and shape are set there.
+    if (el.symbol === SHOWN_PLATE) {
+      const at = shownPlate(proj, el);
+      add({ id: "shownPlate", category: "General", label: "Plate", value: String(el.params.plate ?? ""), editor: chooserFor(plateChoices(proj).map((x) => opt(x.id, `${x.tag} · ${x.words || "no words"}`))), ...(at ? { after: { label: "Go to ↗", to: `goto:${at.it.id}`, title: "This plate on the panel, where its words, colours and shape are set" } } : {}), from: "here", why: "The panel's plate shown here, drawn as it is there. Its words, colours, symbol and shape are the plate's, set on the panel: Go to opens it there" });
+    }
     // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
     // and its zone. Its kind's settings come first, **under *General***, folding as every group does (v0.9 E594, ruled 28
     // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters first among them
@@ -859,6 +865,8 @@
       }
       case "imageShows":
         return setParam("asset", value === "logo" ? "@logo" : "");
+      case "shownPlate":
+        return setParam("plate", value);
       case "ctrl":
         return setParam("ctrl", value);
       case "supply":

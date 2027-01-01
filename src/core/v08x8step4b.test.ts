@@ -82,9 +82,10 @@ describe("E155: Check says where a code sits on a part or a wire (CK-81)", () =>
     expect(codeOverlaps(cp)).toEqual([]);
     // Those at the foot of a sheet: the top rails' are clear of their section's title (v0.9 E854).
     const slid = cp.pages.flatMap((pg) => pg.elements.filter((e) => e.codesAt && e.pos[1] > 20).map((e) => [pg.number, e.codesAt] as const));
-    expect(slid).toEqual([7, 9, 10].map((n) => [n, { left: 2.2 }] as const));
+    // And sheet 29's G, a wire going round a contact over where it was (v0.9 E902).
+    expect(slid).toEqual([7, 9, 10, 29].map((n) => [n, { left: 2.2 }] as const));
     for (const pg of cp.pages) for (const e of pg.elements) if (e.codesAt && e.pos[1] > 20) updateElement(cp, pg.id, e.id, { codeAt: { end: "left", at: null } });
-    expect(codeOverlaps(cp).map((f) => f.message)).toEqual([7, 9, 10].map((n) => `Sheet ${n}: 0V 4's colour code sits on a wire: slide it clear along the rail`));
+    expect(codeOverlaps(cp).map((f) => f.message)).toEqual([7, 9, 10].map((n) => `Sheet ${n}: 0V 4's colour code sits on a wire: slide it clear along the rail`).concat("Sheet 29: G 5's colour code sits on a wire: slide it clear along the rail"));
   }, 60_000);
   test("slid onto a lamp's drop, it's said; slid clear, it isn't", () => {
     const q = parseProject(JSON.parse(JSON.stringify(p)));

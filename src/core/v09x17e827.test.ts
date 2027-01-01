@@ -49,11 +49,12 @@ describe("a long drawing, looked through once", () => {
     const long = JSON.parse(JSON.stringify(one)) as Project;
     const ids = long.pages.filter((x) => !x.surface).map((x) => x.id);
     for (let i = 0; i < 11; i++) for (const id of ids) duplicatePage(long, id, []);
-    const took = (p: Project) => {
+    /** The quickest of three: a busy machine makes any one of them slow, and none of them quick. */
+    const took = (p: Project) => Math.min(...[1, 2, 3].map(() => {
       const at = performance.now();
       for (const of of [cableSchedule, wireMarkers, ioSchedule, plantPointsSchedule]) of(p);
       return performance.now() - at;
-    };
+    }));
     took(one);
     // Here 24 ms and 186; it was 62 and 1,130.
     expect(took(long)).toBeLessThan(Math.max(800, took(one) * 14));

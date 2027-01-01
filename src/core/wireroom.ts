@@ -12,7 +12,7 @@ import { elementTexts } from "./tags";
 import { BLOCK_INSET, labelOnLinkEnd, legLabels, routeOf, wireTextBox, wireTexts, type Room, type WireText } from "./wires";
 
 /** Parts a wire's text may sit on without harm: none of them is drawn where text would hide it. */
-const NOT_IN_THE_WAY = new Set(["junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "strip-line", "screen"]);
+const NOT_IN_THE_WAY = new Set(["junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "plate-shown", "strip-line", "screen"]);
 
 /** What a wire's text has met, as Check names it. */
 interface Hit {

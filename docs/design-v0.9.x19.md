@@ -49,7 +49,7 @@
 
 | PR | Version | Entries | Moves on a print |
 |---|---|---|---|
-| 1. Terminals | 0.9.189 | Step 0; E904 with E584, E916, E917, E915, E918, E919, E903 | **KS-01:** 41, its ring both ways, with 13 and 32, its door plate and cut list (E584); 13, 15 and 24, strips with nothing set, screw now (E918). **BMS-01:** 12, the same |
+| 1. Terminals | 0.9.189 | Step 0; E904 with E584, E916, E917, E915, E918, E919, E903 | **KS-01:** 41, its ring both ways, with 13 and 32, its door plate and cut list (E584); 13, 15 and 24, strips with nothing set, screw now (E918). **BMS-01:** 12, the same. **CP-01:** 5, its strips 10 mm apart as its script says (§6) |
 | 2. The drawing | 0.9.190 | E902, E926 | **CP-02:** 29 (E902). **KS-01:** its new sheet 50, so *of 50* on every sheet and a line in its *Contents* |
 | 3. Colour and size | 0.9.191 | E928's lengths, E921, E928's check | **CP-01:** 16 to 20, 26, 28 and 29 (ten white legs of its signals', pink; its extract fans' enables, violet). **CP-02:** 1 (the two rows in its *Wire sizes*), 7 to 12 (its plant's enables, violet), 14 and 20 to 27 (its digital inputs, black before). **KS-01:** 3, 5 to 7, 40 and 48 (its two rows), 50 (its cases) |
 | 4. The build pack | 0.9.192 | E914, E911, E907, E905, E906, E909, E910, E912 | **KS-01:** the notes of 41 and 43, where they say how the pack reads |
@@ -76,7 +76,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 1. **E902, the contact:** a wire that goes through a part it's wired to, in at one terminal and out at another, is routed again round it, and no other wire is.
 2. **E902, the coil's box:** a straight run just inside it is moved to the first grid line clear, staying straight, its contact table with it, where there's room; else left.
-3. **E926.** An annotation that names its plate by id and holds its scale; drawn by what draws it on its layout; out of the bill, the pack, the plates' export and Check's counts; in the DXF as a layout's plates are. Gone with its plate. Its *Go to* opens it on the panel.
+3. **E926.** An annotation that names its plate by id and holds how wide it's drawn, any size by its corner, its shape the plate's own (ruled 1 Jan 2027, 17:09, while it was being built: a layout scale, 1:2 to start, as planned); drawn by what draws it on its layout; out of the bill, the pack, the plates' export and Check's counts; in the DXF as a layout's plates are. Gone with its plate. Its *Go to* opens it on the panel.
 
 *Held to:* on the examples, E902 moves the wires it names and no others; drawing and editing by hand, a wire set by hand never moves.
 
@@ -131,7 +131,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 2. **E918:** a new strip starting as screw, 2.5 mm², or as the last one was.
 3. **E905 to E907:** CP-02's door and a rail, and KS-01's door.
 4. **E914:** a part's voltage, with none set, said as the one it's wired to, and its poles as what it needs.
-5. **E926:** a plate at 1:2 to start.
+5. **E926:** how big a plate starts: its words the size a part's tag is. Then any size, by its corner.
 6. **E913's colours:** everything live off CP-02's UPS in orange, as its plate says; *Signals* pink and *External voltages* violet, both 0.75 mm²; plates over the isolators reading *ORANGE AND VIOLET WIRES STAY LIVE WITH THIS ISOLATOR OFF*; a distribution block on each of DB-01's four lines.
 7. **The words** of E924's, E927's, E928's and E929's findings.
 
@@ -142,9 +142,15 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 1, E904, calls as built:** of a run of numbers put on from one block, the first takes the place of one that's there, and the rest go on free blocks after it, those the run frees among them. What it took off says so (*…, in place of 1-57*). KS-01's X21 is four standard blocks with a 4-way jumper, its ring both ways round on paper as it was; rail 9 is 210 mm long for it, and its pack's numbers under a strip's picture (E492) are gone with what they said. PR 4's pictures number the blocks.
 - **PR 1, E916 and E917, calls as built:** a supply's said once, last, by its line in its colour; a wire's number that's another terminal's isn't said again beside it. A column dragged wide puts its rows back on one line; a strip gone to is fitted afresh. The numbers list is there only while some are unplaced.
 - **PR 1, E918, calls as built:** it starts at the first stretch of the rail it fits. Longer than the rail, or over what's there for want of a stretch, it's laid all the same and the window says so. KS-01's X5, X21, X22 and X25 are set push-in, for what each is there to show, and its X0 starts 2 mm sooner, a screw fused block being the wider; its other strips, and BMS-01's, are screw. **Tests written on push-in blocks** ask for them (`pushin.testkit.ts`).
+- **PR 1, E918, CP-01's sheet 5 moved as well,** which §3 hadn't: its script measured each strip before setting it to screw, so as push-in, and the gaps between them came out uneven. Measured as they're built, they're 10 mm apart, as it says.
 - **PR 1, E919, calls as built:** a strip on no rail opens with *Lay a strip here…* on a rail with room: one with strips on it first, then an empty one, a backplate's before a door's; changed at the head as ever. From the *Terminals* schedule, *Terminals…* asked for a rail to lay a strip on that was already laid: put right with it.
 - **PR 1, E903, calls as built:** *Fit* is the whole rail, along as well as up; it was its height alone, so a long rail opened part shown. Zoomed, the picture has no scroll bars and a pane's room round it. *Fit* is on the 2D picture only, as it did nothing on the 3D.
 - **Found in PR 1 and not built, for the user:** the *Terminals* schedule's *Internal* and *External*, and the bill's *Tags*, could wrap as the strip's table does, by one word on each column. A block picked in the table could be brought into view in the picture while it's zoomed in. Check can say *20% spare, less than 20%*, where it's 19.6 and rounded.
+- **PR 2, E902, calls as built:** the wire that went through its part is routed again by itself, so nothing else moves; where it has no way alone, with the others wired to that part. A coil's contact table goes over with its wire by a mark of the router's own (`xrefOver`), so it's back beside its coil once the wire's gone, and one put by hand stays put. CP-02's sheet 29 is the only one of the examples' with a wire just inside a coil's box (five), and none has one through a part: its *G* rail's colour is slid along, clear of one that moved. The cases are on a sheet of their own, KS-01's 50, *Wires*.
+- **PR 2, E926, ruled while it was being built** (1 Jan 2027, 17:09): a plate shown is any size, by its corner, its shape kept, in place of a layout scale.
+- **PR 2, E926, calls as built:** the plates are listed in a window, *Label plates*, which docks as the others do and folds away once one's picked; a box over them finds one by its words. By itself on a sheet a plate has the legends engraved on it for what goes through it, and the holes those go through, which on the panel are drawn with each part. Its corner goes along its own diagonal, to where the pointer's nearest it, the plate drawn at its new size as it goes. A double-click and its right-click menu go to it on the panel, as *Go to ↗* does. In the DXF it's on the annotations' layer.
+- **PR 2, two tests were at the mercy of GitHub's runner,** and failed there on a busy minute with nothing wrong: one built four examples, which took 50 s where a test has 30, and is a test an example now; one times a long drawing against a short one, and takes each at its quickest of three.
+- **Found in PR 2 and not built, for the user:** a picture's corner follows the pointer across and not down, where a plate's follows both.
 
 ## 7. What follows
 

@@ -47,6 +47,7 @@
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
   import PlaceNetSheets from "./PlaceNetSheets.svelte";
   import PlaceViewsDialog from "./PlaceViewsDialog.svelte";
+  import PlatesWindow from "./PlatesWindow.svelte";
   import { builtExtent, placedStrips } from "../../core/strips";
   import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
@@ -153,7 +154,7 @@
   watchUpdates();
   // What the 3D view keeps while it's shut goes with the project (v0.9 E883), once its window, if it's open, has let go of it.
   onDestroy(() => queueMicrotask(forget3d));
-  type DialogName = "panel" | "sheets" | "logic" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
+  type DialogName = "panel" | "sheets" | "logic" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "plates" | "project" | "chars" | "view3d" | "strips";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -1174,6 +1175,9 @@
   {:else if name === "place" && editor.page.ga?.view === "detail" && !editor.page.surface}
     <!-- On a layout sheet, its views and details (v0.9 E535); on the panel, Place parts. -->
     <PlaceViewsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
+  {:else if name === "plates"}
+    <!-- *Label plate…* (v0.9 E926): the panel's plates, one of them to show on the sheet. -->
+    <PlatesWindow {editor} onpanel={() => pickBench("ga")} onclose={() => toggle("plates")} />
   {:else if name === "place"}
     <PlacePartsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "project"}
@@ -1204,7 +1208,7 @@
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>
 {/snippet}
 {#each DOCKABLE as name (name)}
-  {#if open[name] && (!inTile.has(name) || (bench === "design" && editor.overDesign[name])) && (name !== "table" || bench === "draft") && (name !== "place" || bench === "ga" || editor.onLayoutSheet)}
+  {#if open[name] && (!inTile.has(name) || (bench === "design" && editor.overDesign[name])) && (name !== "table" || bench === "draft") && (name !== "plates" || bench === "annotate") && (name !== "place" || bench === "ga" || editor.onLayoutSheet)}
     <Dockable {name}>{@render windowBody(name)}</Dockable>
   {/if}
 {/each}

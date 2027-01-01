@@ -3,6 +3,8 @@
   import { localGeometry } from "../../core/symbols";
   import { displayTag, elementTexts } from "../../core/tags";
   import { contactTable, contactTableAt, contactTablePrims, contactTableW, isMaster, positionTablePrims } from "../../core/xref";
+  import { shownPlate } from "../../core/shownplate";
+  import PlateFace from "./PlateFace.svelte";
   import Prims from "./Prims.svelte";
 
   let {
@@ -39,6 +41,8 @@
     const id = String(el.params.asset ?? "");
     return project.assets?.[id === "@logo" ? (project.logo ?? "") : id];
   });
+  // One of the panel's label plates, shown here (v0.9 E926): drawn as its own surface draws it.
+  const plate = $derived(shownPlate(project, el));
 </script>
 
 {#if el.symbol === "image"}
@@ -57,6 +61,8 @@
       >{el.params.asset === "@logo" ? "Logo: add one under Project…" : el.params.asset ? "Picture missing" : "Picture: choose its file in Properties"}</text
     >
   {/if}
+{:else if plate}
+  <PlateFace {project} page={plate.page} it={plate.it} x={el.pos[0] + dx} y={el.pos[1] + dy} k={geom.body.w / plate.it.w} />
 {:else}
   <Prims prims={table.length ? [...geom.prims, ...table] : geom.prims} x={el.pos[0] + dx} y={el.pos[1] + dy} />
 {/if}

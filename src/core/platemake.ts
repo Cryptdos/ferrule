@@ -107,7 +107,8 @@ export function legendPlateOf(project: Project, page: Page, it: GaItem): PlateTo
   return plateUnder(page, it, box) ? null : legendPlate(project, page, it);
 }
 
-function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
+/** A label plate as it's made: its words, and the legends engraved and the holes cut in it for what goes through it. */
+export function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   const back = page.ga?.view === "door-back";
   const typed = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const tb = plateTextBox(pl, back);

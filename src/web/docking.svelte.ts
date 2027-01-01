@@ -32,7 +32,8 @@ export const docking = $state<{
 // The Panel window (v0.9 E14) moves and tiles as the Supplies window does.
 // The Terminals window (v0.9 E400) moves and tiles too: a strip's table, worked beside the panel.
 // Every sheet as a picture (v0.9 E869) tiles too: the set beside the sheet that's being drawn.
-export const DOCKABLE = ["todraw", "templates", "schedules", "sheets", "table", "distribution", "logic", "checks", "place", "project", "settings", "devices", "chars", "panel", "view3d", "strips"] as const;
+// So do the label plates to show on a sheet (v0.9 E926).
+export const DOCKABLE = ["todraw", "templates", "schedules", "sheets", "table", "distribution", "logic", "checks", "place", "plates", "project", "settings", "devices", "chars", "panel", "view3d", "strips"] as const;
 type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -47,6 +48,7 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   logic: "Logic",
   checks: "Check",
   place: "Place parts",
+  plates: "Label plates",
   project: "Project details",
   settings: "Settings",
   devices: "Devices",

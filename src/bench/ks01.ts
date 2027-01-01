@@ -20,6 +20,7 @@
  */
 import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
+import { SHOWN_PLATE, shownStart } from "../core/shownplate";
 import { DRAWN_PARTS } from "../core/drawnparts";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, placeSite, syncSetBlocks } from "../core/runs";
@@ -56,7 +57,7 @@ import { once } from "./once";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"cables" | "logic" | "earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"cables" | "wires" | "logic" | "earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -3648,6 +3649,64 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     refreshConductors(p);
     routePage(avoid, logicSheet);
   }
+  // ---------------------------------------------------------------------------
+  // Sheet 50: a wire, its way round a part (v0.9 E902)
+  const wireSheet = sheet("Wires");
+  page = wireSheet;
+  {
+    const bar = (dist: string, x: number, y: number, length: number) => { const r = rail(dist, x, y, length); return (k: number): [Element, string] => [r, String(k - x)]; };
+    // A relay wired back up to a rail over it, its wire clear of its box and its contact table over past that; and its
+    // contact fed from a rail under it, the wire round it.
+    const [live, zero] = [bar(V24!.id, 6, 8, 52), bar(V0!.id, 6, 12, 52)];
+    const under = rail(V24!.id, 6, 48, 10);
+    const relay = (x: number, label: string, params: Record<string, ParamValue> = {}) => {
+      const button = add("pushbutton", x - 10, 18, { label: "ON" });
+      const coil = add("coil", x, 28, { label, params });
+      w(live(x - 10), [button, "13"]);
+      w([button, "14"], [coil, "A1"]);
+      w([coil, "A2"], zero(x));
+      return coil;
+    };
+    const clear = (parts.wireClear = relay(22, "CLEAR"));
+    const fed = (parts.wireRound = add("contact", 12, 40));
+    linkContact(p, fed.id, clear.id);
+    w([under, "6"], [fed, "13"]);
+    // Its colour past the wire, which goes over where it was.
+    updateElement(p, page.id, under.id, { codeAt: { end: "left", at: 6.5 } });
+    const lamp = add("lamp", 24, 50, { label: "ROUND" });
+    w([fed, "14"], [lamp, "+V"]);
+    const foot = bar(V0!.id, 20, 56, 38);
+    w([lamp, "-V"], foot(24));
+    // The same with no room beside it: a wire down past it, so it stays as it was routed. Its table's past that, by hand.
+    const tight = (parts.wireTight = relay(46, "TIGHT", { xrefDx: 3.5 }));
+    const past = add("contact", 49, 38);
+    linkContact(p, past.id, tight.id);
+    w(live(49), [past, "13"]);
+    const lit = add("lamp", 49, 50, { label: "PAST" });
+    w([past, "14"], [lit, "+V"]);
+    w([lit, "-V"], foot(49));
+    note(4, 62, [
+      "WIRES, THEIR WAY (v0.9 E902): CLEAR's relay is wired back up to 0V over it. The wire",
+      "runs straight, clear of the relay's box, and its contact table is over past it.",
+      "Its contact is fed from the 24V under it: the wire goes round it, not through it.",
+      "TIGHT's has a wire down past it: no room to move over, so it's just inside the box.",
+    ]);
+    // Three of the door's label plates, shown here (v0.9 E926): one as it starts, its words a tag's size; one with lamps
+    // through it, their legends on it, made smaller by its corner; and one made bigger.
+    const plateOf = (text: string) => doorFront.gaItems!.find((it) => it.kind === "label" && it.text === text)!;
+    const show = (text: string, x: number, y: number, w = shownStart(plateOf(text))) => add(SHOWN_PLATE, x, y, { params: { plate: plateOf(text).id, w } });
+    parts.plateStart = show("ELECTRICITY", 72, 8);
+    parts.plateSmall = show("FILTERS", 116, 8, 28);
+    parts.plateBig = show("CAUTION\n\nTWO SUPPLIES", 72, 30, 64);
+    note(72, 54, [
+      "LABEL PLATES SHOWN (v0.9 E926): three of the door's, in their colours, as they're made:",
+      "FILTERS with its lamps' legends and holes. Any size, by its corner, its shape kept. One",
+      "to make of each, as before. Changed on the door, they change here; deleted, they go.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, wireSheet);
+  }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
   // AC) with +V and 0V drawn, either (AC/DC), as such kit is; the rest as fed.
@@ -3683,7 +3742,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { cables: cableSheet, current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet, logic: logicSheet },
+    sheets: { cables: cableSheet, current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet, logic: logicSheet, wires: wireSheet },
     ga,
     parts,
     wires,

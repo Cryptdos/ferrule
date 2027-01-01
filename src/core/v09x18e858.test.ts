@@ -84,8 +84,10 @@ describe("Contents (v0.9 E858)", () => {
     for (const bench of ["draft", "annotate", "layout", "simulate"] as const) expect(keysFor(bench, ["contents"]).map((k) => [k.key, k.does])).toEqual([["Double-click", "go to that sheet"]]);
   });
 
-  test("the three examples with a cover have one, and the kitchen sink, each with every sheet of its own", () => {
-    for (const p of [buildCp01(lib).project, buildCp02(lib).project, buildDb01(lib).project, buildKs01(lib).project]) {
+  // An example a test: each is built in its own, which takes a busy machine most of a test's time.
+  for (const [name, build] of [["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["the kitchen sink", buildKs01]] as const)
+    test(`${name} has one, with every sheet of its own`, () => {
+      const p = build(lib).project;
       const els = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "contents").map((e) => ({ pg, e })));
       expect(els).toHaveLength(1);
       const { pg, e } = els[0]!;
@@ -100,6 +102,5 @@ describe("Contents (v0.9 E858)", () => {
       const a = rect(e);
       const on = pg.elements.filter((x) => x.id !== e.id && x.symbol !== "box").filter((x) => { const b = rect(x); return Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) && Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y); });
       expect(on.map((x) => x.symbol)).toEqual([]);
-    }
-  });
+    });
 });

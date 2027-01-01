@@ -23,6 +23,7 @@ import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./p
 import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { overCut } from "./plateshape";
+import { dropGonePlates } from "./shownplate";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { placedStripOf, placedStrips, stripItem, terminalFn, type PlacedStrip } from "./strips";
@@ -1863,6 +1864,8 @@ export function syncDetailFrames(project: Project): boolean {
       changed = true;
     }
   }
+  // A plate shown on a sheet goes with its plate (v0.9 E926): deleted, its surface gone, or pasted from another project.
+  if (dropGonePlates(project)) changed = true;
   // Views are frames too: each surface's labels follow its first view's scale (v0.9 E534).
   if (syncSurfaceScales(project)) changed = true;
   return changed;

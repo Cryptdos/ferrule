@@ -1296,6 +1296,12 @@ function build(avoid: Avoid | null): Cp02 {
     const v0 = pg.elements.filter((e) => e.symbol === "rail" && e.params.dist === D.V0.id).sort((a, b) => a.pos[0] - b.pos[0])[0]!;
     updateElement(p, pg.id, v0.id, { codeAt: { end: "left", at: 2.2 } });
   }
+  // The return isolation valves' sheet, its G's code: the wire up round its first contact goes over where it was (v0.9 E902).
+  {
+    const pg = p.pages.find((x) => x.number === 29)!;
+    const g = pg.elements.filter((e) => e.symbol === "rail").sort((a, b) => a.pos[1] - b.pos[1])[0]!;
+    updateElement(p, pg.id, g.id, { codeAt: { end: "left", at: 2.2 } });
+  }
   // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
   for (const it of MV) confirmWiring(p, it.id, "Drive open");
   // Heat pump 2's two enables go by their relays behind each other's interlock (v0.9 E859): the same.
