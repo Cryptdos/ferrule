@@ -1,22 +1,21 @@
 <script lang="ts">
   /**
    * The picked row's panel (E705): what a cell can't hold. Its set-up as one list in
-   * the grid's own order, its point's expectations and interlocks; it follows the cell you're on, and the cell follows it. Several plant picked: what they share.
+   * the grid's own order, and what its point does in Simulate; it follows the cell you're on, and the cell follows it. Several
+   * plant picked: what they share. What a point's never to be on during is asked on its line in *Logic* (v0.9 E863).
    */
-    import { dotsLeft, type Dots } from "../griddots";
+  import { dotsLeft, type Dots } from "../griddots";
   import { viewsOf } from "../../core/modules";
   import { plantById } from "../../core/elementindex";
   import { plantLabel } from "../../core/ops";
   import type { PCol, PRow } from "../../core/plantgrid";
   import type { Editor } from "../editor.svelte";
-  import { expectationDot, interlockDot, interlocksApply, type Dot } from "../pointstatus";
   import { isOutputForm } from "../../core/points";
   import Icon from "./Icon.svelte";
   import RowsProps from "./RowsProps.svelte";
   import PointTabs from "./PointTabs.svelte";
   import RowSetUp from "./RowSetUp.svelte";
   import PointSim from "./PointSim.svelte";
-  import RuleSection from "./RuleSection.svelte";
 
   let {
     editor,
@@ -60,7 +59,7 @@
   const point = $derived(plant?.points?.find((q) => q.name === pick.point) ?? plant?.points?.[0]);
   const views = $derived(plant ? viewsOf(editor.project, plant.id) : []);
 
-  type Tab = "setup" | "expectations" | "interlocks" | "simulate";
+  type Tab = "setup" | "simulate";
   let tab = $state<Tab>("setup");
   /** The list's lines opened by their ▸: as they're left, from row to row. */
   let opened: Record<string, boolean> = $state({});
@@ -68,24 +67,15 @@
   $effect(() => {
     if (ask) tab = "setup";
   });
-  // Check's Show and a point's own buttons elsewhere say which.
-  $effect(() => {
-    const t = editor.pointTab;
-    if (t === "expectations" || t === "interlocks") ((tab = t), (editor.pointTab = "setup"));
-  });
-  const now = $derived<Tab>(!point || (tab === "interlocks" && !interlocksApply(point)) || (tab === "simulate" && !isOutputForm(point.form)) ? "setup" : tab);
+  const now = $derived<Tab>(!point || !isOutputForm(point.form) ? "setup" : tab);
   const rowId = $derived(plant ? `${plant.id}:${point?.name ?? ""}` : "");
   const mine = $derived(dots.get(rowId) ?? {});
   const left = $derived(dotsLeft(mine));
-  const exp = $derived(plant && point ? expectationDot(editor.project, plant, point, editor.findings) : undefined);
-  const il = $derived(plant && point ? interlockDot(editor.project, plant, point, editor.findings) : undefined);
 
   function draw() {
     if (views[0]) editor.goTo(views[0].el.id);
   }
 </script>
-
-{#snippet dotOf(d: Dot | undefined)}{#if d?.n}<span class="n {d.level}" title={d.said}>{d.n}</span>{/if}{/snippet}
 
 <div class="panel">
   <div class="head">
@@ -107,8 +97,6 @@
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected={now === "setup"} class:on={now === "setup"} onclick={() => (tab = "setup")}>Set up{#if left}<span class="n warning" title="{left} still to set">{left}</span>{/if}</button>
       {#if point}
-        <button role="tab" aria-selected={now === "expectations"} class:on={now === "expectations"} onclick={() => (tab = "expectations")}>Expectations {@render dotOf(exp)}</button>
-        {#if interlocksApply(point)}<button role="tab" aria-selected={now === "interlocks"} class:on={now === "interlocks"} onclick={() => (tab = "interlocks")}>Interlocks {@render dotOf(il)}</button>{/if}
         {#if isOutputForm(point.form)}<button role="tab" aria-selected={now === "simulate"} class:on={now === "simulate"} onclick={() => (tab = "simulate")} title="What it does in Simulate: clicked, or follows something">Simulate{#if point.follows?.length}<span class="n count" title="It follows something">✓</span>{/if}</button>{/if}
       {/if}
     </div>
@@ -117,16 +105,12 @@
       <div class="list">{#key plant.id}<RowSetUp {editor} {plant} {point} {order} {col} {moves} dots={mine} bind:opened onat={(c) => onat(rowId, c)} onpattern={() => onpattern(plant.id)} {onsystems} ondelete={() => onrows([rowId])} />{/key}</div>
     {:else}
       <PointTabs {editor} {plant} {point} ondelete={() => onrows([rowId])} />
-      {#if now === "simulate" && point}
-        <div class="list">{#key rowId}<PointSim {editor} {plant} {point} />{/key}</div>
-      {:else if point}
-        <div class="list">{#key `${rowId}${now}`}<RuleSection {editor} mode={now === "interlocks" ? "interlock" : "expectation"} {plant} {point} />{/key}</div>
-      {/if}
+      {#if point}<div class="list">{#key rowId}<PointSim {editor} {plant} {point} />{/key}</div>{/if}
     {/if}
   {:else if several.length}
     <div class="list many"><RowsProps {editor} rows={several} {order} {col} {moves} {onsystems} /></div>
   {:else}
-    <p class="hint">Pick a row to see what a cell can't hold: its terminals, expectations and interlocks. Type a tag in the empty row to add plant.</p>
+    <p class="hint">Pick a row to see what a cell can't hold: its terminals, and what it does in Simulate. Type a tag in the empty row to add plant.</p>
   {/if}
 </div>
 
@@ -174,16 +158,6 @@
     color: var(--accent);
     border-bottom-color: var(--accent);
   }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
   .list {
     flex: 1;
     min-height: 0;
@@ -200,24 +174,12 @@
     background: var(--accent);
     color: var(--on-accent);
   }
-  .n.error {
-    background: var(--error);
-  }
   .n.warning {
     background: var(--warn);
-  }
-  .link {
-    border: none;
-    background: none;
-    color: var(--accent);
-    padding: 0;
   }
   .hint {
     padding: 0 10px;
     font-size: 12px;
     color: var(--text-3);
-  }
-  .link.danger {
-    color: var(--error);
   }
 </style>

@@ -17,7 +17,7 @@
   import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
   import { doorSheetParts } from "../../core/ga";
 
-  let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
+  let { editor, sim, onlogic }: { editor: Editor; sim: Simulator; onlogic?: () => void } = $props();
 
   const place = $derived(editor.simPanel);
   const s = $derived(sim.state);
@@ -421,7 +421,7 @@
           {#each g.rows as r (r.key)}{@render row(r)}{/each}
         {/if}
       {/each}
-      {#if place.tab === "expect" && onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
+      {#if place.tab === "expect" && onlogic}<button class="small" onclick={onlogic}>Logic…</button>{/if}
     {/if}
   </div>
   <!-- How wires draw (v0.8 E202): what thin grey, thick, the glow and the dashes mean. Red is a fault's. Each swatch

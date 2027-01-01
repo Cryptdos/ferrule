@@ -19,12 +19,12 @@
 
   function backToCheck() {
     editor.checkBack = null;
-    editor.open.checks = true;
+    editor.openWindow("checks");
   }
 </script>
 
 <div class="design">
-  {#if editor.checkBack && !editor.open.checks}
+  {#if editor.checkBack && !editor.inSight("checks")}
     <!-- The finding Check's Show came from (v0.8 E348), beside the thing it picked, with Back. -->
     <div class="back {editor.checkBack.level}">
       <span>{editor.checkBack.level === "error" ? "✕" : editor.checkBack.level === "warning" ? "⚠" : "ⓘ"} {editor.checkBack.message}</span>

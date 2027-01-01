@@ -40,7 +40,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(sheetsOf(p).map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens", "Pan assembly", "Pan assembly, continued", "Board", "Sockets and RCBOs", "Plant, controllers and their wires", "Stacked terminals", "Title block", "Every block family", "Sensor row", "Earth wires", "Cables and pieces", "Link arrows", "Heat pump, heating and cooling together"]);
+    expect(sheetsOf(p).map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens", "Pan assembly", "Pan assembly, continued", "Board", "Sockets and RCBOs", "Plant, controllers and their wires", "Stacked terminals", "Title block", "Every block family", "Sensor row", "Earth wires", "Cables and pieces", "Link arrows", "Heat pump, heating and cooling together", "Logic"]);
     for (const pg of p.pages.filter((x) => !x.ga)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -62,7 +62,7 @@ describe("KS-01 fixture", () => {
     // Sheet 43, every block family on strips, since v0.9 E453; 44, the sensor row, since v0.9 E478; 45, the earth wires, since v0.9 E609;
     // 46, cables and a plant in pieces, since v0.9 E687 and E743; 47, link arrows, since v0.9 E861;
     // 48, the heat pump CP-02 had, since v0.9 E859.
-    expect(sheetsOf(back).length).toBe(48);
+    expect(sheetsOf(back).length).toBe(49);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });

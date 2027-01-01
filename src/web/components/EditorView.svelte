@@ -4,7 +4,7 @@
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { PANEL_VIEWS, type PanelView } from "../../core/panelview";
   import { arrangeAsNet,
     deleteClouds,
@@ -67,7 +67,8 @@
   import TerminalsWindow from "./TerminalsWindow.svelte";
   import { forget3d, packPictures, ready3d } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
-  import ExpectationsDialog from "./ExpectationsDialog.svelte";
+  import LogicWindow from "./LogicWindow.svelte";
+  import { logicBrowser } from "../logicbrowser";
   import ChecksDialog from "./ChecksDialog.svelte";
   import RenumberDialog from "./RenumberDialog.svelte";
   import SchedulesDialog, { type SchedulesTab } from "./SchedulesDialog.svelte";
@@ -81,6 +82,7 @@
   import { platesToMake } from "../../core/platemake";
   import Tiles from "./Tiles.svelte";
   import { canvases } from "../canvases";
+  import type Canvas from "./Canvas.svelte";
   import Dockable from "./Dockable.svelte";
   import { docking, DOCKABLE } from "../docking.svelte";
   import { dockTargets, leaves } from "../tiles";
@@ -150,7 +152,7 @@
   watchUpdates();
   // What the 3D view keeps while it's shut goes with the project (v0.9 E883), once its window, if it's open, has let go of it.
   onDestroy(() => queueMicrotask(forget3d));
-  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
+  type DialogName = "panel" | "logic" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -169,6 +171,8 @@
    */
   const gaSelected = $derived((editor.gaSelectionPage.gaItems ?? []).some((i) => editor.selection.includes(i.id)) || (!!editor.gaSelectionPage.ga && editor.selection.some((id) => id.startsWith("strip:"))));
 
+  /** How much of the right is a window docked beside the sheet: what floats there opens clear of it, not over it (v0.9 E863). */
+  const beside = $derived(editor.tiles.kind === "split" && editor.tiles.dir === "row" && leaves(editor.tiles.b).every((l) => l.content.type === "window") ? Math.round((1 - editor.tiles.ratio) * window.innerWidth) : 0);
   function closeProps() {
     editor.selection = [];
     editor.sheetSettings = false;
@@ -504,9 +508,49 @@
   /** A menu button opens its window, and closes it again when it's open (10), in a tile or not. */
   function toggle(name: DialogName) {
     const tile = editor.windowTile(name);
-    if (tile) editor.closeTile(tile);
+    // In Design, which shows no tiles, one beside the sheet floats, and its tile's as it was back at the sheet (v0.9 E897).
+    if (tile && bench === "design") editor.overDesign[name] = !editor.overDesign[name];
+    else if (tile) editor.closeTile(tile);
+    else if (name === "logic" && !open.logic) editor.openLogic();
     else open[name] = !open[name];
   }
+  /**
+   * The logic beside the sheet (v0.9 E863, ruled 31 Dec 2026, 18:23: "minimise sheet overview and bring sheet into 'FIT' view
+   * by default"): the sheet's overview folds away and the sheet's fitted in the room there is, as is each gone to from there. The
+   * browser's as it was when the logic was last shut (19:27: "maybe learn what the user does"). Shut, or floated, they and what
+   * was in view are as they were, where it's the same sheet and the whole of it's still in view: zoomed in on something
+   * since, that stays.
+   */
+  const logicBeside = $derived(!!editor.windowTile("logic"));
+  let beforeLogic: { page: string; seen: ReturnType<Canvas["seen"]> } | null = null;
+  /** Once the tiles have been laid out and measured. */
+  const laid = (f: () => void) => void tick().then(() => requestAnimationFrame(() => requestAnimationFrame(f)));
+  $effect(() => {
+    const on = logicBeside;
+    untrack(() => {
+      if (!on && !editor.logic.beside) return;
+      editor.logic.beside = on;
+      editor.logic.browser = on ? logicBrowser.was() : null;
+      editor.logic.overviewAway = on;
+      const now = canvases.get(editor.activeTile);
+      if (on) {
+        beforeLogic = now ? { page: editor.pageId, seen: now.seen() } : null;
+        laid(() => canvas.fit());
+        return;
+      }
+      const was = beforeLogic;
+      beforeLogic = null;
+      laid(() => {
+        const then = canvases.get(editor.activeTile);
+        if (was && then && was.page === editor.pageId && then.seen().whole) then.see(was.seen);
+      });
+    });
+  });
+  $effect(() => {
+    void editor.pageId;
+    void editor.logic.browser;
+    if (untrack(() => logicBeside)) laid(() => canvas.fit());
+  });
   /**
    * Panel's and Simulate's *3D…* (v0.9 E539): it opens on the whole panel, a rail framed from the Terminals window (its
    * *3D…*, v0.9 E403) let go first, as *Reset view* lets it go; open, it closes as before.
@@ -864,14 +908,14 @@
       </div>
       <span class="grow"></span>
       <div class="group">
-        <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
+        <button class="icon" class:active={editor.inSight("project")} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
         <button class="icon" onclick={() => void exportPdf()} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
         <!-- Each sheet as Print shows it, as a DXF file, in a zip (v0.7 E20). -->
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
         <button class="icon" onclick={() => void print()} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
-        <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title={update.release ? "Settings: a newer Ferrule is out" : "Settings, and Status: Claude's connection, Quit Ferrule"}><Icon name="gear" />{#if update.release}<span class="updot"></span>{/if}</button>
+        <button class="icon" class:active={editor.inSight("settings")} onclick={() => toggle("settings")} title={update.release ? "Settings: a newer Ferrule is out" : "Settings, and Status: Claude's connection, Quit Ferrule"}><Icon name="gear" />{#if update.release}<span class="updot"></span>{/if}</button>
       </div>
       <span class="status" class:error={editor.saveState === "error"}>{saveText}</span>
     </div>
@@ -885,7 +929,7 @@
       {/if}
       {#if bench === "design"}
         <!-- Design's bar (v0.9 E42, E43; v0.8 E348 before them): the four views, then from the left as other bars are,
-             *Check*, *Schedules*, *Expectations…* (v0.9 E140) and *Devices* (its window, as everywhere), and on Network
+             *Check*, *Schedules*, *Logic…* (v0.9 E863) and *Devices* (its window, as everywhere), and on Network
              *Place sheets…* and *Export PDF*. Nothing pushed right. -->
         <div class="viewtabs" role="tablist" aria-label="Design view">
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Systems, plant and their points">Equipment</button>
@@ -894,12 +938,12 @@
           <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN or a bus off the controller">Network</button>
         </div>
         <span class="sep"></span>
-        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <LabelButton icon="check" label="Check" active={editor.inSight("checks")} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
+        <LabelButton icon="schedules" label="Schedules" active={editor.inSight("schedules")} onclick={toggleSchedules} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
         <!-- *Import…* (v0.9 E366): its window takes both sheets, plant and networks, so it's on Design's bar in every view. -->
         <LabelButton icon="table" label="Import / Export…" active={!!editor.open.designImport} onclick={() => (editor.open.designImport = !editor.open.designImport)} title="Plant and points, and networks, from a CSV: its templates, and an export of what's here, are in its window" />
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
-        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
+        <LabelButton icon="logic" label="Logic…" active={editor.inSight("logic")} onclick={() => toggle("logic")} title="The drawing's logic beside it, read off its wiring: what makes each relay, lamp and output come on" />
+        <LabelButton icon="devices" label="Devices" active={editor.inSight("devices")} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
         {#if editor.designView === "network"}
           <!-- Network's own (v0.9 E42), shown only there (v0.9 E138): on the other views they did nothing. -->
           <span class="sep"></span>
@@ -962,29 +1006,29 @@
         <span class="simnote">{editor.page.surface ? "Simulating: click the door's switches and buttons, a breaker, a fuse or a relay. Nothing on the panel is edited while it's on." : editor.page.ga ? "Simulating: a layout sheet stays as it prints. Work the panel in Panel." : "Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Nothing on a sheet is edited while it's on."}</span>
         <!-- The panel in 3D while it runs (v0.9 E154): its lamps, switches and relays as they are, from any sheet. -->
         {#if editor.project.pages.some((p) => p.surface)}{@render button3d()}{/if}
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
+        <LabelButton icon="logic" label="Logic…" active={editor.inSight("logic")} onclick={() => toggle("logic")} title="The drawing's logic beside it, read off its wiring: what makes each relay, lamp and output come on" />
         <!-- The Devices window over Simulate (v0.8 E164): one window, as the one in Design is; a draw typed there moves the figures. -->
-        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
+        <LabelButton icon="devices" label="Devices" active={editor.inSight("devices")} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
       {:else if bench === "draft"}
         <span class="sep"></span>
-        <!-- Draft's bar (v0.9 E140; v0.8 E283 before it): Check, To draw (v0.8 E262), Supplies, Renumber, Expectations | Schedules, Templates, Table. -->
-        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
+        <!-- Draft's bar (v0.9 E140; v0.8 E283 before it): Check, To draw (v0.8 E262), Supplies, Renumber, Logic (v0.9 E863) | Schedules, Templates, Table. -->
+        <LabelButton icon="check" label="Check" active={editor.inSight("checks")} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has, plant and modules, not drawn yet first, then what's drawn: place a view from here" />
         <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
+        <LabelButton icon="logic" label="Logic…" active={editor.inSight("logic")} onclick={() => toggle("logic")} title="The drawing's logic beside it, read off its wiring: what makes each relay, lamp and output come on" />
         <span class="sep"></span>
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
+        <LabelButton icon="schedules" label="Schedules" active={editor.inSight("schedules")} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
         <!-- The Devices window (v0.9 E225), as on Design's bar and in Simulate: beside the sheet, it follows the part picked. -->
-        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: tiled beside the sheet, it shows the device of the part picked" />
+        <LabelButton icon="devices" label="Devices" active={editor.inSight("devices")} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: tiled beside the sheet, it shows the device of the part picked" />
       {:else if bench === "ga"}
         <span class="sep"></span>
-        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
+        <LabelButton icon="check" label="Check" active={editor.inSight("checks")} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <!-- The Panel window (v0.9 E14): the enclosure, the rules of thumb, the panel data and build notes, in one place. -->
         <LabelButton icon="ga" label="Panel…" active={!!open.panel} onclick={() => toggle("panel")} title="The panel's settings in one place: its enclosure, its rules of thumb, its panel data and build notes" />
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
+        <LabelButton icon="schedules" label="Schedules" active={editor.inSight("schedules")} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label="Place parts…" active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on the panel yet: pick one, then click where it goes" />
         <!-- The Terminals window (v0.9 E400): the picked rail's strips, else the first rail with one, as a table. -->
         <LabelButton icon="terminals" label="Terminals…" active={!!open.strips} onclick={openTerminals} title="A rail's terminal strips as a table, the one place they're edited, with the rail under it in 2D and 3D: the picked rail's, else the first with a strip" />
@@ -1018,7 +1062,7 @@
     {/if}
     {#if sim}
       <!-- Over Design too (v0.9 E204): a warning is seen to go as what caused it is put right. -->
-      <FloatBox title="Simulation" store="sim" width={420}><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
+      <FloatBox title="Simulation" store="sim" width={420} right={beside + 12} folded={!!beside}><SimPanel {editor} {sim} onlogic={() => editor.openLogic()} /></FloatBox>
     {:else if bench === "design"}
       <!-- Design has its own Properties beside its table. -->
     {:else if bench === "ga" || (editor.onLayoutSheet && gaSelected)}
@@ -1029,7 +1073,7 @@
         </FloatBox>
       {/if}
     {:else if editor.selection.length || editor.sheetSettings}
-      <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" ask={editor.propsAsk} onclose={closeProps}>
+      <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" right={beside + 12} ask={editor.propsAsk} onclose={closeProps}>
         {#if editor.selection.length}<Props {editor} {sim} />{:else}<SheetProps {editor} />{/if}
       </FloatBox>
     {/if}
@@ -1110,8 +1154,8 @@
     <Modal title="To draw" store="todraw" width={1180} fill away={editor.todrawAway} onclose={() => toggle("todraw")}>
       <ToDrawView {editor} />
     </Modal>
-  {:else if name === "expectations"}
-    <ExpectationsDialog {editor} judged={editor.simulating && sim ? sim.judged(editor.project.expectations) : undefined} onclose={() => toggle("expectations")} />
+  {:else if name === "logic"}
+    <LogicWindow {editor} onclose={() => toggle("logic")} />
   {:else if name === "table"}
     <!-- Opened wider where the screen has room (v0.9 E500): 90% of its width, never under 1100 px; once dragged, as dragged (E71). -->
     <Modal title="Table" store="table" vw={90} width={1100} onclose={() => toggle("table")}>
@@ -1151,13 +1195,13 @@
 
 {#snippet charsButton()}
   <!-- *Characters and fields* (v0.8 E334): after Fit, Split and Colour check; in Design, after Undo and Redo. -->
-  <button class="icon" class:active={!!open.chars} onclick={() => toggle("chars")} title="Characters and fields: click them into words, copied to paste with Ctrl+V. Its Symbols go on the sheet"><Icon name="chars" /></button>
+  <button class="icon" class:active={editor.inSight("chars")} onclick={() => toggle("chars")} title="Characters and fields: click them into words, copied to paste with Ctrl+V. Its Symbols go on the sheet"><Icon name="chars" /></button>
 {/snippet}
 {#snippet tileWindow(name: string, tile: string)}
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>
 {/snippet}
 {#each DOCKABLE as name (name)}
-  {#if open[name] && !inTile.has(name) && (name !== "table" || bench === "draft") && (name !== "place" || bench === "ga" || editor.onLayoutSheet)}
+  {#if open[name] && (!inTile.has(name) || (bench === "design" && editor.overDesign[name])) && (name !== "table" || bench === "draft") && (name !== "place" || bench === "ga" || editor.onLayoutSheet)}
     <Dockable {name}>{@render windowBody(name)}</Dockable>
   {/if}
 {/each}

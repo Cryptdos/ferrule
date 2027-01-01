@@ -6,8 +6,8 @@ import { gridFootKeys } from "./keys";
 // has them, Schedules' read only. Found on 0.9.153: the grids' feet each listed their own keys, and the Table alone had
 // some of what the user asked for.
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
-// Devices, Supplies, Expectations, a terminal strip's, a point's terminals and a device's interfaces since v0.9 E774 and E806 to E817.
-export const GRIDS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SchedGrid", "DevicesWindow", "SuppliesDialog", "ExpectationsDialog", "TermTable", "TermsGrid", "IfaceGrid", "TemplatesDialog", "ProjectDialog"] as const;
+// Devices, Supplies, a terminal strip's, a point's terminals and a device's interfaces since v0.9 E774 and E806 to E817.
+export const GRIDS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SchedGrid", "DevicesWindow", "SuppliesDialog", "TermTable", "TermsGrid", "IfaceGrid", "TemplatesDialog", "ProjectDialog"] as const;
 
 describe("v0.9 E512: every grid to one standard", () => {
   test("every grid is the one grid", () => {
@@ -25,7 +25,7 @@ describe("v0.9 E512: every grid to one standard", () => {
 
 // E512 (2 of 2): what every grid has, made once in the grid (E501 to E511, E528), and the lists that aren't grids.
 const grid = src("DataGrid.svelte");
-const EDITS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SuppliesDialog", "ExpectationsDialog", "TermTable", "TermsGrid", "IfaceGrid"] as const;
+const EDITS = ["TableView", "DevicesView", "PlantGrid", "NetSheet", "SuppliesDialog", "TermTable", "TermsGrid", "IfaceGrid"] as const;
 describe("v0.9 E512: every grid's keys and marks the same", () => {
   test("the one grid holds them all: undo, copied cells marked, row numbers lit, sort and filter, find, the menu", () => {
     for (const w of ["onKey(e: KeyboardEvent)", "copiedCells", "rowLit", "cycleSort", "openFilter", "openFind", "<ContextMenu", "seriesSets"]) expect(grid).toContain(w);

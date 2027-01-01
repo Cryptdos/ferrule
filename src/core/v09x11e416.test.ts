@@ -13,8 +13,8 @@ describe("v0.9 E416: Check's search and its kinds", () => {
     expect(dlg).toContain("if (sheet && sheetOf(f) === Number(sheet[1])) return true;");
     expect(dlg).toContain("return f.message.toLowerCase().includes(t);");
   });
-  test("its seven kinds, their counts following the search and the level (P2): a list at its left since v0.9 E463", () => {
-    expect(CHECK_GROUP_NAMES).toEqual(["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
+  test("its eight kinds, their counts following the search and the level (P2): a list at its left since v0.9 E463", () => {
+    expect(CHECK_GROUP_NAMES).toEqual(["Wiring", "Logic", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
     expect(dlg).toContain("const leveled = $derived(kind === \"all\" ? searched : searched.filter((f) => f.level === kind));");
     expect(dlg).toContain("return CHECK_GROUP_NAMES.map((n) => ({ key: n, name: n, n: leveled.filter((f) => kindOf(f) === n).length }));");
     expect(dlg).toContain('<span class="name">All</span>');

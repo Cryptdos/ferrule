@@ -4,9 +4,13 @@
  * their own off the sheet's edge (v0.8 E55: only a drawn source feeds
  * anything). `bare` leaves the supply out.
  */
-import type { Distribution, Element, PinRole, PlantItem, Project } from "./model";
-import { addElement, addPlant, addSupply, connect, conductorsOf, placePlantView, updateDistribution } from "./ops";
-import { terminalNames } from "./symbols";
+import { all, any, asks, holds, isNow, logicOf, outNow, type Logic, type Out, type Term } from "./logic";
+import { speaker } from "./logicsaid";
+import { termKey } from "./logicsteady";
+import { type Distribution, type Element, type PinRole, type PlantItem, type Project, newProject } from "./model";
+import { addElement, addPlant, addSupply, addSwitchedLine, connect, conductorsOf, placePlantView, updateDistribution } from "./ops";
+import { circuitOf, initialState, settle, type SimState } from "./sim";
+import { localGeometry, terminalNames } from "./symbols";
 
 /** A 24 V DC Controls supply, its +V named CCT and its 0V 0V, made once. */
 function controls(project: Project): { cct: Distribution; ov: Distribution } {
@@ -90,4 +94,108 @@ export function motorPlant(project: Project, pageId: string, at: [number, number
   item.mark = "motor";
   if (opts.device) item.device = opts.device;
   return { item, view: placePlantView(project, pageId, item.id, [at[0] - 3, at[1]]), ref: `plant:${item.id}:Power` };
+}
+
+/** For tests: something with a top and a foot, its two ends' names. */
+export const topToFoot = (el: Element): [string, string] => { const [a, b] = [...localGeometry(el, "").terminals].sort((x, y) => x.at[1] - y.at[1]); return [a!.name, b!.name]; };
+
+/** For tests (v0.9 E862): 24 V and 0 V rails, and a second rail, *FCCT*, made from the first by whatever `by` puts between them. */
+export function logicPanel() {
+  const p = newProject("t");
+  const pg = p.pages[0]!;
+  const w = (a: [string, string], b: [string, string]) => connect(p, pg.id, a, b);
+  const { cct, ov } = controlBusbars(p, pg.id, 6, 80, 140);
+  const fcct = addSwitchedLine(p, String(cct.params.dist), { name: "FCCT" });
+  const rail = addElement(p, pg.id, "rail", [6, 20], { params: { dist: fcct.id, length: 120 } });
+  const put = (symbol: string, x: number, y: number, more: Parameters<typeof addElement>[4] = {}) => addElement(p, pg.id, symbol, [x, y], more);
+  /** Between two places, each thing wired to the next. */
+  const chain = (from: [string, string], els: readonly Element[], to: [string, string]) => {
+    let at = from;
+    for (const e of els) (w(at, [e.id, topToFoot(e)[0]]), (at = [e.id, topToFoot(e)[1]]));
+    w(at, to);
+  };
+  const line = (e: Element | string) => logicOf(p).lines.find((l) => l.id === (typeof e === "string" ? e : e.id));
+  const said = (e: Element | string) => { const l = line(e); return l && speaker(p, logicOf(p)).say(l.when); };
+  return { p, pg, w, put, chain, line, said, cct, ov, rail, fcct };
+}
+
+/** For tests (v0.9 E862): every line of a project's logic asked against what its thing does in Simulate, each switch, button, plant's output and channel put at random: how many were asked, and which weren't so. */
+export function asSimulated(p: Project, states: number): { asked: number; wrong: string[] } {
+  const logic = logicOf(p);
+  const c = circuitOf(p);
+  const s0 = initialState(c);
+  const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const byId = new Map(logic.lines.map((l) => [l.id, l]));
+  const wrong = new Set<string>();
+  let asked = 0;
+  for (let i = 0; i < states; i++) {
+    const start: SimState = { ...s0, inputs: { ...s0.inputs } };
+    for (const x of c.inputs) {
+      // Breakers, fuses and knife terminals are taken as made.
+      const e = els.get(x.el);
+      if (e && ["isolator", "fuse", "terminal"].includes(e.symbol)) continue;
+      start.inputs[x.el] = x.positions ? Math.floor(rnd() * x.positions.length) : rnd() < 0.5 ? 1 : 0;
+    }
+    const s = settle(c, start);
+    if (s.short || s.unstable) continue;
+    // A rail as its own line has it, so the line's held too.
+    const railOn = (ref: string, seen: readonly string[] = []): boolean => {
+      const l = byId.get(ref);
+      return !l || (!seen.includes(ref) && holds(l.when, (t) => (t.kind === "rail" ? railOn(t.ref, [...seen, ref]) === t.on : isNow(c, s, t))));
+    };
+    const is = (t: Term) => (t.kind === "rail" ? railOn(t.ref) === t.on : isNow(c, s, t));
+    const does = (o: Out) => (o.kind === "lamp" ? !!s.lamps[o.ref] : !!s.energised[o.ref]);
+    const ask = (o: Out, when: Logic, want = true) => {
+      asked++;
+      if ((holds(when, is) === want || !!(o.test && holds(o.test, is))) !== does(o)) wrong.add(`${o.kind} ${o.ref}`);
+    };
+    for (const l of logic.lines) {
+      if (l.out.kind !== "rail") ask(l.out, l.when);
+      else if (++asked && (railOn(l.id) || !!(l.other && holds(l.other, is))) !== outNow(logic, s, l.out)) wrong.add(`rail ${p.distributions.find((d) => d.id === l.id)?.name}`);
+      for (const w of l.works) ask(w.out, { op: "is", kind: l.out.kind === "rail" ? "rail" : l.out.kind === "timer" ? "timer" : "relay", ref: l.out.ref, on: true, by: [] }, w.on);
+    }
+    for (const t of logic.through) for (const w of t.effects) ask(w.out, t.cause, w.on);
+    for (const o of logic.never) ask(o, { op: "never" });
+  }
+  return { asked, wrong: [...wrong] };
+}
+
+/** For tests (v0.9 E864): logic made at random over four contacts, a three-way switch and some relays, none asking what makes itself. */
+export function logicAtRandom(seed: number) {
+  let n = seed * 7919 + 17;
+  const rnd = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const pick = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)]!;
+  const term = (relays: readonly string[]): Term => {
+    const r = rnd();
+    if (r < 0.15) return { op: "is", kind: "switch", ref: "S", on: true, at: rnd() < 0.5 ? [Math.floor(rnd() * 3)] : [0, 2], by: [] };
+    if (relays.length && r < 0.55) return { op: "is", kind: "relay", ref: pick(relays), on: rnd() < 0.5, by: [] };
+    return { op: "is", kind: "input", ref: pick(["a", "b", "c", "d"]), on: rnd() < 0.6, by: [] };
+  };
+  const logic = (relays: readonly string[], deep = 2): Logic => {
+    if (!deep || rnd() < 0.3) return term(relays);
+    const of = Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => logic(relays, deep - 1));
+    return rnd() < 0.5 ? all(of) : any(of, () => 3);
+  };
+  return { logic, rnd, pick };
+}
+/** For tests: every way the contacts, the switch and the relays some logic comes down to can be, each relay with a line of its own as that has it. */
+export function everyState(lines: ReadonlyMap<string, Logic>, asked: readonly Logic[]): ((t: Term) => boolean)[] {
+  const out: ((t: Term) => boolean)[] = [];
+  const relays: string[] = [];
+  for (const todo = asked.flatMap(asks); todo.length; ) {
+    const t = todo.pop()!;
+    if (t.kind !== "relay" || relays.includes(t.ref)) continue;
+    relays.push(t.ref);
+    todo.push(...asks(lines.get(termKey(t)) ?? { op: "always" }));
+  }
+  const names = ["a", "b", "c", "d", ...relays];
+  for (let i = 0; i < 3 << names.length; i++) {
+    const s = i % 3;
+    const bits = Math.floor(i / 3);
+    const is = (t: Term) => (t.kind === "switch" ? t.at!.includes(s) : ((bits >> names.indexOf(t.ref)) & 1) === (t.on ? 1 : 0));
+    if (relays.every((r) => { const w = lines.get(termKey({ kind: "relay", ref: r })); return !w || holds(w, is) === is({ op: "is", kind: "relay", ref: r, on: true, by: [] }); })) out.push(is);
+  }
+  return out;
 }

@@ -36,7 +36,6 @@
   import PatternsWindow from "./PatternsWindow.svelte";
   import PropGrid from "./PropGrid.svelte";
   import RowPanel from "./RowPanel.svelte";
-  import RuleSection from "./RuleSection.svelte";
   import PlaceSheets from "./PlaceSheets.svelte";
   import SuggestPanel from "./SuggestPanel.svelte";
   import SystemsWindow from "./SystemsWindow.svelte";
@@ -537,7 +536,6 @@
             <RowPanel {editor} rows={[ptRow]} {col} {order} {dots} onclose={() => (panel = false)} onrows={() => {}} onat={(_id, c) => (col = c)} onpattern={(id) => (patterns = { plant: id })} onsystems={(at) => (systemsAt = { at })} />
           {:else if chanPicked && ctrlNow}
             {#key picked}<ModuleSetUp {editor} ctrl={ctrlNow} module={chanPicked.module} channel={chanPicked.channel} {choose} />{/key}
-            {#key picked}<RuleSection {editor} mode="expectation" plant={chanPicked.module} point={chanPicked.channel} bare />{/key}
           {/if}
         </div>
       {:else if ctrlNow}

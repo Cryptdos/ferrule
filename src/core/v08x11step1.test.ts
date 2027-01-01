@@ -30,16 +30,16 @@ describe("E274, E275: the sheet's drawing in the theme's text where it's interfa
 
 describe("E282: Design's bar", () => {
   // v0.9 E42, E43 turn the rest of this round: from the left, and Devices, Place as sheet and Export PDF on it.
-  test("(v0.9 E42, after v0.8 E348 and E282) the views, then Check, Schedules, Expectations (v0.9 E140), Devices; on Network Place as sheet, Export PDF", () => {
+  test("(v0.9 E42, after v0.8 E348 and E282) the views, then Check, Schedules, Logic (v0.9 E863, Expectations before it), Devices; on Network Place as sheet, Export PDF", () => {
     const at = bar.indexOf("<!-- Design's bar (v0.9 E42");
     const seg = bar.slice(at, bar.indexOf("{:else}", at));
     expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
-    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Import / Export…", "Expectations…", "Devices"]);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Import / Export…", "Logic…", "Devices"]);
     expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…/);
     expect(seg).toContain(">Place sheets…</button>");
   });
   test("Points schedule is Schedules, still opening on its Points tab, and shut from it (v0.9 E790); Duplicate ×n… is off the bar", () => {
-    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules}');
+    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" active={editor.inSight("schedules")} onclick={toggleSchedules}');
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
@@ -47,14 +47,14 @@ describe("E282: Design's bar", () => {
   test("Devices… is on the bar once, not again in Parts' own buttons; in Design it opens the window (v0.9 E43)", () => {
     expect(bar.match(/>Devices…<\/button>/g)).toBeNull();
     expect(bar.match(/>Devices<\/button>/g)).toBeNull();
-    expect(bar).toContain('<LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")}');
+    expect(bar).toContain('<LabelButton icon="devices" label="Devices" active={editor.inSight("devices")} onclick={() => toggle("devices")}');
   });
 });
 
 describe("E283: Draft's bar", () => {
-  test("(v0.9 E140) Check, To draw, Supplies, Renumber, Expectations | Schedules, Templates, Table, Devices", () => {
+  test("(v0.9 E140) Check, To draw, Supplies, Renumber, Logic (v0.9 E863) | Schedules, Templates, Table, Devices", () => {
     const o = order(bar, "<!-- Draft's bar (v0.9 E140", '{:else if bench === "ga"}');
-    expect(o).toEqual(["Check", "To draw…", "Supplies", "Renumber", "Expectations…", "|", "Schedules", "Templates", "Table", "Devices"]);
+    expect(o).toEqual(["Check", "To draw…", "Supplies", "Renumber", "Logic…", "|", "Schedules", "Templates", "Table", "Devices"]);
   });
 });
 

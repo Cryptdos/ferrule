@@ -303,6 +303,16 @@
     view = { x: SHEET_MM.w / 2 - (inset + aw / 2) * mmPerPx, y: SHEET_MM.h / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
   }
 
+  /** Where it's looking and how close, or that the whole of it's in view: to be put back as it was (`see`), in whatever room there is then (v0.9 E863). */
+  export function seen(): { cx: number; cy: number; mmPerPx: number; whole: boolean } {
+    const mmPerPx = view.w / Math.max(1, box.w);
+    return { cx: view.x + view.w / 2, cy: view.y + (box.h * mmPerPx) / 2, mmPerPx, whole: wholeShown(box) };
+  }
+  export function see(v: ReturnType<typeof seen>): void {
+    if (v.whole) return fit();
+    view = { x: v.cx - (v.mmPerPx * box.w) / 2, y: v.cy - (v.mmPerPx * box.h) / 2, w: v.mmPerPx * box.w };
+  }
+
   /** Cancel a wire in progress or a drag. Returns true if there was one. */
   export function cancel(): boolean {
     if (editor.tool === "shot" && !gesture) {
@@ -1699,6 +1709,8 @@
   }
 
   function onPointerDown(e: PointerEvent) {
+    // What a window beside it was showing is let go of (v0.9 E863).
+    editor.shownOnly = false;
     // Alt and a click stays on the sheet (v0.8 E206): nothing of the browser's own.
     if (held(e, "menu-alt")) e.preventDefault();
     // Clicking a tile makes it the one being worked on, then the click does what it does there.
@@ -2988,6 +3000,7 @@
       const id = editor.highlight;
       if (!ready || !id || !svg || !isActive) return;
       if (framePicked()) return;
+      if (editor.logic.lit?.at === id) return keepLit();
       const at = focusPoint(id);
       if (!at) return;
       const cx = AREA_MM.x + at[0] * UNIT_MM;
@@ -3018,6 +3031,21 @@
     fitBox({ x0: AREA_MM.x + (x0 - pad) * UNIT_MM, y0: AREA_MM.y + (y0 - pad) * UNIT_MM, x1: AREA_MM.x + (x0 + w + pad) * UNIT_MM, y1: AREA_MM.y + (y0 + h + pad) * UNIT_MM });
     return true;
   }
+  /** Everything lit from the logic brought into sight (v0.9 E863), the sheet left as close as it is, or the whole sheet where it's more than that shows; in sight already, nothing moves. */
+  function keepLit(): void {
+    const pts = [...litHere.wires.flat(), ...litHere.parts.flatMap(({ el, g, bar }) => (bar ? [] : [[el.pos[0] + g.body.x, el.pos[1] + g.body.y], [el.pos[0] + g.body.x + g.body.w, el.pos[1] + g.body.y + g.body.h]] as [number, number][]))];
+    if (!pts.length) return;
+    const [xs, ys] = [pts.map((p) => AREA_MM.x + p[0] * UNIT_MM), pts.map((p) => AREA_MM.y + p[1] * UNIT_MM)];
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const v = $state.snapshot(view);
+    const mmPerPx = v.w / Math.max(1, box.w);
+    const inset = covered() < box.w * 0.5 ? covered() : 0;
+    const px = (x: number) => (x - v.x) / mmPerPx;
+    const py = (y: number) => (y - v.y) / mmPerPx;
+    if (px(x0) > inset + 8 && px(x1) < box.w - 8 && py(y0) > 8 && py(y1) < box.h - 8) return;
+    if ((x1 - x0) / mmPerPx > box.w - inset - 40 || (y1 - y0) / mmPerPx > box.h - 40) return fit();
+    view = { ...v, x: (x0 + x1) / 2 - (inset + (box.w - inset) / 2) * mmPerPx, y: (y0 + y1) / 2 - (box.h * mmPerPx) / 2 };
+  }
   /** Where to centre for an element, a wire (the middle of its route) or a GA item, in sheet units. */
   function focusPoint(id: string): [number, number] | null {
     const el = page.elements.find((x) => x.id === id);
@@ -3038,7 +3066,8 @@
 
   // The highlight lasts until the selection moves on.
   $effect(() => {
-    if (editor.highlight && !editor.selection.includes(editor.highlight)) editor.highlight = null;
+    if (editor.highlight && !(editor.shownOnly && !editor.selection.length) && !editor.selection.includes(editor.highlight)) editor.highlight = null;
+    if (editor.logic.lit && editor.logic.lit.at !== editor.highlight) editor.logic.lit = null;
   });
 
   /** The overview on the panel's canvas (v0.9 E89): everything placed, each surface with its parts' boxes, in sheet mm. */
@@ -3062,12 +3091,23 @@
   /** A part whose row is hovered in Simulate's panel (v0.8 E113): ringed where it's shown, the view left as it is. */
   const hovered = $derived.by(() => {
     const id = editor.hoverRing;
+    // What's lit already is ringed no more.
+    if (id && editor.logic.lit?.parts.includes(id)) return null;
     const el = id ? page.elements.find((x) => x.id === id) : null;
     const g = el ? geoms.get(el.id) : null;
     return el && g ? { el, g } : null;
   });
+  /** Some parts on this sheet, each with its shape; a rail by its bar. */
+  const drawnOf = (ids: readonly string[]) => (ids.length ? page.elements.flatMap((el) => { const g = ids.includes(el.id) ? geoms.get(el.id) : undefined; return g ? [{ el, g, bar: isBar(el) }] : []; }) : []);
+  /** What's lit here from the logic (v0.9 E863, ruled 31 Dec 2026, 18:26 and 19:16): its parts, the link arrows it's by, and the wires as they run. */
+  const litHere = $derived.by(() => {
+    const x = isActive ? editor.logic.lit : null;
+    return { parts: drawnOf(x?.parts ?? []), arrows: drawnOf(x?.arrows ?? []), wires: x ? page.segments.filter((q) => x.segs.includes(q.id)).map((q) => routeOf(page, q)) : [] };
+  });
+  /** What the line of logic you're on works, where it's here. */
+  const aimed = $derived(isActive ? drawnOf(editor.logic.aim) : []);
   const highlighted = $derived.by(() => {
-    const id = isActive ? editor.highlight : null;
+    const id = isActive && !editor.logic.lit ? editor.highlight : null;
     const el = id ? page.elements.find((x) => x.id === id) : null;
     const g = el ? geoms.get(el.id) : null;
     return el && g ? { el, g } : null;
@@ -3789,6 +3829,22 @@
         {@const { el, g } = hovered}
         <rect class="hovered" x={el.pos[0] + g.body.x - 1.2} y={el.pos[1] + g.body.y - 1.2} width={g.body.w + 2.4} height={g.body.h + 2.4} rx="1" />
       {/if}
+      {#each aimed as { el, g, bar } (el.id)}
+        <!-- What the line of logic you're on works, for as long as you're on it (v0.9 E863). -->
+        <rect class="aimed" x={el.pos[0] + g.body.x - (bar ? 0 : 1.6)} y={el.pos[1] + g.body.y - (bar ? 0.5 : 1.6)} width={g.body.w + (bar ? 0 : 3.2)} height={g.body.h + (bar ? 1 : 3.2)} rx="1" />
+      {/each}
+      {#if editor.logic.lit}
+        <!-- Lit from the logic: the wires banded, a rail along its bar, what they go through ringed. -->
+        <g class="lit">
+          {#each litHere.parts.filter((x) => x.bar) as { el, g } (el.id)}<path d="M{el.pos[0] + g.body.x} {el.pos[1] + g.body.y + g.body.h / 2} h{g.body.w}" />{/each}
+          {#each litHere.wires as pts}<path d="M{pts.map((p) => p.join(" ")).join("L")}" />{/each}
+        </g>
+        {#key editor.logic.lit}
+          {#each [...litHere.parts.filter((x) => !x.bar), ...litHere.arrows] as { el, g } (el.id)}
+            <rect class="jumped" x={el.pos[0] + g.body.x - 1.2} y={el.pos[1] + g.body.y - 1.2} width={g.body.w + 2.4} height={g.body.h + 2.4} rx="1" />
+          {/each}
+        {/key}
+      {/if}
       {#if highlighted}
         {@const { el, g } = highlighted}
         <!-- Round the part's body, as the alignment tools see its edges (design-v0.3 §5). -->
@@ -4080,6 +4136,7 @@
 <!-- The hint box (v0.8 E207) is gone (E289): hints are the bottom bar's left side, one place (R6). -->
 {#if atlas && isActive}
   <Atlas
+    bind:away={editor.logic.overviewAway}
     project={editor.project}
     {page}
     {view}
@@ -4217,6 +4274,32 @@
     stroke: var(--accent);
     stroke-width: 0.35;
     stroke-dasharray: 0.8 0.5;
+    pointer-events: none;
+  }
+  /* Lit from the logic (v0.9 E863): a wide amber band along each wire and rail, the ink over it still read. */
+  .lit path {
+    fill: none;
+    stroke: var(--logic-band);
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  /* See-through as one, so where two cross it's no darker. */
+  .lit {
+    opacity: 0.55;
+    pointer-events: none;
+    animation: lit 0.9s ease-in-out 3;
+  }
+  @keyframes lit {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  /* What the line you're on works: a steady ring, under what's lit. */
+  .aimed {
+    fill: color-mix(in srgb, var(--accent) 10%, transparent);
+    stroke: var(--accent);
+    stroke-width: 0.45;
     pointer-events: none;
   }
   .jumped {

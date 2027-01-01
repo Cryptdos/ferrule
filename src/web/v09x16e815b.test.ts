@@ -103,7 +103,7 @@ test("v0.9 E815: no window lands a paste its own way: each takes what's read, by
 
 test("v0.9 E815: a paste that sets cells and adds rows too is one undo, wherever a grid does both", () => {
   const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-  for (const f of ["SuppliesDialog", "DevicesWindow", "ExpectationsDialog", "ProjectDialog"]) expect([f, src(`./components/${f}.svelte`).includes("together={(fn) => editor.together(fn)}")]).toEqual([f, true]);
+  for (const f of ["SuppliesDialog", "DevicesWindow", "ProjectDialog"]) expect([f, src(`./components/${f}.svelte`).includes("together={(fn) => editor.together(fn)}")]).toEqual([f, true]);
   expect(src("./components/DataGrid.svelte")).toMatch(/together\(\(\) => \{\s+if \(mine\.length\) onset!/);
   const e = src("./editor.svelte.ts");
   expect(e).toContain("const merge = opts.merge ?? this.joined;");

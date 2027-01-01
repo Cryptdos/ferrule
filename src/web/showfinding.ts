@@ -4,7 +4,12 @@ import type { Editor } from "./editor.svelte";
 
 export function showFinding(editor: Editor, f: Finding): void {
   const design = editor.mode === "design";
-  if (f.expectation) return void ((editor.expectationPick = f.expectation), (editor.open.expectations = true));
+  // The logic's (v0.9 E864): its line, in *Logic* beside its sheet.
+  if (f.logic !== undefined) {
+    if (f.pageId && (design || f.pageId !== editor.pageId)) editor.goToSheet(f.pageId);
+    return editor.openLogic(f.logic);
+  }
+  if (f.expectation) return editor.openLogic();
   if (f.devices) return void editor.showDevice(f.devices);
   if (f.strip) return void editor.openStrips(f.strip.page, f.strip.rail, f.strip.strip);
   // In Design it's the plant's row, but one that's put right on the drawing is gone to there (30 Dec 2026, 13:47).

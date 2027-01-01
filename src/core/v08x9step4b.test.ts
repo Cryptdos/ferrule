@@ -7,8 +7,8 @@ import { buildCp01 } from "../bench/cp01";
 import { CHECK_GROUP_NAMES, CHECK_GROUPS, checkProject, findingKey, groupOf } from "./checks";
 
 describe("E212: which group each finding is in, set once", () => {
-  test("seven groups, in the order the window shows them", () => {
-    expect([...CHECK_GROUP_NAMES]).toEqual(["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
+  test("eight groups, in the order the window shows them (*Logic* since v0.9 E864)", () => {
+    expect([...CHECK_GROUP_NAMES]).toEqual(["Wiring", "Logic", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
   });
   test("every finding on KS-01 and CP-01 is given a group, by the table", () => {
     for (const b of [buildKs01, buildCp01]) {
@@ -27,8 +27,10 @@ describe("E212: which group each finding is in, set once", () => {
     expect(groupOf({ message: "Pump Enable (U6-46) goes to a channel and has none" })).toBe("Plant and controller");
     expect(groupOf({ message: "3 devices have no address yet (not on a network with Addresses by others)" })).toBe("Network");
     expect(groupOf({ message: "Sheet 13, rail 1: 287.5 of 330 mm used (87%), 5 devices" })).toBe("Panel");
+    // One that says which line of the logic it's about is the logic's, whatever its words.
+    expect(groupOf({ message: "Sheet 49: TWO is fed from another supply too, from DL with Test pressed", logic: "cn_1" })).toBe("Logic");
   });
-  test("the table is one list of patterns, each to one of the seven groups", () => {
+  test("the table is one list of patterns, each to one of the eight groups", () => {
     for (const [re, g] of CHECK_GROUPS) {
       expect(re).toBeInstanceOf(RegExp);
       expect(CHECK_GROUP_NAMES).toContain(g);

@@ -554,17 +554,20 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
  * (0V to 0V, N to 0V) is bonding and says nothing. A join through a contact,
  * button, selector or isolator is Simulate's, as a short.
  */
-export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[]; level?: "warning" }[] {
+export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[] }[] {
   const wires = conductorsOnWires(project);
   const uf = new UnionFind();
   const condOf = new Map<string, string>();
   for (const c of project.conductors) for (const [id, t] of c.terminals) condOf.set(`${id}\u0000${t}`, c.id);
-  const join = (a: string, b: string) => {
+  /** By wires, terminals and links alone, with no fuse or breaker between. */
+  const bare = new UnionFind();
+  const join = (a: string, b: string, wire = false) => {
     const ca = condOf.get(a);
     const cb = condOf.get(b);
     if (ca && cb) uf.union(ca, cb);
+    if (ca && cb && wire) bare.union(ca, cb);
   };
-  for (const j of netJoins(project)) join(`${j.a[0]}\u0000${j.a[1]}`, `${j.b[0]}\u0000${j.b[1]}`);
+  for (const j of netJoins(project)) join(`${j.a[0]}\u0000${j.a[1]}`, `${j.b[0]}\u0000${j.b[1]}`, true);
   for (const pg of project.pages) {
     for (const el of pg.elements) {
       const fuse = el.symbol === "fuse";
@@ -582,7 +585,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     for (const o of wires.get(c.id) ?? []) if (!g.on.some((x) => x.dist.id === o.dist.id)) g.on.push(o);
     groups.set(root, g);
   }
-  const out: { message: string; conductors: string[]; wires?: string[]; level?: "warning" }[] = [];
+  const out: { message: string; conductors: string[]; wires?: string[] }[] = [];
   for (const g of groups.values()) {
     // Named from the higher voltage's side: *Mains L is joined to Controls CCT*.
     const feed = g.on.filter(feeds).sort((a, b) => b.supply.voltage - a.supply.voltage)[0];
@@ -594,9 +597,15 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     const chain = (o: On) => [o.dist.id, ...switchedFromChain(project, o.dist)];
     const top = g.on.find((o) => g.on.every((x) => chain(x).includes(o.dist.id)));
     if (top && g.on.length > 1) {
-      const lower = g.on.filter((o) => o !== top).sort((a, b) => chain(b).length - chain(a).length)[0]!;
-      const both = g.conductors.filter((cd) => (wires.get(cd) ?? []).some((o) => o.dist.id === lower.dist.id));
-      out.push({ message: `${named(lower)} is wired straight to ${top.dist.name}: nothing switches it`, conductors: both.length ? both : g.conductors, level: "warning" });
+      // By wire alone, it's an error; through a fuse or a breaker, it's how a rail's made from another (v0.9 E875).
+      const with_ = (o: On) => g.conductors.filter((cd) => (wires.get(cd) ?? []).some((x) => x.dist.id === o.dist.id));
+      const byWire = (a: On, b: On) => with_(a).some((x) => with_(b).some((y) => bare.find(x) === bare.find(y)));
+      const lower = g.on.filter((o) => g.on.some((x) => x !== o && chain(o).includes(x.dist.id) && byWire(o, x))).sort((a, b) => chain(b).length - chain(a).length)[0];
+      if (!lower) continue;
+      const up = g.on.filter((o) => o !== lower && chain(lower).includes(o.dist.id) && byWire(lower, o)).sort((a, b) => chain(a).length - chain(b).length)[0]!;
+      // At the wire that makes it, on both, and not at the first sheet the rail's on.
+      const both = with_(lower).filter((cd) => with_(up).includes(cd));
+      out.push({ message: `${named(lower)} is wired straight to ${up.dist.name}: nothing switches it`, conductors: both.length ? both : with_(lower) });
       continue;
     }
     // The wires that make the join: those on both, else every wire of the joined group (a join through a fuse).

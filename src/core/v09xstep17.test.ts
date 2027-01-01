@@ -1,14 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildKs01 } from "../bench/ks01";
 import { pointRef } from "./points";
 import { setExpectation } from "./ops";
 import { compile, initialState, judge, toggle } from "./sim";
 import { parseProject } from "./validate";
 import { plantLabel } from "./model";
-
-const web = (f: string) => readFileSync(join(import.meta.dir, "../web", f), "utf8");
 
 describe("v0.9 E60: expectations on a channel", () => {
   const { project: p } = buildKs01(null);
@@ -29,16 +25,5 @@ describe("v0.9 E60: expectations on a channel", () => {
     expect(judge(c, s, never)).toBe("ok");
     s = toggle(c, s, io7);
     expect(judge(c, s, e)).toBe("wait");
-  });
-
-  test("a channel's panel in Controller has Expectations, as a point's has", () => {
-    const v = web("components/ControllerSheet.svelte");
-    expect(v).toContain('<RuleSection {editor} mode="expectation" plant={chanPicked.module} point={chanPicked.channel} bare />');
-  });
-
-  test("the window lists every expectation, a row each on the grid (v0.9 E810), each going to where it's set", () => {
-    const d = web("components/ExpectationsDialog.svelte");
-    expect(d).toContain("<DataGrid");
-    expect(web("editor.svelte.ts")).toContain("goToExpectations(ref: string): boolean");
   });
 });

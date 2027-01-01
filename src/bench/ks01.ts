@@ -44,8 +44,11 @@ import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPl
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
-import { terminalPoint, viewTerminalKey } from "../core/symbols";
+import { localGeometry, terminalPoint, viewTerminalKey } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
+import { logicOf } from "../core/logic";
+import { lineFor } from "../core/logicask";
+import { askNever, markRight } from "../core/logicops";
 import { giveVoltages } from "./voltages";
 import { addNetworkConcept } from "./ksnet";
 import { once } from "./once";
@@ -53,7 +56,7 @@ import { once } from "./once";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"cables" | "earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"cables" | "logic" | "earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -794,7 +797,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  const sizes = addElement(p, page.id, "wiresizes", [119, 10], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  const sizes = addElement(p, page.id, "wiresizes", [119, 5], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -3540,8 +3543,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "and on through its own. Auto with both",
       "on is the same.",
       "On CP-02 each relay's closed contact is",
-      "in the other's coil, and nothing brings",
-      "the two in together.",
+      "in the wire back from the other's output,",
+      "and nothing brings the two in together.",
       "POWER (v0.9 E893): under each output only",
       "the relays it can feed, not all that's on",
       "the rail, and Check says nothing of its",
@@ -3550,6 +3553,81 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     renumber(p);
     refreshConductors(p);
     routePage(avoid, backfeedSheet);
+  }
+  // v0.9 E862 to E865, E875: the logic read off the wiring, a case at a time.
+  const logicSheet = sheet("Logic");
+  page = logicSheet;
+  {
+    const conductor = (name: string) => p.distributions.find((d) => d.name === name && !d.from)!.id;
+    /** A rail from `x`, and a place on it. */
+    const bar = (dist: string, x: number, y: number, length: number) => { const r = rail(dist, x, y, length); return (k: number): [Element, string] => [r, String(k - x)]; };
+    /** Down from one place to another, each part wired top to foot. */
+    const through = (from: [Element, string], els: Element[], to: [Element, string]) => {
+      let at = from;
+      for (const e of els) {
+        const [a, b] = [...localGeometry(e, "").terminals].sort((s, t) => s.at[1] - t.at[1]);
+        w(at, [e, a!.name]);
+        at = [e, b!.name];
+      }
+      w(at, to);
+    };
+    const lit = (x: number, label: string, from: [Element, string], foot: [Element, string]) => through(from, [add("lamp", x, 42, { label })], foot);
+    /** A junction on the wire last drawn. */
+    const fork = (at: Vec): [Element, string] => [splitSegment(p, page.id, page.segments.at(-1)!.id, at), "j"];
+    const [live, zero] = [bar(V24!.id, 6, 8, 50), bar(V0!.id, 6, 50, 50)];
+    // A relay that holds itself in.
+    const stop = add("pushbutton", 14, 15, { label: "STOP", params: { contact: "nc" } });
+    const start = add("pushbutton", 14, 29, { label: "START" });
+    const held = (parts.logicHeld = add("coil", 14, 42, { label: "FAN" }));
+    w(live(14), [stop, "11"]);
+    w([stop, "12"], [start, "13"]);
+    const split = fork([14, 22]);
+    w([start, "14"], [held, "A1"]);
+    const own = add("contact", 24, 29);
+    linkContact(p, own.id, held.id);
+    through(split, [own], fork([14, 35]));
+    lit(32, "FAN ON", fork([24, 35]), zero(32));
+    w([held, "A2"], zero(14));
+    markRight(p, [lineFor(logicOf(p), held.id)!]);
+    // A rail joined to the one it's made from by wire alone.
+    const joined = bar(addSwitchedLine(p, V24!.id, { name: "JOINED" }).id, 44, 21, 12);
+    w(live(48), joined(48));
+    lit(52, "JOINED", joined(52), zero(52));
+    // One through a fuse, as it's meant, that another supply comes to as well.
+    const [l, n, other] = [bar(conductor("L"), 70, 8, 12), bar(conductor("N"), 70, 50, 22), bar(conductor("DL"), 90, 8, 8)];
+    const two = bar(addSwitchedLine(p, conductor("L"), { name: "TWO" }).id, 70, 21, 28);
+    through(l(74), [add("fuse", 74, 14, { params: { rating: "2A" } })], two(74));
+    lit(80, "TWO", two(80), n(80));
+    const test = (parts.logicTest = add("pushbutton", 94, 14, { label: "TEST" }));
+    through(other(94), [test], two(94));
+    // Two pumps: one kept out by the other, and the other by nothing.
+    const [on2, off2] = [bar(V24!.id, 108, 8, 32), bar(V0!.id, 108, 50, 32)];
+    const [a, b] = [(parts.logicA = add("coil", 114, 42, { label: "PUMP A" })), (parts.logicB = add("coil", 130, 42, { label: "PUMP B" }))];
+    const keep = add("contact", 114, 29, { params: { contact: "nc" } });
+    linkContact(p, keep.id, b.id);
+    const runB = (parts.logicRunB = add("pushbutton", 130, 16, { label: "RUN B" }));
+    through(on2(114), [add("pushbutton", 114, 16, { label: "RUN A" }), keep], [a, "A1"]);
+    through(on2(130), [runB], [b, "A1"]);
+    for (const [k, x] of [[a, 114], [b, 130]] as const) w([k, "A2"], off2(x));
+    askNever(p, a.id, [{ ref: b.id, on: true }]);
+    askNever(p, b.id, [{ ref: test.id, on: true }]);
+    // Marked right while it had Pump A's contact in it, which has gone since.
+    markRight(p, [{ id: b.id, when: { op: "and", of: [{ op: "is", kind: "input", ref: runB.id, on: true, by: [] }, { op: "is", kind: "relay", ref: a.id, on: false, by: [] }] } }]);
+    note(4, 58, [
+      "LOGIC (v0.9 E862 to E865): Logic…, beside this sheet, reads the wiring back.",
+      "FAN: STOP not pressed, and START or FAN's own contact: it keeps itself in.",
+      "FAN ON goes with it. FAN's marked right, as it's wired.",
+      "JOINED is wired straight to 24V: an error, as nothing switches it (v0.9 E875).",
+      "TWO is through a fuse, as it's meant, and another supply comes to it through TEST:",
+      "an error, drawn beside what's right.",
+      "PUMP A is never on while PUMP B is in: held by the wiring, B's closed contact.",
+      "PUMP B is never on while TEST's pressed: nothing in its wiring looks at TEST, so",
+      "the contact that's missing is drawn in, dashed. It's changed since it was marked",
+      "right, too: it had PUMP A's contact in it then.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, logicSheet);
   }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
@@ -3586,7 +3664,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { cables: cableSheet, current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet },
+    sheets: { cables: cableSheet, current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet, logic: logicSheet },
     ga,
     parts,
     wires,
