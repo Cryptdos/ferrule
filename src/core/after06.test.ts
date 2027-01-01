@@ -152,7 +152,7 @@ describe("after v0.6: switched lines (E49)", () => {
     const none = (await lampTest("none")).p;
     expect(checkProject(none).filter((m) => /LT/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["warning", "Controls LT is switched from CCT, but nothing on the drawing switches it"]]);
     const straight = (await lampTest("straight")).p;
-    expect(checkProject(straight).filter((m) => /LT|joined/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["warning", "Sheet 1: Controls LT is wired straight to CCT: nothing switches it"]]);
+    expect(checkProject(straight).filter((m) => /LT|joined/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["error", "Sheet 1: Controls LT is wired straight to CCT: nothing switches it"]]);
   });
 
   test("not a source of its own, live only through its switch; deleted, its rails go local; a system change keeps it on its line", async () => {

@@ -22,8 +22,9 @@ const line = (tag: string) => feeds.get(byTag(tag).id)?.map((f) => f.text);
 
 describe("v0.9 E396: what each switch or breaker feeds, in Simulate", () => {
   test("KS-01, as its findings had it: a breaker or isolator feeds its lines with their numbers, the wires on none counted", () => {
-    expect(line("Q1-5")![0]).toMatch(/^Feeds L 1, N 2, 24V 3, 0V 4, B24 12, B0V 13 · \d+ wires$/);
-    expect(line("F1-16")![0]).toMatch(/^Feeds 24V 3, 0V 4 · \d+ wires$/);
+    // Sheet 49's rails among them since v0.9 E862: JOINED is 24V by another name, TWO is off L through its own fuse.
+    expect(line("Q1-5")![0]).toMatch(/^Feeds L 1, N 2, 24V 3, 0V 4, B24 12, B0V 13, JOINED 26, TWO 27 · \d+ wires$/);
+    expect(line("F1-16")![0]).toMatch(/^Feeds 24V 3, 0V 4, JOINED 26 · \d+ wires$/);
     expect(line("Q36-10")).toEqual(["Feeds PAN_L1 16, PAN_L2 17, PAN_L3 18, PAN_N 19 · 10 wires"]);
     expect(line("Q14-6")).toEqual(["Feeds B24 12, B0V 13 · 4 wires"]);
     // Q1-5 is upstream of F1-16, so it takes off all F1-16 does and more.
@@ -41,8 +42,8 @@ describe("v0.9 E396: what each switch or breaker feeds, in Simulate", () => {
     const f = feeds.get(byTag("F1-16").id)![0]!;
     const every = f.title.replace(/^Feeds /, "").split(", ");
     const n = Number(/· (\d+) wires$/.exec(f.text)![1]);
-    expect(every.slice(0, 2)).toEqual(["3", "4"]);
-    expect(every).toHaveLength(n + 2);
+    expect(every.slice(0, 3)).toEqual(["3", "4", "26"]);
+    expect(every).toHaveLength(n + 3);
     expect(feeds.get(byTag("F9-61").id)![0]!.title).toBe("Feeds 9-61, 9-62");
   });
   test("a selector says what each position it turns to switches, in the order they're on its face", () => {

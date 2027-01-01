@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { renameInLogic } from "./logickept";
 import { ownSignal, powerSignal } from "./iotype";
 import { tagForm } from "./tagform";
 import { onTag, ownWords } from "./owntag";
@@ -1935,6 +1936,7 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
     for (const p of it.points ?? []) fix(p.follows);
     for (const x of it.interlocks ?? []) fix(x.when);
   }
+  renameInLogic(project, a, b);
   // A view of it ticked for that point (E743).
   for (const v of viewsOf(project, plantId)) {
     const names = viewPoints(v.el);

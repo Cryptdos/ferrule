@@ -27,6 +27,8 @@ import { controllerName, goneOn, inPieces, modulesOf, moduleTypeName, outputLimi
 import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { blockSlot } from "./cores";
 import { blockTerminalSaid, setWhat } from "./runs";
+import { logicFindings } from "./logicask";
+import { viewsFor } from "./logicwires";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
@@ -90,6 +92,8 @@ export interface Finding {
   devices?: string;
   /** An expectation it's about (v0.6 E19): Show opens it, in the Expectations window. */
   expectation?: string;
+  /** What it's about in the drawing's logic (v0.9 E864), by its line: Show opens it there. */
+  logic?: string;
   /** Points with no channel yet, as one line (v0.9 E298): its *Suggest…* opens Suggest. */
   suggest?: true;
   /** A strip on its rail it's about (v0.9 E411): *Show* opens it in the Terminals window. */
@@ -210,7 +214,7 @@ export function checkProject(project: Project): Finding[] {
 }
 
 /** Check's groups (v0.8 E212), in the order the Check window shows them: the work is done by kind, not by sheet. */
-export const CHECK_GROUP_NAMES = ["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"] as const;
+export const CHECK_GROUP_NAMES = ["Wiring", "Logic", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"] as const;
 export type CheckGroup = (typeof CHECK_GROUP_NAMES)[number];
 
 /**
@@ -263,8 +267,9 @@ export function renamedFindings(before: readonly Finding[], now: readonly Findin
   return out;
 }
 
-/** A finding's group (v0.8 E212): read from `CHECK_GROUPS`. */
-export function groupOf(f: Pick<Finding, "message">): CheckGroup {
+/** A finding's group (v0.8 E212): read from `CHECK_GROUPS`, or *Logic* for one of the logic's (v0.9 E864). */
+export function groupOf(f: Pick<Finding, "message" | "logic">): CheckGroup {
+  if (f.logic !== undefined) return "Logic";
   const said = f.message.replace(/^Sheet \d+(, rail \d+)?: /, (m) => (m.includes("rail") ? m : ""));
   return CHECK_GROUPS.find(([re]) => re.test(said))?.[1] ?? "Wiring";
 }
@@ -480,6 +485,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...pointChecks(project));
   out.push(...controllerChecks(project));
   out.push(...designChecks(project));
+  out.push(...logicChecks(project));
   out.push(...labelOverlaps(project));
   out.push(...codeOverlaps(project));
   out.push(...wireTextOverlaps(project));
@@ -950,18 +956,35 @@ function contactShortChecks(project: Project, circuit: Circuit): Finding[] {
   });
 }
 
+/** What's read off the wiring as logic, and what's been said of it (v0.9 E862 to E865, E875): each at the thing it's about, its line in Logic a press away. */
+export function logicChecks(project: Project): Finding[] {
+  return logicFindings(project).map((f) => {
+    const views = new Set(viewsFor(project, f.ref).map((v) => v.id));
+    const rail = (e: Element) => isBar(e) && e.params.dist === f.ref;
+    const page = project.pages.find((pg) => !pg.ga && pg.elements.some((e) => (views.has(e.id) || rail(e)) && (!f.by || pg.elements.some((x) => f.by!.includes(x.id))))) ?? project.pages.find((pg) => !pg.ga && pg.elements.some((e) => views.has(e.id) || rail(e)));
+    return {
+      level: f.level,
+      message: `${page ? `${sheetName(page)}: ` : ""}${f.message}`,
+      ...(page ? { pageId: page.id } : {}),
+      ids: page ? page.elements.filter((e) => views.has(e.id) || rail(e)).map((e) => e.id) : [],
+      logic: f.ref,
+    };
+  });
+}
 export function supplyJoinChecks(project: Project): Finding[] {
-  return supplyJoins(project).map((j) => {
+  // In sheet order, whatever order the conductors are in.
+  const at = (f: Finding) => project.pages.findIndex((pg) => pg.id === f.pageId);
+  return supplyJoins(project).map((j): Finding => {
     // The wires that make the join: on two supplies' conductors at once, or a field link between them (v0.8 E73).
     const on = (s: Segment) => (j.wires ? j.wires.includes(s.id) : j.conductors.includes(s.conductor));
     const page = project.pages.find((pg) => !pg.ga && pg.segments.some(on));
     return {
-      level: j.level ?? ("error" as const),
+      level: "error" as const,
       message: `${page ? `${sheetName(page)}: ` : ""}${j.message}`,
       ...(page ? { pageId: page.id } : {}),
       ids: page ? page.segments.filter(on).map((s) => s.id) : [],
     };
-  });
+  }).sort((a, b) => at(a) - at(b) || (a.message < b.message ? -1 : 1));
 }
 
 /**

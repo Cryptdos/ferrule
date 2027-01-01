@@ -14,6 +14,8 @@ import { SIGNALS, ownSignal, powerSignal, readSignal, ioTypeOf } from "./iotype"
 import { modulePorts } from "./moduleports";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
+import { copyNevers, neversOf } from "./logickept";
+import type { Never } from "./model";
 import { isAnalogueForm, things, tidyRoles } from "./points";
 import type { ChannelCaps } from "./devices";
 import { tagForm } from "./tagform";
@@ -904,13 +906,14 @@ function givenPlan(project: Project, tags: string[][]): { tag: string; taken: bo
 function copyRows(
   project: Project,
   source: PlantItem[],
-  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean; tags?: string[][] },
+  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean; tags?: string[][]; never?: readonly Never[] },
 ): { plant: PlantItem[]; untagged: number } {
   const copies = Math.max(1, Math.min(200, Math.floor(opts.copies)));
   const plan = opts.tags ? givenPlan(project, opts.tags) : tagPlan(project, source.map((p) => p.tag), copies, opts.step, opts.first, opts.at);
   const made: PlantItem[] = [];
   let untagged = 0;
   let after = opts.after;
+  const never = [...(opts.never ?? neversOf(project.logic?.never, new Set(source.map((p) => p.id))))];
   for (let k = 0; k < copies; k++) {
     const ids = new Map(source.map((p) => [p.id, newId("p")]));
     const remap = (ref: string) => {
@@ -954,6 +957,7 @@ function copyRows(
       after = it.id;
       made.push(it);
     });
+    copyNevers(project, never, remap);
   }
   if (opts.system && !(project.systems ?? []).includes(opts.system)) project.systems = [...(project.systems ?? []), opts.system];
   tidyDesign(project);
@@ -1014,7 +1018,8 @@ export function designTemplateOf(project: Project, ids: string[], name: string):
   });
   // Its devices come with it (v0.5 A70).
   const devices = (project.devices ?? []).filter((d) => plant.some((p) => p.device === d.id));
-  return { name: n, plant, ...(devices.length ? { devices: clone(devices) } : {}) };
+  const never = neversOf(project.logic?.never, new Set(plant.map((p) => p.id)), true);
+  return { name: n, plant, ...(devices.length ? { devices: clone(devices) } : {}), ...(never.length ? { never: clone(never) } : {}) };
 }
 
 /**
@@ -1041,7 +1046,7 @@ export function insertDesignTemplate(
     if (it.pluggedInto && !project.plant.some((x) => x.id === it.pluggedInto)) delete it.pluggedInto;
     return it;
   });
-  return copyRows(project, rows, { copies: opts.copies ?? 1, step: opts.step ?? 1, first: 0, system: opts.system ?? "", after: opts.after, ...(opts.untagged ? { copies: 1, at: "blank" as const, tags: [rows.map(() => "")] } : {}) });
+  return copyRows(project, rows, { copies: opts.copies ?? 1, step: opts.step ?? 1, first: 0, system: opts.system ?? "", after: opts.after, never: t.never ?? [], ...(opts.untagged ? { copies: 1, at: "blank" as const, tags: [rows.map(() => "")] } : {}) });
 }
 
 /** What a template's rows need from the controller: its DI, DO, AI, AO, row by row and in all. */

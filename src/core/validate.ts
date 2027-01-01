@@ -15,6 +15,7 @@ import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
 import { parseProjectDevices, readPins } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
+import { tidyLogic } from "./logicask";
 import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL } from "./version";
@@ -23,6 +24,7 @@ import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
+import type { LogicKind, LogicWas, Never, ProjectLogic, While } from "./model";
 import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
@@ -158,6 +160,8 @@ export function parseProject(input: unknown): Project {
     .map((t, i) => parseTemplate(t, i));
 
   project.expectations = parseExpectations(input.expectations);
+  const logic = parseLogic(input.logic);
+  if (logic) project.logic = logic;
   // Rows pinned in Simulate's panel (v0.8 E113): keys, each once.
   const pins = arr(input.simPins).filter((x): x is string => typeof x === "string" && /^(operate|watch|power|expect):./.test(x));
   if (pins.length) project.simPins = [...new Set(pins)].slice(0, 500);
@@ -186,6 +190,7 @@ export function parseProject(input: unknown): Project {
   // A plant's power ticks kept to its power points (v0.8 E112).
   for (const item of project.plant) tidyPower(item);
   tidyDesign(project);
+  tidyLogic(project);
   // The highest plate number given is never below a plate's (v0.8 E1), so no tag is given out twice.
   const plates = project.pages.flatMap((pg) => pg.gaItems ?? []).flatMap((it) => (it.plateNo ? [it.plateNo] : []));
   if (plates.length) project.plateTags = Math.max(project.plateTags ?? 0, ...plates);
@@ -308,7 +313,8 @@ export function parseDesignTemplate(v: unknown): DesignTemplate {
     return p as PlantItem;
   });
   const devices = parseProjectDevices(v.devices);
-  return { name: strOr(v.name, "Template").trim() || "Template", plant, ...(devices.length ? { devices } : {}) };
+  const never = parseLogic({ never: v.never })?.never ?? [];
+  return { name: strOr(v.name, "Template").trim() || "Template", plant, ...(devices.length ? { devices } : {}), ...(never.length ? { never } : {}) };
 }
 
 /** A template, from a project file or a library file. */
@@ -750,6 +756,44 @@ function parseExpectations(v: unknown): Expectation[] {
       return x;
     })
     .filter((e) => e.when.length && (e.kind === "never" || e.point));
+}
+
+const LOGIC_KINDS = new Set<unknown>(["relay", "timer", "switch", "input", "point", "rail", "supply"] satisfies LogicKind[]);
+const positionList = (v: unknown): number[] | undefined => {
+  const at = arr(v).filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0);
+  return at.length ? [...new Set(at)].sort((a, b) => a - b) : undefined;
+};
+/** A line's logic as it was marked right; nothing where any of it can't be read, as the rest would say something else. */
+function parseWas(v: unknown, deep = 0): LogicWas | undefined {
+  if (!isObj(v) || deep > 40) return undefined;
+  if (v.op === "always" || v.op === "never") return { op: v.op };
+  if (v.op === "and" || v.op === "or") {
+    const of = arr(v.of).map((x) => parseWas(x, deep + 1));
+    return of.length && of.every((x): x is LogicWas => !!x) ? { op: v.op, of } : undefined;
+  }
+  if (v.op !== "is" || !LOGIC_KINDS.has(v.kind) || typeof v.ref !== "string" || !v.ref) return undefined;
+  const at = positionList(v.at);
+  if (v.kind === "switch" && !at) return undefined;
+  return { op: "is", kind: v.kind as LogicKind, ref: v.ref, on: v.on !== false, ...(at ? { at } : {}) };
+}
+/** What's been said of the drawing's logic (v0.9 E864, E865): each line once, and a *never* that says what, and when. */
+function parseLogic(v: unknown): ProjectLogic | undefined {
+  if (!isObj(v)) return undefined;
+  const right = new Map<string, ProjectLogic["right"][number]>();
+  for (const x of arr(v.right).filter(isObj)) {
+    const was = parseWas(x.was);
+    if (typeof x.ref === "string" && x.ref && was) right.set(x.ref, { ref: x.ref, was });
+  }
+  const never = new Map<string, Never>();
+  for (const x of arr(v.never).filter(isObj)) {
+    const during = arr(x.while).filter(isObj).flatMap((w): While[] => {
+      const at = positionList(w.at);
+      return typeof w.ref === "string" && w.ref ? [{ ref: w.ref, on: w.on !== false, ...(at ? { at } : {}) }] : [];
+    });
+    if (typeof x.id !== "string" || !x.id || typeof x.ref !== "string" || !x.ref || !during.length) continue;
+    never.set(x.id, { id: x.id, ref: x.ref, while: during, ...(x.always === true ? { always: true as const } : {}), ...(typeof x.why === "string" && x.why.trim() ? { why: x.why.trim() } : {}) });
+  }
+  return right.size || never.size ? { right: [...right.values()], never: [...never.values()] } : undefined;
 }
 
 function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][number] {
