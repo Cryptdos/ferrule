@@ -543,7 +543,7 @@ function build(avoid: Avoid | null): Bms01 {
 
   // ===========================================================================
   // Sheets 6–9: one module each, field devices below the boundary.
-  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem | string; point?: string; channel: string; pins?: [string, string] }[], { field = 6, lines = 0, turn = 0 } = {}) => {
+  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem | string; point?: string; channel: string; pins?: [string, string] }[], { field = 6, lines = 0 } = {}) => {
     page = addPage(p, title);
     setBoundary(p, page.id, BOUNDARY);
     addSection(p, page.id, title.toUpperCase(), [2, 2, 146, BOUNDARY - 4]);
@@ -561,16 +561,7 @@ function build(avoid: Avoid | null): Bms01 {
       const pins = wd.pins ?? [dp.pins[0]!, dp.pins[1]!];
       const dv = view(wd.dev, x, FIELD);
       devView.set(wd.dev.id, dv);
-      const ts = through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
-      // Across at `turn`, by hand, clear of what the link ends say: the first wire's level, the second's under it.
-      if (turn)
-        for (const [i, pin] of [sig!, com!].entries()) {
-          const seg = page.segments.find((g) => g.to[0] === ts[i]!.id && g.from[0] === mv.id);
-          const [a, b] = [terminalPoint(mv, pin)!, terminalPoint(ts[i]!, "1")!];
-          if (!seg || a[0] === b[0]) continue;
-          seg.points = [a, [a[0], turn + i], [b[0], turn + i], b];
-          seg.route = "manual";
-        }
+      through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
       x += 14;
     }
     // Straight under their pins, below the points' names there; a common two channels share has one either side of it.
@@ -594,7 +585,7 @@ function build(avoid: Avoid | null): Bms01 {
     { dev: "dmp1-open", channel: "DI7" },
     { dev: "dmp1-closed", channel: "DI8" },
     { dev: "dmp2-closed", channel: "DI10" },
-  ], { field: 30, turn: 61 });
+  ], { field: 30 });
   moduleSheet(modules.uio, "Controller: universal inputs", [
     { dev: TT1, point: "Value", channel: "IO1" },
     { dev: TT2, point: "Value", channel: "IO2" },
@@ -606,7 +597,7 @@ function build(avoid: Avoid | null): Bms01 {
     { dev: "sfd-speed", channel: "AO1" },
     { dev: "efd-speed", channel: "AO2" },
     { dev: VLV, point: "Position", channel: "AO3", pins: ["3", "2"] },
-  ], { field: 66, lines: 9, turn: 48 });
+  ], { field: 66, lines: 9 });
   // The valve's 24 V on the same sheet, from the panel's rails: its one view, with all its terminals (v0.8 E88).
   {
     page = aoSheet;

@@ -26,7 +26,6 @@ import { refreshConductors } from "../core/conductors";
 import { addController, addModule, addSpareSlot, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addSystem, allocate, setPlantDesign } from "../core/design";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
-import type { Vec } from "../core/geometry";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
@@ -508,12 +507,6 @@ function build(avoid: Avoid | null): Cp01 {
   const onEnd = (el: Element, width = 0) => updateElement(p, page.id, el.id, { params: { ptext: "down", ...(width ? { labelWidth: width } : {}) } });
   /** Its words in lines so long, one under the other, level with its tip. */
   const inLines = (el: Element, width: number, down = 0) => updateElement(p, page.id, el.id, { params: { labelWidth: width }, ...(down ? { labelAt: [0, down] } : {}) });
-  /** A module's wire set by hand: down to `y`, across, and on down to its terminal. With nothing between the two to turn by, the router takes it down, back up under the module and down again. */
-  const across = <T extends { points: Vec[]; route: string }>(seg: T, a: Vec, b: Vec, y: number): T => {
-    seg.points = [a, [a[0], y], [b[0], y], b];
-    seg.route = "manual";
-    return seg;
-  };
   const at = (pg: Page, symbol: string, x: number, y: number) => {
     const el = pg.elements.find((e) => e.symbol === symbol && e.pos[0] === x && e.pos[1] === y);
     if (!el) throw new Error(`Nothing (${symbol}) at ${x},${y} on sheet ${pg.number}`);
@@ -931,7 +924,7 @@ function build(avoid: Avoid | null): Cp01 {
     const x = slot(11) + 7;
     // Two units higher on sheet 27 (v0.8 E95): its wires to the controller's inputs stay as clear as at 6 units. Two lower
     // on sheet 28: theirs run under the words on the link ends (v0.9 E860).
-    const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : page.title === "Digital inputs 2, part 1" ? 46 : 44, of);
+    const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : page.title === "Digital inputs 2, part 1" ? 47 : 44, of);
     colour([w([s.mv, chPins(m, ch)[0]!], [c, "13"])], "Pk");
     w([c, "14"], tap(s.v0, x));
     ret0(s, m, ch);
@@ -974,15 +967,12 @@ function build(avoid: Avoid | null): Cp01 {
     cur = Math.max(cur, x + span + 8);
   };
   /** A two-wire temperature sensor on a universal input. */
-  const sensor = (s: ModSheet, ch: string, it: PlantItem, turn = 0) => {
+  const sensor = (s: ModSheet, ch: string, it: PlantItem) => {
     const x = cur + 3;
     const v = view(it, x, MF);
     const a = term(x, MB);
     const b = term(xOf(v, "C"), MB);
-    const pin = chPins(UI, ch)[0]!;
-    const sig = w([s.mv, pin], [a, "1"]);
-    if (turn) across(sig, terminalPoint(s.mv, pin)!, terminalPoint(a, "1")!, turn);
-    colour([sig], "Pk");
+    colour([w([s.mv, chPins(UI, ch)[0]!], [a, "1"])], "Pk");
     w([a, "2"], [v, "S"]);
     w([v, "C"], [b, "2"]);
     w([b, "1"], tap(s.v0, xOf(v, "C")));
@@ -1094,17 +1084,16 @@ function build(avoid: Avoid | null): Cp01 {
     linkedInput(s, UI, ch, key);
     allocate(p, it.id, "Feedback", { module: UI.id, point: ch });
   }
-  sensor(s, "UI16", TT.offFan, 40);
+  sensor(s, "UI16", TT.offFan);
 
   strip = "X7";
   // Modules 7 and 8, the AO-8s: valves, and the fans' speeds out to their sheets.
-  const valveOut = (sh: ModSheet, m: PlantItem, ch: string, it: PlantItem, fb: string, turn: number) => {
+  const valveOut = (sh: ModSheet, m: PlantItem, ch: string, it: PlantItem, fb: string) => {
     const [vo] = chPins(m, ch);
     const v = view(it, cur + 3, MF);
     out(tap(sh.v0, xOf(v, "SN")), v, "SN", "plain", "", MB);
     out(tap(sh.v24!, xOf(v, "SP")), v, "SP", "fuse", "1A", MB);
-    const y = out([sh.mv, vo!], v, "Y", "plain", "", MB);
-    colour([across(y.seg, terminalPoint(sh.mv, vo!)!, terminalPoint(y.t, "1")!, turn)], "Pk");
+    colour([out([sh.mv, vo!], v, "Y", "plain", "", MB).seg], "Pk");
     const t = term(xOf(v, "X"), MB);
     w([t, "2"], [v, "X"]);
     // Under the rails, in the room before the next valve's terminals.
@@ -1122,11 +1111,10 @@ function build(avoid: Avoid | null): Cp01 {
     allocate(p, it.id, "Speed", { module: m.id, point: ch });
   };
   s = moduleSheet(AO[0]!, "Analogue outputs 1", eight("AO", 1), "both");
-  // Each position across over the rails, but the second's, under them: the fans' speeds are in its way above.
-  valveOut(s, AO[0]!, "AO1", VLV.chw, "fb-chw", 44);
-  valveOut(s, AO[0]!, "AO2", VLV.lthw, "fb-lthw", 55);
-  valveOut(s, AO[0]!, "AO6", VLV.riserH, "fb-riserH", 44);
-  valveOut(s, AO[0]!, "AO7", VLV.riserC, "fb-riserC", 40);
+  valveOut(s, AO[0]!, "AO1", VLV.chw, "fb-chw");
+  valveOut(s, AO[0]!, "AO2", VLV.lthw, "fb-lthw");
+  valveOut(s, AO[0]!, "AO6", VLV.riserH, "fb-riserH");
+  valveOut(s, AO[0]!, "AO7", VLV.riserC, "fb-riserC");
   spare("AO8");
   speedOut(s, AO[0]!, "AO3", "speed-SF", SF);
   speedOut(s, AO[0]!, "AO4", "speed-TW", TW);
