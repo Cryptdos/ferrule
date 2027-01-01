@@ -1,4 +1,4 @@
-# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E897, seven PRs)
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E898, seven PRs)
 
 *Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **It was started at 18:03 the same day** ("feel free to start"), PRs 5 to 7 to wait till he'd been through the board. He went through it from 18:18 to 21:49, what he said going on its entries as he said it; nothing waits on him.*
 
@@ -55,7 +55,7 @@
 | 2. Rows and words | 0.9.183 | E843, E844, E845, E846, E847, E848, E849, E850, E852, E853, E856, E857 | None (KS-01's plant with whole numbers typed is to read as it was, E843) |
 | 3. Property lists, characters and symbols | 0.9.184 | E855, E871, E872, E840, E781, E873, E874, E876, and E877 to E892 | KS-01's new cases: sheet 8 (E880), sheet 20 (E781) |
 | 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859, and E893 to E896 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859), its modules' sheets (16 to 30: E890, E895, E896). **CP-01:** its cover, every sheet with an arrow, its modules' sheets (25 to 37: E890, E895, E896). **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow, sheets 7 to 9 (E895). **KS-01:** its arrows, sheets 7 (E854), 33 and 35 (E895), and the new cases (47, 48), so *of 48* on every sheet |
-| 5. The logic | 0.9.186 | E862, E863, E864, E875, E897, R61, and E865 but for what files hold already | **KS-01:** its new sheet 49, so *of 49* on every sheet and a line in its *Contents*; sheet 7 (its wire sizes table moved up to clear it); sheet 48's note. **CP-02:** sheet 8 (heat pump 2's two contacts) |
+| 5. The logic | 0.9.186 | E862, E863, E864, E875, E897, E898, R61, and E865 but for what files hold already | **KS-01:** its new sheet 49, so *of 49* on every sheet and a line in its *Contents*; sheet 7 (its wire sizes table moved up to clear it); sheet 48's note. **CP-02:** sheet 8 (heat pump 2's two contacts, and E898), and 28, whose arrows say where those are |
 | 6. What hangs off it | 0.9.187 | E866, E867, E870, and E865's expectations and interlocks in files | None |
 | 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869 | None |
 
@@ -167,7 +167,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 5, E864, calls as built:** a line's held by what it does and not by how it's drawn, so a contact moved to another pole, or taken before another, leaves it right. A part that's gone is taken as off. What's asked of a thing that works by one thing alone, or has changed on it, brings it out of its chain to a line of its own; a chain has *+ Never on while…* too.
 - **PR 5, E865, calls as built:** *never* is judged against what's there already, so of two interlocked relays only the one whose own wiring looks at the other is held, and the one with nothing in it is said; *always* is judged once everything's settled. Past a few thousand states one answer's given up, and says so. What a project already holds as expectations and interlocks still comes up in Simulate as it did; they come in as these, and go, in PR 6 with the rest of what hangs off them.
 - **PR 5, E863, calls as built:** *All* draws a sheet's lines as they're come to, so a set of 279 sheets and 1,275 lines opens in under a second; it's read in 0.35 s. A long drawing's read again once the edits pause. Check has a *Logic* kind, second on its list, and its *Show* opens the window at the line. *Issues* has *Nothing brings it on* and Check doesn't: half a drawing isn't fed yet while it's being drawn. A fault's normally closed contact is said *closed*, as it is with no fault.
-- **PR 5, E897 came in while it was being built:** a fault in every window that's put beside the sheet, found with *Logic* there and *Design* opened.
+- **PR 5, E897 and E898 came in while it was being built:** a fault in every window that's put beside the sheet, found with *Logic* there and *Design* opened; and a wire through three tags on CP-02's sheet 8, seen on its print.
 - **The README's pictures** are retaken once, at the build's end.
 
 ## 7. What follows
