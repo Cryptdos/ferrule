@@ -3485,6 +3485,72 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     refreshConductors(p);
     routePage(avoid, arrowSheet);
   }
+  // v0.9 E859: CP-02's heat pump 2 as it was before its two relays were interlocked. Both of the controller's outputs are fed
+  // from the one wire and each comes back to its own relay, so either relay in by hand feeds the other through them.
+  const backfeedSheet = sheet("Heat pump, heating and cooling together");
+  page = backfeedSheet;
+  {
+    setBoundary(p, page.id, 62);
+    const [r24b, r0b] = [rail(V24!.id, 6, 8, 96), rail(V0!.id, 6, 54, 96)];
+    const hoa = add("selector", 20, 15, { label: "HEAT PUMP", params: { positions: "3", poles: 2, made: "1;2", pos1: "HAND", pos0: "OFF", pos2: "AUTO", table: false } });
+    const mode = add("selector", 20, 28, { label: "HEAT PUMP MODE", params: { positions: "2", poles: 2, made: "0;1", pos1: "COOLING", pos0: "HEATING", table: false } });
+    for (const [pole, x] of [["13", 20], ["23", 23]] as const) w([r24b, String(x - 6)], [hoa, pole]);
+    w([hoa, "14"], [mode, "11"]);
+    w([hoa, "14"], [mode, "23"]);
+    // The controller's two outputs, out of Auto and back to each relay.
+    const outs2 = addModule(p, ctrl.id, { type: "do", channels: 2, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+    const ov = placePlantView(p, page.id, outs2.id, [52, 28]);
+    const out = (ch: string) => outs2.points!.find((q) => q.name === ch)!.pins;
+    plant.backfeed = outs2;
+    const pump = addPlant(p, "", "Heat pump, heating and cooling", ["1", "2", "3", "4"], {
+      prefix: "HP",
+      points: [
+        { name: "Heating enable", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" }, goesTo: "panel" },
+        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel" },
+      ],
+    });
+    plant.heatPump = pump;
+    const pv = placePlantView(p, page.id, pump.id, [84, 74]);
+    for (const [i, x] of [14, 32].entries()) {
+      const k = add("coil", x, 46, { label: ["HEATING", "COOLING"][i]! });
+      w([k, "A2"], [r0b, String(x - 6)]);
+      w([mode, ["12", "24"][i]!], [k, "A1"]);
+      const [c, no] = out(`DO${i + 1}`);
+      w([hoa, "24"], [ov, c!]);
+      w([ov, no!], [k, "A1"]);
+      // Its contact makes the heat pump's own input, out through two terminals.
+      const pins = [["1", "2"], ["3", "4"]][i]!;
+      const made = add("contact", terminalPoint(pv, pins[1]!)![0], 44);
+      linkContact(p, made.id, k.id);
+      for (const [j, end] of ["14", "13"].entries()) {
+        const t = add("terminal", terminalPoint(pv, pins[1 - j]!)![0], 62, { params: { strip: "X37" } });
+        setWireColour(p, page.id, [w([made, end], [t, "1"]), w([t, "2"], [pv, pins[1 - j]!])].map((s) => s.id), "Wh");
+      }
+      parts[i ? "relayCool" : "relayHeat"] = k;
+    }
+    Object.assign(parts, { pumpHand: hoa, pumpMode: mode });
+    note(106, 8, [
+      "HEATING AND COOLING (v0.9 E859): CP-02's",
+      "heat pump 2 as it was. Both outputs are",
+      "fed from the one wire, and each comes",
+      "back to its own relay.",
+      "Simulate: Hand, and only Heating's in.",
+      "Switch on both outputs: Cooling's comes",
+      "in too, fed back through Heating's output",
+      "and on through its own. Auto with both",
+      "on is the same.",
+      "On CP-02 each relay's closed contact is",
+      "in the other's coil, and nothing brings",
+      "the two in together.",
+      "POWER (v0.9 E893): under each output only",
+      "the relays it can feed, not all that's on",
+      "the rail, and Check says nothing of its",
+      "2 A.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, backfeedSheet);
+  }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
   // AC) with +V and 0V drawn, either (AC/DC), as such kit is; the rest as fed.

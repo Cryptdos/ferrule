@@ -69,6 +69,7 @@ import { arrangeAsNet, ensurePanel,
   updateRevision,
   wire,
   setWireKind,
+  setWireLabelAt,
   setManualRoute,
   setStripSettings,
 } from "../core/ops";
@@ -468,8 +469,8 @@ function build(avoid: Avoid | null): Cp02 {
     return k;
   };
   /** A lamp on the 0 V rail, with its lamp test terminal on the LT rail, tapped on its right (v0.8 E44). */
-  const lamp = (x: number, label: string, colour = "Rd") => {
-    const h = add("lamp", x, LAMP_Y, { label, params: { colour, testPin: true } });
+  const lamp = (x: number, label: string, colour = "Rd", y = LAMP_Y) => {
+    const h = add("lamp", x, y, { label, params: { colour, testPin: true } });
     w([h, "-V"], tap(R.v0, x));
     w(tap(R.lt, x + 2), [h, "LT"]);
     return h;
@@ -681,17 +682,38 @@ function build(avoid: Avoid | null): Cp02 {
   w([selHOA2, "14"], [selMode, "23"]);
   const kHeat = coil(30, "HP-02\nHEATING");
   const kCool = coil(44, "HP-02\nCOOLING");
-  w([selMode, "12"], [kHeat, "A1"]);
-  w([selMode, "24"], [kCool, "A1"]);
-  // Each pair short of a lamp's test wire, their words ending before it; Cooling's out under Heating's words (v0.9 E860).
+  // Heating and cooling can't be in together (v0.9 E859): each relay's closed contact in the other's coil, before its lamp,
+  // on the pole each has spare. Both outputs are fed from the one wire and each comes back to its own relay: without these,
+  // in Hand, the relay that's in fed back through its own output and on through the other's to the other relay.
+  const locked = (k: Element, by: Element, mode: string) => {
+    const c = contact(k.pos[0], 38, by, "nc");
+    Object.assign(c.params, { pole: 4, poleByHand: true });
+    w([selMode, mode], [c, ends(c)[0]]);
+    w([c, ends(c)[1]], [k, "A1"]);
+    return [c, ends(c)[0]] as End;
+  };
+  const [toHeat, toCool] = [locked(kHeat, kCool, "12"), locked(kCool, kHeat, "24")];
+  // The ways out short of a lamp's test wire, their words ending before it, Cooling's under Heating's words; the ways back
+  // from either side, level with the contacts' tops (v0.9 E860).
   linkOut("do-hp2h-out", [selHOA2, "24"], 48, 16);
-  linkIn("do-hp2h-back", 48, 24, [kHeat, "A1"]);
   linkOut("do-hp2c-out", [selHOA2, "24"], 61, 19);
-  linkIn("do-hp2c-back", 61, 24, [kCool, "A1"]);
-  const hHeat = lamp(58, "HP-02\nHEATING", "Gn");
-  w([kHeat, "A1"], [hHeat, "+V"]);
-  const hCool = lamp(70, "HP-02\nCOOLING", "Gn");
-  w([kCool, "A1"], [hCool, "+V"]);
+  linkIn("do-hp2h-back", 22, 34, toHeat);
+  linkIn("do-hp2c-back", 61, 33, toCool);
+  // The lamps level with the relays, each fed just over them, by hand: under the cooling relay's contact table and over the
+  // heating relay's, both moved for them.
+  const overhead = (k: Element, h: Element, y: number) => {
+    const seg = w([k, "A1"], [h, "+V"]);
+    const [a, b] = [terminalPoint(k, "A1")!, terminalPoint(h, "+V")!];
+    seg.points = [a, [a[0], y], [b[0], y], b];
+    seg.route = "manual";
+    return seg;
+  };
+  kHeat.params.xrefDy = -1;
+  kCool.params.xrefDy = -10.1;
+  const fed = overhead(kHeat, lamp(58, "HP-02\nHEATING", "Gn", 47), 43);
+  // Its number between the two relays, clear of the wire over it.
+  setWireLabelAt(p, page.id, fed.id, 8 / 31);
+  overhead(kCool, lamp(70, "HP-02\nCOOLING", "Gn", 47), 42);
   const hpFault2 = alarm(hp2, "5", "6", 100, "HP-02\nFAULT", "HP-02\nFAULT");
   const dp3 = view(HP_DP[2]!, 120, F);
   const kDP3 = relayFrom(dp3, "1", "2", 128, "HP-02\nFLOW");
