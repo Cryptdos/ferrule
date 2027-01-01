@@ -1157,7 +1157,7 @@ const SYMBOLS: SymbolDef[] = [
       { key: "pos4", label: "Position 4", type: "text", default: "", when: (el) => selectorPositions(el) === "4", hideOff: true },
     ],
     kind: () => "selector",
-    draw(el) {
+    draw(el, t) {
       const key = str(el, "head", "knob") === "key";
       const three = selectorPositions(el) === "3";
       // In Simulate: the position it's in. Each pole is drawn from the positions it's set to (A42).
@@ -1235,8 +1235,10 @@ const SYMBOLS: SymbolDef[] = [
       const dash = " · ";
       const widths = names.map((n) => textWidth(n.name, DETAIL));
       const total = widths.reduce((a, b) => a + b, 0) + textWidth(dash, DETAIL) * (names.length - 1);
-      // Ends just right of the head and runs left, under the tag and label, clear of the poles and their numbers.
-      const ly = 2.6;
+      // Ends just right of the head and runs left, under the tag and label, clear of the poles and their numbers: under
+      // the label's last line, where it's on more than one and hasn't been moved by hand (v0.9 E900).
+      const aside = !!el.labelAt && !!(el.labelAt[0] || el.labelAt[1]);
+      const ly = 2.6 + (aside ? 0 : labelRows(el, t?.label ?? el.label, DETAIL).length - 1) * DETAIL * LINE;
       let lx = hx + 0.3 - total;
       names.forEach((n, i) => {
         if (i) {
@@ -3788,6 +3790,13 @@ function wrappedWidth(prims: Prim[]): number {
   return w;
 }
 
+/** A part's label as the lines it's printed on: as it was written, or wrapped to its *Label width* (28, 65). */
+function labelRows(el: Element, words: string, size: number): string[] {
+  const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
+  if (width && (words.includes("\n") || textWidth(words, size) > width)) return wrapText(words, size, width);
+  return words.split("\n");
+}
+
 export function localGeometry(el: Element, texts: string | GeometryText, aids = false): Geometry {
   const t: GeometryText = typeof texts === "string" ? { tag: texts } : texts;
   // Drawn with what its device sets (v0.8 E291), its own kept underneath.
@@ -3836,15 +3845,13 @@ export function localGeometry(el: Element, texts: string | GeometryText, aids = 
     const filled = fill(q.text);
     // A label written on several lines reads down from where its first line
     // goes; a label drawn above the tag grows upwards instead, clear of it.
-    // A label with a width wraps to it (28, 65).
-    const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
-    if (q.text === "{label}" && (filled.includes("\n") || (width && textWidth(filled, q.size) > width))) {
-      const lines = width ? wrapText(filled, q.size, width) : filled.split("\n");
+    const lines = q.text === "{label}" ? labelRows(el, filled, q.size) : [filled];
+    if (lines.length > 1) {
       const up = q.up || (!!tagAt && tagAt.t === "text" && q.at[1] < tagAt.at[1]);
       const lh = q.size * 1.25;
       return lines.map((line, i) => ({ ...q, at: [q.at[0], q.at[1] + (up ? i - (lines.length - 1) : i) * lh] as Vec, text: line }));
     }
-    return [{ ...q, text: filled }];
+    return [{ ...q, text: lines[0]! }];
   });
   // The label block moved by hand (v0.4.x T14): tags, labels and what's marked part of it. One not moved, of plant with
   // terminals top and bottom, stands beside the box (v0.9 E246).

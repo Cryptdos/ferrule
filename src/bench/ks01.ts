@@ -3492,7 +3492,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     setBoundary(p, page.id, 62);
     const [r24b, r0b] = [rail(V24!.id, 6, 8, 96), rail(V0!.id, 6, 54, 96)];
     const hoa = add("selector", 20, 15, { label: "HEAT PUMP", params: { positions: "3", poles: 2, made: "1;2", pos1: "HAND", pos0: "OFF", pos2: "AUTO", table: false } });
-    const mode = add("selector", 20, 28, { label: "HEAT PUMP MODE", params: { positions: "2", poles: 2, made: "0;1", pos1: "COOLING", pos0: "HEATING", table: false } });
+    // Its label on two lines (v0.9 E900): its positions under both.
+    const mode = add("selector", 20, 28, { label: "HEAT PUMP MODE", params: { positions: "2", poles: 2, made: "0;1", pos1: "COOLING", pos0: "HEATING", table: false, labelWidth: 7 } });
     for (const [pole, x] of [["13", 20], ["23", 23]] as const) w([r24b, String(x - 6)], [hoa, pole]);
     w([hoa, "14"], [mode, "11"]);
     w([hoa, "14"], [mode, "23"]);
@@ -3545,6 +3546,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "the relays it can feed, not all that's on",
       "the rail, and Check says nothing of its",
       "2 A.",
+      "TWO LINES (v0.9 E900): HEAT PUMP MODE's",
+      "positions are under its label's second.",
     ]);
     renumber(p);
     refreshConductors(p);

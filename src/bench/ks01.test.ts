@@ -677,3 +677,14 @@ describe("KS-01 sheet 30: a transformer from below (E364); a timer's line (E368)
     expect(fn.at[1]).toBeGreaterThan(Math.max(...labels.map((l) => l.at[1])));
   });
 });
+
+describe("KS-01 sheet 48: a selector's label on two lines (v0.9 E900)", () => {
+  test("HEAT PUMP MODE's positions are under its label's second line", () => {
+    const mode = parts.pumpMode!;
+    const ts = localGeometry(mode, elementTexts(mode, p)).prims.filter((x): x is Extract<typeof x, { t: "text" }> => x.t === "text");
+    const labels = ts.filter((x) => x.role === "label");
+    expect(labels.map((x) => x.text)).toEqual(["HEAT PUMP", "MODE"]);
+    const under = Math.max(...labels.map((x) => textBounds(x)).map((b) => b.y + b.h));
+    for (const word of ["0 HEATING", "I COOLING"]) expect(textBounds(ts.find((x) => x.text === word)!).y).toBeGreaterThanOrEqual(under - 0.01);
+  });
+});
