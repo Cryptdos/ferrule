@@ -4,9 +4,10 @@
  * what's next to it in the same line, through tees, terminals, fuses and link arrows, on every sheet it runs on. So a contact
  * on another sheet is lit here by the arrows it goes out and comes back by.
  */
-import { projectMemo } from "./elementindex";
+import { plantById, projectMemo } from "./elementindex";
 import type { DrawnLogic, Line, Logic, Term } from "./logic";
 import type { Project } from "./model";
+import { viewsOf } from "./modules";
 import { partnerOf } from "./xref";
 
 export interface Lit {
@@ -27,16 +28,19 @@ interface Wiring {
   symbol: Map<string, string>;
   /** The other end of each link arrow. */
   pair: Map<string, string>;
+  /** Each conductor's bars. */
+  rails: Map<string, string[]>;
 }
 const wiringOf = (project: Project): Wiring =>
   projectMemo(project, project, "logicwires", () => {
-    const w: Wiring = { wires: new Map(), keys: new Map(), symbol: new Map(), pair: new Map() };
+    const w: Wiring = { wires: new Map(), keys: new Map(), symbol: new Map(), pair: new Map(), rails: new Map() };
     const put = <T>(m: Map<string, T[]>, k: string, v: T) => void (m.get(k)?.push(v) ?? m.set(k, [v]));
     for (const page of project.pages) {
       for (const e of page.elements) {
         w.symbol.set(e.id, e.symbol);
         const other = e.symbol === "link" ? partnerOf(project, e) : null;
         if (other) w.pair.set(e.id, other.el.id);
+        if ((e.symbol === "rail" || e.symbol === "busbar") && typeof e.params.dist === "string") put(w.rails, e.params.dist, e.id);
       }
       for (const s of page.segments) {
         const [a, b] = [`${s.from[0]}:${s.from[1]}`, `${s.to[0]}:${s.to[1]}`];
@@ -48,6 +52,16 @@ const wiringOf = (project: Project): Wiring =>
     return w;
   });
 const partOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
+const onNets = new WeakMap<DrawnLogic, Map<string, string[]>>();
+/** The taps of every rail, by the piece of wiring each is on. */
+function railNets(logic: DrawnLogic, w: Wiring): Map<string, string[]> {
+  const had = onNets.get(logic);
+  if (had) return had;
+  const out = new Map<string, string[]>();
+  for (const id of [...w.rails.values()].flat()) for (const k of w.keys.get(id) ?? []) { const n = logic.net(k); if (n !== undefined) out.get(n)?.push(k) ?? out.set(n, [k]); }
+  onNets.set(logic, out);
+  return out;
+}
 
 /** The shortest way along one piece of wiring from any of some terminals to any of others: its wires, and the arrows it goes by. */
 function way(w: Wiring, net: (k: string) => string | undefined, n: string, from: readonly string[], to: ReadonlySet<string>): { segs: string[]; arrows: string[] } | undefined {
@@ -104,8 +118,8 @@ function inSeries(x: Logic, path: string): Set<string> {
 export function viewsFor(project: Project, ref: string): { id: string; pins?: Set<string> }[] {
   const m = /^plant:([^:]+):(.+)$/.exec(ref);
   if (!m) return [{ id: ref }];
-  const pins = project.plant.find((p) => p.id === m[1])?.points?.find((q) => q.name === m[2])?.pins;
-  const views = project.pages.flatMap((p) => p.elements.filter((e) => e.params.plant === m[1]));
+  const pins = plantById(project, m[1])?.points?.find((q) => q.name === m[2])?.pins;
+  const views = viewsOf(project, m[1]!).map((v) => v.el);
   const has = views.filter((e) => { const shown = String(e.params.show ?? "").split(",").filter(Boolean); return !shown.length || !!pins?.some((x) => shown.includes(x)); });
   return (has.length ? has : views).map((e) => ({ id: e.id, ...(pins ? { pins: new Set(pins) } : {}) }));
 }
@@ -115,12 +129,11 @@ export function litFor(project: Project, logic: DrawnLogic, l: Line, paths: read
   const w = wiringOf(project);
   const net = logic.net;
   const pinOf = (k: string) => k.slice(k.lastIndexOf(":") + 1);
-  const viewsOf = (ref: string) => viewsFor(project, ref);
   /** A thing's own wired terminals: a plant's or a module's point by its pins. */
-  const keysOf = (ref: string): string[] => viewsOf(ref).flatMap((v) => (w.keys.get(v.id) ?? []).filter((k) => !v.pins || v.pins.has(pinOf(k))));
-  const railEls = (dist: string) => project.pages.flatMap((p) => p.elements.filter((e) => (e.symbol === "rail" || e.symbol === "busbar") && e.params.dist === dist).map((e) => e.id));
-  const railKeys = [...logic.rails.keys()].map((dist) => ({ dist, keys: railEls(dist).flatMap((id) => w.keys.get(id) ?? []) }));
-  const railsOn = (n: string) => railKeys.flatMap((r) => r.keys.filter((k) => net(k) === n));
+  const keysOf = (ref: string): string[] => viewsFor(project, ref).flatMap((v) => (w.keys.get(v.id) ?? []).filter((k) => !v.pins || v.pins.has(pinOf(k))));
+  const railEls = (dist: string) => w.rails.get(dist) ?? [];
+  const railKeys = (dist: string) => railEls(dist).flatMap((id) => w.keys.get(id) ?? []);
+  const railsOn = (n: string) => railNets(logic, w).get(n) ?? [];
   /** A contact's own two terminals: a selector's pole and no other on the same wires. */
   const ends = (t: Term): { n: string; keys: string[] }[] =>
     (t.ends ?? []).flatMap((e) => {
@@ -133,7 +146,7 @@ export function litFor(project: Project, logic: DrawnLogic, l: Line, paths: read
     });
   const all = placed(seen);
   const at = new Map(all.map((p) => [p.path, ends(p.term)]));
-  const outKeys = l.out.kind === "rail" ? (railKeys.find((r) => r.dist === l.out.ref)?.keys ?? []) : keysOf(l.out.ref);
+  const outKeys = l.out.kind === "rail" ? railKeys(l.out.ref) : keysOf(l.out.ref);
   const lit: Lit = { parts: [], arrows: [], segs: [] };
   const join = (n: string, from: string[], to: string[]) => {
     const r = from.length && to.length ? way(w, net, n, from, new Set(to)) : undefined;
@@ -148,22 +161,27 @@ export function litFor(project: Project, logic: DrawnLogic, l: Line, paths: read
     const outs = (n: string) => outKeys.filter((k) => net(k) === n);
     if (!term.ends) {
       // A rail, a coil it's fed beside, a point that gives it power: that, and the wire on from it to the first of the line's own.
-      const keys = term.kind === "rail" ? (railKeys.find((r) => r.dist === term.ref)?.keys ?? []) : keysOf(term.ref);
-      lit.parts.push(...(term.kind === "rail" ? railEls(term.ref) : viewsOf(term.ref).map((v) => v.id)));
+      const keys = term.kind === "rail" ? railKeys(term.ref) : keysOf(term.ref);
+      lit.parts.push(...(term.kind === "rail" ? railEls(term.ref) : viewsFor(project, term.ref).map((v) => v.id)));
       for (const n of new Set(keys.map(net))) if (n) join(n, [...beside(n, () => true), ...outs(n)], keys.filter((k) => net(k) === n));
       continue;
     }
-    lit.parts.push(...term.ends.flatMap((e) => viewsOf(e.el).map((v) => v.id)));
+    lit.parts.push(...term.ends.flatMap((e) => viewsFor(project, e.el).map((v) => v.id)));
     for (const e of at.get(p) ?? []) {
       const mine = [...beside(e.n, (q) => near.has(q)), ...outs(e.n), ...railsOn(e.n)];
       join(e.n, e.keys, mine.length ? mine : beside(e.n, () => true));
     }
   }
   if (!paths.length) {
-    lit.parts.push(...(l.out.kind === "rail" ? railEls(l.out.ref) : viewsOf(l.out.ref).map((v) => v.id)));
+    lit.parts.push(...(l.out.kind === "rail" ? railEls(l.out.ref) : viewsFor(project, l.out.ref).map((v) => v.id)));
+    const ins = [...at.values()].flat();
     for (const k of outKeys) {
       const n = net(k);
-      if (n) join(n, [k], [...[...at.values()].flat().filter((e) => e.n === n).flatMap((e) => e.keys), ...(at.size && ![...at.values()].flat().some((e) => e.n === n) ? all.filter((x) => x.term.kind === "rail" && x.term.ref !== l.out.ref).flatMap((x) => (railKeys.find((r) => r.dist === x.term.ref)?.keys ?? []).filter((q) => net(q) === n)) : [])]);
+      if (!n) continue;
+      const mine = ins.filter((e) => e.n === n).flatMap((e) => e.keys);
+      // Straight off a rail, with no contact on that wire.
+      const rails = at.size && !mine.length ? all.filter((x) => x.term.kind === "rail" && x.term.ref !== l.out.ref).flatMap((x) => railKeys(x.term.ref).filter((q) => net(q) === n)) : [];
+      join(n, [k], [...mine, ...rails]);
     }
   }
   return { parts: [...new Set(lit.parts)], arrows: [...new Set(lit.arrows)], segs: [...new Set(lit.segs)] };

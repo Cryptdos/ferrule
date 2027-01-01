@@ -15,6 +15,7 @@
     sheet = "",
     store = "ferrule.atlas",
     panel = null,
+    away = $bindable(false),
     onmove,
   }: {
     project: Project;
@@ -27,6 +28,8 @@
     store?: string;
     /** The panel's canvas (v0.9 E89): everything on it and how far it goes, in place of the sheet. */
     panel?: { box: { x0: number; y0: number; x1: number; y1: number }; surfaces: { id: string; here: boolean; rect: Box; parts: Box[] }[] } | null;
+    /** Folded for now by a window beside the sheet, its own setting left as it is: opened by hand, it stays (v0.9 E863, ruled 31 Dec 2026, 18:23). */
+    away?: boolean;
     onmove: (x: number, y: number) => void;
   } = $props();
   type Box = { x: number; y: number; w: number; h: number };
@@ -35,7 +38,8 @@
 
   const W = 190;
   const KEY = store;
-  let shown = $state(load());
+  let kept = $state(load());
+  const shown = $derived(kept && !away);
   function load(): boolean {
     try {
       return localStorage.getItem(KEY) !== "off";
@@ -44,9 +48,10 @@
     }
   }
   function toggle() {
-    shown = !shown;
+    kept = !shown;
+    away = false;
     try {
-      localStorage.setItem(KEY, shown ? "on" : "off");
+      localStorage.setItem(KEY, kept ? "on" : "off");
     } catch {
       /* storage may be unavailable */
     }

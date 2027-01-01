@@ -3578,7 +3578,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     // A relay that holds itself in.
     const stop = add("pushbutton", 14, 15, { label: "STOP", params: { contact: "nc" } });
     const start = add("pushbutton", 14, 29, { label: "START" });
-    const held = add("coil", 14, 42, { label: "FAN" });
+    const held = (parts.logicHeld = add("coil", 14, 42, { label: "FAN" }));
     w(live(14), [stop, "11"]);
     w([stop, "12"], [start, "13"]);
     const split = fork([14, 22]);
@@ -3598,14 +3598,14 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     const two = bar(addSwitchedLine(p, conductor("L"), { name: "TWO" }).id, 70, 21, 28);
     through(l(74), [add("fuse", 74, 14, { params: { rating: "2A" } })], two(74));
     lit(80, "TWO", two(80), n(80));
-    const test = add("pushbutton", 94, 14, { label: "TEST" });
+    const test = (parts.logicTest = add("pushbutton", 94, 14, { label: "TEST" }));
     through(other(94), [test], two(94));
     // Two pumps: one kept out by the other, and the other by nothing.
     const [on2, off2] = [bar(V24!.id, 108, 8, 32), bar(V0!.id, 108, 50, 32)];
-    const [a, b] = [add("coil", 114, 42, { label: "PUMP A" }), add("coil", 130, 42, { label: "PUMP B" })];
+    const [a, b] = [(parts.logicA = add("coil", 114, 42, { label: "PUMP A" })), (parts.logicB = add("coil", 130, 42, { label: "PUMP B" }))];
     const keep = add("contact", 114, 29, { params: { contact: "nc" } });
     linkContact(p, keep.id, b.id);
-    const runB = add("pushbutton", 130, 16, { label: "RUN B" });
+    const runB = (parts.logicRunB = add("pushbutton", 130, 16, { label: "RUN B" }));
     through(on2(114), [add("pushbutton", 114, 16, { label: "RUN A" }), keep], [a, "A1"]);
     through(on2(130), [runB], [b, "A1"]);
     for (const [k, x] of [[a, 114], [b, 130]] as const) w([k, "A2"], off2(x));

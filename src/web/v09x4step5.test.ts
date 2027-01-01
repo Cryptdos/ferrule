@@ -62,7 +62,7 @@ describe("v0.9 E131: steps left first, as a count; a ! where a finding is all th
   });
 });
 
-describe("v0.9 E139: an expectation says what its point is, and goes to it on the schematic", () => {
+describe("v0.9 E139: a channel's said by what's on it", () => {
   test("a channel is said by the plant's point on it, else by its own label", () => {
     const [item, q] = p.plant.filter((x) => !x.module).flatMap((x) => (x.points ?? []).filter((q) => q.channel).map((q) => [x, q] as const))[0]!;
     const m = p.plant.find((x) => x.id === q.channel!.module)!;
@@ -71,10 +71,5 @@ describe("v0.9 E139: an expectation says what its point is, and goes to it on th
     expect(channelSaid(p, item, q)).toBe("");
     const spare = p.plant.filter((x) => x.module).flatMap((x) => (x.points ?? []).map((y) => [x, y] as const)).find(([x, y]) => !pointOnChannel(p, { module: x.id, point: y.name }))!;
     expect(channelSaid(p, ...spare)).toBe(spare[1].label ?? "");
-  });
-  test("the button goes to the view that shows it, there only where it's drawn", () => {
-    const d = src("ExpectationsDialog.svelte");
-    expect(d).toContain('{#if drawnAt(picked.of)}<button class="icon" title="Go to it on its sheet"');
-    expect(d).toContain("if (at) return pointView(editor.project, at.item, at.point)?.el.id;");
   });
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { floatSized, type FloatAt, type FloatEdge } from "../floatsize";
   import { keepPlace, placeOf } from "../places";
@@ -17,6 +17,7 @@
     right = 12,
     width: given = 320,
     ask = 0,
+    folded = false,
     onclose,
     children,
     actions,
@@ -28,6 +29,8 @@
     width?: number;
     /** Counted up to open it out where it's folded away (v0.9 E97). */
     ask?: number;
+    /** Folded to its bar to start with, where it hasn't been opened or shut by hand (v0.9 E863). */
+    folded?: boolean;
     onclose?: () => void;
     children: Snippet;
     actions?: Snippet;
@@ -36,7 +39,7 @@
   const KEY = `box.${store}`;
   const saved = placeOf(KEY);
   let pos: { x: number; y: number } | null = $state(saved && saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : null);
-  let min = $state(!!saved?.min);
+  let min = $state(untrack(() => saved?.min ?? folded));
   let own: number | undefined = $state(saved?.w);
   const width = $derived(own ?? given);
   /** Its height set by hand; unset, as tall as what's in it. */

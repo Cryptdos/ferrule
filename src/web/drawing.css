@@ -9,6 +9,8 @@
   --paper: #ffffff;
   --sim-pin-on: #cfe0f7;
   --sim-pin-edge: #1565c0;
+  /* Lit on the sheet from the *Logic* window (v0.9 E863): a highlighter's on paper. */
+  --logic-band: #f2b200;
   --sim-ring: #e0a000;
   --sim-ok: #1a8f3a;
   --sim-ok-on: #c8e6c9;

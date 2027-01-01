@@ -59,6 +59,8 @@ export type KeyContext =
   | "layout-strip"
   /** A grid holding the keyboard (v0.9 E419's, the plant's; the network's, E420; Schedules', E424; the Table's, E425). */
   | "grid"
+  /** The *Logic* window's lines holding the keyboard (v0.9 E863). */
+  | "logic"
   /** The sheet's right-click menu (v0.9 E497): its items' keys, shown on the menu, never in the hint box. */
   | "menu";
 
@@ -198,6 +200,8 @@ export const KEYS = [
   // A schedule, read only (v0.9 E424): what's picked copied for a spreadsheet, its column heads first.
   { id: "grid-copy-heads", on: ["grid"], key: "Ctrl+C", does: "copy, with the column heads" },
   // The sheet's right-click menu (v0.9 E497): what's under the pointer, each item with its key, so the menu teaches them.
+  { id: "logic-line", on: ["logic"], key: "↑ ↓", does: "to the line before, or after" },
+  { id: "logic-right", on: ["logic"], key: "Enter", does: "mark the line you're on right, and go to the next" },
   { id: "menu-open", bench: ["draft", "annotate"], on: ["sheet"], key: "Right-click", does: "a menu for what's under the pointer, each item with its key" },
   { id: "menu-rotate", bench: ["draft", "annotate"], on: ["menu"], key: "R", does: "turn it" },
   { id: "menu-cut", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+X", does: "cut what's picked, to move it to another sheet" },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logicBrowser } from "../logicbrowser";
   import type { Editor } from "../editor.svelte";
   import GaPanel from "./GaPanel.svelte";
   import Icon from "./Icon.svelte";
@@ -28,15 +29,22 @@
       /* storage may be unavailable */
     }
   }
+  /** Beside the logic, as it was left there last (v0.9 E863, ruled 31 Dec 2026, 19:27); else as it was left. */
+  const shown = $derived(editor.logic.browser ?? st.shown);
+  function show(on: boolean) {
+    if (!editor.logic.beside) return void ((st.shown = on), save());
+    editor.logic.browser = on;
+    logicBrowser.keep(on);
+  }
   let el: HTMLDivElement | undefined = $state();
   $effect(() => {
     if (!el) return;
-    const ro = new ResizeObserver(() => (width = st.shown && el ? el.offsetWidth + 8 : 0));
+    const ro = new ResizeObserver(() => (width = shown && el ? el.offsetWidth + 8 : 0));
     ro.observe(el);
     return () => ro.disconnect();
   });
   $effect(() => {
-    if (!st.shown) width = 0;
+    if (!shown) width = 0;
   });
 
   /**
@@ -77,12 +85,12 @@
   const hasParts = $derived(!editor.live);
 </script>
 
-{#if st.shown}
+{#if shown}
   <!-- Full height once Sheets has been sized (v0.9 E15), so its share is of the browser's height and Parts fills the rest. -->
   <div class="browser" bind:this={el} style:height={sheetsH && hasParts && st.parts && st.sheets ? "calc(100% - 16px)" : undefined}>
     <div class="head">
       <span>Browser</span>
-      <button class="icon" title="Fold the browser away" onclick={() => ((st.shown = false), save())}><Icon name="collapse" size={14} /></button>
+      <button class="icon" title="Fold the browser away" onclick={() => show(false)}><Icon name="collapse" size={14} /></button>
     </div>
     <section
       bind:this={sheetsEl}
@@ -113,7 +121,7 @@
     {/if}
   </div>
 {:else}
-  <button class="browser-tab" title="Show the browser: sheets and parts" onclick={() => ((st.shown = true), save())}>
+  <button class="browser-tab" title="Show the browser: sheets and parts" onclick={() => show(true)}>
     <Icon name="expand" size={14} /> Browser
   </button>
 {/if}

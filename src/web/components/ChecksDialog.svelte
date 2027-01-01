@@ -4,6 +4,7 @@
   import { CHECK_GROUP_NAMES, findingKey, groupOf, type Finding } from "../../core/checks";
   import { countFindings, findingCounts } from "../checkcount";
   import type { Editor } from "../editor.svelte";
+  import { showFinding } from "../showfinding";
   import { saveSettings, settings } from "../settings.svelte";
   import Modal from "./Modal.svelte";
   import { onDestroy, tick } from "svelte";
@@ -171,15 +172,14 @@
       {@const c = f.unconfirm}
       <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>
     {/if}
-    {#if f.expectation}
-      <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
+    {#if f.logic !== undefined || f.expectation}
+      <!-- One of the logic's (v0.9 E864): Show opens its line, in *Logic* beside its sheet. -->
       <button
         class="go"
         title="Show it"
         aria-label="Show it"
         onclick={() => {
-          editor.expectationPick = f.expectation!;
-          editor.open.expectations = true;
+          showFinding(editor, f);
           onclose();
         }}>↗</button
       >

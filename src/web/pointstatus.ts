@@ -1,8 +1,4 @@
-/**
- * A point's dots (v0.8 E346), on its tabs in Equipment's panel: *Expectations* and *Interlocks* how many it has, and
- * Check's worst on one of them (R36: red an error, CK-25; amber a warning, CK-59; else blue, grey with none); and what's
- * still to set of it, for its cells' dots and its channel's and module's marks.
- */
+/** What's still to set of a point, for its cells' dots and its channel's and module's marks (v0.8 E346, v0.9 E130). */
 import type { Finding } from "../core/checks";
 import { goesTo, pointType, sensorKindsFor } from "../core/design";
 import { ioTypeOf, holdsSignal } from "../core/iotype";
@@ -12,8 +8,6 @@ import { plantLabel } from "../core/ops";
 import { descGaps } from "../core/descfromtag";
 import { pointRef } from "../core/points";
 import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots";
-
-export type Dot = { n: number; level: "error" | "warning" | "count" | "none"; said: string };
 
 /** One thing of a point's that's to be set (v0.9 E130): its key, its name, and whether it's set. */
 type PointStep = { key: string; label: string; set: boolean };
@@ -82,30 +76,3 @@ export function channelMark(project: Project, on: { plant: PlantItem; point: IoP
   const s = on && !on.plant.module ? stepsLeft(project, on.plant, on.point) : undefined;
   return markOf(s?.left ?? 0, s?.left ? [leftSaid(s.names, `${plantLabel(on!.plant)} ${on!.point.name}`)] : [], flag);
 }
-
-function dot(n: number, fs: Finding[], what: string): Dot {
-  const err = fs.filter((f) => f.level === "error");
-  const warn = fs.filter((f) => f.level === "warning");
-  if (err.length) return { n, level: "error", said: err.map((f) => f.message).join("\n") };
-  if (warn.length) return { n, level: "warning", said: warn.map((f) => f.message).join("\n") };
-  return { n, level: n ? "count" : "none", said: n ? `${n} ${what}${n === 1 ? "" : "s"}` : `No ${what}s` };
-}
-
-/** Its expectations' dot: those about it (or a never naming it), not an interlock's own. */
-export function expectationDot(project: Project, plant: PlantItem, point: IoPoint, findings: Finding[]): Dot {
-  const ref = pointRef(plant.id, point.name);
-  const mine = project.expectations.filter((x) => !x.interlock && (x.point === ref || (x.kind === "never" && x.when.some((c) => c.ref === ref))));
-  const ids = new Set(mine.map((x) => x.id));
-  return dot(mine.length, findings.filter((f) => f.expectation && ids.has(f.expectation)), "expectation");
-}
-
-/** Its interlocks' dot: its interlocks, Check's on the expectation each one is judged by. */
-export function interlockDot(project: Project, plant: PlantItem, point: IoPoint, findings: Finding[]): Dot {
-  const mine = (plant.interlocks ?? []).filter((il) => il.point === point.name);
-  const ilIds = new Set(mine.map((il) => il.id));
-  const exIds = new Set(project.expectations.filter((x) => x.interlock && ilIds.has(x.interlock)).map((x) => x.id));
-  return dot(mine.length, findings.filter((f) => f.expectation && exIds.has(f.expectation)), "interlock");
-}
-
-/** Whether a point can be interlocked at all (not *Comms* or *Through*): its row's *Interlocks* is a blank otherwise. */
-export const interlocksApply = (point: IoPoint) => point.form !== "comms" && point.form !== "through";

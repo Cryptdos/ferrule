@@ -693,12 +693,9 @@
           value: String(item.points.length),
           editor: {
             kind: "collection",
-            rows: item.points.map((pt) => {
-              const mine = proj.expectations.filter((x) => x.point === pointRef(item.id, pt.name));
-              return { id: `point:${pt.name}`, category: c, label: pt.name, value: `${formLabel(pt.form)} · ${pt.pins.map((t) => terminalLabel(item, t)).join(" ")}`, editor: { kind: "read" as const }, why: mine.length ? mine.map((x) => describeExpectation(proj, x)).join("; ") : isInputForm(pt.form) ? "No expectation (Expectations…)" : "Its form, and the terminals it's on" };
-            }),
+            rows: item.points.map((pt) => ({ id: `point:${pt.name}`, category: c, label: pt.name, value: `${formLabel(pt.form)} · ${pt.pins.map((t) => terminalLabel(item, t)).join(" ")}`, editor: { kind: "read" as const }, why: "Its form, and the terminals it's on" })),
           },
-          why: "Its points, each with its form and terminals; an input's expectation in its why",
+          why: "Its points, each with its form and terminals",
         });
     }
   }

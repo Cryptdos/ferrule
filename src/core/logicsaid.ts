@@ -7,7 +7,7 @@ import type { Project } from "./model";
 import { channelSaid, things, type Thing } from "./points";
 import { resolveFields } from "./fields";
 import { circuitOf, initialState } from "./sim";
-import { contactKind } from "./symbols";
+import { contactKind, isTimerCoil, timerFunction } from "./symbols";
 
 export interface Chip {
   main: string;
@@ -35,6 +35,8 @@ export interface Speaker {
   odd(ts: readonly Term[]): Term[];
   /** Where it's drawn: its sheet's number. */
   page(ref: string): number | undefined;
+  /** What a timer does, and for how long, as its coil has it: *on-delay, 5s*. Said, and never judged. */
+  timing(ref: string): string;
   thing(ref: string): Thing | undefined;
 }
 
@@ -213,7 +215,14 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
     return isNow(c, rest, t);
   };
   const odd = (ts: readonly Term[]): Term[] => ts.filter((t) => !usual(t));
-  return { chip, out, say, words, whole, how, names, odd, page: (ref) => els.get(ref)?.page ?? list.get(ref)?.page, thing: (ref) => list.get(ref) };
+  const timing = (ref: string): string => {
+    const e = els.get(ref)?.e;
+    if (!e || !isTimerCoil(e)) return "";
+    const f = timerFunction(e);
+    const does = f.value === "interval" ? "pulse" : f.label.replace(/^[A-Z+]+: /, "").replace(/ \([^)]*\)$/, "");
+    return [does[0]!.toLowerCase() + does.slice(1), String(e.params.time ?? "").trim()].filter(Boolean).join(", ");
+  };
+  return { chip, out, say, words, whole, how, names, odd, timing, page: (ref) => els.get(ref)?.page ?? list.get(ref)?.page, thing: (ref) => list.get(ref) };
 }
 
 /** What a line's asked about in Check or a message, by its name alone. */

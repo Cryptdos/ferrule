@@ -20,6 +20,8 @@ import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, renamedFindings, type Finding } from "../core/checks";
 import { api, ConflictError, NotRunningError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
+import { LogicHere } from "./logichere.svelte";
+import type { Lit } from "../core/logicwires";
 import { getAvoid } from "./avoid";
 import { Steps } from "./steps";
 import { newView3d, type View3d } from "./view3d";
@@ -176,19 +178,6 @@ export class Editor {
     this.designPick = { plant: [], ...(key ? { row: key } : {}) };
   }
   /**
-   * Go to where an expectation is set (v0.9 E60): a plant's point in Equipment, a channel in Controller, its panel
-   * on *Expectations*. `ref` is a point's, `plant:<id>:<point>`; anything else isn't a point and goes nowhere.
-   */
-  goToExpectations(ref: string): boolean {
-    const r = /^plant:([^:]+):(.+)$/.exec(ref);
-    const item = r ? this.project.plant.find((p) => p.id === r[1]) : undefined;
-    if (!r || !item?.points?.some((q) => q.name === r[2])) return false;
-    this.showDevice(`plant:${item.id}`);
-    this.designPick = { plant: [item.id], point: r[2]! };
-    this.pointTab = "expectations";
-    return true;
-  }
-  /**
    * Go to a part's device (v0.8 E134): *Devices…* on the Project tab with it picked, to edit it there. It opens the
    * window alone (v0.8 E246): Design, and whatever's open, stays where it is.
    */
@@ -217,10 +206,6 @@ export class Editor {
     this.devicePick = ids.length ? { device: ids[0]! } : {};
     this.open.devices = true;
   }
-  /** The tab a point's panel is on (v0.8 E346, v0.9 E705). Not saved. */
-  pointTab: "setup" | "expectations" | "interlocks" | "simulate" = $state("setup");
-  /** The expectation the Expectations window opens on (Check's *Show*). */
-  expectationPick: string = $state("");
   /** A plant whose panel is to open (v0.8 E348: Check's *Show*), taken by Equipment. Not saved. */
   setUpAsk: string = $state("");
   /**
@@ -321,6 +306,10 @@ export class Editor {
   views = new Map<string, { cx: number; cy: number; mmPerPx: number; w: number; h: number; whole: boolean }>();
   /** An element just jumped to (goTo): ringed until the selection moves on. */
   highlight: string | null = $state(null);
+  /** It's only being shown, by a window beside the sheet (v0.9 E863): ringed with nothing picked, so Properties stay shut, until something is or the sheet's pressed. */
+  shownOnly = $state(false);
+  /** What the *Logic* window has on the sheet (v0.9 E863). */
+  readonly logic = new LogicHere();
   /** A part ringed while its row in Simulate's panel is hovered (v0.8 E113): the view doesn't move. */
   hoverRing: string | null = $state(null);
   /**
@@ -815,6 +804,20 @@ export class Editor {
     this.dockWindow(name, roomiest(tree).id, "right");
   }
 
+  /**
+   * *Logic…* (v0.9 E863): beside the sheet, where it's read with it, as wide as its blocks want; floating in Design, which has
+   * no sheet, and where the screen's narrow. `ref`, at that one's line, open already or not.
+   */
+  openLogic(ref = ""): void {
+    this.logic.ask = ref;
+    if (this.open.logic || this.windowTile("logic")) return;
+    this.open.logic = true;
+    if (this.mode === "design" || window.innerWidth <= 1000) return;
+    this.dockBeside("logic");
+    const t = this.tiles;
+    if (t.kind === "split" && t.dir === "row") this.setTiles({ ...t, ratio: Math.max(0.5, Math.min(0.75, 1 - 640 / window.innerWidth)) });
+  }
+
   /** Take a window out of its tile: it floats again. */
   undockWindow(tile: string): void {
     const leaf = findLeaf(this.tiles, tile);
@@ -849,6 +852,7 @@ export class Editor {
       (p) => p.elements.some((e) => e.id === id) || p.segments.some((s) => s.id === id) || (p.gaItems ?? []).some((i) => i.id === id),
     );
     if (!page) return;
+    this.shownOnly = false;
     const el = page.elements.find((e) => e.id === id);
     const bench = (page.gaItems ?? []).some((i) => i.id === id) ? (page.surface ? "ga" : "annotate") : el && benchOf(el) === "annotate" ? "annotate" : "draft";
     this.mode = this.simulating && bench === "annotate" && !page.ga ? "draft" : bench;
@@ -859,6 +863,23 @@ export class Editor {
     // Show where we've landed: the canvas brings it into view and rings it until it's unselected.
     this.highlight = id;
     this.focusRequest++;
+  }
+
+  /**
+   * Lit on the sheet that's open, which is never turned for it (v0.9 E863, ruled 31 Dec 2026, 18:51), nor moved but where it's
+   * gone to (21:22). Nothing's picked, as Properties opening each time got in the way (17:38). False, and nothing is, where none
+   * of it's on that sheet.
+   */
+  showLit(x: Lit, go = false): boolean {
+    const page = this.page;
+    const at = [...x.parts, ...x.arrows].find((id) => page.elements.some((e) => e.id === id)) ?? x.segs.find((id) => page.segments.some((s) => s.id === id));
+    this.selection = [];
+    this.logic.lit = at ? { ...x, at } : null;
+    this.highlight = at ?? null;
+    if (!at) return false;
+    this.shownOnly = true;
+    if (go) this.focusRequest++;
+    return true;
   }
 
   /** Go to a sheet from a window (v0.9 E824): where it's worked on, from Design or the panel. */

@@ -214,4 +214,5 @@ Settled, and not to creep back.
 ## I. Words and references
 
 - **R44. Standards named are your references.** Never write that Ferrule complies with one.
+- **R61. The standard's symbols on the drawing; in a window that helps to read it, the plainest widespread word; nothing colloquial** (v0.9 E863, ruled 31 Dec 2026, 18:58 and 20:43: *making something frictionless and immediately recognisable … has resulted in us dropping the standard. Which is a hard balance to strike*). *Logic* says *AND* and *OR*, not & and ≥1; the contact it means is still drawn as IEC 60617 has it.
 - **R45. Generic examples only.** No firms, clients, drawing numbers or product names from reference material, in the code, the docs or the examples.
