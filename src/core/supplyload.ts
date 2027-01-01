@@ -28,6 +28,7 @@ import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
 import { ratingDevice, typedAmps } from "./symbols";
 import { UnionFind } from "./unionfind";
+import { waysThrough } from "./waysthrough";
 
 /** A power supply's efficiency when none is set. */
 // What a power supply gives out of what it takes in, unless its device says: `devices.ts`'s, with a giving device's draw (v0.9 E516).
@@ -331,12 +332,14 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       phases.set(s.el, amps);
     }
     // The load through each protective or switching device (v0.8 E107), worked out as a supply's is: a load
-    // counts through a pole where, with that pole taken out, its supply is on one side and the load on the
-    // other. So a load fed two ways (a ring, two devices in parallel) counts in full through each device that
-    // can feed it; live, only through a pole that's closed. Each pole carries the current of the line or
-    // return it's on: amps at the supply's voltage, a three-phase load's per line as above.
+    // counts through a pole that's on a way from its supply to it. So a load fed two ways (a ring, two devices in
+    // parallel) counts in full through each device that can feed it, and one off a rail doesn't count through what's in
+    // a loop on that rail (v0.9 E893: an output in Auto, fed and fed back through a hand-off-auto's two poles); live, only
+    // through a pole that's closed. Each pole carries the current of the line or return it's on: amps at the supply's
+    // voltage, a three-phase load's per line as above.
     const devices = new Map<string, { va: number; amps: number[]; supply?: string; lines: Set<number>; carried: Set<string> }>();
     const base = c.links.filter((l) => mode === "worst" || l.closed(state!));
+    const through = waysThrough(base);
     const byEl = new Map<string, { a: string; b: string; more: string[] }>();
     for (const l of c.loads) if (!byEl.has(l.el)) byEl.set(l.el, { a: l.a, b: l.b, more: [...(l.more ?? []), ...(l.test ? [l.test] : [])] });
     const supplyOf = new Map(supplies.map((x) => [x.el, x]));
@@ -371,15 +374,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       const carried = new Set<string>();
       const amps = dev.poles.map((pole) => {
         if (mode === "live" && !pole.closed(state!)) return 0;
-        const cut = new UnionFind();
-        for (const l of base) if (l !== pole) cut.union(l.a, l.b);
-        const [pa, pb] = [cut.find(pole.a), cut.find(pole.b)];
-        // The supply's node one side of the pole and the load's end the other (both in it where the pole is
-        // bypassed, so a load fed two ways counts through each way).
-        const across = (n1: string, n2: string) => {
-          const [s1, s2] = [cut.find(n1), cut.find(n2)];
-          return (s1 === pa && s2 === pb) || (s1 === pb && s2 === pa);
-        };
+        const across = (n1: string, n2: string) => through(pole, n1, n2);
         let a = 0;
         for (const [load, sup] of byLoad) {
           const S = supplyOf.get(sup)!;
