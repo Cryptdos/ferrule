@@ -10,12 +10,13 @@ import { supplyOf } from "./conductors";
 import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
 import { isDrawnPart } from "./drawnparts";
+import { arrowSaid } from "./linksaid";
 import { deviceById } from "./ga";
 import type { GridOption, GridRow } from "./grid";
 import { EARTH_DIST, WIRE_SIZES, plantLabel, type Conductor, type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment } from "./model";
 import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, setConductorNumber, setConductorSize, setFlip, setLampTestFeed, setRotation, setTagLocks, setViewSide, setWireColour, setWireKind, supplyTree, updateElementAnywhere, updatePlant } from "./ops";
 import { paramKeyOf, paramRows, paramValue } from "./partpage";
-import { canFlip, canRotate, isBar, requireSymbol, textDown, turnsOf, viewLayout, viewSides, type ViewSide } from "./symbols";
+import { arrowOnEnd, canFlip, canRotate, isBar, requireSymbol, textDown, turnsOf, viewLayout, viewSides, type ViewSide } from "./symbols";
 import { displayTag } from "./tags";
 import { WIRE_COLOURS, colourName, coreCode, coreParts, swatchCss } from "./wirecolours";
 import { fromIncomer, isFieldWire } from "./wires";
@@ -91,7 +92,7 @@ const SIDES: { value: ViewSide; label: string }[] = [
 
 /** Whether a part takes a label, as its Properties gives it one. */
 export const takesLabel = (el: Element) =>
-  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol) && !isDrawnPart(el);
+  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol) && !isDrawnPart(el);
 /** Whether it has a legend on the door (v0.8 E375). */
 const takesLegend = (project: Project, el: Element) => (el.symbol === "lamp" && !masterOf(project, el)) || el.symbol === "pushbutton" || el.symbol === "selector";
 /** A part's tag kept by *Tag fixed*: one Renumber gives, not a linked contact's (its coil's). */
@@ -151,7 +152,7 @@ const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: 
   { key: "cores", label: "Cores", w: 160, has: (_, el) => el.symbol === "screen" },
   { key: "textWidth", label: "Text width", w: 90, has: (_, el) => isView(el) },
   { key: "termsOn", label: "Terminals on", w: 110, has: (_, el) => isView(el) },
-  { key: "ptext", label: "Text", w: 90, has: (_, el) => isView(el) },
+  { key: "ptext", label: "Text", w: 90, has: (_, el) => isView(el) || el.symbol === "link" },
   { key: "testFeed", label: "Test feed", w: 170, has: (_, el) => el.symbol === "lamp" && el.params.testPin === true },
   { key: "rotation", label: "Rotation", w: 90, has: (_, el) => canRotate(el) && turnsOf(el.symbol).length > 1 },
   { key: "flip", label: "Flip", w: 70, has: (_, el) => canFlip(el) },
@@ -257,8 +258,12 @@ export function tableCell(project: Project, t: TThing, key: string): TCell {
   switch (key) {
     case "type":
       return { text: requireSymbol(el.symbol).name };
-    case "label":
+    case "label": {
+      // A link arrow says its source's, or, with nothing typed, what its wire lands on (v0.9 E860).
+      const says = arrowSaid(project, el);
+      if (says) return { text: says.text, value: el.label, faint: true, edit: { kind: "text" }, title: says.from === "source" ? "Its source's" : "From its wire: what it lands on at its other end. Typed over, it says what's typed" };
       return { text: el.label, value: el.label, edit: { kind: "text" } };
+    }
     case "legend": {
       if (!takesLegend(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const own = typeof el.params.legend === "string" ? el.params.legend : "";
@@ -281,6 +286,8 @@ export function tableCell(project: Project, t: TThing, key: string): TCell {
       if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       return { text: SIDES.find((s) => s.value === viewSides(el).view)!.label, value: viewSides(el).view, edit: { kind: "pick", options: SIDES } };
     case "ptext": {
+      // A link arrow's words (v0.9 E861): level beside it, or on end.
+      if (el.symbol === "link") return { text: arrowOnEnd(el) ? "On end" : "Level", value: arrowOnEnd(el) ? "down" : "level", edit: { kind: "pick", options: [opt("level", "Level"), opt("down", "On end")] } };
       if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const l = viewLayout(el);
       const downOk = l.view !== "bottom" && !l.terms.some((x) => x.side === "bottom");
@@ -387,7 +394,7 @@ export function setColumn(project: Project, things: TThing[], key: string, value
       for (const t of els) if (isView(t.el)) setViewSide(project, t.page.id, t.el.id, value as ViewSide);
       break;
     case "ptext":
-      for (const t of els) if (isView(t.el)) updateElementAnywhere(project, t.el.id, { params: { ptext: value === "down" ? "down" : "" } });
+      for (const t of els) if (isView(t.el) || t.el.symbol === "link") updateElementAnywhere(project, t.el.id, { params: { ptext: value === "down" ? "down" : "" } });
       break;
     case "testFeed":
       for (const [pg, ids] of bySheet(els.filter((t) => t.el.symbol === "lamp" && t.el.params.testPin === true))) setLampTestFeed(project, pg, ids, value || null);

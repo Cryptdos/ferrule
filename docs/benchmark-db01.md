@@ -6,6 +6,8 @@ A 14-sheet three-phase distribution board, redrawn from a real set at the end of
 
 Drawn entirely through the core operations, as the editor and the MCP tools draw: tags, terminal and wire numbers come from Renumber.
 
+On sheets 10 to 14 the rails' colours at their left ends are slid past the section's title, which the top one was printed through (v0.9 E854).
+
 ## Plant
 
 | Tags | What |
@@ -19,7 +21,7 @@ Drawn entirely through the core operations, as the editor and the MCP tools draw
 
 | Sheet | What |
 |---|---|
-| 1 | Cover: the wire sizes table, cable colours, the field terminal note, the title |
+| 1 | Cover: the wire sizes table, cable colours, the field terminal note, the set's contents (v0.9 E858), the title |
 | 2 | The revision list, with its status |
 | 3 | The door at 1:9.2: the rain hood over it, the danger label plate, the isolator's door handle, the panel data |
 | 4 | The backplate: the incomer, the meter, the heater and its thermostat on one rail, the breakers on the next, the outgoing terminals on the last |

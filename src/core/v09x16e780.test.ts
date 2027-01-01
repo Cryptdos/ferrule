@@ -50,7 +50,7 @@ describe("v0.9 E780: what it'd make", () => {
 describe("v0.9 E780: the most channels on a view, and how wide it sits (18:15)", () => {
   const counts = (most?: number) => {
     const rows = moduleSheets(bare, { most });
-    const di = rows.find((r) => r.title.startsWith("Module 5 "))!.module;
+    const di = rows.find((r) => r.title.startsWith("Module 6 "))!.module;
     return [rows.filter((r) => r.module === rows.find((x) => x.title.startsWith("Module 3 "))!.module).map((r) => r.count), rows.filter((r) => r.module === di).map((r) => r.count)];
   };
   test("filled to it where it's what splits a module, shared evenly where its plant is; never a host's ports", () => {

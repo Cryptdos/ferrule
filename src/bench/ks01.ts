@@ -775,6 +775,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // 0V's colour code slid along its rail towards the lamps, a label of its own; its name left in the column (E155).
   updateElement(p, page.id, t0.id, { codeAt: { end: "left", at: 22 } });
   parts.slidCode = t0;
+  // v0.9 E854: a rail starting under the section's title, its colour printed through the words: Check says so.
+  parts.titledCode = rail(V24!.id, 14, 5, 14);
+  add("text", 31, 3, { label: "This 24V's colour is under the title: Check says so, to slide it clear (v0.9 E854)." });
   // A coil and its contact, the contact table dragged (E42, E46).
   const kc = add("coil", 90, 60, { label: "RUN RELAY" });
   const kk = add("contact", 90, 30);
@@ -3145,6 +3148,15 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "word with an ellipsis, and Check warns. Every sheet's title block",
     "has it.",
   ]);
+  // v0.9 E858: the set's contents, filled in by itself; past 25 sheets, two columns of them.
+  parts.contents = add("contents", 74, 12);
+  note(6, 30, [
+    "CONTENTS (v0.9 E858): every sheet's number and title as they",
+    "are, the layouts' too, not the panel's surfaces; past 25, a",
+    "second column (Columns, Auto). Double-click a row to go to its",
+    "sheet, in Draft and in Annotate. Add a sheet, move one, rename",
+    "one: it follows.",
+  ]);
 
   // ---------------------------------------------------------------- Every block family (v0.9 E453 to E455)
   // The last sheet, so no other sheet's number moves: backplate C1's rail with X30 to X33 on it (above) in a detail at
@@ -3396,6 +3408,148 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     renumber(p);
     refreshConductors(p);
     routePage(avoid, cableSheet);
+  }
+  // v0.9 E860 and E861: what a link arrow says with nothing typed on it, and its words on end. Both ends of each pair are
+  // here.
+  const arrowSheet = sheet("Link arrows");
+  page = arrowSheet;
+  {
+    setBoundary(p, page.id, 62);
+    const [r24a, r0a] = [rail(V24!.id, 6, 8, 134), rail(V0!.id, 6, 54, 134)];
+    const top = (x: number): [Element, string] => [r24a, String(x - 6)];
+    /** A lamp over 0 V. */
+    const lampAt = (x: number, label: string) => {
+      const h = add("lamp", x, 42, { label });
+      w([h, "-V"], [r0a, String(x - 6)]);
+      return h;
+    };
+    /** A pair of arrows: one leaving its wire, one arriving on the other's. */
+    const pair = (from: [Element, string], a: Vec, b: Vec, to: [Element, string], label = "", into: Partial<Element> = {}): [Element, Element] => {
+      const [src, dst] = [add("link", a[0], a[1], { label }), add("link", b[0], b[1], { ...into, params: { source: false, ...into.params } })];
+      w(from, [src, "1"]);
+      w([dst, "1"], to);
+      pairLinkEnds(p, src.id, dst.id);
+      return [src, dst];
+    };
+    const onEnd: Partial<Element> = { params: { ptext: "down" } };
+    // Words on end (v0.9 E861): three over a fan's terminals, 3 apart. Its run's two wires and its earth's.
+    const fan = addPlant(p, "", "Store extract fan", ["1", "2", "E"], { prefix: "EF", points: [{ name: "Run", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" }, goesTo: "panel" }] });
+    plant.arrowed = fan;
+    const fv = placePlantView(p, page.id, fan.id, [70, 74]);
+    const over = (["1", "2", "E"] as const).map((pin) => {
+      const t = add("terminal", terminalPoint(fv, pin)![0], 62, { params: { strip: "X36", function: pin === "E" ? "earth" : "plain" } });
+      w([t, "2"], [fv, pin]);
+      return t;
+    });
+    const end = (i: number): Vec => [over[i]!.pos[0], 46];
+    const running = lampAt(88, "RUNNING");
+    parts.arrowRun = pair(top(66), [66, 14], end(0), [over[0]!, "1"], "", onEnd)[0];
+    parts.arrowLamp = pair([over[1]!, "1"], end(1), [88, 30], [running, "+V"])[1];
+    const earth = add("earth", 82, 24, { params: { type: "protective" } });
+    parts.arrowEarth = pair([over[2]!, "1"], end(2), [82, 16], [earth, "E"])[1];
+    for (const e of page.elements.filter((x) => x.symbol === "link" && x.pos[1] === 46)) e.params.ptext = "down";
+    // One on a level wire, and one dragged clear, then turned.
+    parts.arrowLevel = pair(top(114), [114, 14], [110, 36], [lampAt(122, "LEVEL"), "+V"], "", onEnd)[1];
+    parts.arrowDragged = pair(top(128), [128, 14], [134, 30], [lampAt(134, "DRAGGED"), "+V"], "", onEnd)[1];
+    updateElement(p, page.id, parts.arrowDragged.id, { labelAt: [2.5, 2] });
+    // Nothing typed (v0.9 E860): a part, a button's output to a relay's coil; a rail; a wire teed to two lamps; one typed;
+    // one not linked.
+    const pb = add("pushbutton", 10, 14, { label: "RUN" });
+    w(top(10), [pb, "13"]);
+    const k = add("coil", 18, 42);
+    w([k, "A2"], [r0a, "12"]);
+    [parts.arrowPart, parts.arrowCoil] = pair([pb, "14"], [10, 26], [18, 34], [k, "A1"]);
+    parts.arrowRail = pair(top(34), [34, 14], [34, 30], [lampAt(34, "FED"), "+V"])[1];
+    const [one, two] = [lampAt(50, "ONE"), lampAt(60, "TWO")];
+    const pulled = add("contact", 50, 13);
+    linkContact(p, pulled.id, k.id);
+    w(top(50), [pulled, "13"]);
+    parts.arrowTeed = pair([pulled, "14"], [50, 20], [50, 28], [one, "+V"])[0];
+    const fork = splitSegment(p, page.id, page.segments.at(-1)!.id, [50, 34]);
+    w([fork, "j"], [two, "+V"]);
+    [parts.arrowTyped, parts.arrowSame] = pair(top(98), [98, 14], [102, 30], [lampAt(102, "TYPED"), "+V"], "TO TYPED");
+    const lone = add("link", 24, 14);
+    w(top(24), [lone, "1"]);
+    parts.arrowLone = lone;
+    note(4, 66, [
+      "NOTHING TYPED (v0.9 E860): each says what its wire lands on at its other end, then",
+      "where: the button's output, the relay's coil; the rail; the nearer of the two lamps its",
+      "wire's teed to, and one more; the fan's Run, read through its terminal; Earth. TO TYPED",
+      "has a label typed, so both its ends say that: clear it and they go back. The one not",
+      "linked says its own place, struck through.",
+      "ON END (v0.9 E861): the three over the fan's terminals read up the page past their tips:",
+      "Properties, Look, Text, for one or as many as are picked. LEVEL's hangs from its wire;",
+      "DRAGGED's keeps the place it was dragged to.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, arrowSheet);
+  }
+  // v0.9 E859: CP-02's heat pump 2 as it was before its two relays were interlocked. Both of the controller's outputs are fed
+  // from the one wire and each comes back to its own relay, so either relay in by hand feeds the other through them.
+  const backfeedSheet = sheet("Heat pump, heating and cooling together");
+  page = backfeedSheet;
+  {
+    setBoundary(p, page.id, 62);
+    const [r24b, r0b] = [rail(V24!.id, 6, 8, 96), rail(V0!.id, 6, 54, 96)];
+    const hoa = add("selector", 20, 15, { label: "HEAT PUMP", params: { positions: "3", poles: 2, made: "1;2", pos1: "HAND", pos0: "OFF", pos2: "AUTO", table: false } });
+    const mode = add("selector", 20, 28, { label: "HEAT PUMP MODE", params: { positions: "2", poles: 2, made: "0;1", pos1: "COOLING", pos0: "HEATING", table: false } });
+    for (const [pole, x] of [["13", 20], ["23", 23]] as const) w([r24b, String(x - 6)], [hoa, pole]);
+    w([hoa, "14"], [mode, "11"]);
+    w([hoa, "14"], [mode, "23"]);
+    // The controller's two outputs, out of Auto and back to each relay.
+    const outs2 = addModule(p, ctrl.id, { type: "do", channels: 2, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+    const ov = placePlantView(p, page.id, outs2.id, [52, 28]);
+    const out = (ch: string) => outs2.points!.find((q) => q.name === ch)!.pins;
+    plant.backfeed = outs2;
+    const pump = addPlant(p, "", "Heat pump, heating and cooling", ["1", "2", "3", "4"], {
+      prefix: "HP",
+      points: [
+        { name: "Heating enable", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" }, goesTo: "panel" },
+        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel" },
+      ],
+    });
+    plant.heatPump = pump;
+    const pv = placePlantView(p, page.id, pump.id, [84, 74]);
+    for (const [i, x] of [14, 32].entries()) {
+      const k = add("coil", x, 46, { label: ["HEATING", "COOLING"][i]! });
+      w([k, "A2"], [r0b, String(x - 6)]);
+      w([mode, ["12", "24"][i]!], [k, "A1"]);
+      const [c, no] = out(`DO${i + 1}`);
+      w([hoa, "24"], [ov, c!]);
+      w([ov, no!], [k, "A1"]);
+      // Its contact makes the heat pump's own input, out through two terminals.
+      const pins = [["1", "2"], ["3", "4"]][i]!;
+      const made = add("contact", terminalPoint(pv, pins[1]!)![0], 44);
+      linkContact(p, made.id, k.id);
+      for (const [j, end] of ["14", "13"].entries()) {
+        const t = add("terminal", terminalPoint(pv, pins[1 - j]!)![0], 62, { params: { strip: "X37" } });
+        setWireColour(p, page.id, [w([made, end], [t, "1"]), w([t, "2"], [pv, pins[1 - j]!])].map((s) => s.id), "Wh");
+      }
+      parts[i ? "relayCool" : "relayHeat"] = k;
+    }
+    Object.assign(parts, { pumpHand: hoa, pumpMode: mode });
+    note(106, 8, [
+      "HEATING AND COOLING (v0.9 E859): CP-02's",
+      "heat pump 2 as it was. Both outputs are",
+      "fed from the one wire, and each comes",
+      "back to its own relay.",
+      "Simulate: Hand, and only Heating's in.",
+      "Switch on both outputs: Cooling's comes",
+      "in too, fed back through Heating's output",
+      "and on through its own. Auto with both",
+      "on is the same.",
+      "On CP-02 each relay's closed contact is",
+      "in the other's coil, and nothing brings",
+      "the two in together.",
+      "POWER (v0.9 E893): under each output only",
+      "the relays it can feed, not all that's on",
+      "the rail, and Check says nothing of its",
+      "2 A.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, backfeedSheet);
   }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V

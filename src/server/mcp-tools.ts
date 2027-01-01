@@ -12,6 +12,7 @@ import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
 import { refreshConductors } from "../core/conductors";
 import { resolveFields } from "../core/fields";
+import { arrowSaid } from "../core/linksaid";
 import { AREA_UNITS, columnOf, type Vec } from "../core/geometry";
 import type { Element, Page, ParamValue, Project, SupplySystem } from "../core/model";
 import * as op from "../core/ops";
@@ -174,7 +175,8 @@ function describeElement(p: Project, page: Page, el: Element) {
     id: el.id,
     symbol: el.symbol,
     tag: displayTag(el, p),
-    label: resolveFields(el.label, p) || undefined,
+    // A link end with nothing typed says what its wire lands on (v0.9 E860).
+    label: arrowSaid(p, el)?.text || resolveFields(el.label, p) || undefined,
     pos: el.pos,
     column: columnOf(el.pos[0]),
     rot: el.rot || undefined,

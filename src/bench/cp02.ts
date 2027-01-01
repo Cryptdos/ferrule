@@ -69,6 +69,7 @@ import { arrangeAsNet, ensurePanel,
   updateRevision,
   wire,
   setWireKind,
+  setWireLabelAt,
   setManualRoute,
   setStripSettings,
 } from "../core/ops";
@@ -76,8 +77,11 @@ import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { localGeometry, terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
+import { slideCodesClear } from "./railcodes";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
+import { putOnChannel } from "../core/wiredchannels";
+import { onDrawnChannels } from "./drawnchannels";
 
 type End = [Element, string];
 
@@ -423,19 +427,25 @@ function build(avoid: Avoid | null): Cp02 {
     if (of) linkContact(p, c.id, of.id);
     return c;
   };
-  // Link ends (A27): out to bare paper, or in from it. Paired across sheets once both are drawn.
+  // Link ends (A27): out to bare paper, or in from it. Paired across sheets once both are drawn; nothing typed on them, so
+  // each says what its wire lands on at the other end (v0.9 E860).
   const links = new Map<string, { from?: Element; to?: Element }>();
   const endOf = (seg: { from: [string, string]; to: [string, string] }) => page.elements.find((e) => e.symbol === "link" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
-  const linkOut = (key: string, from: End, x: number, y: number, label = "") => {
-    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y], label }));
+  const linkOut = (key: string, from: End, x: number, y: number) => {
+    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y] }));
     links.set(key, { ...links.get(key), from: el });
     return el;
   };
-  const linkIn = (key: string, x: number, y: number, to: End, label = "") => {
-    const el = endOf(wire(p, page.id, { free: [x, y], label }, { terminal: [to[0].id, to[1]] }));
+  const linkIn = (key: string, x: number, y: number, to: End) => {
+    const el = endOf(wire(p, page.id, { free: [x, y] }, { terminal: [to[0].id, to[1]] }));
     links.set(key, { ...links.get(key), to: el });
     return el;
   };
+
+  /** Its words over its place, where one line would run onto the next wire; up a line, clear of its own wire's bend. */
+  const twoLines = (el: Element) => updateElement(p, page.id, el.id, { params: { labelWidth: 8 }, labelAt: [0, -1.3] });
+  /** Its words on end, past its tip, where there's no room beside it (v0.9 E861); in lines so long, where there's less past it. */
+  const onEnd = (el: Element, width = 0) => updateElement(p, page.id, el.id, { params: { ptext: "down", ...(width ? { labelWidth: width } : {}) } });
 
   // A control sheet's rails.
   type Rails = { cct: Element; fcct: Element; pcct: Element; lt: Element; v0: Element };
@@ -461,8 +471,8 @@ function build(avoid: Avoid | null): Cp02 {
     return k;
   };
   /** A lamp on the 0 V rail, with its lamp test terminal on the LT rail, tapped on its right (v0.8 E44). */
-  const lamp = (x: number, label: string, colour = "Rd") => {
-    const h = add("lamp", x, LAMP_Y, { label, params: { colour, testPin: true } });
+  const lamp = (x: number, label: string, colour = "Rd", y = LAMP_Y) => {
+    const h = add("lamp", x, y, { label, params: { colour, testPin: true } });
     w([h, "-V"], tap(R.v0, x));
     w(tap(R.lt, x + 2), [h, "LT"]);
     return h;
@@ -502,9 +512,10 @@ function build(avoid: Avoid | null): Cp02 {
     w(feed, [sel, "23"]);
     const k = coil(x - 2, label);
     w([sel, "14"], [k, "A1"]);
-    // Auto's path out to the controller and back, left of the selector, clear of the lamp's label.
-    linkOut(`${doKey}-out`, [sel, "24"], x - 9, 30, "TO BMS");
-    linkIn(`${doKey}-back`, x - 9, 36, [k, "A1"], "FROM BMS");
+    // Auto's path out to the controller and back, left of the selector: the way out hard by it, its words clear of what's
+    // further left; the way back's on two lines, clear of Hand's wire (v0.9 E860).
+    linkOut(`${doKey}-out`, [sel, "24"], x - 4, 30);
+    twoLines(linkIn(`${doKey}-back`, x - 10, 35, [k, "A1"]));
     const h = lamp(x - 2 + LAMP_DX, lampLabel, "Gn");
     w([k, "A1"], [h, "+V"]);
     return { sel, k };
@@ -524,8 +535,10 @@ function build(avoid: Avoid | null): Cp02 {
   page.title = "Cover sheet";
   // The rows it printed before v0.8 E38, kept as rows added by hand.
   add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
+  // Its contents beside them, between them and the title (v0.9 E858).
+  addElement(p, page.id, "contents", [37, 6]);
   // Under the table's last row, its note and all: the supplies it lists have grown since (v0.9 E834).
-  addElement(p, page.id, "text", [6, 54], {
+  addElement(p, page.id, "text", [6, 55], {
     params: { width: 66 },
     label: [
       "## Rails",
@@ -671,16 +684,38 @@ function build(avoid: Avoid | null): Cp02 {
   w([selHOA2, "14"], [selMode, "23"]);
   const kHeat = coil(30, "HP-02\nHEATING");
   const kCool = coil(44, "HP-02\nCOOLING");
-  w([selMode, "12"], [kHeat, "A1"]);
-  w([selMode, "24"], [kCool, "A1"]);
-  linkOut("do-hp2h-out", [selHOA2, "24"], 50, 16, "TO BMS");
-  linkIn("do-hp2h-back", 50, 24, [kHeat, "A1"], "FROM BMS");
-  linkOut("do-hp2c-out", [selHOA2, "24"], 64, 16, "TO BMS");
-  linkIn("do-hp2c-back", 64, 24, [kCool, "A1"], "FROM BMS");
-  const hHeat = lamp(58, "HP-02\nHEATING", "Gn");
-  w([kHeat, "A1"], [hHeat, "+V"]);
-  const hCool = lamp(70, "HP-02\nCOOLING", "Gn");
-  w([kCool, "A1"], [hCool, "+V"]);
+  // Heating and cooling can't be in together (v0.9 E859): each relay's closed contact in the other's coil, before its lamp,
+  // on the pole each has spare. Both outputs are fed from the one wire and each comes back to its own relay: without these,
+  // in Hand, the relay that's in fed back through its own output and on through the other's to the other relay.
+  const locked = (k: Element, by: Element, mode: string) => {
+    const c = contact(k.pos[0], 38, by, "nc");
+    Object.assign(c.params, { pole: 4, poleByHand: true });
+    w([selMode, mode], [c, ends(c)[0]]);
+    w([c, ends(c)[1]], [k, "A1"]);
+    return [c, ends(c)[0]] as End;
+  };
+  const [toHeat, toCool] = [locked(kHeat, kCool, "12"), locked(kCool, kHeat, "24")];
+  // The ways out short of a lamp's test wire, their words ending before it, Cooling's under Heating's words; the ways back
+  // from either side, level with the contacts' tops (v0.9 E860).
+  linkOut("do-hp2h-out", [selHOA2, "24"], 48, 16);
+  linkOut("do-hp2c-out", [selHOA2, "24"], 61, 19);
+  linkIn("do-hp2h-back", 22, 34, toHeat);
+  linkIn("do-hp2c-back", 61, 33, toCool);
+  // The lamps level with the relays, each fed just over them, by hand: under the cooling relay's contact table and over the
+  // heating relay's, both moved for them.
+  const overhead = (k: Element, h: Element, y: number) => {
+    const seg = w([k, "A1"], [h, "+V"]);
+    const [a, b] = [terminalPoint(k, "A1")!, terminalPoint(h, "+V")!];
+    seg.points = [a, [a[0], y], [b[0], y], b];
+    seg.route = "manual";
+    return seg;
+  };
+  kHeat.params.xrefDy = -1;
+  kCool.params.xrefDy = -10.1;
+  const fed = overhead(kHeat, lamp(58, "HP-02\nHEATING", "Gn", 47), 43);
+  // Its number between the two relays, clear of the wire over it.
+  setWireLabelAt(p, page.id, fed.id, 8 / 31);
+  overhead(kCool, lamp(70, "HP-02\nCOOLING", "Gn", 47), 42);
   const hpFault2 = alarm(hp2, "5", "6", 100, "HP-02\nFAULT", "HP-02\nFAULT");
   const dp3 = view(HP_DP[2]!, 120, F);
   const kDP3 = relayFrom(dp3, "1", "2", 128, "HP-02\nFLOW");
@@ -749,7 +784,8 @@ function build(avoid: Avoid | null): Cp02 {
   // The toilet fan's speed, 0–10 V from the controller (sheet 19), through screened cable.
   {
     const t = term(xOf(ef1, "5"));
-    linkIn("speed-EF1", xOf(ef1, "5") - 4, 40, [t, "1"], "SPEED");
+    // Straight over its terminal, its words on end between the wires either side (v0.9 E861).
+    onEnd(linkIn("speed-EF1", xOf(ef1, "5"), 48, [t, "1"]));
     w([t, "2"], [ef1, "5"]);
     out(tap(R.v0, xOf(ef1, "6")), ef1, "6");
   }
@@ -790,7 +826,7 @@ function build(avoid: Avoid | null): Cp02 {
   updateElement(p, page.id, ups.id, { labelAt: [11, 0] });
   w([ups, "2"], tap(ul, xOf(ups, "2")));
   w([ups, "4"], tap(un, xOf(ups, "4")));
-  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11, "UPS FAULT");
+  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11);
   // Its common on 0 V, as the controller's DI common is on its sheet (v0.9 E249: it was drawn to nothing, so DI4 never came on).
   w([add("rail", xOf(ups, "5"), 12, { params: { dist: D.V0.id, length: 2, drawsAs: "feed" } }), "0"], [ups, "5"]);
   const fSock = add("isolator", 10, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
@@ -901,15 +937,18 @@ function build(avoid: Avoid | null): Cp02 {
   };
   /** A relay's contact between the channel and its common (the 0 V rail). */
   const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element | null) => {
-    const x = slot(11) + 7;
-    const c = contact(x, 40, of);
+    // Two left of the module's common it's over, and well down from it: the channels' names are between (v0.9 E890).
+    const x = slot(11) + 5;
+    const c = contact(x, 50, of);
     w([s.mv, chPins(m, ch)[0]!], [c, ends(c)[0]]);
     w([c, ends(c)[1]], tap(s.v0, x));
     ret0(s, m, ch);
     return c;
   };
-  const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string, label: string) => {
-    linkIn(key, slot(17) + 2, 40, [s.mv, chPins(m, ch)[0]!], label);
+  const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string) => {
+    // Straight under its terminal, its words on end (v0.9 E861).
+    slot(17);
+    onEnd(linkIn(key, xOf(s.mv, chPins(m, ch)[0]!), 34, [s.mv, chPins(m, ch)[0]!]), 8);
     ret0(s, m, ch);
   };
   const fieldDevice = (s: ModSheet, m: PlantItem, it: PlantItem, on: [string, string][]) => {
@@ -981,7 +1020,7 @@ function build(avoid: Avoid | null): Cp02 {
   s = moduleSheet(UIO[1]!, "Universal inputs 2, part 2", eight("IO", 9));
   sensor(s, UIO[1]!, "IO9", AHU_TT[1]![2]!);
   sensor(s, UIO[1]!, "IO10", AHU_TT[1]![3]!);
-  linkOut("speed-EF1", [s.mv, chPins(UIO[1]!, "IO11")[0]!], slot(17) + 2, 40, "EF-01 SPEED");
+  linkOut("speed-EF1", [s.mv, chPins(UIO[1]!, "IO11")[0]!], slot(17) + 2, 40);
   ret0(s, UIO[1]!, "IO11");
   allocate(p, EF1.id, "Speed", { module: UIO[1]!.id, point: "IO11" });
   for (const ch of ["IO12", "IO13", "IO14", "IO15", "IO16"]) spare(ch);
@@ -993,7 +1032,7 @@ function build(avoid: Avoid | null): Cp02 {
   panelInput(s, DI[0]!, "DI1", kFR);
   panelInput(s, DI[0]!, "DI2", kES);
   panelInput(s, DI[0]!, "DI3", kSEF);
-  linkedInput(s, DI[0]!, "DI4", "ups-fault", "UPS FAULT");
+  linkedInput(s, DI[0]!, "DI4", "ups-fault");
   allocate(p, UPS.id, "Fault", { module: DI[0]!.id, point: "DI4" });
   fieldDevice(s, DI[0]!, SB[0]!, [["DI5", "Closed"]]);
   fieldDevice(s, DI[0]!, SB[1]!, [["DI6", "Closed"]]);
@@ -1083,9 +1122,10 @@ function build(avoid: Avoid | null): Cp02 {
         return;
       }
       const [, com, no] = chPins(m, `DO${i + 1}`);
-      const x = slot(17);
-      linkIn(`${key}-out`, x + 2, 44, [sh.mv, com!], "FROM HOA");
-      linkOut(`${key}-back`, [sh.mv, no!], x + 10, 44, "TO RELAY");
+      slot(17);
+      // Straight down from their terminals, their words on end, a row of them three apart (v0.9 E861).
+      onEnd(linkIn(`${key}-out`, xOf(sh.mv, com!), 42, [sh.mv, com!]));
+      onEnd(linkOut(`${key}-back`, [sh.mv, no!], xOf(sh.mv, no!), 42));
     });
     return sh;
   };
@@ -1234,6 +1274,11 @@ function build(avoid: Avoid | null): Cp02 {
     const pg = p.pages.find((x) => x.number === n)!;
     setLampTestFeed(p, pg.id, pg.elements.filter((e) => e.symbol === "lamp" && e.params.testPin === true).map((e) => e.id), LT.id);
   }
+  // Each point that reaches the controller by a relay, on its channel (v0.9 E890), before the wires are routed round the names
+  // the modules' sheets print for them; heat pump 2's two enables among them.
+  refreshConductors(p);
+  onDrawnChannels(p);
+  for (const [name, ch, k] of [["Heating", "DO2", allRelays.kHeat!], ["Cooling", "DO3", allRelays.kCool!]] as const) putOnChannel(p, HP2.id, name, { module: DO[0]!.id, channel: ch }, { module: DO[0]!.id, channel: ch, relay: k.tag });
   // --- Finish: number everything, route every wire ------------------------------------------
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
@@ -1247,10 +1292,14 @@ function build(avoid: Avoid | null): Cp02 {
   }
   // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
   for (const it of MV) confirmWiring(p, it.id, "Drive open");
+  // Heat pump 2's two enables go by their relays behind each other's interlock (v0.9 E859): the same.
+  for (const name of ["Heating", "Cooling"]) confirmWiring(p, HP2.id, name);
   void powerSheet;
   void smallSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
   colourTheRest(p);
+  // The top rails' colours clear of their section's title, their column with them (v0.9 E854).
+  slideCodesClear(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The cut list on a sheet of its own (v0.8 E382): the backplate's five rails of one length, its trunking and earth bar.

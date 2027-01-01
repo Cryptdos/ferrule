@@ -30,7 +30,7 @@ import { blockTerminalSaid, setWhat } from "./runs";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
-import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, sectionTitle, terminalNames } from "./symbols";
 import { markingSupply, netJoins, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthWires, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
@@ -1509,14 +1509,15 @@ function wireTextOverlaps(project: Project): Finding[] {
 }
 
 /**
- * A rail's colour code that sits on a part, a part's label or a wire (v0.8 E155): said, as a label over a part is
- * (CK-11), to slide it clear along the rail. Nothing moves by itself.
+ * A rail's colour code that sits on a part, a part's label, a wire (v0.8 E155) or a section's title (v0.9 E854: the top
+ * rail's, where it starts under one): said, as a label over a part is (CK-11), to slide it clear along the rail. Nothing
+ * moves by itself.
  */
-export function codeOverlaps(project: Project): Finding[] {
+export function codeOverlaps(project: Project, pages: readonly Page[] = project.pages): Finding[] {
   const out: Finding[] = [];
   const over = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
     Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.1;
-  for (const page of project.pages) {
+  for (const page of pages) {
     if (page.ga) continue;
     const parts = page.elements
       .filter((el) => benchOf(el) === "draft" && !NOT_A_BODY.has(el.symbol))
@@ -1526,6 +1527,7 @@ export function codeOverlaps(project: Project): Finding[] {
         const blocks = [labelBlockRect(el, g), ratingBlockRect(el, g)].filter((r): r is NonNullable<typeof r> => !!r);
         return { el, rects: [{ x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, ...blocks] };
       });
+    const titles = page.sections.filter((s) => s.label).map((s) => sectionTitle(s.rect, resolveFields(s.label, project, { page })).r);
     for (const rail of page.elements.filter(isBar)) {
       const codes = codeRects(rail, localGeometry(rail, elementTexts(rail, project)));
       for (const { r } of codes) {
@@ -1535,8 +1537,9 @@ export function codeOverlaps(project: Project): Finding[] {
           const pts = routeOf(page, seg);
           return pts.some((a, i) => i > 0 && over(r, { x: Math.min(a[0], pts[i - 1]![0]) - 0.05, y: Math.min(a[1], pts[i - 1]![1]) - 0.05, w: Math.abs(a[0] - pts[i - 1]![0]) + 0.1, h: Math.abs(a[1] - pts[i - 1]![1]) + 0.1 }));
         });
-        if (!hits.length && !crossed.length) continue;
-        const what = [...hits, ...(crossed.length ? [crossed.length === 1 ? "a wire" : `${crossed.length} wires`] : [])].join(" and ");
+        const titled = titles.some((t) => over(r, t));
+        if (!hits.length && !crossed.length && !titled) continue;
+        const what = [...hits, ...(crossed.length ? [crossed.length === 1 ? "a wire" : `${crossed.length} wires`] : []), ...(titled ? ["its section's title"] : [])].join(" and ");
         out.push({
           level: "info",
           message: `${sheetName(page)}: ${elementTexts(rail, project).name || "a rail"}'s colour code sits on ${what}: slide it clear along the rail`,

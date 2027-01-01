@@ -31,7 +31,7 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 
 | Sheet | What |
 |---|---|
-| 1 | Cover: the general notes, and the title |
+| 1 | Cover: the general notes, and the title over the set's contents (v0.9 E858) |
 | 2 | Revisions and the symbol legend |
 | 3 | The door at true scale: two leaves, the lamps, the touchscreen, the label plates |
 | 4, 6, 7, 22 | Spare |
@@ -60,6 +60,7 @@ Each is Ferrule's way of drawing the same thing.
 - **The label sheet is the door's label plates.** A label plate goes only on a door, so the inside warning label is on the door too.
 - **Power and local isolators by others** are *Power by others* on the plant, not drawn: the plant view says so on its left.
 - **Each device is drawn once, with all its terminals** (v0.8 E88), its comms port on its own sheet: COM A goes out once (v0.8 E205): by link ends from the controller sheet to the supply fan's three terminals, then fan to fan in the field, by link ends at each device's pins below the boundary, to the extract fan and on to the thermal wheel; from the wheel it comes back through three terminals of its own with nothing else on them, noted as the end of the line, where it's terminated (120 Ω) and tested. The fans sit 6 units lower than the other field devices, for the bus's two rows of field link ends above them; the AHU fan template is the fan without its bus. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
+- **Nothing's typed on a link end** (v0.9 E860): each says what its wire lands on at its other end, *Module 7 AO3 (34-15)* over the supply fan's speed, *PEF-01 FAN FAIL (17-39)* under its channel. On a module's sheet they're straight under their terminals, *On end* (v0.9 E861), clear of the wires either side; a valve's feedback goes out under the rails.
 - **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
 - **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
 - **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.
@@ -73,7 +74,7 @@ Each is Ferrule's way of drawing the same thing.
 - the 36 sheets in the original's order, and the meters' bus after the controller's modules (v0.8 E336, E344);
 - every number the tool's own: renumbering again changes nothing;
 - names from plant data, and the three templates stamped as above, each stamped unit's contacts its own relays';
-- the controller's modules and every channel allocated and wired straight to it (or confirmed through its relay);
+- the controller's modules and every point on the channel it's drawn to, straight or by its relay (v0.9 E890; or confirmed through its relay);
 - Check: no errors and no warnings; the modules' spare channels one info line, *Spare: 23 controller channels* (v0.8 E49); no wire's text sits on a wire: at 2.0 mm the four numbers that did between drops 3 apart (23-26, 25-8's colour, 25-10, 31-19) fit, or are written along their wires (v0.8 E153, E220, CK-85);
 - the door and backplate GAs, revision B's cloud, saving and opening again;
 - Simulate: at rest; the supply fan on fire alarm healthy and the BMS's enable once its damper is open; the override running both fans with no BMS and no fire alarm; the example's interlocks and expectations.

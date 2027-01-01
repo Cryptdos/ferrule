@@ -85,12 +85,13 @@ export function otherWire(joins: Joins, plant: PlantItem, point: IoPoint, module
 
   // What switches it: a relay's contact, the plant's or the channel's own, or an output that gives its own voltage.
   let by: Switch | undefined;
+  let ends: string[] = [];
   const [source, sp] = input ? [plant, point] : [module, ch];
   const what = via ? `${via.relay}'s contact` : input ? "its contact" : `${on}'s contact`;
   if (via) {
     const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === via.contact);
-    const nodes = el ? terminalNames(el).map((t) => joins.term(el.id, t)) : [];
-    by = { signal: nodes.filter((n) => signal.has(n)), other: nodes.filter((n) => !signal.has(n)), part: via.contact };
+    ends = el ? terminalNames(el).map((t) => joins.term(el.id, t)) : [];
+    by = { signal: ends.filter((n) => signal.has(n)), other: ends.filter((n) => !signal.has(n)), part: via.contact };
   } else if (sp.form === "contact") {
     const { c: common, no, nc } = contactPins(sp);
     if (!common || !(no || nc)) return undefined;
@@ -105,6 +106,13 @@ export function otherWire(joins: Joins, plant: PlantItem, point: IoPoint, module
     if (!mine.length || overlap(joins.reach(mine, { not: pointRef(source.id, sp.name), avoid: signal }), new Set(refs))) return undefined;
     return input ? `return doesn't reach ${on}'s common` : `common doesn't reach ${on}'s`;
   } else return undefined;
+  // In series with others between it and the signal (v0.9 E894): a flow switch's contact, say, before the run relay's. It's on
+  // the signal through them, every part in the way closed, and its other side's judged as any other's.
+  if (!by.signal.length && ends.length) {
+    const round = joins.reach([...signal], { not: by.part, avoid: joins.reach(refs, { fixed: true }) });
+    const on = ends.filter((n) => round.has(n));
+    if (on.length) by = { ...by, signal: on, other: ends.filter((n) => !round.has(n)) };
+  }
   // What joins them is its return or common alone, its signal left off.
   if (!by.signal.length) return input ? `signal doesn't reach ${on}: only its return does` : `signal doesn't reach ${what}: only its common does`;
   if (!by.other.length) return undefined;

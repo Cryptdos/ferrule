@@ -15,7 +15,7 @@ import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { blockCore, blockSlot, RUN_KEYS } from "./cores";
 import { DRAWN_LENGTH, DRAWN_PARTS, drawPart } from "./drawnparts";
-import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
+import { bomTable, contentsRowAt, contentsTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import type { DraftDrawing } from "./netdraft";
 import {
   type Dir,
@@ -2124,8 +2124,17 @@ const SYMBOLS: SymbolDef[] = [
         const lines = width && textWidth(words, DETAIL) > width ? wrapText(words, DETAIL, width) : [words];
         const lh = DETAIL * 1.25;
         const n = lines.length;
+        // Its *Text* (v0.9 E861), as a plant view's *Down* is: each line on end, reading up the page. On an upright end, in
+        // line with its wire past its tip, its wire's own label left of them where the end carries it; on a level one past its
+        // tip too, hanging from the wire's level.
+        const onEnd = arrowOnEnd(el);
+        const first = t?.wireLabel ? 0 : (n - 1) / 2;
         lines.forEach((line, i) => {
-          if (rot === 0 || rot === 180) {
+          if (onEnd) {
+            const wide = textWidth(line, DETAIL);
+            const x = rot === 0 || rot === 180 ? cap / 2 + (i - first) * lh : rot === 270 ? h + 0.4 + cap + i * lh : -h - 0.4 - (n - 1 - i) * lh;
+            texts.push({ ...placed([x, rot === 0 ? h + 0.5 + wide : rot === 180 ? -h - 0.5 : wide - cap / 2], line, DETAIL, "start", role), vertical: true, block: true });
+          } else if (rot === 0 || rot === 180) {
             // Beside the arrowhead, its foot level with the tip of a downward end (wrapped lines above it), its head
             // with an upward one's (wrapped lines under it).
             const y = rot === 0 ? h - (n - 1 - i) * lh : -h + cap + i * lh;
@@ -2367,6 +2376,36 @@ const SYMBOLS: SymbolDef[] = [
     draw(el, t) {
       const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
       const r = wireSizesTable(t?.rows ?? [], size);
+      return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
+    },
+  },
+  {
+    // The set's own contents (v0.9 E858): every sheet's number and title, filled in by itself.
+    id: "contents",
+    turnsText: true,
+    bench: "annotate",
+    name: "Contents",
+    group: "Tables",
+    palette: true,
+    params: [
+      {
+        key: "cols",
+        label: "Columns",
+        type: "select",
+        default: "0",
+        options: [{ value: "0", label: "Auto" }, ...["1", "2", "3", "4"].map((value) => ({ value, label: value }))],
+      },
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        default: "note",
+        options: TEXT_SIZE_OPTIONS,
+      },
+    ],
+    kind: () => null,
+    draw(el, t) {
+      const r = contentsTable(t?.rows ?? [], contentsSize(el), Number(str(el, "cols", "0")));
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },
@@ -4053,6 +4092,20 @@ export function codeRects(el: Element, g: Geometry): { end: "left" | "right"; r:
   return out;
 }
 
+const contentsSize = (el: Element): number => TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
+/** The sheet a *Contents* has in the row under a point on the sheet (v0.9 E858), as its place in the set, or -1; turned or not. */
+export function contentsSheetAt(el: Element, rows: string[][], pt: Vec): number {
+  if (el.symbol !== "contents") return -1;
+  const at = rotate([pt[0] - el.pos[0], pt[1] - el.pos[1]], ((360 - el.rot) % 360) as Rotation);
+  return contentsRowAt(rows, contentsSize(el), Number(str(el, "cols", "0")), at);
+}
+
+/** A section's title on the sheet: its words at the heading size, inside its box's top left corner, and the box round them. */
+export function sectionTitle([x, y]: readonly number[], words: string): { at: Vec; r: Rect } {
+  const at: Vec = [x! + 0.8, y! + 2];
+  return { at, r: textBounds({ t: "text", at, text: words, size: textUnits("heading"), anchor: "start", role: "note" }) };
+}
+
 /** An element's label block on the sheet: the box round its tags and labels, or null if it has none. */
 export function labelBlockRect(el: Element, g: Geometry): Rect | null {
   return blockRect(el, g, inLabelBlock);
@@ -4683,6 +4736,9 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   const l = lay ?? viewLayout(el);
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
+
+/** A link arrow's *Text* is *On end* (v0.9 E861): reading up the page past its tip, not level beside it. */
+export const arrowOnEnd = (el: Element): boolean => el.symbol === "link" && el.params.ptext === "down";
 
 /** A terminal's number's size in a box so wide: 2.5 mm where it fits, else 1.8 mm. */
 const numberSize = (s: string, w: number): number => (textWidth(s, TAG) + NUMBERED.pad <= w + 1e-9 ? TAG : DETAIL);

@@ -42,7 +42,7 @@ describe("CP-02 fixture", () => {
   test("nothing on its cover is on anything else: the notes stand clear of the table over them (v0.9 E834)", () => {
     const cover = p.pages[0]!;
     const box = cover.elements.map((e) => ({ e, b: localGeometry(e, elementTexts(e, p)).bbox })).map(({ e, b }) => ({ e, x: e.pos[0] + b.x, y: e.pos[1] + b.y, w: b.w, h: b.h }));
-    expect(box.map((q) => q.e.symbol).sort()).toEqual(["text", "text", "text", "text", "wiresizes"]);
+    expect(box.map((q) => q.e.symbol).sort()).toEqual(["contents", "text", "text", "text", "text", "wiresizes"]);
     for (const [i, a] of box.entries())
       for (const b of box.slice(i + 1)) {
         const over = Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) && Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
@@ -156,6 +156,9 @@ describe("CP-02 fixture", () => {
       "73 items have a fixed tag or a locked number",
       // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
       "Spare: 17 controller channels",
+      // Heat pump 2's two enables, each by its relay behind the other's interlock (v0.9 E859, E890).
+      "Air source heat pump 2, heating and cooling (by others) Heating (HP-02) to A28-7:DO2: confirmed by hand",
+      "Air source heat pump 2, heating and cooling (by others) Cooling (HP-02) to A28-7:DO3: confirmed by hand",
       "EMERGENCY STOP (ES-2-47) is drawn in the field but isn't plant in Design's table",
       // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along
       // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.

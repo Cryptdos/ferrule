@@ -87,9 +87,10 @@ describe("v0.9 E250: wires keep off a module's channel names", () => {
     }
   });
 
-  // CP-02 keeps a few, where there's no way clear. Sheet 26: the wire to K13-43/2 ends on the line of the common's, which runs
-  // straight through it. Sheets 29 and 30: their contacts stand up among the names, and the way under those is through their tags.
-  for (const [name, p, kept] of [["CP-01", buildCp01(avoid).project, {}], ["CP-02", buildCp02(avoid).project, { 26: 1, 29: 3, 30: 1 }]] as [string, Project, Record<number, number>][])
+  // CP-02 keeps a few, where there's no way clear. Sheet 29: its contacts stand up among the names, and the way under those is
+  // through their tags (sheet 30 had one till its link ends went straight under their terminals, v0.9 E861, and sheet 26 till
+  // its contacts went down clear of the names and off the commons' lines, E890).
+  for (const [name, p, kept] of [["CP-01", buildCp01(avoid).project, {}], ["CP-02", buildCp02(avoid).project, { 29: 3 }]] as [string, Project, Record<number, number>][])
     test(`${name}'s module sheets, each module nudged up and back: as it was, and no wire through a name`, () => {
       let seen = 0;
       const left: Record<number, number> = {};

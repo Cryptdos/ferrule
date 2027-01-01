@@ -106,6 +106,8 @@ describe("E362: a contactor's main contacts show their coil's label", () => {
     expect(labels(localGeometry(aux, elementTexts(aux, p)).prims)).toEqual([]);
   });
   test("the empty Label box shows the coil's as its hint", () => {
-    expect(src("components/Props.svelte")).toContain("`from its coil: ${mainContactsCoilLabel(editor.project, one)}`");
+    // Beside a link arrow's, from its source or its wire (v0.9 E860).
+    expect(src("components/Props.svelte")).toContain("coil ? `from its coil: ${coil}` : \"\"");
+    expect(src("components/Props.svelte")).toContain("placeholder={labelFrom(one)}");
   });
 });

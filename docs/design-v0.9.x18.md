@@ -1,4 +1,4 @@
-# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E892, seven PRs)
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E896, seven PRs)
 
 *Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **It was started at 18:03 the same day** ("feel free to start"), PRs 5 to 7 to wait till he'd been through the board. He went through it from 18:18 to 21:49, what he said going on its entries as he said it; nothing waits on him.*
 
@@ -54,7 +54,7 @@
 | 1. The checks | 0.9.182 | Step 0, E851 | None |
 | 2. Rows and words | 0.9.183 | E843, E844, E845, E846, E847, E848, E849, E850, E852, E853, E856, E857 | None (KS-01's plant with whole numbers typed is to read as it was, E843) |
 | 3. Property lists, characters and symbols | 0.9.184 | E855, E871, E872, E840, E781, E873, E874, E876, and E877 to E892 | KS-01's new cases: sheet 8 (E880), sheet 20 (E781) |
-| 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859). **CP-01:** its cover, every sheet with an arrow. **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow. **KS-01:** its arrows, and the new cases |
+| 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859, and E893 to E896 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859), its modules' sheets (16 to 30: E890, E895, E896). **CP-01:** its cover, every sheet with an arrow, its modules' sheets (25 to 37: E890, E895, E896). **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow, sheets 7 to 9 (E895). **KS-01:** its arrows, sheets 7 (E854), 33 and 35 (E895), and the new cases (47, 48), so *of 48* on every sheet |
 | 5. The logic | 0.9.186 | E862, E863, E864, E865, E875, R61 | KS-01's new cases |
 | 6. What hangs off it | 0.9.187 | E866, E867, E870 | None |
 | 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869 | None |
@@ -96,6 +96,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 2. **E858:** *Contents*, then on the covers of CP-01, CP-02 and DB-01.
 3. **E860,** then **E861.** The examples' scripts lose their typed arrow labels; CP-02's arrows are moved to where their words are clear, or set *On end*.
 4. **E859:** CP-02's sheet 8, then the circuit as it was on KS-01, with its *What to check*.
+5. **E893 to E896,** faults found doing so, each a commit of its own; and CP-01's and CP-02's points put on the channels they're drawn to (E890).
 
 ### PR 5: the logic
 
@@ -153,6 +154,15 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 3, E883, measured on this machine's software graphics,** CP-02: opening it, its own work about 1.0 s before, 0.35 s after and 0.06 s the second time. A graphics card's own start is on top, and differs by machine.
 - **PR 3, E840:** the box is emptied by itself once what's in it has been used: a paste anywhere in Ferrule but the box, or another window gone to. It's under the box, one press to have again. Where a page mayn't copy, a click picks the box for `Ctrl+C`, and what's typed next still goes in where the cursor was.
 - **PR 3, E781, calls as built:** *Length*, from the end of one lead to the end of the other (3 to start, two cores side by side), and *Legs*, its ends turned down to stand on two terminals as his mock-up of 30 Dec has it: two numbers in its Properties, where cores or terminals are further apart or it stands clear of them. The window's out of the way while one's in hand, as *To draw* is (v0.8 E280). *Find a part…* says where a resistor is (v0.9 E229's rule for what isn't on a list). With it, two small faults put right: *What's on it* in *Sheets* named every arrow and highlight on a sheet, and several arrows picked together were offered a label.
+- **PR 4, E893 to E896 came in while it was being built,** each a fault found doing so: an output in a hand-off-auto said to switch everything on its rail (E893, Check and Simulate's *Power*); an enable through two contacts said to miss its signal (E894); the router's wires that doubled back under a module (E895); and a wire across through a fused terminal's fuse (E896).
+- **PR 4, E858, calls as built:** *Auto* starts another column past 25 sheets; a panel's surfaces aren't in it, as they're no sheets (v0.9 E1). It's on the covers of CP-01, CP-02 and DB-01.
+- **PR 4, E854:** the examples' codes are slid clear of their sections' titles together, the rails of a sheet in one column, rather than one by one.
+- **PR 4, E860, calls as built:** a bus, a supply and a cable of more than two cores have the core said too, *PSU-01 24V OUT -*, as each of them has an arrow of its own; a wire that goes on to more than one thing says the nearest, and *+1*. **On the examples** an arrow's words are on end where there's no room beside it (E861), in two lines where one would run onto the next wire, and BMS-01's field devices are moved along to clear them.
+- **PR 4, E859, calls as built:** the two contacts are on pole 4 of each relay, set by hand; the contact tables and the two lamps have moved to make room, the lamps fed from just over their relays, so a lamp lit is that relay in.
+- **PR 4, E890, the examples' own points:** CP-01's and CP-02's were nearly all *Panel only*, as they were typed before the wiring was read for them, so their modules' sheets said *SPARE* against channels that were wired. They're on their channels now. Heat pump 2's two enables are confirmed by hand, as each is behind the other's interlock. *Place sheets* leaves a relay's room for a point by a relay: CP-02's second digital input module fits one sheet by it, where its plant would have made it two.
+- **PR 4, E895, what it doesn't do:** a wire that only steps aside on its way down is left as the router has it; it's the ones that double back, and those through an arrow's words, that are routed again. Twelve channels to terminals 20 units along: 21 crossings before, 15 now; 14 apart, 59 and 33. CP-02's sheet 29 still has its four contacts looped up from the rail under them, as it's drawn.
+- **Found in PR 4 and not built, for the user:** a selector with its label on two lines prints it over its positions; a relay's contact in the middle of a chain isn't seen as the point's own (*confirm by hand* is the way, as on heat pump 2), so an output behind an interlock isn't offered its channel by E890.
+- **The README's pictures** are retaken once, at the build's end.
 
 ## 7. What follows
 

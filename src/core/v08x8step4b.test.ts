@@ -72,15 +72,18 @@ describe("E155: a rail's colour code is a label of its own", () => {
 });
 
 describe("E155: Check says where a code sits on a part or a wire (CK-81)", () => {
-  test("KS-01 and CP-02 say nothing; CP-02's three 0V codes, slid clear of a wire, are said when put back", async () => {
-    expect(codeOverlaps(p)).toEqual([]);
+  /** KS-01's one, under its section's title (v0.9 E854). */
+  const titled = "Sheet 7: 24V 3's colour code sits on its section's title: slide it clear along the rail";
+  test("CP-02 says nothing, KS-01 its one; CP-02's three 0V codes, slid clear of a wire, are said when put back", async () => {
+    expect(codeOverlaps(p).map((f) => f.message)).toEqual([titled]);
     const { AvoidLib } = await import("libavoid-js");
     await AvoidLib.load();
     const cp = buildCp02(AvoidLib.getInstance()).project;
     expect(codeOverlaps(cp)).toEqual([]);
-    const slid = cp.pages.flatMap((pg) => pg.elements.filter((e) => e.codesAt).map((e) => [pg.number, e.codesAt] as const));
+    // Those at the foot of a sheet: the top rails' are clear of their section's title (v0.9 E854).
+    const slid = cp.pages.flatMap((pg) => pg.elements.filter((e) => e.codesAt && e.pos[1] > 20).map((e) => [pg.number, e.codesAt] as const));
     expect(slid).toEqual([7, 9, 10].map((n) => [n, { left: 2.2 }] as const));
-    for (const pg of cp.pages) for (const e of pg.elements) if (e.codesAt) updateElement(cp, pg.id, e.id, { codeAt: { end: "left", at: null } });
+    for (const pg of cp.pages) for (const e of pg.elements) if (e.codesAt && e.pos[1] > 20) updateElement(cp, pg.id, e.id, { codeAt: { end: "left", at: null } });
     expect(codeOverlaps(cp).map((f) => f.message)).toEqual([7, 9, 10].map((n) => `Sheet ${n}: 0V 4's colour code sits on a wire: slide it clear along the rail`));
   }, 60_000);
   test("slid onto a lamp's drop, it's said; slid clear, it isn't", () => {
@@ -90,6 +93,6 @@ describe("E155: Check says where a code sits on a part or a wire (CK-81)", () =>
     // Onto the first lamp's drop onto 0V.
     const drop = q.pages.find((x) => x.id === pg)!.segments.find((sg) => sg.to[0] === rail.id && sg.points.length === 2)!.points[1]![0];
     updateElement(q, pg, rail.id, { codeAt: { end: "left", at: drop - rail.pos[0] - 0.4 - 0.3 } });
-    expect(codeOverlaps(q).map((f) => f.message)).toEqual([expect.stringMatching(/^Sheet 7: 0V 4's colour code sits on a wire/)]);
+    expect(codeOverlaps(q).map((f) => f.message)).toEqual([expect.stringMatching(/^Sheet 7: 0V 4's colour code sits on a wire/), titled]);
   });
 });

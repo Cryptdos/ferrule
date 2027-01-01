@@ -60,6 +60,7 @@ import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
+import { slideCodesClear } from "./railcodes";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
 
@@ -224,6 +225,8 @@ function build(avoid: Avoid | null): Db01 {
   add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "", size: "" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
   text(6, 30, "## Cable colours\nPhases brown, black or grey by phase (Bn, Bk, Gy). Neutral blue (Bu). Earth green and yellow.\nCommunication cables to suit their data rates.", "note", "start", 70);
   text(84, 6, "## Field terminals\nIdentified from left to right, read from the cable's end.", "note", "start", 60);
+  // Its contents, at the right (v0.9 E858).
+  addElement(p, page.id, "contents", [119, 6]);
   text(75, 50, "{project:title}", "title", "middle");
   text(75, 60, "{project:panelName}", "heading", "middle");
   text(75, 70, "CLIENT: {project:client}   JOB No.: {project:jobNo}\nDRAWING No.: {project:drawingNo}   SHEETS: {sheets}   REVISION: {rev}", "note", "middle");
@@ -446,6 +449,8 @@ function build(avoid: Avoid | null): Db01 {
   // The incomer's cables are larger than the bars' wiring.
   for (const c of p.conductors) if (c.terminals.some(([el]) => el === qInc.id || el === inc.id)) setConductorSize(p, c.id, "120");
   void incSheet;
+  // The top rails' colours clear of their section's title, their column with them (v0.9 E854).
+  slideCodesClear(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.

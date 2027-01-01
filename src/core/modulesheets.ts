@@ -21,6 +21,8 @@ const GAP = 2;
 const BESIDE = 4;
 /** A plant's name under its box wraps at about this. */
 const NAME_W = 14;
+/** A relay's contact or its coil under a module, its tag beside it. */
+const RELAY_W = 7;
 /** The map's width, and the tallest it goes on a sheet. */
 const MAP_W = SHEET_ROOM - 4;
 const MAP_H = AREA_UNITS.h - 10;
@@ -98,9 +100,16 @@ class Room {
     }
     return this.#views.get(key)!;
   }
-  /** A plant's points as they'd be drawn under it: its box, or its name where that's wider. */
-  plantWidth(it: PlantItem, names: readonly string[]): number {
-    const io = (it.points ?? []).filter((q) => q.channel);
+  /**
+   * A plant's points as they'd be drawn under it: its box, or its name where that's wider. One by a relay (v0.9 E890) has
+   * the relay there, its plant on a sheet of its own.
+   */
+  plantWidth(it: PlantItem, all: readonly string[]): number {
+    const by = new Set((it.points ?? []).filter((q) => q.goesTo === "relay").map((q) => q.name));
+    const names = all.filter((n) => !by.has(n));
+    const relays = (all.length - names.length) * (RELAY_W + GAP);
+    if (!names.length) return relays - GAP;
+    const io = (it.points ?? []).filter((q) => q.channel && !by.has(q.name));
     // All of it there, it's drawn whole, its power with it; else those points alone.
     const whole = io.every((q) => names.includes(q.name));
     const key = `${it.id} ${whole ? "" : names.join("|")}`;
@@ -110,7 +119,7 @@ class Room {
       const name = Math.max(textWidth(plantLabel(it), textUnits("tag")), ...it.description.split("\n").map((l) => textWidth(l, textUnits("detail"))));
       this.#plant.set(key, Math.max(box, Math.min(NAME_W, name)));
     }
-    return this.#plant.get(key)!;
+    return this.#plant.get(key)! + relays;
   }
   plants(m: PlantItem, first: number, count: number): number {
     const ws = [...this.under(m, first, count)].map(([it, names]) => this.plantWidth(it, names));

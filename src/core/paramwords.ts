@@ -81,6 +81,8 @@ export const PARAM_WHY: Record<string, string> = {
   "revtable.rows": "The fewest rows it's drawn with, the ones past the last revision left empty to write in",
   "revtable.size": SIZE,
   "wiresizes.size": SIZE,
+  "contents.cols": "How many columns its sheets are set out in. Auto starts another past 25 sheets",
+  "contents.size": SIZE,
   "paneldata.which": "Which of the panel's two tables it prints. What each says is set in the Panel window",
   "paneldata.size": SIZE,
   "ctrlmap.width": "How wide it can be, in grid units: past it, its modules go on in another row",
