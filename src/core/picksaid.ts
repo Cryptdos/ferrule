@@ -16,6 +16,7 @@ import { deviceById, gaItemDevice, gaWords, lampColourOf, ovalRound, partSays } 
 import { speakerOf } from "./logicsaid";
 import { moduleType, moduleTypeName } from "./modules";
 import { isSocket, socketWords } from "./sockets";
+import { isShelf } from "./stands";
 import { fedWith, formatSupply } from "./supplies";
 import { isProtective, isTimerCoil, isolatorAux, LAMP_COLOURS, selectorPositions, timerFunction } from "./symbols";
 import { givesText } from "./voltage";
@@ -161,7 +162,9 @@ export function pickSaid(project: Project, it: GaItem): Pick {
   if (el) return drawnSaid(project, el, dev ?? deviceById(project, el.device));
   // A louvre (v0.9 E358): by its size, for the builder to source, as a grommet is.
   if (it.shape === "louvre") return { what: `Louvre, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}`, unsaid: [] };
-  return { what: gaWords(project, it.text) || dev?.name || "Device", unsaid: [] };
+  const name = gaWords(project, it.text) || dev?.name || "Device";
+  // A shelf (v0.9 E931): its name, then the size it's bought by.
+  return { what: isShelf(it) ? `${name}, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}` : name, unsaid: [] };
 }
 
 /**

@@ -13,6 +13,8 @@ import type { GaItem, Page, Project } from "./model";
 import { panName, panOf, panSeats, wayName, type PanSeat } from "./pan";
 import { BUILD_ORDER } from "./panel";
 import { cutPieces } from "./schedules";
+import { isShelf, standUnder } from "./stands";
+import { placedStrips, stripItem } from "./strips";
 
 interface DeviceLabel {
   /** The layout item it's for. */
@@ -53,7 +55,7 @@ export function deviceLabels(project: Project): DeviceLabel[] {
         const where = [
           pg.title,
           door ? "inside the door, above it" : seat ? seatSaid(project, seat.seat) : railNo ? `rail ${railNo}` : "",
-        ].filter(Boolean).join(", ") + (!door && onPlate.has(it.id) ? "; no trunking above it: on the backplate above it" : "");
+        ].filter(Boolean).join(", ") + (door || !onPlate.has(it.id) ? "" : onShelf(pg, it) ? "; on its shelf's back, above it" : "; no trunking above it: on the backplate above it");
         out.push({ id: it.id, tag, label: labelOf(project, it, els), where, n: 1, ...(door ? { back: true as const } : {}), at: [door ? 99 : rank(pg), p, railNo ?? 0, ...(rail?.upright || !railNo ? [it.y, it.x] : [it.x, it.y])] });
       }
     });
@@ -95,6 +97,7 @@ interface LabelPlace {
   /** Its tag's height, mm, fitted to it. */
   mm: number;
 }
+const onShelf = (page: Page, it: GaItem): boolean => ((under) => !!under && isShelf(under))(standUnder(page, it));
 /** How deep a label is across, as drawn, and its tag at most, mm; how far it's kept in from a lid's edge. */
 const LABEL = { t: 8, mm: 3.5, edge: 1.5 } as const;
 
@@ -130,15 +133,23 @@ export function labelPlaces(project: Project, page: Page): LabelPlace[] {
   }
   const seats = new Map(panSeats(project).map((s) => [s.it.id, s] as const));
   const items = page.gaItems ?? [];
+  // What's between a run and a device: another device, a pan assembly or a terminal strip (v0.9 E931: strips aren't the
+  // layout's items since v0.9 E397, so a device under one had its label on the run over it).
+  const solid = [...items.filter((o) => (o.kind === "device" || o.kind === "assembly") && o.part !== "handle"), ...placedStrips(project, page).map(stripItem)];
   const runs = items.filter((x) => x.kind === "trunking");
   for (const it of items) {
     if ((it.kind !== "device" && it.kind !== "assembly") || it.part === "handle" || seats.get(it.id)?.seat.pole) continue;
     const tag = it.kind === "assembly" ? panName(it) : taggedAs(project, it);
     if (!tag) continue;
+    // What stands on a shelf has its label on the shelf's back, above it (v0.9 E931).
+    if (onShelf(page, it)) {
+      above(it, tag);
+      continue;
+    }
     const [mx, my] = [it.x + it.w / 2, it.y + it.h / 2];
     // A run labels a device only with nothing between them at its middle: two in a row, or one under another, would
     // have their labels on one spot, and a label on a lid means the device next to it.
-    const clear = (between: (o: GaItem) => boolean) => !items.some((o) => o !== it && (o.kind === "device" || o.kind === "assembly") && o.part !== "handle" && between(o));
+    const clear = (between: (o: GaItem) => boolean) => !solid.some((o) => o !== it && between(o));
     const over = runs.filter((r) => !runsUp(r) && r.x <= mx && mx <= r.x + r.w && r.y + r.h <= it.y + 0.5).sort((a, b) => b.y + b.h - (a.y + a.h))[0];
     if (over && clear((o) => o.y >= over.y + over.h - 0.5 && o.y + o.h <= it.y + 0.5 && o.x <= mx && mx <= o.x + o.w)) {
       const t = Math.min(LABEL.t, over.h * 0.45);

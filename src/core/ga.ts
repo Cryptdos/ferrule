@@ -20,7 +20,7 @@ import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, 
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
-import { isGeneric, seatStanding, standingOn } from "./stands";
+import { isGeneric, isShelf, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { overCut } from "./plateshape";
 import { dropGonePlates } from "./shownplate";
@@ -539,17 +539,18 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
   // A set order whatever was added first (v0.8 E252): label plates under everything (E183), door devices mounted
   // through them; then trunking, rails and earth bars; then devices and strips; then details, frames and dimensions.
   // A plate's words are drawn again last, over what's on it (GaLayer).
-  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" ? 1 : it.kind === "device" ? 2 : 3);
+  // A shelf before the other devices, as what stands on it is inside its outline (v0.9 E931).
+  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" ? 1 : it.kind === "device" ? (isShelf(it) ? 1.5 : 2) : 3);
   return out.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.it) - rank(b.d.it) || a.i - b.i).map((x) => x.d);
 }
 
 /**
  * A layout's items in the order a click tries them (v0.9 E95): what's drawn on top first. Dimensions, then devices and
- * frames, then label plates under them (v0.8 E183), then earth bars, rails and trunking, then a detail's outline; of two
+ * frames (a shelf after them, as what stands on it is inside its outline, v0.9 E931), then label plates under them (v0.8 E183), then earth bars, rails and trunking, then a detail's outline; of two
  * alike, the later one, as it's drawn over the other (a lamp over an isolator's handle couldn't be picked).
  */
 export function pickOrder(items: GaItem[]): GaItem[] {
-  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" ? 3 : it.kind === "detail" ? 5 : 4);
+  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : isShelf(it) ? 1.5 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" ? 3 : it.kind === "detail" ? 5 : 4);
   return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || b.i - a.i).map((x) => x.it);
 }
 
@@ -2163,7 +2164,7 @@ export function syncDoorDevices(project: Project): boolean {
         changed = true;
       }
     }
-    // What stands on a generic part is on its top edge (v0.9 E226), after whatever either's size is now.
+    // What stands on a generic part is on its top edge (v0.9 E226), or a shelf's floor (v0.9 E931), after whatever either's size is now.
     if (seatStanding(pg)) changed = true;
   }
   // What's on a pan assembly stays on its seat (v0.9 E153), to the hundredth, as its assembly or its device is changed:

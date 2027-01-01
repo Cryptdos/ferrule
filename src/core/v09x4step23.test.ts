@@ -33,7 +33,7 @@ const only = (p: Project) => panel3d(p)!.blocks.filter((b) => !b.door)[0]!;
 describe("E154: a fresh panel with no part left a box", () => {
   test("CP-01, CP-02, DB-01 and KS-01: what's left a box is what has no model: a heater with no device to say it's one, a supply standing on its own, a generic part (v0.9 E226, E260)", () => {
     const left = [ks.project, buildCp01(null).project, buildCp02(null).project, buildDb01(null).project].map((p) => panel3d(p)!.blocks.filter((b) => !b.model).map((b) => b.name.replace(/\d+-\d+/, "#")));
-    // KS-01's tray drawn as a UPS sled (v0.9 E285), so it has a model now.
+    // KS-01's shelf has a model (v0.9 E931; its tray drawn as a UPS sled before, v0.9 E285).
     expect(left).toEqual([["CL1", "Heater", "BR1", "Standing UPS"], [], [], []]);
   }, 60_000);
   test("each is made from its device's size, in its own frame, turned where it's on an upright rail or a way", () => {
@@ -44,8 +44,6 @@ describe("E154: a fresh panel with no part left a box", () => {
       const past = b.name.startsWith("M29-33") || b.name === "Louvre" ? 20 : 0.1;
       const s = bounds(b.model!);
       const [w, h, d] = size(b);
-      // A UPS sled's lips stand above its top edge, the tray's (v0.9 E285).
-      if (b.name === "TRAY") s.y[0] += 15;
       // A block switch's lever, upright in its own frame (it lies across at rest), reaches a little past its foot (v0.9 E271).
       if (b.name.startsWith("Q36-10")) s.y[1] -= 2;
       expect([b.name, s.x[0] >= -1.6, s.x[1] <= w + 1.6, s.y[0] >= -1.6, s.y[1] <= h + 1.6, s.z[0] >= -past, s.z[1] <= d * 1.2 + 2, s.z[1] >= d * 0.9]).toEqual([b.name, true, true, true, true, true, true, true]);

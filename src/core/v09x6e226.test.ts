@@ -10,7 +10,7 @@ import { newProject, type GaItem, type Page, type Project } from "./model";
 import { addGaDevice, addGaItem, addPlant, addProjectDevice, deleteGaItems, dropGaDevice, ensurePanel, moveGaItems, rotateGaItems, setPanelSize, updateGaItem, updateProjectDevice } from "./ops";
 import { panel3d } from "./panel3d";
 import { billOfMaterials } from "./schedules";
-import { standsFor } from "./stands";
+import { SHELF, standsFor } from "./stands";
 import { parseProject } from "./validate";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -148,13 +148,14 @@ describe("v0.9 E226: the generic part", () => {
     const { p } = setUp();
     expect(deviceRows(p).some((r) => r.tag === "TR1")).toBe(false);
   });
-  test("KS-01, sheet 13: the second UPS on a tray, and a bracket on the left side, with no finding of any", () => {
+  // On a shelf's floor since v0.9 E931 (a tray's top edge before).
+  test("KS-01, sheet 13: the second UPS on its shelf, and a bracket on the left side, with no finding of any", () => {
     const { project: p, plant } = buildKs01(null);
     const plate = panelPlates(p)[1]!;
-    const tray = plate.gaItems!.find((x) => x.tag === "TRAY")!;
+    const shelf = plate.gaItems!.find((x) => x.tag === "SH1")!;
     const ups = plate.gaItems!.find((x) => x.module === plant.ups2!.id)!;
     const bracket = page(p, "side-left").gaItems!.find((x) => x.text === "Cable bracket")!;
-    expect([ups.stands, ups.y + ups.h]).toEqual([tray.id, tray.y]);
-    expect([tray, ups, bracket].flatMap((x) => said(p, x))).toEqual([]);
+    expect([ups.stands, ups.y + ups.h]).toEqual([shelf.id, shelf.y + shelf.h - SHELF.t]);
+    expect([shelf, ups, bracket].flatMap((x) => said(p, x))).toEqual([]);
   });
 });

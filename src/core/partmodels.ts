@@ -7,6 +7,7 @@ import { TONE } from "./models3d";
 import { PAN_LINE, PAN_NUMBER, blockSize, lineAt, numberAt, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
 import { symbolPaths } from "./plates";
 import { box, group, prism, ring, round, text, turned, type Look, type Solid } from "./solids";
+import { SHELF } from "./stands";
 import { stripSolids } from "./termmodels3d";
 import { textWidth } from "./textwidth";
 
@@ -1544,5 +1545,28 @@ export function sledModel(s: Size): Solid[] {
   ];
 }
 
+/**
+ * A shelf (v0.9 E931): folded steel as wide, as high and as deep as the part. Its back stands up behind what's on it, its
+ * top and its foot the part's, and is screwed to the plate; its floor along its foot, what stands on it standing there; its
+ * sides sloping from its back's top down to a low lip along its front.
+ */
+export function shelfModel(s: Size): Solid[] {
+  const { t } = SHELF;
+  const d = Math.max(20, s.d);
+  const lip = Math.min(SHELF.lip, s.h);
+  const steel = TONE.zinc;
+  const look = { m: "steel" } as const;
+  const side = (x0: number): Solid => prism([[0, 0], [s.h, 0], [s.h, d], [s.h - lip, d]], [x0, x0 + t], steel, { ...look, axis: "x" });
+  const edge = Math.min(14, s.w * 0.2, s.h * 0.2);
+  return [
+    box(0, 0, 0, s.w, s.h, t, steel, look),
+    box(0, s.h - t, 0, s.w, s.h, d, steel, look),
+    side(0),
+    side(s.w - t),
+    box(0, s.h - lip, d - t, s.w, s.h, d, steel, look),
+    ...[edge, s.w - edge].flatMap((x) => [edge, s.h * 0.55].flatMap((y) => screw(x, y, t, 2.6))),
+  ];
+}
+
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 96, relay: 75, timer: 75, thermostat: 45, contactor: 85, fuse: 70, strip: 45, block: 45, earthBlock: 20, meter: 65, socket: 55, psu: 115, ups: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, shelf: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 96, relay: 75, timer: 75, thermostat: 45, contactor: 85, fuse: 70, strip: 45, block: 45, earthBlock: 20, meter: 65, socket: 55, psu: 115, ups: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

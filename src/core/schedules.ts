@@ -986,13 +986,9 @@ export function billOfMaterials(project: Project): BomRow[] {
         // The generic part (v0.4.x M5, v0.9 E226): by its name, with its tag.
         if (!refs.length && !it.module && !it.refs?.length) {
           // Its short codes filled in (v0.9 E36).
-          const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
-          // A louvre (v0.9 E358): by its size, counted, as grommets and way covers are.
-          if (it.shape === "louvre") {
-            add(`louvre:${picked}`, { item: picked, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
-            continue;
-          }
-          add(`own:${nm || "Device"}`, { item: nm || "Device", maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
+          const tg = gaWords(project, it.tag);
+          // A louvre by its size (v0.9 E358), and a shelf with its name (v0.9 E931), counted, as grommets and way covers are.
+          add(`own:${picked}`, { item: picked, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
           continue;
         }
         // A controller's module: by its type until a model's picked.

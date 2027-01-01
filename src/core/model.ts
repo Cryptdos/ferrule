@@ -199,8 +199,9 @@ export const FORMAT = "ferrule";
  * 142: v0.9.x19 PR 3, a size set by hand is a length of wire's, on its legs (`ownSize`, v0.9 E921, E928), where a panel
  *     wire's was its conductor's (`size`), and so a template's; the colour and size of *Supplies*' *Signals* and *External
  *     voltages* (`wireRows`, v0.9 E921).
+ * 143: v0.9.x19 PR 4, a shelf among a generic part's shapes (`shape`, v0.9 E931).
  */
-export const FORMAT_VERSION = 142;
+export const FORMAT_VERSION = 143;
 
 export type ParamValue = string | number | boolean;
 
@@ -520,9 +521,9 @@ export interface Page {
 }
 
 /** The shapes a generic part can be drawn as (v0.9 E285), more as they're asked for: a box where none's set. */
-export const GENERIC_SHAPES = ["pocket", "sled", "louvre"] as const;
+export const GENERIC_SHAPES = ["pocket", "sled", "shelf", "louvre"] as const;
 export type GenericShape = (typeof GENERIC_SHAPES)[number];
-export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled", louvre: "Louvre" };
+export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled", shelf: "Shelf", louvre: "Louvre" };
 
 export interface GaSettings {
   /** Drawn at 1:scale. */

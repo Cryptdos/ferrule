@@ -19,7 +19,8 @@ describe("v0.9 E245: names on a layout", () => {
   test("a strip's name is on a plate over the strips, on its first bracket where it shows it there (v0.9 E405), and it has no tag across its terminals", () => {
     expect(layer).toContain('<rect class="stripplate"');
     expect(layer).toContain('pieces.findIndex((q) => q.kind === "clamp")');
-    expect(layer).toMatch(/\{#if !sp\?\.length\}\s*<text\s+class="tag"/);
+    // Nor a shelf, its name on its lip (v0.9 E931).
+    expect(layer).toMatch(/\{#if !sp\?\.length && !isShelf\(it\)\}\s*<text\s+class="tag"/);
     expect(layer.indexOf('class="stripplate"')).toBeGreaterThan(layer.indexOf('class="stripend"') === -1 ? 0 : layer.indexOf('class="stripend"'));
   });
   test("the pack's numbers the same", () => {

@@ -72,6 +72,7 @@
   import { labelPlaces } from "../../core/devicelabels";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
+  import { isShelf, SHELF } from "../../core/stands";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
@@ -1118,7 +1119,7 @@
           {/each}
         {/if}
         {/if}
-        {#if !sp?.length}
+        {#if !sp?.length && !isShelf(it)}
         <text
           class="tag"
           class:halo={fit.halo}
@@ -1133,6 +1134,14 @@
         {/if}
       {/if}
     {/if}
+  {/each}
+  <!-- A shelf's lip along its front, its name on it (v0.9 E931): over the foot of what stands on it, as it is from the front. -->
+  {#each drawn.filter((d) => isShelf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "lip")}
+    {@const [x, y, w, h] = [X(d.it.x), Y(d.it.y), u(d.it.w), u(d.it.h)]}
+    {@const lip = Math.min(h, u(SHELF.lip))}
+    {@const fit = fitLabel(label(d.it), w, lip)}
+    <rect class="device" {x} y={y + h - lip} width={w} height={lip} />
+    <text class="tag" class:halo={fit.halo} x={x + w / 2} y={onCaps(y + h - lip / 2, fit.size)} font-size={fit.size} text-anchor="middle">{label(d.it)}</text>
   {/each}
   {#each stripsOver as o, i (i)}
     <!-- Over another part on its rail (v0.9 E410): hatched, outlined, over both, so it's seen whichever is on top. -->

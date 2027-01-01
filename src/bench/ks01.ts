@@ -2667,13 +2667,13 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // so. *Backplate stands off* at 0: it goes.
   updateProjectDevice(p, psu.device!, { d: 130, mounting: ["backplate"] });
   addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 257, y: 500, w: 40, h: 90, refs: [], module: psu.id });
-  // v0.9 E226: a tray below it, a generic part 200 wide, 20 high and 120 deep, and the second UPS (T14-23) standing on it:
-  // on the bill by its name and marked out as anything screwed down is; what stands on it isn't, and goes with it.
-  const tray = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Tray", tag: "TRAY", x: 30, y: 770, w: 200, h: 20, depth: 120 });
-  // v0.9 E285: drawn as a UPS sled, its tray along its top edge, the UPS standing on it.
-  setGenericShape(p, panelPlates(p)[1]!.id, tray.id, "sled");
+  // v0.9 E931: a shelf below it, a generic part 180 wide, 120 high and 120 deep (a tray 20 high drawn as a UPS sled before,
+  // v0.9 E226 and E285), and the second UPS (T14-23) standing on its floor, inside its outline: on the bill by its name and
+  // its size, its back marked out and screwed down; what stands on it isn't, and goes with it.
+  const shelf = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Shelf", tag: "SH1", x: 30, y: 670, w: 180, h: 120, depth: 120 });
+  setGenericShape(p, panelPlates(p)[1]!.id, shelf.id, "shelf");
   const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
-  updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
+  updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: shelf.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
   // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
