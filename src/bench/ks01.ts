@@ -41,7 +41,7 @@ import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
 import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip, setWires } from "../core/ops";
-import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
+import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setWireRow, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -97,6 +97,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   const [L, N] = conductorsOf(p, mains.id);
   const [V24, V0] = conductorsOf(p, controls.id);
   const [S24, S0] = conductorsOf(p, spare.id);
+  // Their sizes (v0.9 E921): every wire's that's fed from them, till one's set on a wire (sheet 50).
+  for (const [d, size] of [[L!, "2.5"], [N!, "2.5"], [V24!, "1.0"], [V0!, "1.0"]] as const) updateDistribution(p, d.id, { size });
 
   let page = p.pages[0]!;
   const add = (symbol: string, x: number, y: number, opts: { label?: string; params?: Record<string, ParamValue>; rot?: 0 | 90 | 180 | 270 } = {}) =>
@@ -794,7 +796,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  const sizes = addElement(p, page.id, "wiresizes", [119, 5], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  // *Signals* and *External voltages* are *Supplies*' own (v0.9 E921), before the one typed here.
+  const sizes = addElement(p, page.id, "wiresizes", [118, 5], { sizeRows: [{ name: "Earth", colour: "GnYe", size: "2.5" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -806,7 +809,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "The screen dashed, its cable dragged below its label.",
     "The third RUN's T fed from 24V by name: 24V clear of the lamp;",
     "every lamp's colour below right, T or not (E218).",
-    "Wire sizes: supplies, then Signals and External voltages.",
+    "Wire sizes: Supplies' rows, its two built in, one typed.",
   ]);
   // A note with a heading of each level and small text (v0.9 E391): ### a heading at the body's size, bold, as
   // Markdown has it; -# small, at the labels' size. Each line says what it is.
@@ -2418,9 +2421,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     allocate(p, it.id, "Value", { module: uio3.id, point: ch });
     const xs = ["1", "2"].map((pin) => terminalPoint(v, pin)![0]);
     const ts = xs.map((tx) => add("terminal", tx, 44, { params: { strip: "X12" } }));
-    // The panel's side white, the signals' colour (as KS-01's other panel signal wires).
-    const inPanel = [w([u3V, u3(ch)[0]!], [ts[0]!, "1"]), w([u3V, u3(ch)[1]!], [ts[1]!, "1"])];
-    setWireColour(p, scrSheet.id, inPanel.map((x) => x.id), "Wh");
+    // The panel's side, *Signals*' pink (v0.9 E921).
+    w([u3V, u3(ch)[0]!], [ts[0]!, "1"]);
+    w([u3V, u3(ch)[1]!], [ts[1]!, "1"]);
     w([ts[0]!, "2"], [v, "1"]);
     w([ts[1]!, "2"], [v, "2"]);
     if (ch !== "IO1") scrs.push(add("screen", xs[0]!, 50, { params: { screened: true, span: xs[1]! - xs[0]!, cable: "2C 0.75 mm² SCREENED" } }));
@@ -3542,7 +3545,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       linkContact(p, made.id, k.id);
       for (const [j, end] of ["14", "13"].entries()) {
         const t = add("terminal", terminalPoint(pv, pins[1 - j]!)![0], 62, { params: { strip: "X37" } });
-        setWireColour(p, page.id, [w([made, end], [t, "1"]), w([t, "2"], [pv, pins[1 - j]!])].map((s) => s.id), "Wh");
+        // The heat pump's own voltage, switched here: *External voltages*' violet (v0.9 E921).
+        w([made, end], [t, "1"]);
+        w([t, "2"], [pv, pins[1 - j]!]);
       }
       parts[i ? "relayCool" : "relayHeat"] = k;
     }
@@ -3703,6 +3708,44 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "FILTERS with its lamps' legends and holes. Any size, by its corner, its shape kept. One",
       "to make of each, as before. Changed on the door, they change here; deleted, they go.",
     ]);
+    // Where a wire's size changes (v0.9 E921, E928): Mains' 2.5 taken down to 1.0 past a breaker with one pole, its neutral
+    // the same all the way back to the rail, and past one with two, its neutral down there with it; and Controls' 1.0 to
+    // 0.75 past a fused terminal, its return back up to 1.0 at a terminal.
+    const [mL, mN, mBack] = [bar(L!.id, 72, 65, 30), bar(N!.id, 72, 68, 30), bar(N!.id, 72, 85, 16)];
+    const breaker = (x: number, label: string, poles: number) => {
+      const q = add("isolator", x, 71, { label, params: { function: "breaker", poles, rating: "6A" } });
+      w(mL(x), [q, "1"]);
+      return q;
+    };
+    const one = (parts.stepOne = breaker(80, "ONE POLE", 1));
+    const oneLamp = add("lamp", 80, 80, { label: "FOLLOWS" });
+    wires.stepOne = w([one, "2"], [oneLamp, "+V"]);
+    wires.stepBack = w([oneLamp, "-V"], mBack(80));
+    const two = (parts.stepTwo = breaker(96, "TWO POLES", 2));
+    w(mN(98), [two, "3"]);
+    const twoLamp = add("lamp", 92, 80, { label: "WITH IT" });
+    wires.stepTwo = w([two, "2"], [twoLamp, "+V"]);
+    // Round the outside of it, by hand.
+    wires.stepTwoBack = w([twoLamp, "-V"], [two, "4"]);
+    const [from, to] = [terminalPoint(twoLamp, "-V")!, terminalPoint(two, "4")!];
+    Object.assign(wires.stepTwoBack, { route: "manual", points: [from, [from[0], from[1] + 1], [to[0], from[1] + 1], to] });
+    const [c24, c0] = [bar(V24!.id, 112, 65, 30), bar(V0!.id, 112, 85, 30)];
+    const fuse = add("terminal", 124, 71, { params: { strip: "X38", function: "fuse", rating: "1A" } });
+    const third = add("lamp", 124, 76, { label: "AT A TERMINAL" });
+    const foot2 = (parts.stepTerminal = add("terminal", 124, 81, { params: { strip: "X38" } }));
+    w(c24(124), [fuse, "1"]);
+    wires.stepThird = w([fuse, "2"], [third, "+V"]);
+    wires.stepThirdBack = w([third, "-V"], [foot2, "1"]);
+    wires.stepUp = w([foot2, "2"], c0(124));
+    refreshConductors(p);
+    setWires(p, page.id, [wires.stepOne.id, wires.stepTwo.id], { size: "1.0" });
+    setWires(p, page.id, [wires.stepThird.id], { size: "0.75" });
+    setWires(p, page.id, [wires.stepUp.id], { size: "1.0" });
+    note(4, 73, [
+      "SIZES (v0.9 E921, E928): Mains is 2.5, Controls 1.0. A size is set once, and prints there:",
+      "FOLLOWS' wire is 1.0 past its breaker, and its neutral with it, as far as the rail. WITH IT's",
+      "neutral goes down in the breaker. AT A TERMINAL's is 0.75, then 1.0 past X38.",
+    ]);
     renumber(p);
     refreshConductors(p);
     routePage(avoid, wireSheet);
@@ -3737,6 +3780,10 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "U18-11": "24 V DC",
     "U20-9": "24 V DC",
   });
+  // *Supplies*' two built-in rows (v0.9 E921): signals pink, external voltages violet, 0.75 mm². Last, as what's on each is
+  // read from the whole drawing.
+  setWireRow(p, "signals", { colour: "Pk", size: "0.75" });
+  setWireRow(p, "external", { colour: "Vt", size: "0.75" });
   // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
   syncSetBlocks(p);
   arrangeAsNet(p);

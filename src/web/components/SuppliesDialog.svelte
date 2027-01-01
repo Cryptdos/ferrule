@@ -8,9 +8,9 @@
   import { onMount, tick, untrack } from "svelte";
   import { gridMerged, type GridRow } from "../../core/grid";
   import { SUPPLY_SYSTEMS, VOLTAGES_OFFERED, EARTH_DIST, WIRE_SIZES, roleSwitches } from "../../core/model";
-  import { addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateElement } from "../../core/ops";
+  import { addSupply, addSwitchedLine, conductorsOf, setWireRow, switchableFrom, updateElement } from "../../core/ops";
   import { parsePointRef } from "../../core/points";
-  import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, readColour, readSystem, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { BUILT_ROWS, ROW_SAYS, SUPPLY_COLS, builtOn, builtProps, builtRow, builtSets, builtText, deleteSupplyRows, fedThrough, notColour, readColour, readSystem, setSupplyCell, sheetsSaid, sizeGiven, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
   import { supplyPictures } from "../../core/supplypicture";
   import { SUPPLY_SHEET, anyHere, pasteSupplies, reviewSupplies, suppliesPastedSaid, takeSupplies, type SupplyReviewRow } from "../../core/supplypaste";
   import { coreChoices } from "../../core/wirepage";
@@ -52,6 +52,9 @@
     out.name!.strong = true;
     // Kept while its name marks its wires (v0.8 E232): it comes back when that's unticked.
     if (r.d.markWithName) Object.assign(out.tag!, { faint: true, title: "Not printed: its wires are marked with its name. Kept for when Mark with name is unticked" });
+    // Given none, it's the one's it's switched from (v0.9 E921): said where it would be, and not its own to copy.
+    const given = sizeGiven(editor.project, r.d);
+    if (given) Object.assign(out.size!, { ghost: given.split(",")[0]!, title: `${given}, which it's switched from. Type one to give it its own` });
     if (roleSwitches(r.d.role)) out.name!.plus = `A line switched from ${r.d.name}: its own name, number and colour, its supply's voltage`;
     return out;
   }
@@ -59,16 +62,30 @@
     id: EARTH_DIST,
     cells: Object.fromEntries(SUPPLY_COLS.map((c): [string, GCell] => [c.key, { text: ({ supply: "Earth", system: "Built in", role: "Earth", name: "E", colour: "Green-yellow" } as Record<string, string>)[c.key] ?? "", grey: true, ...(c.key === "colour" ? { swatch: "GnYe" } : {}), ...(["fed", "sheets"].includes(c.key) ? {} : { lock: { says: "The panel's one Earth, built in: every earth symbol, terminal and block is on it. There's nothing to set.", acts: [] } }) }])),
   };
+  /** The two under the supplies that are wires and no supply (v0.9 E921): a colour and a size, and nothing else to set. */
+  const on = $derived(builtOn(editor.project));
+  const builtCells = (row: (typeof BUILT_ROWS)[number]["row"]): Record<string, GCell> =>
+    Object.fromEntries(
+      SUPPLY_COLS.map((c): [string, GCell] => {
+        const text = c.key === "sheets" ? on[row].sheets : builtText(editor.project, row, c.key);
+        const colour = editor.project.wireRows?.[row]?.colour;
+        if (c.key === "colour") return [c.key, { text, ...(colour ? { swatch: colour } : {}) }];
+        if (c.key === "size") return [c.key, { text }];
+        if (c.key === "sheets") return [c.key, { text, grey: true }];
+        return [c.key, c.key === "supply" || c.key === "system" ? { text, ...(c.key === "supply" ? { strong: true } : { grey: true }), lock: { says: `Built in: ${ROW_SAYS[row]} Its colour and its size are what's set.`, acts: [] } } : { text: "", dead: true, title: "Doesn't apply to it: it's no supply, only what its wires are" }];
+      }),
+    );
   const groups = $derived<GGroup[]>([
     {
       key: "all",
-      rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, of: r.supply.id, cells: cellsOf(r) }))],
+      rows: [{ ...EARTH, cells: { ...EARTH.cells, sheets: { text: sheetsSaid(editor.project, EARTH_DIST), grey: true } } }, ...rows.map((r) => ({ id: r.id, of: r.supply.id, cells: cellsOf(r) })), ...BUILT_ROWS.map((b) => ({ id: b.id, cells: builtCells(b.row) }))],
       empty: { hint: "", cols: { supply: "Its name" }, ghost: { supply: "<supply>" } },
     },
   ]);
-  const editable = (row: GRow, c: string) => { const r = byId.get(row.id); return !!r && c !== "fed" && c !== "sheets" && (c !== "role" || !!r.d.from); };
+  const editable = (row: GRow, c: string) => { if (builtRow(row.id)) return c === "colour" || c === "size"; const r = byId.get(row.id); return !!r && c !== "fed" && c !== "sheets" && (c !== "role" || !!r.d.from); };
   const colours: GChoices["list"] = coreChoices(undefined).map((o) => ({ text: o.label, ...(o.swatch ? { swatch: o.swatch } : {}) }));
   function choices(row: GRow, c: string): GChoices | undefined {
+    if (builtRow(row.id)) return c === "colour" ? { list: colours } : c === "size" ? { list: WIRE_SIZES.map((text) => ({ text })) } : undefined;
     const r = byId.get(row.id);
     if (!r) return undefined;
     switch (c as SCol) {
@@ -91,7 +108,7 @@
   function set(sets: { row: GRow; col: string; value: string }[]) {
     const s = sets.filter((x) => editable(x.row, x.col));
     if (!s.length) return;
-    if (s.length === 1 && s[0]!.col === "colour") return colourTo(s[0]!.row.id, s[0]!.value);
+    if (s.length === 1 && s[0]!.col === "colour" && !builtRow(s[0]!.row.id)) return colourTo(s[0]!.row.id, s[0]!.value);
     const had = editor.project.distributions.length;
     if (editor.apply((p) => s.forEach((x) => setSupplyCell(p, x.row.id, x.col as SCol, x.value))) && s.some((x) => x.col === "system")) lost(had);
   }
@@ -134,7 +151,7 @@
     if (did.made.length) void tick().then(() => gridOf?.pickRows(rows.filter((r) => did.made.some((id) => byId.get(id)?.supply.id === r.supply.id)).map((r) => r.id)));
   }
   function remove(rs: GRow[]) {
-    const ids = rs.map((r) => r.id).filter((id) => id !== EARTH_DIST);
+    const ids = rs.map((r) => r.id).filter((id) => id !== EARTH_DIST && !builtRow(id));
     let did: ReturnType<typeof deleteSupplyRows> | undefined;
     if (!ids.length || !editor.apply((p) => void (did = deleteSupplyRows(p, ids))) || !did) return;
     const said = [
@@ -155,7 +172,10 @@
   const picked = $derived(picks.flatMap((id) => byId.get(id) ?? []));
   /** One conductor picked: its supply's are tabs over its own settings (E868), as a plant's points are. Several, what they share. */
   const one = $derived(picked.length === 1 ? picked[0]! : undefined);
+  /** One of the two built-in rows, by itself. */
+  const built = $derived(picks.length === 1 ? builtRow(picks[0]!) : undefined);
   const propRows = $derived.by((): GridRow[] => {
+    if (built) return builtProps(editor.project, built, on[built]);
     const list = gridMerged(picked.map((r) => supplyProps(editor.project, r, fed.get(r.id))));
     if (!one) return list;
     const supplys = (r: GridRow) => SUPPLYS.includes(r.id);
@@ -188,6 +208,7 @@
     win?.fold();
   }
   function change(id: string, value: string) {
+    if (built) { const row = built; return void editor.apply((p) => setWireRow(p, row, builtSets(p, row, id, value))); }
     if (picked.length === 1 && (id === "colour" || id === "stripe")) return colourTo(picked[0]!.id, supplyPropSets(picked[0]!.d, id, value).value);
     const had = editor.project.distributions.length;
     // A supply's own is set once for each supply picked.
@@ -290,7 +311,8 @@
       {#if pic}<SupplyPicture {pic} picked={picks} onpick={pickRow} onsupply={pickSupply} onpart={goPart} />{:else if rows.length}<SupplyMap {pics} onsupply={pickSupply} onpart={goPart} />{/if}
       {#if propRows.length}
         <!-- From one of its supply's to another it stays where it's scrolled to, its tabs under the pointer. -->
-        {#key one ? one.supply.id : picks.join()}<PropGrid rows={propRows} plain {held} onchange={change} label={one ? "The conductor picked" : "The conductors picked"} />{/key}
+        {#key one ? one.supply.id : picks.join()}<PropGrid rows={propRows} plain {held} onchange={change} label={built ? "The row picked" : one ? "The conductor picked" : "The conductors picked"} />{/key}
+        {#if built}<p class="hint">{ROW_SAYS[built]}</p>{/if}
       {:else if picks.includes(EARTH_DIST)}
         <p class="hint">The panel's one Earth: every earth symbol, earth terminal and earth block is on it, and a rail on it is an earth rail. For a separate clean earth, add a conductor on a supply and pick it on its blocks.</p>
       {:else}

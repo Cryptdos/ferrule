@@ -9,11 +9,12 @@ import { colourRuns } from "./legcolours";
 import { BLOCK_INSET } from "./blocks";
 import { blockSlot } from "./cores";
 import { rotate, textUnits, type Rect, type Vec } from "./geometry";
-import { cleanSize, sizeText, DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type Project, type Segment, type TerminalRef } from "./model";
+import { cleanSize, sizeText, DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type PlantItem, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint, viewTerminalKey } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
-import { supplyOf, wireSize } from "./conductors";
+import { supplyOf } from "./conductors";
+import { sizeOfLeg, wireSizes, type WireSized } from "./wiresizes";
 
 const eq = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1];
 
@@ -307,9 +308,10 @@ export function isEarthEnd(el: Element | undefined, terminal?: string, project?:
   // A cable screen's drain point is an earth end (E681).
   if (isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block" || (el?.symbol === "screen" && (terminal === "E" || terminal === "E2")) || isBlockScreen(el, terminal)) return true;
   if (el?.symbol !== "plant-view" || terminal === undefined || !project) return false;
-  const item = project.plant.find((x) => x.id === el.params.plant);
-  return !!item?.points?.some((q) => q.pins.includes(terminal) && DRAWN_ONLY.has(q.roles?.[terminal] as PinRole));
+  return earthPin(project.plant.find((x) => x.id === el.params.plant), terminal);
 }
+/** A plant's or a module's terminal that its point gives *Earth* or *FE* (E611). */
+export const earthPin = (item: Pick<PlantItem, "points"> | undefined, terminal: string): boolean => !!item?.points?.some((q) => q.pins.includes(terminal) && DRAWN_ONLY.has(q.roles?.[terminal] as PinRole));
 
 /**
  * An earth wire (v0.9 E609, ruled 28 Dec 2026, 08:25; E605 folded into it, 29 Dec 2026, 01:06): one drawn leg with an
@@ -375,21 +377,26 @@ export function markOf(project: Project, page: Page, seg: Segment): Element | un
   });
   return marks.get(seg.id) ?? ownLegs(project, page, seg).map((s) => marks.get(s.id)).find(Boolean);
 }
-/** A leg's cable and size as its physical wire's (E680, E687): `printed`, the size its label adds. */
+/**
+ * A leg's cable and size as its physical wire's (E680, E687): `printed`, the size its label adds. A panel wire's size is
+ * what feeds it gives (v0.9 E921), and prints where it was set by hand to something else.
+ */
 export function legWire(project: Project, page: Page, seg: Segment): { own: boolean; cable: string; size: string; printed: string; mark?: Element } {
   const c = project.conductors.find((x) => x.id === seg.conductor);
   if (!c) return { own: false, cable: "", size: "", printed: "" };
   if (!ownKind(project, page, seg)) {
-    const w = wireSize(project, c);
-    return { own: false, cable: c.cable ?? "", ...w };
+    const w = sizeOfLeg(project, seg);
+    return { own: false, cable: c.cable ?? "", size: w.size, printed: printedSize(w) };
   }
-  // All of its conductor an earth or a field core: what was set on the conductor is its own.
-  const alone = (c.size || c.cable) && !project.pages.some((pg) => pg.segments.some((s) => s.conductor === c.id && !ownKind(project, pg, s)));
+  // All of its conductor an earth or a field core: the cable set on the conductor is its own.
+  const alone = c.cable && !project.pages.some((pg) => pg.segments.some((s) => s.conductor === c.id && !ownKind(project, pg, s)));
   const mark = markOf(project, page, seg);
-  const own = seg.ownSize ?? (alone ? c.size : undefined) ?? "";
+  const own = seg.ownSize ?? "";
   const marks = typeof mark?.params.size === "string" ? cleanSize(mark.params.size) : "";
   return { own: true, cable: seg.ownCable ?? (alone ? c.cable : undefined) ?? "", size: own || marks, printed: own && own !== marks ? sizeText(own) : "", ...(mark ? { mark } : {}) };
 }
+/** What a panel wire's label adds: a size set on it that isn't what it would have had, with its unit (ruled 30 Nov 2026: 1.5 alone isn't clear on a wire). */
+const printedSize = (w: WireSized): string => (w.own && w.size !== w.instead ? sizeText(w.size) : "");
 /** What a leg onto a rail or block leaves the rail to say (E683). */
 export function railSays(project: Project, page: Page, seg: Segment): { number: boolean; colour: boolean } {
   const bar = page.elements.find((e) => (e.id === seg.from[0] || e.id === seg.to[0]) && isBar(e));
@@ -924,17 +931,27 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
   const shows = legsShowingNumber(project, page, route);
   const number = new Map(project.conductors.map((c) => [c.id, c.number]));
   // A wire's cable (v0.6 E48) prints once a sheet, beside its label: on the leg its number is on, else its longest.
-  // E680, E687: held by the physical wire, an earth wire and a field core each its own.
-  const wires = new Map(page.segments.map((s) => [s.id, legWire(project, page, s)]));
+  // E680, E687: held by the physical wire, an earth wire and a field core each its own. A panel wire's size is a length's
+  // (v0.9 E928), from a termination to the next. Only one set by hand prints, so what feeds a wire is asked for those alone.
+  const cables = new Map(project.conductors.map((c) => [c.id, c.cable ?? ""]));
+  let sizes: Map<string, WireSized> | undefined;
+  const sized = (s: Segment) => (s.ownSize ? (sizes ??= wireSizes(project)).get(s.id) : undefined);
+  const wires = new Map(page.segments.map((s) => [s.id, ownKind(project, page, s) ? legWire(project, page, s) : { own: false, cable: cables.get(s.conductor) ?? "", printed: printedSize(sized(s) ?? { size: "" }) }]));
   const wireId = new Map<string, string>();
   for (const s of page.segments) if (!wireId.has(s.id)) for (const x of wires.get(s.id)!.own ? ownLegs(project, page, s) : [s]) wireId.set(x.id, wires.get(s.id)!.own ? s.id : s.conductor);
-  const cableLeg = new Map<string, { id: string; len: number }>();
-  for (const s of page.segments) {
-    if (!wires.get(s.id)!.cable && !wires.get(s.id)!.printed) continue;
-    const len = numbered.has(s.id) ? Infinity : longestLeg(route(s));
-    const b = cableLeg.get(wireId.get(s.id)!);
-    if (!b || len > b.len) cableLeg.set(wireId.get(s.id)!, { id: s.id, len });
-  }
+  /** The leg of each that says it, by what it's one of. */
+  const leads = (has: (s: Segment) => boolean, of: (s: Segment) => string): Set<string> => {
+    const best = new Map<string, { id: string; len: number }>();
+    for (const s of page.segments) {
+      if (!has(s)) continue;
+      const len = numbered.has(s.id) ? Infinity : longestLeg(route(s));
+      const b = best.get(of(s));
+      if (!b || len > b.len) best.set(of(s), { id: s.id, len });
+    }
+    return new Set([...best.values()].map((b) => b.id));
+  };
+  const saysCable = leads((s) => !!wires.get(s.id)!.cable, (s) => wireId.get(s.id)!);
+  const saysSize = leads((s) => !!wires.get(s.id)!.printed, (s) => (wires.get(s.id)!.own ? wireId.get(s.id)! : (sized(s)?.hand ?? s.id)));
   const out = new Map<string, WireLabel>();
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
   // Which legs print their colour by default: one a run a sheet (v0.8 E360).
@@ -959,9 +976,8 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
     // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
     // Where its colour starts only, unless *Show colour* says otherwise (v0.8 E268).
     const colour = !colourHidden && (s.showColour ?? byDefault.has(s.id)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
-    const lead = cableLeg.get(wireId.get(s.id)!)?.id === s.id;
-    const cab = lead ? wires.get(s.id)!.cable : undefined;
-    const size = (s.showSize ?? lead) ? wires.get(s.id)!.printed : undefined;
+    const cab = saysCable.has(s.id) ? wires.get(s.id)!.cable : undefined;
+    const size = (s.showSize ?? saysSize.has(s.id)) ? wires.get(s.id)!.printed : undefined;
     out.set(s.id, { ...(!railsNumber && shows.has(s.id) && n ? { number: n, ...(supplied.has(s.conductor) ? { supplyNumber: true } : {}) } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;

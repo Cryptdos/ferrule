@@ -533,8 +533,8 @@ function build(avoid: Avoid | null): Cp02 {
   // ===========================================================================
   // Sheet 1: cover.
   page.title = "Cover sheet";
-  // The rows it printed before v0.8 E38, kept as rows added by hand.
-  add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
+  // *Supplies*' rows, and a row added by hand (v0.8 E38).
+  add("wiresizes", 6, 6, { sizeRows: [{ name: "Earth", colour: "GnYe", size: "2.5" }] });
   // Its contents beside them, between them and the title (v0.9 E858).
   addElement(p, page.id, "contents", [37, 6]);
   // Under the table's last row, its note and all: the supplies it lists have grown since (v0.9 E834).

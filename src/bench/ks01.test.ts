@@ -268,11 +268,11 @@ describe("KS-01 sheet 3: field wires and colour", () => {
       expect(s.colour).toBeUndefined();
     }
   });
-  test("24V's red carried through the field loops (E43); the sensor's wire back takes none", () => {
+  test("24V's red carried through the field loops (E43); the sensor's wire back is *Signals*' pink (v0.9 E921)", () => {
     expect(wires.out!.colour).toBe("Rd");
     expect(wires.back!.colour).toBe("Rd");
     expect(wires.loopBack!.colour).toBe("Rd");
-    expect(wires.analogueBack!.colour).toBeUndefined();
+    expect([wires.analogueBack!.colour, !!wires.analogueBack!.colourSet]).toEqual(["Pk", false]);
   });
   test("a field wire takes a colour set by hand and prints it; by itself it has none (E90)", () => {
     const pg = sheets.field;
@@ -449,8 +449,11 @@ describe("KS-01 sheet 7: text on the sheet", () => {
     expect(parts.screen!.labelAt ?? null).toBeNull();
     expect(parts.tableCoil!.params.xrefDx).toBe(4);
   });
-  test("the Wire sizes table: rows of its own after the supplies' (E38)", () => {
-    expect(parts.sizes!.sizeRows?.map((r) => r.name)).toEqual(["Signals", "External voltages"]);
+  test("the Wire sizes table: the supplies', *Supplies*' two built-in rows (v0.9 E921), then rows of its own (E38)", () => {
+    const rows = elementTexts(parts.sizes!, p).rows!;
+    expect(rows.slice(-3)).toEqual([["Signals", "Pk", "0.75mm²"], ["External voltages", "Vt", "0.75mm²"], ["Earth", "Gn/Ye", "2.5mm²"]]);
+    // A switched line given none has its feed's.
+    expect(rows.filter(([n]) => /TWO|JOINED/.test(n!)).map((r) => r[2])).toEqual(["2.5mm²", "1.0mm²"]);
   });
   test("the rail names' numbers line up at the left ends (E39)", () => {
     // But the short one at the top, under the section's title (v0.9 E854).

@@ -10,7 +10,6 @@ import { takeKept } from "../core/plantgrid";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
-import { refreshConductors } from "../core/conductors";
 import { resolveFields } from "../core/fields";
 import { arrowSaid } from "../core/linksaid";
 import { AREA_UNITS, columnOf, type Vec } from "../core/geometry";
@@ -32,7 +31,8 @@ import { askedNamed, neverRead, readLogic, refNamed } from "../core/logicread";
 import { settleProject } from "../core/elementindex";
 import { setNumberingLock } from "../core/locks";
 import { networkSchedule } from "../core/addresses";
-import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
+import { legWire } from "../core/wires";
+import { POINT_FORMS, POINT_ROLES, WIRE_ROWS, type WireRow, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
 import { addModuleFromDevice, placeModulesOnGa, saveModuleDevice, addController, addModule, addSpareSlot, deleteController, generateModule, moveSlot, removeSlot, updateController, updateModule } from "../core/controllers";
 import { MODULE_TYPES, modulesOf, controllerById, controllerTag, defaultPattern, moduleTypeName, pointLabel, slotAddress, viewsOf, type ModulePattern } from "../core/modules";
 import type { Library, Storage } from "./storage";
@@ -310,7 +310,7 @@ async function edit<T>(ctx: ToolContext, projectId: string, fn: (p: Project) => 
     for (const pg of p.pages) {
       if (before.get(pg.id) !== JSON.stringify([pg.elements, pg.segments])) routePage(avoid, pg);
     }
-    refreshConductors(p);
+    op.settleWires(p);
     // A strip's numbers follow the schematic (v0.9 E397): one gone comes off its connection.
     syncStripNumbers(p);
     syncDoorDevices(p);
@@ -934,14 +934,14 @@ export const TOOLS: Tool[] = [
   {
     name: "label_wire",
     description:
-      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), its own size where it differs from its supply's, the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe), set by hand: nothing automatic changes it after. Colour is held by each wire drawn between two ends (a leg); a leg not set by hand is Auto: it takes the colour of what it's connected to and follows it when that changes, and passes it on. An empty colour gives it back to Auto. With connected true, the connected wires set by hand that had this one's old colour change too. Empty number, cable and size clear them.",
+      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), its size where it differs from what it has by itself (its supply's, or the size of what feeds it), the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe), set by hand: nothing automatic changes it after. Colour is held by each wire drawn between two ends (a leg); a leg not set by hand is Auto: it takes the colour of what it's connected to and follows it when that changes, and passes it on. An empty colour gives it back to Auto. With connected true, the connected wires set by hand that had this one's old colour change too. Empty number, cable and size clear them.",
     inputSchema: obj(
       {
         project,
         wire: { type: "string", description: "Wire (segment) id from get_page" },
         number: { type: "string" },
         cable: { type: "string", description: "The cable the whole wire is in: Cat6, USB, 2-pair screened" },
-        size: { type: "string", description: "The whole wire's own size in mm² (e.g. 6.0), where it differs from its supply's: printed at the end of its label. Its supply's size or empty clears it" },
+        size: { type: "string", description: "This wire's size in mm² (e.g. 6.0), from one termination to the next, where it differs from what it has by itself: printed with its colour. Everything it feeds takes it too, the other poles of its breaker and the neutral back with it, so it's set once. Empty, or the size it has by itself, clears it" },
         colour: { type: "string" },
         connected: { type: "boolean", description: "Change the connected wires that had this wire's colour too" },
       },
@@ -953,11 +953,12 @@ export const TOOLS: Tool[] = [
         if (!seg) throw new ArgError(`No wire "${String(a.wire)}"`);
         if (typeof a.number === "string") op.setConductorNumber(p, seg.conductor, a.number, true);
         if (typeof a.cable === "string") op.setConductorCable(p, seg.conductor, a.cable);
-        if (typeof a.size === "string") op.setConductorSize(p, seg.conductor, a.size);
         const page = p.pages.find((pg) => pg.segments.includes(seg))!;
+        if (typeof a.size === "string") op.setWires(p, page.id, [seg.id], { size: a.size });
         const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour.trim() ? a.colour : null, { connected: a.connected === true }) : [];
         const c = p.conductors.find((x) => x.id === seg.conductor)!;
-        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), ...(c.size ? { size: c.size } : {}), colour: seg.colour, colourSetByHand: !!seg.colourSet, recoloured: changed.length };
+        const { size } = legWire(p, page, seg);
+        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), ...(size ? { size } : {}), colour: seg.colour, colourSetByHand: !!seg.colourSet, recoloured: changed.length };
       }),
   },
   {
@@ -1290,11 +1291,11 @@ export const TOOLS: Tool[] = [
   {
     name: "update_conductor",
     description:
-      "Change a supply's conductor: its name (printed beside its blocks and rails), its wire number (tag: every wire on it carries it; 0 is fine for a 0 V), its core colour (the wires on its blocks and rails with no colour take it) or its size in mm² (the wires on it have it unless given their own). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A neutral can be switched too (PAN_N from N); no other return is. 'numberByTerminal' numbers each wire on it that lands on a terminal by that terminal, not by its tag (a pan assembly's neutral).",
+      "Change a supply's conductor: its name (printed beside its blocks and rails), its wire number (tag: every wire on it carries it; 0 is fine for a 0 V), its core colour (the wires on its blocks and rails with no colour take it) or its size in mm² (the wires on it have it unless given their own). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A neutral can be switched too (PAN_N from N); no other return is. Given 'Signals' or 'External voltages', the two built-in rows of Supplies (v0.9 E921), it sets their colour and size, which every wire that's one takes by itself: a signal's is on a controller's input or analogue output, or on another IO point that no supply feeds; an external voltage's is someone else's, which the panel only switches. 'numberByTerminal' numbers each wire on it that lands on a terminal by that terminal, not by its tag (a pan assembly's neutral).",
     inputSchema: obj(
       {
         project,
-        conductor: { type: "string", description: "Conductor id, or 'Supply: name'" },
+        conductor: { type: "string", description: "Conductor id, or 'Supply: name'; or 'Signals' or 'External voltages'" },
         name: { type: "string" },
         tag: { type: "number" },
         colour: { type: "string" },
@@ -1309,6 +1310,11 @@ export const TOOLS: Tool[] = [
       edit(ctx, str(a, "project"), (p) => {
         const find = (want: string) => p.distributions.find((x) => x.id === want || op.conductorLabel(p, x) === want || `${p.supplies.find((s) => s.id === x.supply)?.name}: ${x.name}` === want);
         const want = typeof a.conductor === "string" ? a.conductor : "";
+        const row = (Object.keys(WIRE_ROWS) as WireRow[]).find((k) => WIRE_ROWS[k] === want);
+        if (row && !find(want)) {
+          op.setWireRow(p, row, { ...(typeof a.colour === "string" ? { colour: a.colour } : {}), ...(typeof a.size === "string" ? { size: a.size } : {}) });
+          return { [WIRE_ROWS[row]]: p.wireRows?.[row] ?? {} };
+        }
         let d = want ? find(want) : undefined;
         const from = typeof a.switchedFrom === "string" ? find(a.switchedFrom) : undefined;
         if (typeof a.switchedFrom === "string" && !from) throw new ArgError(`No line "${a.switchedFrom}"`);

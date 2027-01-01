@@ -7,7 +7,8 @@ import { railNumber } from "./ga";
 import { blockBuilderNotes, blockNumbers, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockMarks, blockNotes, blockRows, largestWire, PUSH_HINT } from "./termpage";
 import { tableRows } from "./termtable";
-import { addStripPiece, setBlocks, splitIntoCommon } from "./ops";
+import { addStripPiece, setBlocks, setWires, splitIntoCommon } from "./ops";
+import { isEarthWire, isFieldWire } from "./wires";
 import { applyStripRow, stripRows } from "./termpage";
 import { ownNumbers } from "./ownnumbers.testkit";
 import { pushIn } from "./pushin.testkit";
@@ -105,9 +106,10 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("a size is suggested from its largest wire, ferruled, and only where it differs: never applied (V3, V23)", () => {
     const p = clone(ks);
     const ps = strip(p, "X0");
-    const b = stripBlocks(ps.rs).find((x) => p.conductors.some((c) => c.terminals.some(([e]) => blockNumbers(x).includes(e))))!;
-    const c = p.conductors.find((x) => x.terminals.some(([e]) => blockNumbers(b).includes(e)))!;
-    c.size = "6.0";
+    // A panel wire on one of its numbers, set by hand (v0.9 E928: a length's, on its legs).
+    const on = (x: Parameters<typeof blockNumbers>[0]) => p.pages.flatMap((pg) => pg.segments.filter((s) => [s.from[0], s.to[0]].some((e) => blockNumbers(x).includes(e)) && !isFieldWire(pg, s) && !isEarthWire(p, pg, s)).map((s) => ({ pg, s })))[0];
+    const b = stripBlocks(ps.rs).find((x) => on(x))!;
+    setWires(p, on(b)!.pg.id, [on(b)!.s.id], { size: "6.0" });
     expect(largestWire(p, b)).toBe(6);
     const rows = blockRows(p, ps, b, 3);
     expect(row(rows, "size").suggested).toMatchObject({ value: "6" });

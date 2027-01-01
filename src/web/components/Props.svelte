@@ -478,7 +478,7 @@
         why: el.symbol === "revtable" ? "Lists the project's revisions: add and edit them under Project settings." : el.symbol === "bomtable" ? "Everything placed on the panel, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date." : "One of each part drawn in the project, by name. It keeps itself up to date.",
       });
     // The supplies' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing.
-    if (el.symbol === "wiresizes") add({ id: "sizeRows", category: "Wire sizes", label: "Rows of your own", value: String(el.sizeRows?.length ?? 0), editor: { kind: "held", wide: true }, why: "Each supply's conductor is listed, kept up to date. Under them, rows of your own: printed text, read by nothing" });
+    if (el.symbol === "wiresizes") add({ id: "sizeRows", category: "Wire sizes", label: "Rows of your own", value: String(el.sizeRows?.length ?? 0), editor: { kind: "held", wide: true }, why: "Each supply's conductor is listed, and Signals and External voltages where they're set in Supplies, kept up to date. Under them, rows of your own: printed text, read by nothing" });
     if (el.symbol === "image") {
       const shown = String(el.params.asset ?? "");
       const shot = shown === "@logo" ? null : parseShot(el.params.shot);
@@ -1191,7 +1191,7 @@
         }}
       />
     {:else if r.id === "sizeRows"}
-      <!-- The supplies' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing. -->
+      <!-- *Supplies*' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing. -->
       <div class="sizerows">
         {#each one.sizeRows ?? [] as row, i (i)}
           {@const id = one.id}
@@ -1199,7 +1199,7 @@
             <input
               class="name"
               value={row.name}
-              placeholder="Signals, External voltages…"
+              placeholder="Comms, Battery leads…"
               title="What the row is"
               onchange={(e) => {
                 const v = e.currentTarget.value;

@@ -8,7 +8,7 @@
  * item the template refers to is mapped to an existing item or a new one.
  */
 import { tidyDesign } from "./design";
-import { placeClip, wiringOf } from "./copy";
+import { cablesOf, placeClip } from "./copy";
 import { fieldPlantRefs, remapFields } from "./fields";
 import { AREA_UNITS, type Vec, pointInRect } from "./geometry";
 import { type Element, type Page, type PlantItem, type Project, type Section, type Template, clone, newId } from "./model";
@@ -75,7 +75,7 @@ function capture(
     elements: els,
     segments: segs,
     size,
-    ...wiringOf(project, segments, keep),
+    ...cablesOf(project, segments),
     ...(supplies.length ? { supplies: clone(supplies), distributions: clone(distributions) } : {}),
     ...devicesFor(project, [...els.map((e) => e.device), ...plant.map((p) => p.device)]),
   };
@@ -297,7 +297,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
       rect: [s.rect[0] + offset[0], s.rect[1] + offset[1], s.rect[2], s.rect[3]] as Section["rect"],
     })),
   );
-  const put = placeClip(project, page, { elements, segments: t.segments, sizes: t.sizes }, { by: offset, coil: (id) => coils.get(id) });
+  const put = placeClip(project, page, { elements, segments: t.segments, cables: t.cables }, { by: offset, coil: (id) => coils.get(id) });
   // A contact on a coil that isn't in the template stays on it (v0.4.x T6), listed; one whose coil isn't in the project,
   // or a link end with no partner, is to be linked by hand.
   const kept: StampResult["kept"] = [];

@@ -17,7 +17,7 @@ import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { blockCode, blockWords } from "./termnames";
-import { wireSize } from "./conductors";
+import { wireSizes } from "./wiresizes";
 import { OpError, placeNumbers, setBlockBuilderNote, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
@@ -39,12 +39,14 @@ export const PUSH_HINT = "Push-in: twin ferrules fit far smaller wires than the 
 /** The largest wire landing on a block's numbers, mm², where any has a size (V23). */
 export function largestWire(project: Project, b: Pick<TermBlock, "levels">): number | undefined {
   const ids = new Set(blockNumbers(b));
+  const sizes = wireSizes(project);
   let most: number | undefined;
-  for (const c of project.conductors) {
-    if (!c.terminals.some(([e]) => ids.has(e))) continue;
-    const s = parseFloat(wireSize(project, c).size);
-    if (Number.isFinite(s) && s > 0) most = Math.max(most ?? 0, s);
-  }
+  for (const pg of project.pages)
+    for (const seg of pg.segments) {
+      if (!ids.has(seg.from[0]) && !ids.has(seg.to[0])) continue;
+      const s = parseFloat(sizes.get(seg.id)?.size ?? "");
+      if (s > 0) most = Math.max(most ?? 0, s);
+    }
   return most;
 }
 

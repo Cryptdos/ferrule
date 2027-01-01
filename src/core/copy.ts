@@ -21,8 +21,8 @@ import { dropOrphanJunctions, fitToSheet, forgetShown, OpError, syncPlantViews, 
 export interface Clip {
   elements: Element[];
   segments: Segment[];
-  /** The size and the cable a wire has of its own, by a leg of it. */
-  sizes?: Record<string, { size?: string; cable?: string }>;
+  /** The cable a wire has of its own, by a leg of it. A size set by hand is on its legs (v0.9 E928), and goes with them. */
+  cables?: Record<string, string>;
 }
 
 /** What's picked as a clip. A tee comes with the wires between what's picked; a wire to anything else is left out. */
@@ -50,19 +50,15 @@ export function clipOf(project: Project, page: Page, ids: Iterable<string>): Cli
   return {
     elements: clone(page.elements.filter((e) => has.has(e.id) && (picked > 0 || e.symbol !== "junction"))),
     segments: clone(segments),
-    ...wiringOf(project, segments, has),
+    ...cablesOf(project, segments),
   };
 }
 
-/** The sizes and cables that go with wires copied. */
-export function wiringOf(project: Project, segments: readonly Segment[], _has: ReadonlySet<string>): Pick<Clip, "sizes"> {
-  const of = new Map(project.conductors.map((c) => [c.id, c]));
-  const sizes: NonNullable<Clip["sizes"]> = {};
-  for (const s of segments) {
-    const c = of.get(s.conductor);
-    if (c?.size || c?.cable) sizes[s.id] = { ...(c.size ? { size: c.size } : {}), ...(c.cable ? { cable: c.cable } : {}) };
-  }
-  return Object.keys(sizes).length ? { sizes } : {};
+/** The cables that go with wires copied. */
+export function cablesOf(project: Project, segments: readonly Segment[]): Pick<Clip, "cables"> {
+  const of = new Map(project.conductors.map((c) => [c.id, c.cable]));
+  const cables = Object.fromEntries(segments.flatMap((s) => { const c = of.get(s.conductor); return c ? [[s.id, c]] : []; }));
+  return Object.keys(cables).length ? { cables } : {};
 }
 
 interface PlaceOptions {
@@ -180,9 +176,9 @@ export function placeClip(project: Project, page: Page, clip: Clip, opts: PlaceO
   dropOrphanJunctions(page);
   refreshConductors(project);
   const now = new Map(project.conductors.map((c) => [c.id, c]));
-  for (const [was, own] of Object.entries(clip.sizes ?? {})) {
+  for (const [was, cable] of Object.entries(clip.cables ?? {})) {
     const c = now.get(legs.get(was)?.conductor ?? "");
-    if (c) Object.assign(c, { ...(own.size && !c.size ? { size: own.size } : {}), ...(own.cable && !c.cable ? { cable: own.cable } : {}) });
+    if (c && !c.cable) c.cable = cable;
   }
   const drawn = new Set(page.segments.map((s) => s.id));
   fillColours(project, { legs: [...legs.values()].flatMap((s) => (drawn.has(s.id) ? [s.id] : [])) });
@@ -351,7 +347,7 @@ export function moveParts(project: Project, fromId: string, toId: string, ids: r
   for (const c of project.conductors) {
     if (old.has(c.id)) continue;
     const o = c.terminals.map((r) => was.get(r.join("|"))).find((x) => x);
-    if (o) Object.assign(c, { number: o.number }, ...(["locked", "released", "size", "cable"] as const).map((k) => (o[k] === undefined ? {} : { [k]: o[k] })));
+    if (o) Object.assign(c, { number: o.number }, ...(["locked", "released", "cable"] as const).map((k) => (o[k] === undefined ? {} : { [k]: o[k] })));
   }
   return out;
 }

@@ -29,7 +29,8 @@ import { terminalLabel } from "./terminals";
 import { isBar, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText, notPicked, terminalColourName } from "./devices";
 import { blockWays, earthConductors, earthWires, isDrain, isEarthBar, isEarthWire, isFieldWire, isOnEarth, legWire, routeOf } from "./wires";
-import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
+import { markingSupply, railFedTests, supplyOf } from "./conductors";
+import { lineSize, wireSizes } from "./wiresizes";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
 import { lineOfWire, linePotential, type Potential } from "./termtable";
@@ -99,9 +100,10 @@ export const CABLE_COLS: [keyof CableCsvRow, string][] = [
 export const cableCsvRows = (cables: FieldCable[]): CableCsvRow[] =>
   cables.flatMap((c) => c.cores.map((k) => ({ plant: c.plant, description: c.description, cable: c.cable, taken: c.assumed ? "assumed" as const : "as marked" as const, cores: c.cores.length, ...k })));
 
-/** The sizes of a cable's conductors (v0.7 E33): each its own or its supply's, once each. */
-function sizesOf(project: Project, conductors: string[]): string {
-  return [...new Set(conductors.map((id) => project.conductors.find((x) => x.id === id)).flatMap((c) => (c ? [wireSize(project, c).size] : [])).filter(Boolean))].join(", ");
+/** A panel conductor's sizes (v0.7 E33), once each: its lengths can differ (v0.9 E928). */
+function sizesOf(project: Project, conductor: string): string {
+  const sizes = wireSizes(project);
+  return [...new Set(project.pages.flatMap((pg) => pg.segments.filter((s) => s.conductor === conductor).map((s) => sizes.get(s.id)?.size ?? "")).filter(Boolean))].join(", ");
 }
 
 export function endName(project: Project, el: Element | undefined, term: string): string {
@@ -409,7 +411,7 @@ function cablesNamed(project: Project): NamedCable[] {
   const coreOf = (conductor: string, n: number) => {
     const c = conductors.get(conductor);
     const ends = [...new Set(conductorEnds(project, els, none, conductor).map((x) => x.name))];
-    return { core: String(n), from: ends[0] ?? "", to: ends.slice(1).join(", "), wire: c?.number ?? "", size: sizesOf(project, [conductor]) };
+    return { core: String(n), from: ends[0] ?? "", to: ends.slice(1).join(", "), wire: c?.number ?? "", size: sizesOf(project, conductor) };
   };
   const out: NamedCable[] = [];
   for (const c of project.conductors) {
@@ -566,7 +568,7 @@ function markersOf(project: Project): MarkerRow[] {
   for (const f of railFedTests(project)) {
     const text = supplyMark(f.dist);
     // Its two ends: the lamp's test terminal, and the rail it's fed from, by its name (v0.9 E412).
-    for (const end of [endName(project, f.el, "LT"), f.dist.name || text]) rows.push({ text, end, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: f.dist.size ?? "" });
+    for (const end of [endName(project, f.el, "LT"), f.dist.name || text]) rows.push({ text, end, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: lineSize(project, f.dist).size });
   }
   return rows;
 }

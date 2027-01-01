@@ -1,14 +1,20 @@
 /**
- * The fixtures' wires left with no colour, coloured (v0.8 E273): Check now warns of a panel wire with none, as a
- * blank on the print means *the same as its feed* (E268). A wire on a supply takes its conductor's colour; any other
- * (a signal between the controller and plant, a volt-free loop) is pink, a signal's colour. Set as by hand.
+ * The fixtures' wires left with no colour, coloured (v0.8 E273): Check warns of a panel wire with none, as a blank on the
+ * print means *the same as its feed* (E268).
+ *
+ * **Signals are pink and external voltages violet, 0.75 mm²,** in *Supplies*' two built-in rows (v0.9 E921): a wire between
+ * the controller and plant, and a voltage someone else's the panel only switches, take their row's by themselves. Anything
+ * else still with none takes its supply's, or pink, set as by hand.
  */
 import { supplyOf } from "../core/conductors";
 import { uncolouredWires } from "../core/checks";
 import type { Project } from "../core/model";
+import { setWireRow } from "../core/ops";
 import { isFieldWire } from "../core/wires";
 
 export function colourTheRest(p: Project, signal = "Pk"): void {
+  setWireRow(p, "signals", { colour: signal, size: "0.75" });
+  setWireRow(p, "external", { colour: "Vt", size: "0.75" });
   for (let guard = 0; guard < 500; guard++) {
     const f = uncolouredWires(p)[0];
     if (!f) return;

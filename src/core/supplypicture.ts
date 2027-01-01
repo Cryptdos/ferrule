@@ -3,6 +3,7 @@
  * information in a more digestible way while keeping the grid"): what it's made at and what feeds that, its conductors in their
  * order with what each is fed or switched through, and the supplies made from it. Read from the drawing, as *Fed through* is.
  */
+import { lineSize } from "./wiresizes";
 import { elementById, plantById, projectMemo } from "./elementindex";
 import { throughs } from "./feeds";
 import { resolveFields } from "./fields";
@@ -116,7 +117,7 @@ export const supplyPictures = (project: Project): Map<string, SupplyPic> =>
               number: d.tag === undefined ? "" : String(d.tag),
               marked: !!d.markWithName,
               colour: d.colour ?? "",
-              size: d.size ?? "",
+              size: lineSize(project, d).size,
               depth,
               ...(d.from ? { from: d.from } : {}),
               parts: parts.map((id) => partOf(project, id)),

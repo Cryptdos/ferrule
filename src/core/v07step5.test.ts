@@ -1,13 +1,12 @@
 /** v0.7 step 5: the project's records (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
 import { REVISION_STATUSES, newProject } from "./model";
-import { addElement, addRevision, connect, setConductorCable, setConductorSize, updateDistribution, updateRevision } from "./ops";
+import { addElement, addRevision, connect, setConductorCable, setWires, updateDistribution, updateRevision } from "./ops";
 import { renumber } from "./renumber";
 import { setNumberingLock } from "./locks";
 import { checkProject } from "./checks";
 import { addPlant, linkContact, moveElements, placePlantView, setConductorNumber, setConductorReleased, updateElement, updatePlant } from "./ops";
-import { legLabels, wireTexts } from "./wires";
-import { wireSize } from "./conductors";
+import { legLabels, legWire, wireTexts } from "./wires";
 import { cableSchedule, namedCables, wireMarkers } from "./schedules";
 import { controlBusbars } from "./testing";
 import { titleBlock } from "./titleblock";
@@ -107,27 +106,26 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     const a = connect(p, pg, [cct.id, "40"], [k.id, "A1"]);
     const b = connect(p, pg, [k.id, "A2"], [ov.id, "40"]);
     renumber(p);
-    const cond = (seg: { conductor: string }) => p.conductors.find((c) => c.id === seg.conductor)!;
-    return { p, pg, cct, ov, k, a, b, cond, page: p.pages[0]! };
+    return { p, pg, cct, ov, k, a, b, page: p.pages[0]! };
   };
 
   test("a supply's conductor has a size; its wires have it without being told and print nothing", () => {
-    const { p, cct, a, cond, page } = circuit();
+    const { p, cct, a, page } = circuit();
     updateDistribution(p, cct.params.dist as string, { size: "1.0 mm²" });
     expect(p.distributions.find((d) => d.id === cct.params.dist)!.size).toBe("1.0");
-    expect(wireSize(p, cond(a))).toEqual({ size: "1.0", printed: "" });
+    expect(legWire(p, page, a)).toMatchObject({ size: "1.0", printed: "" });
     expect(legLabels(p, page).get(a.id)!.size).toBeUndefined();
     // Its supply's size given as its own is no size of its own.
-    setConductorSize(p, a.conductor, "1.0");
-    expect(cond(a).size).toBeUndefined();
+    setWires(p, page.id, [a.id], { size: "1.0" });
+    expect(a.ownSize).toBeUndefined();
   });
 
   test("a wire given its own size prints it at the end of its label, after its colour, at the colour's size", () => {
-    const { p, cct, a, cond, page } = circuit();
+    const { p, cct, a, page } = circuit();
     updateDistribution(p, cct.params.dist as string, { size: "1.0", colour: "Bn" });
-    setConductorSize(p, a.conductor, "6.0");
+    setWires(p, page.id, [a.id], { size: "6.0" });
     // Printed with its unit (ruled 30 Nov 2026).
-    expect(wireSize(p, cond(a))).toEqual({ size: "6.0", printed: "6.0mm²" });
+    expect(legWire(p, page, a)).toMatchObject({ size: "6.0", printed: "6.0mm²" });
     const label = legLabels(p, page).get(a.id)!;
     expect(label.size).toBe("6.0mm²");
     const t = wireTexts([[0, 0], [0, 40]], label);
@@ -138,8 +136,8 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     ]);
     // Kept through Renumber and a file.
     renumber(p);
-    expect(cond(a).size).toBe("6.0");
-    expect(parseProject(JSON.parse(JSON.stringify(p))).conductors.find((c) => c.id === a.conductor)!.size).toBe("6.0");
+    expect(page.segments.find((s) => s.id === a.id)!.ownSize).toBe("6.0");
+    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments.find((s) => s.id === a.id)!.ownSize).toBe("6.0");
   });
 
   test("a wire on no supply has no size unless given one", () => {
@@ -148,10 +146,10 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     const s1 = addElement(p, pg, "pushbutton", [40, 25]);
     const w = connect(p, pg, [s1.id, "14"], [k1.id, "A1"]);
     renumber(p);
-    const c = p.conductors.find((x) => x.id === w.conductor)!;
-    expect(wireSize(p, c)).toEqual({ size: "", printed: "" });
-    setConductorSize(p, c.id, "0.75");
-    expect(wireSize(p, c)).toEqual({ size: "0.75", printed: "0.75mm²" });
+    const page = p.pages.find((x) => x.segments.includes(w))!;
+    expect(legWire(p, page, w)).toMatchObject({ size: "", printed: "" });
+    setWires(p, page.id, [w.id], { size: "0.75" });
+    expect(legWire(p, page, w)).toMatchObject({ size: "0.75", printed: "0.75mm²" });
   });
 
   test("a Wire sizes table: each supply's conductor with its tag, name, colour and size, rows added by hand (v0.8 E38), Unless marked on the wire", () => {

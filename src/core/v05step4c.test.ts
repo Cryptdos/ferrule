@@ -4,7 +4,7 @@ import { viewsOf } from "./modules";
 import { AvoidLib } from "libavoid-js";
 import { buildBms01 } from "../bench/bms01";
 import { newProject } from "./model";
-import { addElement, connect, setWireColour } from "./ops";
+import { addElement, connect, setWireColour, setWireRow } from "./ops";
 import { legendEntries, legendTable } from "./annotations";
 import { localGeometry } from "./symbols";
 
@@ -47,6 +47,8 @@ describe("v0.5 step 4c", () => {
   test("A24: a wire from a relay output's NO takes the colour of the wire on its common (confirmed on the BMS fixture)", () => {
     const { project: p, modules } = buildBms01(AvoidLib.getInstance());
     const doMod = modules.do;
+    // With no colour for *Signals* (v0.9 E921): a loop no supply feeds is one, and takes its own.
+    setWireRow(p, "signals", { colour: "" });
     // A channel nothing on the fixture is wired to (DO1 is).
     const pt = doMod.points!.filter((q) => q.form === "contact")[1]!;
     const [com, no] = pt.pins;

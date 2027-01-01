@@ -4,12 +4,12 @@
  * the grid; several wires as several parts are (E438), what they share a row, *(mixed)* where they differ. Once a stacked
  * form of its own (`Props.svelte`'s wire branch) and, for several, `WiresProps.svelte`'s boxes.
  */
-import { supplyOf } from "./conductors";
 import type { GridOption, GridRow } from "./grid";
-import { WIRE_SIZES, type Page, type Project, type Segment } from "./model";
+import { WIRE_ROWS, WIRE_SIZES, type Page, type Project, type Segment } from "./model";
 import { autoColourOf } from "./ops";
 import { WIRE_COLOURS, colourName, coreParts, swatchCss } from "./wirecolours";
-import { fromIncomer, isDataCable, isEarthWire, isFieldWire, legLabels, legWire, railSays, showsColourByDefault, showsNumberByDefault } from "./wires";
+import { fromIncomer, isDataCable, isEarthWire, isFieldWire, legLabels, legWire, ownKind, railSays, showsColourByDefault, showsNumberByDefault } from "./wires";
+import { sizeFrom, sizeOfLeg, wireRowsOf, type WireSized } from "./wiresizes";
 
 /** *Auto*'s value in a wire's colour list: the colour what it's connected to gives (v0.8 E92). */
 export const AUTO = "~auto";
@@ -43,6 +43,9 @@ const sizeChoices = (): GridOption[] => WIRE_SIZES.map((s) => opt(s, s));
 /** What an earth wire's number rows say, greyed (v0.9 E609, E606). */
 export const EARTH_NO_NUMBER = "An earth wire carries no number";
 
+/** How a panel wire's size comes, as its row's foot says it (v0.9 E921). */
+const SIZE_WHY = "What feeds it gives it: its supply's, or one set by hand before it. Set here, from this wire's one end to its other, everything past it has it too, with its breaker's other poles and the neutral back. It prints with its colour, here alone";
+
 export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] {
   const cond = project.conductors.find((c) => c.id === seg.conductor);
   const out: GridRow[] = [];
@@ -69,18 +72,22 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
     const mark = wire.mark ? [wire.mark.params.cable, wire.mark.params.size && `${wire.mark.params.size}mm²`].filter(Boolean).join(" ") : "";
     if (wire.mark) add({ id: "cable", category: c, label: "Cable", value: "", shown: String(wire.mark.params.cable || "None"), editor: { kind: "read" }, off: "Its cable's mark says it: change it there", why: "What cable it's a core of" });
     else add({ id: "cable", category: c, label: "Cable", value: wire.cable, editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: wire.own ? what : "The whole wire's: printed beside its colour, and listed in Schedules as a cable", ...(wire.cable ? { from: "here" } : {}) });
-    const fromSupply = supplyOf(project, cond)?.size ?? "";
-    const typed = wire.own ? seg.ownSize ?? (wire.printed ? wire.size : "") : cond.size ?? "";
-    const empty = wire.own ? (wire.size ? `${wire.size}, its cable's` : "None given") : fromSupply ? `${fromSupply}, its supply's` : "None: on no supply";
-    add({ id: "size", category: c, label: "Size", value: typed, editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: empty }, why: wire.own ? `${what}${mark ? `. Set only where it differs from its cable's (${mark})` : ""}` : "The whole wire's, set only where it differs from its supply's: it then prints with its colour", ...(typed ? { from: "here" } : fromSupply && !wire.own ? { from: "its supply" } : {}) });
+    const typed = seg.ownSize ?? "";
+    const has = wire.own ? undefined : sizeOfLeg(project, seg);
+    const given = has && !typed ? sizeFrom(project, has) : "";
+    const empty = wire.own ? (wire.size ? `${wire.size}, its cable's` : "None given") : has!.size ? `${has!.size}, ${given}` : "None given";
+    add({ id: "size", category: c, label: "Size", value: typed, editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: empty }, why: wire.own ? `${what}${mark ? `. Set only where it differs from its cable's (${mark})` : ""}` : SIZE_WHY, ...(typed ? { from: "here" } : has?.size ? { from: given } : {}) });
     if (wire.printed) add({ id: "showSize", category: c, label: "Show size", value: legLabels(project, page).get(seg.id)?.size ? "1" : "0", editor: { kind: "tick" }, why: "This leg prints its wire's size, beside its colour. To start, one leg a sheet does", ...(seg.showSize !== undefined ? { from: "here" } : {}) });
-    else add({ id: "showSize", category: c, label: "Show size", value: "0", shown: "No", editor: { kind: "read" }, off: wire.own ? (wire.size ? "Its cable's mark says it" : "It has no size: given one, it prints") : fromSupply ? "Its size is its supply's: given one of its own, it prints" : "It has no size: given one, it prints", why: "The size printed on this leg, beside its colour" });
+    else add({ id: "showSize", category: c, label: "Show size", value: "0", shown: "No", editor: { kind: "read" }, off: wire.own ? (wire.size ? "Its cable's mark says it" : "It has no size: given one, it prints") : typed ? "It's the size it would have by itself, so it isn't printed" : wire.size ? "It has its size by itself: given one of its own, it prints" : "It has no size: given one, it prints", why: "The size printed on this leg, beside its colour" });
   }
   // Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire's *Auto* is
   // none; one set by hand prints (v0.8 E90).
   const parts = coreParts(field && !seg.colourSet ? undefined : seg.colour);
   const auto = autoColourOf(project, page.id, seg.id);
-  add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : earth ? "This leg's, between its two ends. Auto: green-yellow, as an earth wire is, whatever it's connected to" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : {}) });
+  // On one of *Supplies*' built-in rows that has a colour (v0.9 E921), it's that row's.
+  const row = wireRowsOf(project).get(seg.id);
+  const rows = row && project.wireRows?.[row]?.colour ? WIRE_ROWS[row] : "";
+  add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: rows ? `This leg's, between its two ends. Auto: ${rows}' in Supplies, as it's ${row === "signals" ? "a signal" : "someone else's voltage, which the panel only switches"}` : field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : earth ? "This leg's, between its two ends. Auto: green-yellow, as an earth wire is, whatever it's connected to" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : rows ? { from: rows } : {}) });
   // A stripe over a colour set by hand (v0.6 E47); shown as none where there's no colour to stripe (mock-up 04).
   const noStripe = !seg.colourSet ? "Auto takes no stripe: pick a core colour by hand first" : !parts.main ? "No core colour to stripe: pick one first" : parts.main === "GnYe" ? "Green-yellow is one pick, and takes no stripe" : "";
   // Greyed where it doesn't apply as the wire's set (v0.9 E606): its why on its hover and in the pane.
@@ -105,7 +112,6 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
 
 /** What several wires (legs) share (v0.9 E439, as several parts, E438): their core colour, size, cable and kind. */
 export function wiresRows(project: Project, page: Page, segs: Segment[]): GridRow[] {
-  const wires = [...new Set(segs.map((s) => s.conductor))].flatMap((id) => project.conductors.find((c) => c.id === id) ?? []);
   const same = <T>(vs: T[]): { alike: boolean; v: T | undefined } => ({ alike: vs.every((v) => v === vs[0]), v: vs[0] });
   const out: GridRow[] = [];
   const mixed = (alike: boolean) => (alike ? {} : { mixed: true as const });
@@ -116,9 +122,9 @@ export function wiresRows(project: Project, page: Page, segs: Segment[]): GridRo
   // In one wire's groups and order (mock-up 04): *Cable*, *Size* and *Core colour* under *Cable*, then *Kind*.
   const cable = same(segs.map((s) => legWire(project, page, s).cable));
   out.push({ id: "cable", category: "Cable", label: "Cable", value: cable.v ?? "", ...mixed(cable.alike), editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: "Each one's whole wire: printed beside its label, and listed in Schedules as a cable" });
-  const size = same(segs.map((s) => { const w = legWire(project, page, s); return w.printed ? w.size : ""; }));
-  const fromSupply = same(wires.map((c) => supplyOf(project, c)?.size ?? ""));
-  out.push({ id: "size", category: "Cable", label: "Size", value: size.v ?? "", ...mixed(size.alike), editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: fromSupply.alike ? (fromSupply.v ? `${fromSupply.v}, their supply's` : "None: on no supply") : "Each its supply's" }, why: "Each one's whole wire: set only where it differs from its supply's, it then prints at the end of its label" });
+  const size = same(segs.map((s) => s.ownSize ?? ""));
+  const has = same(segs.filter((s) => !ownKind(project, page, s)).map((s): WireSized => sizeOfLeg(project, s)).map((w) => (w.size ? `${w.size}, ${w.own ? "set on them" : sizeFrom(project, w)}` : "")));
+  out.push({ id: "size", category: "Cable", label: "Size", value: size.v ?? "", ...mixed(size.alike), editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: has.alike ? has.v || "None given" : "Each what feeds it gives" }, why: SIZE_WHY.replace("this wire's", "each wire's") });
   out.push({ id: "core", category: "Cable", label: "Core colour", value: allAuto ? AUTO : colour.v ?? "", ...mixed(auto.alike && (allAuto || colour.alike)), editor: { kind: "colour", options: coreChoices(autos.alike ? autos.v : null) }, why: "Each leg's, between its two ends: set on them all, asked once where others follow" });
   // An incoming supply's field core keeps its kind (v0.8 E261).
   const free = segs.filter((s) => !fromIncomer(page, s));
