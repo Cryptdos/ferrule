@@ -137,7 +137,7 @@
   /** How far out from the edge the first ring stands, past the longest of its figures; or (`all`) how far out the last one's edge is. */
   const figureFar = (runs: PackRun[], dir: "h" | "v", all = false): number => {
     const mine = runs.filter((r) => r.dir === dir);
-    return 3.4 + Math.max(0, ...mine.map((r) => textWidth(runText(r), RUN_T))) + 2 + (all ? WHOSE.r + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * WHOSE.step : 0);
+    return 3.4 + Math.max(0, ...mine.map((r) => textWidth(runText(r), RUN_T))) + WHOSE.r + 0.9 + (all ? WHOSE.r + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * WHOSE.step : 0);
   };
   /** The running figures placed (v0.9 E10): each at its tick, pushed along clear of the one before where they're close. */
   function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v"): { at: number; label: number; run: PackRun }[] {
@@ -201,10 +201,10 @@
   {/if}
 {/snippet}
 
-<!-- Whose figure it is (v0.9 E907): the part's number, as it's on the part, small. -->
-{#snippet whose(no: number, x: number, y: number)}
-  <circle class="noc" cx={x} cy={y} r={WHOSE.r} style:stroke-width="0.15" />
-  <text class="no" {x} y={y + (WHOSE.t * CAP_HEIGHT) / 2} font-size={WHOSE.t} text-anchor="middle">{no}</text>
+<!-- A part's number in its ring (v0.9 E907): in the list as it's on the part, and small by each of its figures. -->
+{#snippet ringed(no: number, x: number, y: number, r = PACK_NO_R, t = 2.6)}
+  <circle class="noc" cx={x} cy={y} {r} style:stroke-width={r < 2 ? 0.15 : 0.2} />
+  <text class="no" {x} y={y + (t * CAP_HEIGHT) / 2} font-size={t} text-anchor="middle">{no}</text>
 {/snippet}
 <!-- The running figures from a piece's datum (v0.9 E10) on a step that screws things down (v0.9 E111): across along its
      top, down its left side, each at its tick, with the number of the part it's an edge of and a dashed line in to it
@@ -215,14 +215,14 @@
     <line class="ext" x1={a.at} y1={f.y} x2={a.at} y2={f.y - 1.5} />
     {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={f.y - 1.5} x2={a.label} y2={f.y - 3} />{/if}
     <text class="fig" x={a.label + RUN_T * 0.35} y={f.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {f.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
-    {#each a.run.nos ?? [] as no, n (no)}{@render whose(no, a.label, f.y - figureFar(runs, "h") - n * WHOSE.step)}{/each}
+    {#each a.run.nos ?? [] as no, n (no)}{@render ringed(no, a.label, f.y - figureFar(runs, "h") - n * WHOSE.step, WHOSE.r, WHOSE.t)}{/each}
   {/each}
   {#each placedRuns(runs, f, "v") as a, i (i)}
     <line class="guideline" x1={f.x} y1={a.at} x2={f.x + (a.run.to ?? 0) * f.k} y2={a.at} />
     <line class="ext" x1={f.x} y1={a.at} x2={f.x - 1.5} y2={a.at} />
     {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={f.x - 1.5} y1={a.at} x2={f.x - 3} y2={a.label} />{/if}
     <text class="fig" x={f.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText(a.run)}</text>
-    {#each [...(a.run.nos ?? [])].reverse() as no, n (no)}{@render whose(no, f.x - figureFar(runs, "v") - n * WHOSE.step, a.label)}{/each}
+    {#each [...(a.run.nos ?? [])].reverse() as no, n (no)}{@render ringed(no, f.x - figureFar(runs, "v") - n * WHOSE.step, a.label, WHOSE.r, WHOSE.t)}{/each}
   {/each}
 {/snippet}
 
@@ -1041,14 +1041,17 @@
       <text class="cell b" x={BOX.x} y={BOX.y + 5.4}>Done</text>
       {#each table.cols as col, j (j)}<text class="cell b" x={BOX.x + col.x} y={BOX.y + 5.4}>{col.title}</text>{/each}
       <line class="rule" x1={BOX.x} y1={BOX.y + FIT_TABLE.head} x2={BOX.x + table.w} y2={BOX.y + FIT_TABLE.head} />
-      {#each table.cells as cells, i (i)}
+      {#each pg.rows as r, i (i)}
+        {@const cells = table.cells[i]!}
         {@const top = BOX.y + FIT_TABLE.head + table.talls.slice(0, i).reduce((a, q) => a + q, 0)}
         {@const tall = table.talls[i]!}
         {@const said = Math.max(...cells.map((c, j) => c.length + (j === 1 ? table.notes[i]!.length : 0)))}
         {@const y = top + (tall - (said - 1) * LINE) / 2 + 0.9}
         <rect class="tick" x={BOX.x + 1} y={top + tall / 2 - 1.5} width="3" height="3" />
+        <!-- Its number in a ring, as it is on the part and by its figures (v0.9 E907). -->
+        {@render ringed(r.no, BOX.x + table.cols[0]!.x + PACK_NO_R, top + tall / 2)}
         {#each cells as lines, j (j)}
-          {#each lines as ln, n (n)}<text class="cell" class:b={["No.", "Tag", "Down", "Across"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+          {#each j ? lines : [] as ln, n (n)}<text class="cell" class:b={["Tag", "Down", "Across"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
         {#each table.notes[i]! as ln, n (n)}
           {@const tag = n ? "" : table.tags[i]!}

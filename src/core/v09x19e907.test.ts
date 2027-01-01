@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { buildBms01 } from "../bench/bms01";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
@@ -112,6 +113,15 @@ describe("v0.9 E907: a rail's page", () => {
       const room = / mm$/.test(l.row.along!) ? RAIL_LIST.w - RAIL_LIST.what : RAIL_LIST.w - RAIL_LIST.what - textWidth("touching the last", 2);
       for (const w of l.words) expect([name, w, textWidth(w, FIT_ROW.small) <= room]).toEqual([name, w, true]);
     }
+  });
+});
+
+describe("v0.9 E907: a part's number the same in all three places", () => {
+  // Ruled 1 Jan 2027, 19:39.
+  test("in its ring in the list, on the part and by each of its figures", () => {
+    const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+    expect(print.match(/\{@render ringed\(/g)!.length).toBe(3);
+    expect(print).toContain("{@render ringed(r.no, BOX.x");
   });
 });
 
