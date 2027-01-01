@@ -104,16 +104,21 @@ export function potentials(project: Project): (id: string | undefined) => Potent
   const lines = conductorsOnWires(project);
   const wires = wiresOf(project, lines);
   const bars = barsOf(project);
+  const line = lineOfWire(project, lines, bars);
   return (id) => {
     const c = id ? wires.get(id) : undefined;
     if (!c) return undefined;
-    const them = bars.get(c.id) ?? [c];
-    const d = them.map((x) => lines.get(x.id)?.[0]?.dist).find(Boolean);
-    if (d) return { name: lineSaid(d), ...(d.colour ? { colour: d.colour } : {}) };
-    const no = them[0]!.number.trim();
-    return no ? { name: no } : undefined;
+    const d = line(c.id);
+    const no = (bars.get(c.id) ?? [c])[0]!.number.trim();
+    return d ? linePotential(d) : no ? { name: no } : undefined;
   };
 }
+/** The supply's line a wire's on, by the wire's id; none where it's on no supply. */
+export function lineOfWire(project: Project, lines = conductorsOnWires(project), bars = barsOf(project)): (wire: string | undefined) => Distribution | undefined {
+  return (wire) => (wire === undefined ? undefined : (bars.get(wire)?.map((x) => x.id) ?? [wire]).map((x) => lines.get(x)?.[0]?.dist).find(Boolean));
+}
+/** A line as a potential: as its wires are marked, in its colour. */
+export const linePotential = (d: Distribution): Potential => ({ name: lineSaid(d), ...(d.colour ? { colour: d.colour } : {}) });
 
 /** The number on a level as its row has it. */
 function numberOn(l: TermLevel, els: Map<string, Element>, project: Project): Pick<TableRow, "number"> {

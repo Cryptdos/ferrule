@@ -32,6 +32,7 @@ import { blockWays, earthConductors, earthWires, isDrain, isEarthBar, isEarthWir
 import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
+import { lineOfWire, linePotential, type Potential } from "./termtable";
 
 interface TerminalRow {
   strip: string;
@@ -106,6 +107,8 @@ function sizesOf(project: Project, conductors: string[]): string {
 export function endName(project: Project, el: Element | undefined, term: string): string {
   if (!el) return "?";
   if (el.symbol === "junction") return "(junction)";
+  // A screen's drain (v0.9 E916): a point of the cable's screen, whichever end of it.
+  if (el.symbol === "screen") return "Screen";
   const tag = displayTag(el, project);
   if (el.symbol === "terminal") return `${el.params.strip ?? "X1"}:${tag}`;
   // An earth rail, or an earth symbol, says Earth (v0.8 E149): which bar it lands on is the builder's.
@@ -134,34 +137,21 @@ export function terminalRows(project: Project): { id: string; row: TerminalRow }
   const rows: { id: string; row: TerminalRow }[] = [];
   // Where each number's placed (v0.9 E411): its block, read from its strip's rail.
   const seats = numberSeats(project);
+  // What's on each side of it, in the Terminals window's words (v0.9 E916).
+  const doing = terminalsDo(project);
   for (const page of project.pages) {
-    const byId = new Map(page.elements.map((e) => [e.id, e]));
     for (const el of page.elements) {
       if (el.symbol !== "terminal") continue;
-      const internal: string[] = [];
-      const external: string[] = [];
-      let wire = "";
-      for (const seg of page.segments) {
-        const mine = seg.from[0] === el.id ? seg.from : seg.to[0] === el.id ? seg.to : null;
-        if (!mine) continue;
-        const other = mine === seg.from ? seg.to : seg.from;
-        const o = byId.get(other[0]);
-        wire ||= wireNumber(project, seg);
-        const name = endName(project, o, other[1]);
-        // The field side is wherever the other end is out in the field,
-        // or the bottom of the terminal when there's no boundary.
-        const field = o ? o.zone === "external" : false;
-        (field || (page.boundaryY === null && mine[1] === "2") ? external : internal).push(name);
-      }
+      const does = doing(el.id);
       const seat = seats.get(el.id);
       rows.push({ id: el.id, row: {
         strip: String(el.params.strip ?? "X1"),
         terminal: displayTag(el, project),
         block: seat ? `${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()}` : ""}` : "",
         where: address(page, el.pos),
-        wire,
-        internal: internal.join(", "),
-        external: external.join(", "),
+        wire: page.segments.filter((s) => s.from[0] === el.id || s.to[0] === el.id).map((s) => wireNumber(project, s)).find(Boolean) ?? "",
+        internal: panelSaid(does),
+        external: does.field.join(", "),
       } });
     }
   }
@@ -180,16 +170,22 @@ export const TERMINAL_COLS: [keyof TerminalRow, string][] = [
 ];
 
 /** What a terminal does (v0.9 E101): what its wires go to on each side, and where it's drawn (*25 · 37*). */
-interface TerminalDoes {
-  panel: string;
-  field: string;
+export interface TerminalDoes {
+  /** The parts its wires end at on its field side, and on its panel side, each once; *Earth* last where it's on the earth. */
+  field: string[];
+  panel: string[];
+  /** The supply its panel side is on, as its wires are marked, in its colour (*24V 3*): said after those, never twice. */
+  supply?: Potential;
   where: string;
 }
+/** Its panel side in words: *R11-16/1:11*; *X0:1-54, 24V 3*. */
+export const panelSaid = (d: Pick<TerminalDoes, "panel" | "supply">): string => [...d.panel, ...(d.supply ? [d.supply.name] : [])].join(", ");
 
 /**
- * What each terminal does, for the strip window (v0.9 E101), so it needn't be looked up on the drawing: the parts its
- * wires end at on its panel side and its field side, as the terminal schedule tells the two apart, tees and link ends
- * followed; a plant's terminal with the point it's on; and its potential by name, where it's on a supply's conductor.
+ * What each terminal does, for the strip window (v0.9 E101) and the *Terminals* schedule (v0.9 E916), so it needn't be
+ * looked up on the drawing: the parts its wires end at on its field side (out in the field, or its bottom on a sheet with
+ * no boundary) and on its panel side, tees and link ends followed to them; a plant's terminal with the point it's on; and
+ * the supply its panel side is on.
  */
 export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   type At = { page: Page; seg: Segment; mine: TerminalRef; other: TerminalRef };
@@ -198,14 +194,14 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   for (const page of project.pages)
     for (const seg of page.segments)
       for (const [mine, other] of [[seg.from, seg.to], [seg.to, seg.from]] as const) at.set(mine[0], [...(at.get(mine[0]) ?? []), { page, seg, mine, other }]);
-  const condOf = new Map(project.conductors.map((c) => [c.id, c]));
+  const line = lineOfWire(project);
   const named = (el: Element, term: string) => {
     const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
     const point = item && pointOfPin(item).get(term);
     return `${endName(project, el, term)}${point ? ` · ${point}` : ""}`;
   };
-  /** The real ends a wire comes to, from here: on through tees and link ends. */
-  const endsOf = (x: At, from: string): string[] => {
+  /** The real ends a wire comes to, from here: on through tees and link ends; but a rail of the supply it's on (`on`), said once. */
+  const endsOf = (x: At, from: string, on?: string): string[] => {
     const out: string[] = [];
     const seen = new Set([x.seg.id]);
     const queue: { ref: TerminalRef; seg: string }[] = [{ ref: x.other, seg: x.seg.id }];
@@ -215,7 +211,7 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
       if (!el || el.id === from) continue;
       const through = el.symbol === "junction" ? [el.id] : el.symbol === "link" ? el.links : null;
       if (!through) {
-        out.push(named(el, ref[1]));
+        if (on === undefined || !isBar(el) || el.params.dist !== on) out.push(named(el, ref[1]));
         continue;
       }
       for (const id of through)
@@ -229,22 +225,15 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   };
   return (id) => {
     const it = els.get(id);
-    if (!it) return { panel: "", field: "", where: "" };
-    const panel: string[] = [];
-    const field: string[] = [];
-    let cond: string | undefined;
-    for (const x of at.get(id) ?? []) {
-      const out = els.get(x.other[0])?.e.zone === "external" || (x.page.boundaryY === null && x.mine[1] === "2");
-      (out ? field : panel).push(...endsOf(x, id));
-      if (!out) cond ??= x.seg.conductor;
-    }
-    cond ??= project.conductors.find((c) => c.terminals.some(([e]) => e === id))?.id;
-    const c = cond ? condOf.get(cond) : undefined;
-    const name = isOnEarth(it.e) ? "Earth" : c ? supplyOf(project, c)?.name : undefined;
-    const said = [...new Set(panel)];
+    if (!it) return { panel: [], field: [], where: "" };
+    const out = (x: At) => els.get(x.other[0])?.e.zone === "external" || (x.page.boundaryY === null && x.mine[1] === "2");
+    const [field, panel] = [true, false].map((f) => (at.get(id) ?? []).filter((x) => out(x) === f)) as [At[], At[]];
+    const supply = panel.map((x) => line(x.seg.conductor)).find(Boolean);
+    const ends = [...new Set(panel.flatMap((x) => endsOf(x, id, supply?.id)))];
     return {
-      panel: [said.join(", "), name && !said.some((x) => x === name || x.startsWith(`${name} `)) ? name : ""].filter(Boolean).join(" · "),
-      field: [...new Set(field)].join(", "),
+      field: [...new Set(field.flatMap((x) => endsOf(x, id)))],
+      panel: [...ends.filter((x) => x !== "Earth"), ...(isOnEarth(it.e) || ends.includes("Earth") ? ["Earth"] : [])],
+      ...(supply ? { supply: linePotential(supply) } : {}),
       where: `${it.pg.number} · ${columnOf(it.e.pos[0])}`,
     };
   };

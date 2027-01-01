@@ -11,7 +11,7 @@ import { levelName, levelPlace, levelsLowerFirst, numberSeats, stripBlocks, stri
 import { blockName, stackOf, termSize } from "./termrules";
 import { displayTag } from "./tags";
 import { potentials, type Potential } from "./termtable";
-import { terminalsDo } from "./schedules";
+import { panelSaid, terminalsDo } from "./schedules";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
@@ -58,9 +58,10 @@ export function stripNumbers(project: Project, strip: string): StripNumber[] {
       const here = s && s.rs.strip === strip;
       const p = pot(el.id);
       const d = doing(el.id);
+      const [field, panel] = [d.field.join(", "), panelSaid(d)];
       // Its potential's name alone says nothing its chip doesn't.
-      const does = [d.field || d.panel].find((x) => x && x !== p?.name);
-      const all = [d.panel ? `panel: ${d.panel}` : "", d.field ? `field: ${d.field}` : "", d.where ? `drawn ${d.where}` : ""].filter(Boolean).join(" · ");
+      const does = [field || d.panel.join(", ")].find((x) => x && x !== p?.name);
+      const all = [panel ? `panel: ${panel}` : "", field ? `field: ${field}` : "", d.where ? `drawn ${d.where}` : ""].filter(Boolean).join(" · ");
       return {
         id: el.id,
         tag: displayTag(el, project),
