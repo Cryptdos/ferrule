@@ -4,7 +4,7 @@
 import { blockEndSaid } from "./runs";
 import { panFreePoles } from "./pan";
 import { fitOrder } from "./fitorder";
-import { isSocket, socketWords } from "./sockets";
+import { isSocket } from "./sockets";
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { BUILD_ORDER } from "./panel";
@@ -18,7 +18,8 @@ import { termsText } from "./points";
 import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
+import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName } from "./ga";
+import { pickSaid } from "./picksaid";
 import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
@@ -28,7 +29,7 @@ import { pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText, notPicked, terminalColourName } from "./devices";
-import { blockWays, earthConductors, earthWires, isDrain, isEarthBar, isEarthWire, isFieldWire, isOnEarth, legWire, routeOf } from "./wires";
+import { earthConductors, earthWires, isDrain, isEarthBar, isEarthWire, isFieldWire, isOnEarth, legWire, routeOf } from "./wires";
 import { markingSupply, railFedTests, supplyOf } from "./conductors";
 import { lineSize, wireSizes } from "./wiresizes";
 import { lockedBlank } from "./locks";
@@ -965,10 +966,11 @@ export function billOfMaterials(project: Project): BomRow[] {
         const tags = it.module ? [modTag] : refs.map((e) => displayTag(e, project) + (it.part === "handle" ? " handle" : ""));
         const qty = 1;
         const dev = gaItemDevice(project, it);
-        // A distribution block is a line of its own, saying the ways it needs (v0.5 A23).
-        const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";
+        // What it's picked by (v0.9 E914), and counted by: a lamp's colour, a relay's poles, its voltage, the ways a
+        // distribution block needs (v0.5 A23), whatever its device's name leaves out.
+        const picked = pickSaid(project, it).what;
         if (dev) {
-          add(block ? `blk:${it.id}` : `dev:${dev.id}`, { item: dev.name + block, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
+          add(`dev:${dev.id}:${picked}`, { item: picked, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
           // A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), listed under it, its part its device's.
           const cb = contactorBlock(project, it);
           if (cb) add(`auxblk:${dev.id}`, { item: `${dev.name}: contact block, ${cb.n > 2 ? 4 : 2} way`, maker: cb.part ? dev.maker : "", part: cb.part, quantity: 1, unit: "each" }, tags);
@@ -1002,14 +1004,12 @@ export function billOfMaterials(project: Project): BomRow[] {
         }
         // A socket outlet in words (v0.9 E219): nothing's left to pick, as it has no device.
         if (first && isSocket(first)) {
-          add(`socket:${socketWords(first)}`, { item: socketWords(first), maker: "", part: "", quantity: qty, unit: "each" }, tags);
+          add(`socket:${picked}`, { item: picked, maker: "", part: "", quantity: qty, unit: "each" }, tags);
           continue;
         }
         // No device picked: counted by what it is as it's drawn (v0.9 E224), so what's still to choose shows. A handle
         // goes with its isolator's device (v0.9 E93): with one there, there's none to pick for it.
-        const handle = it.part === "handle";
-        const what = handle ? "Isolator handle" : first ? partSays(project, first) : gaWords(project, it.text) || "Device";
-        add(block ? `blk:${it.id}` : `gen:${what}`, { item: (handle && first && deviceById(project, first.device) ? what : notPicked(what)) + block, maker: "", part: "", quantity: qty, unit: "each" }, tags);
+        add(`gen:${picked}`, { item: it.part === "handle" && first && deviceById(project, first.device) ? picked : notPicked(picked), maker: "", part: "", quantity: qty, unit: "each" }, tags);
       }
     }
     const list = [...rows.values()].map(({ tagList, ...r }) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, tags: [...new Set(tagList)].sort(natural).join(" ") }));
@@ -1017,9 +1017,6 @@ export function billOfMaterials(project: Project): BomRow[] {
   }
   return out;
 }
-
-/** ", needs at least 5 ways": what a distribution block's line on the bill of materials adds. */
-const waysNeeded = (n: number) => `, needs at least ${n} way${n === 1 ? "" : "s"}`;
 
 // ---------------------------------------------------------------------------
 // Points lists (controller.md §7)

@@ -138,24 +138,22 @@ describe("step 6b: blocks and rails", () => {
     const ga = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
     const it = addGaItem(p, ga.id, { kind: "device", x: 100, y: 100, w: 60, h: 50, refs: [blk.id] });
     const tag = displayTag(blk, p);
-    expect(billOfMaterials(p).find((r) => r.tags === tag)?.item).toBe("Distribution block (no device picked), needs at least 3 ways");
+    expect(billOfMaterials(p).find((r) => r.tags === tag)?.item).toBe("Distribution block, needs at least 3 ways (no device picked)");
     const dev = addProjectDevice(p, { name: "2-way block", maker: "", part: "", kind: "block", w: 40, h: 40, d: 0, ways: 2 });
     setDevices(p, [`el:${blk.id}`], dev.id);
-    expect(billOfMaterials(p).find((r) => r.tags === tag)?.item).toBe("2-way block, needs at least 3 ways");
+    // Its device's ways are what's picked up (v0.9 E914): that it's short of one is Check's to say.
+    expect(billOfMaterials(p).find((r) => r.tags === tag)?.item).toBe("2-way block");
     expect(checkProject(p).filter((f) => /ways$/.test(f.message)).map((f) => [f.level, f.message])).toEqual([
       ["warning", `Sheet ${p.pages.find((x) => x.id === pg)!.number}: distribution block ${tag} has 3 wires and its device, 2-way block, has 2 ways`],
     ]);
     updateProjectDevice(p, dev.id, { ways: 6 });
     expect(checkProject(p).some((f) => /ways$/.test(f.message))).toBe(false);
-    // Each drawn block is its own line, even with the same device.
+    // Two alike are one line, counted (v0.9 E914; a line each before, by the ways each needed).
     const blk2 = addElement(p, pg, "busbar", [10, 50], { params: { dist: l.id, length: 20 } });
     addGaItem(p, ga.id, { kind: "device", x: 200, y: 100, w: 60, h: 50, refs: [blk2.id] });
     setDevices(p, [`el:${blk2.id}`], dev.id);
     renumber(p);
-    expect(billOfMaterials(p).filter((r) => r.item.startsWith("2-way block")).map((r) => [r.item, r.quantity])).toEqual([
-      ["2-way block, needs at least 0 ways", 1],
-      ["2-way block, needs at least 3 ways", 1],
-    ]);
+    expect(billOfMaterials(p).filter((r) => r.item.startsWith("2-way block")).map((r) => [r.item, r.quantity])).toEqual([["2-way block", 2]]);
   });
 
   test("Check reports a wire joining blocks or rails on different supplies, straight or through a terminal", () => {

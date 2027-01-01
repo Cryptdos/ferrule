@@ -28,8 +28,9 @@ describe("v0.9 E224: the bill says what each thing is", () => {
     place(draw("fuse", { rating: "2A" }).id);
     place(draw("isolator", { function: "breaker", poles: 1 }).id);
     expect(bill().sort()).toEqual([
-      ["Circuit breaker, 1 pole (no device picked)", 1],
       ["Circuit breaker, 1 pole, B6A (no device picked)", 1],
+      // With none typed, it says so (v0.9 E914).
+      ["Circuit breaker, 1 pole, rating not set (no device picked)", 1],
       ["Circuit breaker, 3 pole, C20A (no device picked)", 1],
       ["Fuse, 2A (no device picked)", 1],
       ["Isolator, 4 pole, 63A (no device picked)", 1],
@@ -77,6 +78,6 @@ describe("v0.9 E224: the bill says what each thing is", () => {
     expect(billOfMaterials(p).filter((r) => /per pole|\(each\)|\(22 mm\)|Interface|Panel device \(power/.test(r.item))).toEqual([]);
     expect(deviceRows(p).filter((r) => r.type === "RCD / RCBO").length).toBeGreaterThan(0);
     // A handle whose isolator has a device has none of its own to pick.
-    expect(billOfMaterials(p).find((r) => / handle$/.test(r.tags))!.item).toBe("Isolator handle");
+    expect(billOfMaterials(p).find((r) => / handle$/.test(r.tags))!.item).toBe("Isolator handle, red on yellow, lever");
   });
 });

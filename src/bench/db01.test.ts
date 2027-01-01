@@ -159,7 +159,7 @@ describe("DB-01 fixture", () => {
     const items = billOfMaterials(p).map((r) => r.item);
     // Its strip by what's laid on its rail (v0.9 E397): screw blocks, as its generic devices had them, each by its full
     // name since v0.9 E565 (its short code first from v0.9 E490).
-    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "Screw, feed-through, 2.5 mm², beige", "Screw, earth, 2.5 mm², green and yellow", "End bracket, 8 mm"]));
+    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU, 230 V AC", "Enclosure heater 30 W, 230 V", "Screw, feed-through, 2.5 mm², beige", "Screw, earth, 2.5 mm², green and yellow", "End bracket, 8 mm"]));
   });
 
   test("it saves and opens again unchanged", () => {
