@@ -27,6 +27,6 @@ describe("v0.9 E20: marking out in passes, the figures the mark-out spacing apar
       if (/pass [2-9]/.test(pg.of)) expect(pg.marks!.some((m) => m.done)).toBe(true);
     }
     const s = readFileSync(join(import.meta.dir, "../web/components/PackPrint.svelte"), "utf8");
-    expect(s).toContain("{@const heavy = (!drill || m.heavy) && !m.done}");
+    expect(s).toContain("class:light={m.done} class:done={m.done}");
   });
 });

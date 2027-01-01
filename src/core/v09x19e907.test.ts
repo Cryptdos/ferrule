@@ -162,14 +162,14 @@ describe("v0.9 E907: its figures say their unit, and are the same on every page"
     }
     expect([PACK_MARKS.datum[0], PACK_MARKS.edges[0], PACK_MARKS.place[0], PACK_MARKS.nearest[0], PACK_MARKS.middle[0]].every((w) => /\bmm\b/.test(w))).toBe(true);
   });
-  test("round a piece's edge, 2.4 mm, drawn by the one snippet: marked out, screwed down, and a plate that's stuck on", () => {
+  test("round a piece's edge, 2.4 mm, drawn by the one snippet: marked out, cut out, screwed down, and a plate that's stuck on", () => {
     expect(EDGE.t).toBe(2.4);
     expect(print.match(/font-size=\{EDGE\.t\}/g)!.length).toBe(2);
     expect(print.match(/\{@render edges\(/g)!.length).toBe(2);
-    expect(print.match(/\{@render figures\(/g)!.length).toBe(2);
-    // Its datum's word is over its corner, on all four kinds of page.
+    expect(print.match(/\{@render figures\(/g)!.length).toBe(3);
+    // Its datum's word is over its corner, on all five kinds of page.
     expect(print.match(/>DATUM<\/text>/g)!.length).toBe(1);
-    expect(print.match(/\{@render datumOf\(/g)!.length).toBe(4);
+    expect(print.match(/\{@render datumOf\(/g)!.length).toBe(5);
   });
 });
 

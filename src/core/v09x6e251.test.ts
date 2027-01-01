@@ -11,7 +11,7 @@ test("v0.9 E251: every surface's rail and trunking first, then what's screwed do
     const runs = at(/^Rail and trunking/);
     const down = at(/^Screwed down/);
     expect(runs.length * down.length).toBeGreaterThan(0);
-    expect(Math.max(...at(/^(Mark out|Drill|Cut out)/))).toBeLessThan(Math.min(...runs));
+    expect(Math.max(...at(/^(Mark out|Drill and cut)/))).toBeLessThan(Math.min(...runs));
     expect(Math.max(...runs)).toBeLessThan(Math.min(...down));
     expect(Math.max(...down)).toBeLessThan(Math.min(...at(/^Fit|^On /)));
   }

@@ -53,8 +53,8 @@ describe("v0.9 E279: an oval cut-out, edged with a grommet strip", () => {
     expect(mark.of).toContain("Wall C1|C2: left face");
     expect([m.w, m.h, m.of]).toEqual([120, 40, "Cable pass"]);
     expect(ovalCentres(m)).toEqual([[m.x + 20, m.y + 20], [m.x + 100, m.y + 20]]);
-    const cut = pages.find((pg) => pg.title === "Cut out" && pg.marks?.some((x) => x.kind === "oval" && x.heavy))!;
-    expect(cut.rows.map((r) => r.what)).toEqual(["1 oval cut-out, 120 × 40 mm, its ends round"]);
+    const cut = pages.find((pg) => pg.drill && pg.marks?.some((x) => x.kind === "oval" && x.heavy))!;
+    expect(cut.drill!.map((g) => g.what)).toContain("120 × 40 mm oval, its ends round: 1 cut-out");
     // A grommet by its size, then its length, since its ruling of 22 Dec 2026.
     expect(inventory(p).parts.find((x) => x.what.includes("oval"))).toMatchObject({ n: "1", what: "Grommet, 120 × 40 oval, 0.29 m", tags: "Cable pass" });
     expect(PACK_MARKS.oval[0]).toBe("an oval cut-out, by its end centres");

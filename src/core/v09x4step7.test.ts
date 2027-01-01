@@ -43,17 +43,10 @@ test("v0.9 E110: a row at set centres is joined, its words said in the list (v0.
 });
 
 describe("v0.9 E111: drill and screw-down steps have their dimensions from the datum", () => {
-  const drills = pack.filter((x) => x.title.startsWith("Drill"));
-  test("a drill step's figures are its own holes', in passes the mark-out spacing apart", () => {
-    expect(drills.some((x) => /pass 2 of/.test(x.of))).toBe(true);
-    for (const pg of drills) {
-      const heavy = pg.marks!.filter((m) => m.heavy);
-      expect(pg.runs!.filter((r) => r.dir === "h").map((r) => r.at)).toEqual([...new Set(heavy.map((m) => m.x))].sort((a, b) => a - b));
-      expect(pg.rows[0]!.no).toBe(heavy.length);
-    }
-    // Every hole marked out is drilled once.
+  // A drill step's figures were its holes', again, till v0.9 E906 put a piece's drilling on one page: each by its letter.
+  test("every hole marked out is drilled once", () => {
     const marked = pack.filter((x) => x.title === "Mark out").flatMap((x) => x.marks!.filter((m) => !m.done && m.kind === "hole")).length;
-    expect(drills.reduce((n, x) => n + x.rows[0]!.no, 0)).toBe(marked);
+    expect(pack.filter((x) => x.drill).flatMap((x) => x.marks!.filter((m) => m.heavy && m.kind === "hole")).length).toBe(marked);
   });
   test("a screw-down step has each thing's corners, as its mark-out had", () => {
     const pg = pack.find((x) => x.title === "Screwed down")!;
@@ -72,7 +65,7 @@ describe("v0.9 E112: more done in one step", () => {
     expect(fitted.length).toBeGreaterThan(40);
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Mark out" && !x.drill).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
   });
 });
 

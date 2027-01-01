@@ -168,6 +168,9 @@ export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">
   return { x: MARK_ROOM.x + left + (w - view.w * k) / 2, y: MARK_ROOM.y + top, k, view, across, down };
 }
 
+/** What's round a piece with a list beside it (v0.9 E905): its datum, where anything on the page is measured from it, and the figures of `far` mm each way. */
+export const roundOf = (pg: Pick<PackPage, "datum" | "runs">, far: { h: number; v: number }): { left: number; top: number; right: number } =>
+  pg.datum ? { left: Math.max(pg.datum === "right" ? 0 : DATUM_SIDE, far.v), top: Math.max(6, far.h), right: pg.datum === "right" ? DATUM_SIDE : 0 } : { left: 0, top: 0, right: 0 };
 /**
  * A piece's drawing with a list beside it (v0.9 E905): from `x0` across to the page's edge, as large as that takes, with
  * what's round it (its datum, and any figures) in `round`, mm.
@@ -178,6 +181,17 @@ export function plainFrame(area: { w: number; h: number }, x0: number, round: { 
   const r = MARK_ROOM.r - right;
   const k = Math.min((r - x0 - left) / area.w, (BOTTOM - y) / area.h);
   return { x: r - area.w * k, y, k };
+}
+
+/**
+ * A piece's marks with a hole that looks like the rest and isn't saying its size (v0.9 E906): of two sizes near enough to
+ * be mistaken on the drawing, the ones there are fewer of say theirs by their letter, *AV Ø22.5* among the Ø22.3s.
+ */
+export function oddSizes(marks: readonly PackMark[]): PackMark[] {
+  const n = new Map<number, number>();
+  for (const m of marks) if (m.kind === "hole" && m.d) n.set(m.d, (n.get(m.d) ?? 0) + 1);
+  const odd = (d: number) => [...n].some(([e, many]) => e !== d && Math.abs(e - d) < Math.max(1.5, 0.4 * d) && many > n.get(d)!);
+  return marks.map((m) => (m.letter && m.kind === "hole" && m.d && odd(m.d) ? { ...m, letter: `${m.letter} Ø${m.d}` } : m));
 }
 
 // ---------------------------------------------------------------------------
@@ -201,8 +215,9 @@ interface LetterPlace {
 const over = (a: Box, b: Box, gap: number) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
 /**
- * Each lettered mark's letter beside it (v0.9 E171): below it at its right first, as the sketch has it, then round it,
- * then further out with a line to it; touching no other mark, letter or edge. A cut-out's goes inside it.
+ * Each lettered mark's letter beside it (v0.9 E171): under it first, in line with its neighbours', then round it, then
+ * further out with a line to it; touching no other mark, letter or edge. A cut-out's goes inside it. Wherever there's
+ * room it's plainly its own (v0.9 E906): of two holes close together each has its letter on its outer side.
  */
 export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[] = []): LetterPlace[] {
   const boxAt = (m: PackMark): Box => {
@@ -231,13 +246,20 @@ export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[
     for (const g of [0.35, 1.6, 3.2, 4.8, 6.4]) {
       const [dx, dy] = [b.w / 2 + w / 2 + g, b.h / 2 + h / 2 + g];
       const [nx, ny] = [b.w / 2 + w * 0.3 + g, b.h / 2 + h * 0.3 + g];
-      for (const [x, y] of [[nx, ny], [nx, -ny], [-nx, ny], [-nx, -ny], [0, dy], [0, -dy], [dx, 0], [-dx, 0], [w * 0.5, dy], [-w * 0.5, dy], [w * 0.5, -dy], [-w * 0.5, -dy]] as Point[]) places.push({ at: [c[0] + x, c[1] + y], far: g > 0.35 });
+      for (const [x, y] of [[0, dy], [0, -dy], [nx, ny], [nx, -ny], [-nx, ny], [-nx, -ny], [dx, 0], [-dx, 0], [w * 0.5, dy], [-w * 0.5, dy], [w * 0.5, -dy], [-w * 0.5, -dy]] as Point[]) places.push({ at: [c[0] + x, c[1] + y], far: g > 0.35 });
     }
     const boxOf = (at: Point): Box => ({ x: at[0] - w / 2, y: at[1] - h / 2, w, h });
     const inside = (q: Box) => q.x >= 0.3 && q.y >= 0.3 && q.x + q.w <= W - 0.3 && q.y + q.h <= H - 0.3;
     const free = (q: Box) => !theirs.some((o) => over(q, o, 0.1)) && !done.some((o) => over(q, o, 0.4));
     const boxes = places.map((q) => ({ ...q, box: boxOf(q.at) }));
+    // Its own hole nearer the letter than any other by a third; and one of two side by side has it on its outer side.
+    const off = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const near = named.filter((o) => o !== m && o.kind !== "rect" && o.kind !== "oval").map((o): Point => [(o.x - view.x) * k, (o.y - view.y) * k]).filter((o) => off(o, p) < 12);
+    const beside = near.filter((o) => Math.abs(o[1] - p[1]) < 1.4 && Math.abs(o[0] - p[0]) < w + 2.4);
+    const [right, left] = [beside.some((o) => o[0] > p[0]), beside.some((o) => o[0] < p[0])];
+    const plain = (at: Point) => near.every((o) => off(at, o) > 1.33 * off(at, p)) && (right === left || (Math.abs(at[1] - c[1]) < 0.01 && (right ? at[0] < c[0] : at[0] > c[0])));
     const got =
+      boxes.find((q) => !q.far && plain(q.at) && inside(q.box) && free(q.box) && ![...others, ...keep].some((o) => over(q.box, o, 0.1))) ??
       boxes.find((q) => inside(q.box) && free(q.box) && ![...others, ...keep].some((o) => over(q.box, o, 0.1))) ??
       boxes.find((q) => inside(q.box) && free(q.box)) ??
       boxes.find((q) => free(q.box)) ??
@@ -365,7 +387,7 @@ export const PACK_MARKS = {
   oval: ["an oval cut-out, by its end centres", "an oval cut-out, by the centres of its two ends: its width is in the list, and how it's cut is yours"],
   unset: ["a cut-out with no size set", "a cut-out with no size set yet: ask before cutting"],
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
-  light: ["another size, or done already", "grey: another size, or done on an earlier page"],
+  light: ["on another page", "grey: marked, drilled or cut on another page"],
   datum: ["measure from this corner, always, in mm", "DATUM: every figure on the page is from this corner, in mm"],
   place: ["mm from this corner: to a label plate's nearest corner, and to the middle of the rest", ""],
   nearest: ["mm from this corner, to each plate's nearest corner", ""],
@@ -440,6 +462,9 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
     const plates = pg.fit.lines.filter((l) => /^LP/.test(l.line.row.mark)).length;
     has.add(!plates ? "middle" : plates < pg.fit.lines.length ? "place" : "nearest");
     for (const it of pg.items) if (!it.heavy || it.holes?.length || it.stuck) has.add(it.next !== undefined ? "next" : !it.heavy ? "fitted" : it.stuck ? "stuck" : "phole");
+  } else if (pg.drill) {
+    for (const m of pg.marks!) has.add(m.heavy ? m.kind : "light");
+    if (pg.runs) has.add(pg.area?.cut ? "edges" : "datum");
   } else if (pg.marks) {
     for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
     if (pg.centres?.length) has.add("row");
@@ -456,7 +481,7 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
   }
   if (pg.front) has.add("front");
   const forms: ShortForm[] = [];
-  if (pg.marks || pg.runs) forms.push(CHECK);
+  if ((pg.marks && !pg.drill) || pg.runs) forms.push(CHECK);
   // Halfway across or down: in a figure round the edge, or in the list where its figures are all in its rows (v0.9 E242).
   if (pg.marks && (pg.runs?.some((r) => r.note?.split(", ").includes("CL")) || pg.list?.some((r) => r.lines.some((l) => / CL$/.test(l.across ?? "") || / CL$/.test(l.down ?? ""))))) forms.push(CL);
   return { marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => has.has(g)), forms };

@@ -42,7 +42,7 @@ describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since
     // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, and E226 a bracket, by their outlines.
     expect(linesOf(p, left).map((l) => l.what)).toEqual(["Trunking 40 mm wide", "DIN rail"]);
     expect(outlinesOf(p, left)).toHaveLength(3);
-    expect(pages.filter((q) => q.title === "Drill Ø2")).toEqual([]);
+    expect(pages.filter((q) => q.drill?.some((g) => g.what.startsWith("Ø2:")))).toEqual([]);
   });
   test("a fixing on every surface, an outer side, the top, the bottom, inside the door and an internal wall alike (v0.9 E342)", () => {
     expect(FIXING).toEqual({ one: "fixing", many: "fixings" });

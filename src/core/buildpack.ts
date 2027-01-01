@@ -30,7 +30,7 @@ import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { locatedById, withElementIndex } from "./elementindex";
 import { deviceLabels } from "./devicelabels";
-import { fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type FitLine, type FitRow } from "./packfit";
+import { drillList, fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type DrillPlaced, type FitLine, type FitRow } from "./packfit";
 import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 import { bareSaid, pickSaid, whySaid } from "./picksaid";
 import { jumperChannels, jumperSideSaid } from "./jumpers";
@@ -123,7 +123,7 @@ export interface PackMark {
   id?: string;
   /** A plate's fixing hole (v0.9 E25, E165): a push rivet goes in it, or a fixing to suit. */
   plate?: true;
-  /** Drawn heavy: the holes of this page's size on a drill page. */
+  /** Drawn heavy: what's drilled or cut off this page's list (v0.9 E906). */
   heavy?: boolean;
   /** Made on an earlier pass of its mark-out (v0.9 E20): greyed, without its figures. */
   done?: boolean;
@@ -247,7 +247,7 @@ export interface PackRail {
 }
 
 export interface PackPage {
-  /** The operation: *Build inventory*, *Checklist*, *Mark out*, *Drill Ø22.3*, … */
+  /** The operation: *Build inventory*, *Mark out*, *Drill and cut*, … */
   title: string;
   /** The heading over its page where that says more: the operation and the piece, *Rail and trunking on the backplate*. */
   head?: string;
@@ -298,6 +298,8 @@ export interface PackPage {
   first?: "TOP" | "FRONT";
   /** The *Legend* (v0.9 E173, E234): the pack's first page of words. */
   legend?: true;
+  /** Drilling and cutting a piece (v0.9 E906): a size at a time, a box a hole by its letter. */
+  drill?: DrillPlaced[];
   /** *Rail and trunking* (v0.9 E242): its pieces fitted in order, a row each, what each butts up to (v0.9 E342: no count). */
   fitRuns?: true;
   /**
@@ -1315,19 +1317,18 @@ function pagesOf(project: Project): PackPage[] {
     begun.add(pc);
     return { first: placeOf(pc.page).top ? "TOP" : "FRONT" };
   };
-  const markPages = (pc: Piece, title: string, these: PackMark[], rowsFor: (pass: PackMark[]) => PackRow[] = () => [], all?: PackMark[]) => {
+  const markPages = (pc: Piece) => {
+    const title = "Mark out";
     const datum = pc.kind === "inside" ? "right" : "left";
     // A row level with one on another leaf of the same door.
     const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
     const wins = splitOf(pc);
-    // Room for what's ticked at its foot (v0.9 E252), where it drills or cuts.
-    const foot = title === "Mark out" ? undefined : footOf({});
     // (So the letters' pages can be tried again, it's asked for once.)
-    const first = title === "Mark out" ? firstOn(pc) : {};
+    const first = firstOn(pc);
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const holds = (m: PackMark) => (m.kind === "oval" ? ovalCentres(m).some(([x, y]) => inWin(x, y)) : inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
-      return { win, these: these.filter(holds), inWin: wins.length === 1 ? () => true : holds };
+      return { win, these: marks.get(pc)!.filter(holds), inWin: wins.length === 1 ? () => true : holds };
     });
     const W = whole(pc.w);
     const H = whole(pc.h);
@@ -1364,10 +1365,10 @@ function pagesOf(project: Project): PackPage[] {
           });
           const pg: PackPage = {
             title,
-            head: pieceSaid(pc.page, pc.name, title === "Cut out" ? "Cut-outs" : title, title === "Mark out" ? "" : " in"),
-            rows: rowsFor(pass),
-            // Marking out, what's made already and this pass's; drilling or cutting out, every mark, this pass's heavy.
-            marks: (all ?? [...done, ...pass]).filter(inWin).map((m) => (pass.includes(m) ? { ...m, ...(all ? { heavy: true } : {}), letter: say(m) } : done.includes(m) ? { ...m, done: true } : m)),
+            head: pieceSaid(pc.page, pc.name, title),
+            rows: [],
+            // What's marked already and this pass's.
+            marks: [...done, ...pass].filter(inWin).map((m) => (pass.includes(m) ? { ...m, letter: say(m) } : { ...m, done: true })),
             of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
             area: areaOf(pc.page, pc.w, pc.h),
             ...(parts.length > 1 ? { view: win } : {}),
@@ -1383,7 +1384,7 @@ function pagesOf(project: Project): PackPage[] {
           return pg;
         });
         const key = (pg: PackPage) => (({ marks, forms }) => marks.length + forms.length)(pageKey(pg));
-        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg), foot).fits)) {
+        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits)) {
           // Too long for its page: the letters given back, and fewer marks to a pass.
           for (const m of fresh) letters.delete(m);
           lettered.set(pc, (lettered.get(pc) ?? 0) - fresh.length);
@@ -1453,24 +1454,48 @@ function pagesOf(project: Project): PackPage[] {
       });
     return together;
   };
-  for (const pc of steel) if (!linePages(pc)) markPages(pc, "Mark out", marks.get(pc)!);
+  for (const pc of steel) if (!linePages(pc)) markPages(pc);
+  // 3 and 4. Then each piece drilled and cut on one page (v0.9 E906, ruled 1 Jan 2027, 07:44; a page a bit size, then its
+  // cut-outs, before: v0.9 E10, E163): its holes a size at a time, the smallest first, a box a hole by the letter it was
+  // marked out with, then its cut-outs, each with what it's for; how one's cut is the builder's. No figures, as they're on
+  // the steel by now. One with no size set isn't cut.
   for (const pc of steel) {
-    const ms = marks.get(pc)!;
-    for (const [d, hs] of drillsOf(ms))
-      markPages(pc, `Drill ${holeText(d)}`, hs, (pass) => [{ no: pass.length, what: `${pass.length} hole${pass.length === 1 ? "" : "s"}, ${holeText(d)}`, size: [...new Set(pass.map((h) => h.of).filter(Boolean))].join(", ") }], ms);
-  }
-  // Then cut out (v0.9 E163), a piece at a time: its square holes, each by its four corners from the datum, its size and
-  // what it's for; an oval by its end centres (v0.9 E279), how it's cut the builder's. One not set isn't cut.
-  for (const pc of steel) {
-    const ms = marks.get(pc)!;
-    const size = (m: PackMark) => `${m.kind === "oval" ? "oval " : ""}${m.w} × ${m.h}`;
-    const rows = (pass: PackMark[]) =>
-      [...new Set(pass.map(size))].map((s) => {
-        const these = pass.filter((m) => size(m) === s);
-        const oval = these[0]!.kind === "oval";
-        return { no: these.length, what: `${these.length} ${oval ? "oval " : ""}cut-out${these.length === 1 ? "" : "s"}, ${s.replace(/^oval /, "")} mm${oval ? ", its ends round" : ""}`, size: these.map((m) => m.of).filter(Boolean).join(", ") };
+    const ms = marks.get(pc)!.filter((m) => m.kind !== "shaft");
+    if (!ms.length) continue;
+    const inOrder = (q: PackMark[]) => [...q].sort((x, y) => letters.get(x)! - letters.get(y)!);
+    const say = (m: PackMark) => markLetter(letters.get(m)!);
+    const cuts = ms.filter((m) => m.kind === "rect" || m.kind === "oval");
+    const unset = ms.filter((m) => m.kind === "unset");
+    const size = (m: PackMark) => `${m.w} × ${m.h} mm${m.kind === "oval" ? " oval, its ends round" : ""}`;
+    const sizes = new Map<string, PackMark[]>();
+    for (const m of inOrder(cuts)) sizes.set(size(m), [...(sizes.get(size(m)) ?? []), m]);
+    // A cut-out's the worst to get wrong, so it has its edges from the datum again, on its line and round the picture.
+    const right = pc.kind === "inside";
+    const over = (x: number) => (right ? whole(pc.w) - x : x);
+    const edges = (m: PackMark) => ({ across: [over(m.x), over(m.x + m.w!)].sort((a, b) => a - b).join(" to "), down: `${m.y} to ${m.y + m.h!}` });
+    const placed = drillList([
+      ...[...drillsOf(ms)].map(([d, hs]) => ({ what: `${holeText(d)}: ${hs.length} hole${hs.length === 1 ? "" : "s"}`, each: inOrder(hs).map((m) => ({ letter: say(m) })) })),
+      ...[...sizes].map(([z, these]) => ({ what: `${z}: ${these.length} cut-out${these.length === 1 ? "" : "s"}`, each: these.map((m) => ({ letter: say(m), says: m.of ?? "", ...edges(m) })) })),
+      ...(unset.length ? [{ what: "Size not set: ask before cutting", each: inOrder(unset).map((m) => ({ letter: say(m), says: m.of ?? "", across: String(over(m.x)), down: String(m.y) })) }] : []),
+    ]);
+    const on = new Map(placed.flatMap((g) => g.rows.flatMap((r) => r.each.map((e) => [e.letter, g.page] as const))));
+    const made = cuts.length + unset.length;
+    for (let i = 0; i < fitPages(placed); i++) {
+      const here = cuts.filter((m) => on.get(say(m)) === i);
+      out.push({
+        title: i ? "Drill and cut (continued)" : "Drill and cut",
+        head: pieceSaid(pc.page, pc.name, made === ms.length ? "Cut-outs" : made ? "Drill and cut" : "Drill", made === ms.length ? " in" : ""),
+        of: pc.name,
+        area: areaOf(pc.page, pc.w, pc.h),
+        items: [],
+        rows: [],
+        dims: [],
+        marks: ms.map((m) => (on.get(say(m)) === i ? { ...m, heavy: true, letter: say(m) } : m)),
+        drill: placed.filter((g) => g.page === i),
+        ...(here.length ? cornerRuns(pc, here.map((m) => ({ no: say(m), corners: [[m.x, m.y], [m.x + m.w!, m.y + m.h!]] as [number, number][] }))) : {}),
+        ...placeOf(pc.page, pc.cell),
       });
-    markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect" || m.kind === "oval"), rows, ms);
+    }
   }
   // 5 to 8. Fitting, by surface: rail and trunking (backplate, then inside the door), what's screwed down, the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.

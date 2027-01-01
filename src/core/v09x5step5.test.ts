@@ -14,7 +14,8 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "ut
 const ks = buildKs01(null).project;
 const pack = buildPack(ks);
 const all = [pack, buildPack(buildCp02(null).project), buildPack(buildCp01(null).project)];
-const marked = (pages: PackPage[]) => pages.filter((p) => p.marks);
+// Those that mark a piece out: one that's drilled and cut has its letters and no figures (v0.9 E906).
+const marked = (pages: PackPage[]) => pages.filter((p) => p.marks && !p.drill);
 const piece = (p: PackPage) => p.of.replace(/ \((part|pass) .*/, "");
 
 describe("v0.9 E171: a letter by each mark and a list, with fewer figures round the edge", () => {
@@ -73,7 +74,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
     // One too long for its two columns takes more passes: 120 lamps at 60 mm.
     const rows = Array.from({ length: 90 }, () => ({ lines: [{ letter: "A", what: "x" }] }));
     expect(listColumns(rows, 4).fits).toBe(false);
-    expect(Math.max(...all.flat().filter((p) => p.marks).map((p) => p.list!.length))).toBeLessThan(80);
+    expect(Math.max(...all.flatMap(marked).map((p) => p.list!.length))).toBeLessThan(80);
   });
   test("round the edge, the figures from the datum alone, none on another or on another's line", () => {
     // A page of centre lines and outlines has its figures in its rows (v0.9 E242).

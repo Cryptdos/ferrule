@@ -46,8 +46,8 @@ describe("v0.9 E930: which way up a piece is", () => {
       const level = q.front === "top" || q.front === "bottom";
       expect([name, q.title, q.of, !!q.top]).toEqual([name, q.title, q.of, !level]);
     }
-    // Marked out, drilled or cut; rail and trunking; screwed down and the rest; and fitted.
-    expect(print.match(/\{@render topAt\(/g)!.length).toBe(4);
+    // Marked out; drilled and cut; rail and trunking; screwed down and the rest; and fitted.
+    expect(print.match(/\{@render topAt\(/g)!.length).toBe(5);
   });
   test("TOP is inside the top edge, at its middle or as near it as it's clear of what's drawn there", () => {
     const mid = topPlace(100);
@@ -69,7 +69,7 @@ describe("v0.9 E930: which way up a piece is", () => {
   test("which way its figures go: an arrow by each heading, to the left inside the door, and one along each edge from the datum", () => {
     expect(print).toContain('{@render wayAt(x + textWidth(words, T) + 0.8, y, right ? "left" : "right")}');
     // Every list's Across and Down by the one heading.
-    expect([...print.matchAll(/"Across, mm"/g)].length).toBe(6);
+    expect(print.match(/\{@render wayAt\(/g)!.length).toBe(2);
     expect(print.match(/>(Across|Down), mm</g)).toBeNull();
     expect(print.match(/class="waythick"/g)!.length).toBe(2);
     for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.datum)) expect([name, q.of, q.datum]).toEqual([name, q.of, /inside$/.test(piece(q.of)) ? "right" : "left"]);

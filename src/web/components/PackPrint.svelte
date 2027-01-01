@@ -11,7 +11,7 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { FIT_ROW, FIT_TABLE, fitLines, fitTable, PIECE_LIST, RAIL_LIST, type FitLine } from "../../core/packfit";
+  import { DRILL_LIST, FIT_ROW, FIT_TABLE, fitLines, fitTable, PIECE_LIST, RAIL_LIST, type FitLine } from "../../core/packfit";
   import { LAYOUT_COLOURS } from "../../core/models3d";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
@@ -20,7 +20,7 @@
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { footOf, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, plainFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { footOf, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, plainFrame, roundOf, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -102,8 +102,6 @@
     const k = Math.min(w / pg.area.w, h / pg.area.h);
     return { x: left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
-  /** What a mark-out page's list is headed (v0.9 E171): what to do, and on a drill page how many of what size. */
-  const listHead = (pg: PackPage) => (pg.title === "Mark out" ? "Mark these" : pg.title === "Cut out" ? `Cut these out: ${pg.rows.map((r) => r.what).join("; ")}` : `Drill these: ${pg.rows[0]!.what}`);
   const keyLen = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => key.marks.length + key.forms.length;
   /** A key down the side of a page, each mark over its words; and how much it takes, mm, with a gap under it. */
   const keyRows = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => [...key.marks.map((g) => ({ g, short: "", words: wrapWords(PACK_MARKS[g][0], WIDE.sideW) })), ...key.forms.map((f) => ({ g: undefined, short: f.short, words: wrapWords(f.says, WIDE.sideW) }))];
@@ -156,6 +154,8 @@
     const o = whoseOf(runs)[dir];
     return EDGE.text + Math.max(0, ...mine.map((r) => textWidth(runText(r), EDGE.t))) + o.half + 0.9 + (all ? o.half + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * o.out : 0);
   };
+  /** What's round a piece on its page (v0.9 E905, E906). */
+  const round = (pg: PackPage) => roundOf(pg, pg.runs ? { h: figureFar(pg.runs, "h", true), v: figureFar(pg.runs, "v", true) } : { h: 0, v: 0 });
   /** A piece's box on a wide page's plate (v0.9 E242), in page mm. */
   const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}`;
@@ -755,8 +755,7 @@
       {@const two = pg.fit.lines.some((q) => q.col === 1)}
       {@const right = pg.datum === "right"}
       <!-- Round it, its datum's word and corner, and the figures of a plate that's stuck on (ruled 1 Jan 2027, 20:09). -->
-      {@const aside = Math.max(DATUM_SIDE, pg.runs ? figureFar(pg.runs, "v", true) : 0)}
-      {@const mf = plainFrame(pg.area, two ? col2 + PACK_LIST.w + 4 : col2 + PACK_WHERE.w + 10, { left: right ? (pg.runs ? figureFar(pg.runs, "v", true) : 0) : aside, top: Math.max(6, pg.runs ? figureFar(pg.runs, "h", true) : 0), right: right ? DATUM_SIDE : 0 })}
+      {@const mf = plainFrame(pg.area, two ? col2 + PACK_LIST.w + 4 : col2 + PACK_WHERE.w + 10, round(pg))}
       {@const X = (x: number) => mf.x + x * mf.k}
       {@const Y = (y: number) => mf.y + y * mf.k}
       <text class="cell b say" x={PACK_LIST.x} y={PLATES_TOP}>{pg.say}</text>
@@ -805,19 +804,65 @@
         <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
       {/each}
       {@render topAt(top, mf.x, mf.y)}
+    {:else if pg.drill && pg.area}
+      <!-- Drilled and cut (v0.9 E906): its holes a size at a time, a box a hole by the letter it was marked out with, then its
+           cut-outs; the piece at the right, as large as the page has room for, every one with its letter. -->
+      {@const L = DRILL_LIST}
+      {@const right = pg.datum === "right"}
+      {@const mf = plainFrame(pg.area, L.x + L.w + 5, round(pg))}
+      {@const X = (x: number) => mf.x + x * mf.k}
+      {@const Y = (y: number) => mf.y + y * mf.k}
+      {@const heavy = (pg.marks ?? []).filter((m) => m.heavy)}
+      <text class="cell b say" x={L.x} y={PLATES_TOP}>{pg.drill.some((g) => g.rows[0]!.each[0]!.says === undefined) ? "A size at a time, each by the letter it was marked with" : "Each by the letter it was marked with"}</text>
+      {#each pg.drill as g, i (i)}
+        <text class="many" x={L.x} y={g.y}>{g.what}</text>
+        {#if g.rows[0]!.each[0]!.across !== undefined}{#each ["Across, mm", "Down, mm"] as w, j (w)}{@render headOfCol(w, L.x + L.at[j]!, g.y, right)}{/each}{/if}
+        {#each g.rows as r, j (j)}
+          {#each r.each as e (e.letter)}
+            <rect class="tick" x={e.x + 1} y={r.y - LIST_ROW.box / 2} width={LIST_ROW.box} height={LIST_ROW.box} />
+            <text class="cell letter" x={e.x + 5} y={r.y + 0.9}>{e.letter}</text>
+            {#if e.says}<text class="cell" x={e.x + 12} y={r.y + 0.9}>{e.says}</text>{/if}
+            {#if e.across !== undefined}<text class="cell b" x={L.x + L.at[0]} y={r.y + 0.9}>{e.across}</text><text class="cell b" x={L.x + L.at[1]} y={r.y + 0.9}>{e.down}</text>{/if}
+          {/each}
+        {/each}
+        <line class="rule light" x1={L.x} y1={g.foot} x2={L.x + L.w} y2={g.foot} />
+      {/each}
+      {#if pg.where}{@render whereBox(pg.where, L.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {@render keyAt(pageKey(pg), L.x + PACK_WHERE.w + 8, footOf(pg))}
+      {#if pg.runs}{@render figures(pg.runs, mf, pg.area)}{/if}
+      <path class="area" d={platePath(mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k, pg.area.cut, undefined, mf.k)} />
+      {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k)}{/if}
+      {@const top = topBox(pg, pg.area.w * mf.k, (pg.marks ?? []).map((m) => ((b) => ({ x: m.x * mf.k + b.x, y: m.y * mf.k + b.y, w: b.w, h: b.h }))(markBox(m, mf.k))))}
+      {@render topAt(top, mf.x, mf.y)}
+      {#if pg.datum}{@render datumOf(right ? X(pg.area.w) : mf.x, mf.y, right, pg.area.w * mf.k, pg.area.h * mf.k)}{/if}
+      {#each pg.marks ?? [] as m, i (i)}
+        {@const [cx, cy] = [X(m.x), Y(m.y)]}
+        <g class="mark" class:light={!m.heavy}>
+          {#if m.kind === "hole"}
+            {@const r = Math.max(0.5, ((m.d ?? 2) / 2) * mf.k)}
+            {@const arm = Math.max(1.1, r + 0.4)}
+            <circle {cx} {cy} {r} /><line x1={cx - arm} y1={cy} x2={cx + arm} y2={cy} /><line x1={cx} y1={cy - arm} x2={cx} y2={cy + arm} />
+          {:else if m.kind === "rect" || m.kind === "oval"}
+            <rect class="dash" x={cx} y={cy} width={m.w! * mf.k} height={m.h! * mf.k} rx={m.kind === "oval" ? (Math.min(m.w!, m.h!) * mf.k) / 2 : 0} />
+          {:else}<line x1={cx - 2} y1={cy - 2} x2={cx + 2} y2={cy + 2} /><line x1={cx - 2} y1={cy + 2} x2={cx + 2} y2={cy - 2} />{/if}
+        </g>
+      {/each}
+      {#each placeLetters(oddSizes(heavy), mf.k, { x: 0, y: 0, w: pg.area.w, h: pg.area.h }, [...(top ? [top] : []), ...(pg.front ? [frontBox(pg.front, pg.area.w * mf.k, pg.area.h * mf.k)] : [])]) as l (l.letter)}
+        {#if l.to}<line class="lead" x1={mf.x + l.at[0]} y1={mf.y + l.at[1]} x2={mf.x + l.to[0]} y2={mf.y + l.to[1]} />{/if}
+        <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
+      {/each}
     {:else if pg.marks && pg.area}
-      <!-- Mark out, drill or cut out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
+      <!-- Marked out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
            at its left, each across and down from the datum; round the edge, the figures from the datum alone. -->
       {@const mf = markFrame(pg)}
       {@const v = mf.view}
       {@const right = pg.datum === "right"}
       {@const X = (x: number) => mf.x + (x - v.x) * mf.k}
       {@const Y = (y: number) => mf.y + (y - v.y) * mf.k}
-      {@const drill = pg.title !== "Mark out"}
       {@const key = pageKey(pg)}
       {@const list = listColumns(pg.list ?? [], keyLen(key), footOf(pg))}
       {@const col2 = PACK_LIST.x + PACK_LIST.w + PACK_LIST.gap}
-      <text class="cell b" x={PACK_LIST.x} y={PLATES_TOP}>{listHead(pg)}</text>
+      <text class="cell b" x={PACK_LIST.x} y={PLATES_TOP}>Mark these</text>
       {@render listAt(list.cols[0], PACK_LIST.x, PLATES_TOP, right)}
       {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
       {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop, right)}{/if}
@@ -833,11 +878,10 @@
       {@const top = topBox(pg, v.w * mf.k, pg.marks.map((m) => ((b) => ({ x: (m.x - v.x) * mf.k + b.x, y: (m.y - v.y) * mf.k + b.y, w: b.w, h: b.h }))(markBox(m, mf.k))))}
       {@render topAt(top, mf.x, mf.y)}
       {#each pg.marks as m, i (i)}
-        {@const heavy = (!drill || m.heavy) && !m.done}
         {@const cx = X(m.x)}
         {@const cy = Y(m.y)}
         <!-- A mark made on an earlier pass (v0.9 E20): greyed, its figures on its own pass. -->
-        <g class="mark" class:light={!heavy} class:done={m.done}>
+        <g class="mark" class:light={m.done} class:done={m.done}>
           {#if m.kind === "hole"}
             <circle cx={cx} cy={cy} r={Math.max(0.5, (m.d ?? 2) / 2 * mf.k)} />
             <line x1={cx - 1.2} y1={cy} x2={cx + 1.2} y2={cy} /><line x1={cx} y1={cy - 1.2} x2={cx} y2={cy + 1.2} />

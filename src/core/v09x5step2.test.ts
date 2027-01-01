@@ -19,30 +19,29 @@ function sink() {
 const { p, plate, inside, onPlate, part } = sink();
 const pages = buildPack(p);
 const key = (m: PackMark) => [m.kind, m.x, m.y, m.d ?? "", m.w ?? "", m.h ?? "", m.of ?? ""].join(" ");
-const made = (title: RegExp, of: string) => new Set(pages.filter((q) => title.test(q.title) && (q.of === of || q.of.startsWith(`${of} (`))).flatMap((q) => q.marks!.filter((m) => m.heavy).map(key)));
+const made = (of: string) => new Set(pages.filter((q) => q.drill && q.of === of).flatMap((q) => q.marks!.filter((m) => m.heavy).map(key)));
 
 describe("v0.9 E163: a square cut-out has a step that cuts it", () => {
   test("every mark that's a hole is drilled, and every square cut-out is cut, on its own piece", () => {
     for (const pc of piecesOf(p)) {
       const marks = marksOf(p, pc);
-      const drilled = made(/^Drill /, pc.name);
-      const cut = made(/^Cut out$/, pc.name);
-      expect(marks.filter((x) => x.kind === "hole" && !drilled.has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
-      expect(marks.filter((x) => x.kind === "rect" && !cut.has(key(x))).map(key)).toEqual([]);
+      // On the one step since v0.9 E906.
+      expect(marks.filter((x) => x.kind !== "shaft" && !made(pc.name).has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
     }
   });
-  test("a step a surface after every drilling and before any fitting: its size, what it's for, its four corners from the datum", () => {
-    const at = pages.map((q, i) => (q.title === "Cut out" ? i : -1)).filter((i) => i >= 0);
+  test("a cut-out's with its piece's drilling, after its holes and before any fitting: its size, what it's for, its edges from the datum", () => {
+    const cuts = (q: (typeof pages)[number]) => (q.drill ?? []).filter((g) => / cut-outs?$/.test(g.what));
+    const at = pages.map((q, i) => (cuts(q).length ? i : -1)).filter((i) => i >= 0);
     // And the wall's cable pass, an oval (v0.9 E279).
     expect(at.map((i) => pages[i]!.of)).toEqual(["Door", "Right side", "Wall C1|C2: left face"]);
-    expect(at[0]!).toBeGreaterThan(Math.max(...pages.map((q, i) => (q.title.startsWith("Drill ") ? i : -1))));
     expect(at.at(-1)!).toBeLessThan(pages.findIndex((q) => q.title === "Screwed down"));
     const q = pages[at[0]!]!;
-    const m = q.marks!.find((x) => x.heavy)!;
-    expect(q.rows).toEqual([{ no: 1, what: `1 cut-out, ${m.w} × ${m.h} mm`, size: m.of! }]);
+    const m = q.marks!.find((x) => x.heavy && x.kind === "rect")!;
+    expect(q.drill!.at(-1)).toMatchObject({ what: `${m.w} × ${m.h} mm: 1 cut-out`, rows: [{ each: [{ letter: m.letter, says: m.of, across: `${m.x} to ${m.x + m.w!}`, down: `${m.y} to ${m.y + m.h!}` }] }] });
     expect(q.runs!.filter((r) => r.dir === "h").map((r) => r.at)).toEqual([m.x, m.x + m.w!]);
     expect(q.runs!.filter((r) => r.dir === "v").map((r) => r.at)).toEqual([m.y, m.y + m.h!]);
   });
+
 });
 
 /** Where each thing laid out is fitted: the steps it's heavy in. */

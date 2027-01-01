@@ -127,6 +127,61 @@ export function pieceList(plates: FitRow[], through: FitRow[]): FitPlaced[] {
 export const fitPages = (placed: readonly { page: number }[]): number => Math.max(0, ...placed.map((q) => q.page)) + 1;
 
 // ---------------------------------------------------------------------------
+// What's drilled and cut (v0.9 E906)
+
+/**
+ * What's made with the one bit, or cut to the one size: each by the letter it was marked out with, a cut-out with what it's
+ * for and where its edges are from the datum (ruled 1 Jan 2027, 20:52: "no dimensions for cut out?").
+ */
+export interface DrillEach {
+  letter: string;
+  says?: string;
+  across?: string;
+  down?: string;
+}
+export interface DrillGroup {
+  what: string;
+  each: DrillEach[];
+}
+/** One laid out: which page of the list's, where down it its heading is, its boxes a row at a time, and the rule under it. */
+export interface DrillPlaced {
+  page: number;
+  what: string;
+  y: number;
+  rows: { y: number; each: (DrillEach & { x: number })[] }[];
+  foot: number;
+}
+/**
+ * The list's place, mm: how wide, how many holes across (a cut-out has a row to itself, its two figures in columns at `at`),
+ * a row's height, its heading's, and the room down the page over *Where you are*.
+ */
+export const DRILL_LIST = { x: PACK_LIST.x, w: PACK_LIST.w + 42, across: 12, at: [80, 102], row: 5.6, head: 8, gap: 2, top: PACK_TOP + 3, foot: 158 } as const;
+/** A piece's drilling laid out, a size at a time, on as many pages as it takes: one, but for a piece with a couple of hundred holes. */
+export function drillList(groups: readonly DrillGroup[]): DrillPlaced[] {
+  const L = DRILL_LIST;
+  const out: DrillPlaced[] = [];
+  let page = 0;
+  let y: number = L.top;
+  for (const g of groups) {
+    const across = g.each.some((e) => e.says !== undefined) ? 1 : L.across;
+    const rows = Array.from({ length: Math.ceil(g.each.length / across) }, (_, i) => g.each.slice(i * across, (i + 1) * across).map((e, j) => ({ ...e, x: L.x + (j * L.w) / across })));
+    for (let from = 0; from < rows.length; ) {
+      const fits = Math.floor((L.foot - y - L.head - L.gap) / L.row + 1e-6);
+      if (fits < 1 && y > L.top) {
+        [page, y] = [page + 1, L.top];
+        continue;
+      }
+      const these = rows.slice(from, from + Math.max(1, fits));
+      const foot = y + L.head + these.length * L.row;
+      out.push({ page, what: from ? `${g.what} (continued)` : g.what, y: y + L.head - 2.6, rows: these.map((each, i) => ({ y: y + L.head + (i + 0.5) * L.row, each })), foot });
+      from += these.length;
+      y = foot + L.gap;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // The table: what's screwed down, on a pan assembly, on a frame, standing
 
 /** Its place on the page, mm: its box to tick before its number; the room down it, *Where you are* and the key under it. */

@@ -64,7 +64,7 @@ describe("v0.9 E5: anything through a door or a side, its face and its cut-out f
     const { p } = ks();
     // With KS-01's louvre's beside it since v0.9 E358.
     expect(marksOn(p, "Right side").map((m) => `${m.kind} ${m.w} × ${m.h}`)).toEqual(["rect 112 × 112", "rect 112 × 112"]);
-    expect(buildPack(p).filter((x) => x.of === "Right side").map((x) => x.title)).toEqual(["Mark out", "Cut out", "Fit"]);
+    expect(buildPack(p).filter((x) => x.of === "Right side").map((x) => x.title)).toEqual(["Mark out", "Drill and cut", "Fit"]);
   });
 
   test("a part through the door with no cut-out set is warned, never given its face's size", () => {

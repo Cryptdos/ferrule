@@ -16,7 +16,7 @@ describe("E383: a build pack", () => {
     expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["Legend", "Build inventory"]);
     const ops = pack.slice(1).map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
-      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : t === "Fit" ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
+      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t === "Drill and cut" ? 3 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : t === "Fit" ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory.
@@ -59,13 +59,9 @@ describe("E383: a build pack", () => {
     expect(on.flatMap((p) => p.rows).find((r) => r.tag === "R8-8")).toMatchObject({ what: "Relay 4CO, 24 V AC", note: "Relay" });
   });
 
-  test("the door's round holes on its drill pages, a size a page, by their diameter (v0.9 E10)", () => {
-    const drills = pack.filter((p) => p.of.startsWith("Door") && !p.of.startsWith("Door: inside") && p.title.startsWith("Drill Ø"));
-    expect(drills.map((p) => p.title)).toContain("Drill Ø22.3");
-    for (const p of drills) {
-      const d = Number(p.title.slice("Drill Ø".length));
-      expect(p.marks!.filter((m) => m.heavy).every((m) => m.d === d)).toBe(true);
-    }
+  test("the door's round holes on its drill page, a size at a time, by their diameter (v0.9 E10, E906)", () => {
+    const [drill, ...more] = pack.filter((p) => p.drill && p.of === "Door");
+    expect([more.length, drill!.drill!.some((g) => g.what.startsWith("Ø22.3: "))]).toEqual([0, true]);
   });
 
   test("a surface's rail and trunking carries on, on the next page, where it's long; a legend's plant tag is filled in", { timeout: 60000 }, () => {
