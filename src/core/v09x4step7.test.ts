@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, centresOf, PACK_NEAR, PACK_STEP_MAX, passesOf, stepsOf, type PackMark } from "./buildpack";
+import { buildPack, centresOf, passesOf, type PackMark } from "./buildpack";
 import { LAYOUT_RULES, layoutRules } from "./ga";
 import { setLayoutRules } from "./ops";
 import { billOfMaterials } from "./schedules";
@@ -65,17 +65,14 @@ describe("v0.9 E111: drill and screw-down steps have their dimensions from the d
 });
 
 describe("v0.9 E112: more done in one step", () => {
-  test("like operations near each other go together, up to four; ones far off don't", () => {
-    const at = [0, 50, 100, 150, 180, 900].map((x) => ({ x }));
-    expect(stepsOf(at, () => "plate", () => false, { near: (a, b) => Math.abs(a.x - b.x) <= PACK_NEAR }).map((s) => s.map((t) => t.x))).toEqual([[0, 50, 100, 150], [180], [900]]);
-  });
-  test("KS-01: its label plates go in steps of up to four, near each other; every one is fitted once", () => {
-    const plates = pack.filter((x) => x.title.endsWith("label plates"));
-    expect(plates.some((x) => x.rows.length === PACK_STEP_MAX)).toBe(true);
-    const fitted = plates.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
+  test("KS-01: its door's label plates and what goes through it are one step (v0.9 E905; four a step before), every one fitted once", () => {
+    const door = pack.filter((x) => x.fit && x.of === "Door");
+    expect(new Set(door.map((x) => x.step)).size).toBe(1);
+    const fitted = door.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
+    expect(fitted.length).toBeGreaterThan(40);
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
   });
 });
 

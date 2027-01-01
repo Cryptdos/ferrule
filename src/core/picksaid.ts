@@ -7,11 +7,12 @@
  *
  * The same words on the pack's lists, the inventory and the bill, each counted by them.
  */
-import type { Element, GaItem, Project } from "./model";
+import type { Element, GaItem, Page, Project } from "./model";
 import { BUTTON_COLOURS, deviceRatingText, formatTakes, type ProjectDevice } from "./devices";
 import { elementById, projectMemo } from "./elementindex";
 import { resolveFields } from "./fields";
-import { deviceById, gaItemDevice, gaWords, lampColourOf, partSays } from "./ga";
+import { bareCutout } from "./forshow";
+import { deviceById, gaItemDevice, gaWords, lampColourOf, ovalRound, partSays } from "./ga";
 import { speakerOf } from "./logicsaid";
 import { moduleType, moduleTypeName } from "./modules";
 import { isSocket, socketWords } from "./sockets";
@@ -158,7 +159,23 @@ export function pickSaid(project: Project, it: GaItem): Pick {
   }
   if (el && isSocket(el)) return { what: socketWords(el), unsaid: [] };
   if (el) return drawnSaid(project, el, dev ?? deviceById(project, el.device));
+  // A louvre (v0.9 E358): by its size, for the builder to source, as a grommet is.
+  if (it.shape === "louvre") return { what: `Louvre, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}`, unsaid: [] };
   return { what: gaWords(project, it.text) || dev?.name || "Device", unsaid: [] };
+}
+
+/**
+ * What goes in a cut-out with nothing in it (v0.9 E279, ruled 22 Dec 2026): a grommet, generic, by its size: a round one's
+ * diameter; an oval's or a rectangle's size, then the length round it, as strip is bought by the metre. A round one in a
+ * side, the top or the bottom is a cable gland's, so it has no grommet: its own name, or the hole it's for.
+ */
+export function bareSaid(project: Project, page: Page, it: GaItem): { what: string; grommet: boolean } | undefined {
+  const c = bareCutout(project, it);
+  if (!c) return undefined;
+  const view = page.ga?.view;
+  if ("d" in c && (view === "top" || view === "bottom" || view === "side-left" || view === "side-right")) return { what: gaWords(project, it.text) || `Cable gland for a Ø${c.d} hole`, grommet: false };
+  const metres = (mm: number) => `${(Math.ceil(mm) / 1000).toFixed(2)} m`;
+  return { what: "d" in c ? `Grommet, Ø${c.d}` : c.oval ? `Grommet, ${c.w} × ${c.h} oval, ${metres(ovalRound(c.w, c.h))}` : `Grommet, ${c.w} × ${c.h}, ${metres(2 * (c.w + c.h))}`, grommet: true };
 }
 
 /**

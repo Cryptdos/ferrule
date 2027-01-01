@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_RUNS_MAX, PACK_STEP_MAX } from "./buildpack";
+import { buildPack, PACK_RUNS_MAX } from "./buildpack";
 import { inventory } from "./inventory";
 import { cutPieces } from "./schedules";
 
@@ -16,16 +16,16 @@ describe("E383: a build pack", () => {
     expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["Legend", "Build inventory"]);
     const ops = pack.slice(1).map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
-      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
+      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : t === "Fit" ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory.
     const steps = pack.filter((x) => !x.inventory && !x.legend && !x.finish);
     let n = 0;
     expect(steps.map((x) => x.step)).toEqual(steps.map((x) => (x.title.endsWith(" (continued)") ? n : ++n)));
-    // The door: its label plates, then what goes through them.
-    const door = pack.filter((p) => p.of === "Door").map((p) => p.title);
-    expect(door.indexOf("The door: label plates")).toBeLessThan(door.indexOf("The door: what's fitted"));
+    // The door: its label plates, then what goes through them, on one step (v0.9 E905).
+    const door = pack.filter((p) => p.fit && p.of === "Door").flatMap((p) => p.fit!.lines.map((l) => /^LP\d/.test(l.line.row.mark)));
+    expect(door.lastIndexOf(true)).toBe(door.indexOf(false) - 1);
   });
 
   test("the build inventory: the cut list with each piece's numbers, and the parts to fit, counted by device", () => {
@@ -68,18 +68,18 @@ describe("E383: a build pack", () => {
     }
   });
 
-  test("a step holds a few things at most; what's in the box carries on, on the next page, where it's long", { timeout: 60000 }, () => {
+  test("a surface's rail and trunking carries on, on the next page, where it's long; a legend's plant tag is filled in", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
     const p = buildPack(cp);
-    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || !!x.rail || /^(Screwed down|On )/.test(x.title) || x.rows.length <= (x.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX)))).toBe(true);
-    // A legend's plant tag filled in (E386: it had read {plant:…}).
-    expect(p.flatMap((x) => x.rows).find((r) => r.what.startsWith("P13-17"))!.what).toBe("P13-17 · TH-01 FAULT");
+    expect(p.every((x) => !x.title.startsWith("Rail and trunking") || x.rows.length <= PACK_RUNS_MAX)).toBe(true);
+    // E386: it had read {plant:…}.
+    expect(p.flatMap((x) => x.fit?.lines ?? []).find((l) => l.line.row.tag === "P13-17")!.line.words).toEqual(["P13-17 · TH-01 FAULT"]);
   });
 
   test("a plate's words as they print, its fields filled in", () => {
-    const plates = pack.filter((p) => / label plates$/.test(p.title)).flatMap((p) => p.rows);
-    expect(plates.some((r) => r.what.startsWith("LP4 S/N "))).toBe(true);
-    expect(plates.every((r) => !r.what.includes("{"))).toBe(true);
+    const plates = pack.flatMap((p) => p.fit?.lines ?? []).map((l) => l.line.row).filter((r) => r.mark.startsWith("LP"));
+    expect(plates.find((r) => r.mark === "LP4")!.words).toStartWith("S/N ");
+    expect(plates.every((r) => !r.words.includes("{"))).toBe(true);
   });
 
   test("it reads the layouts and changes none of them", () => {

@@ -982,10 +982,9 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (!refs.length && !it.module && !it.refs?.length) {
           // Its short codes filled in (v0.9 E36).
           const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
-          // A louvre (v0.9 E358): by its size, for the builder to source, counted, as grommets and way covers are.
+          // A louvre (v0.9 E358): by its size, counted, as grommets and way covers are.
           if (it.shape === "louvre") {
-            const what = `Louvre, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}`;
-            add(`louvre:${what}`, { item: what, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
+            add(`louvre:${picked}`, { item: picked, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
             continue;
           }
           add(`own:${nm || "Device"}`, { item: nm || "Device", maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);

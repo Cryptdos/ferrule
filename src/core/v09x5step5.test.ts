@@ -152,7 +152,8 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
     expect(pack[0]!.title).toBe("Legend");
     expect(pack[0]!.step).toBeUndefined();
     const words = packLegend(ks);
-    expect(words.marks).toEqual(Object.keys(PACK_MARKS) as never);
+    // Every mark, but those of a fitted piece's key that are DATUM there (v0.9 E905).
+    expect(Object.keys(PACK_MARKS).filter((g) => !words.marks.includes(g as never))).toEqual(["place", "nearest", "middle"]);
     const short = words.forms.map((f) => f.short);
     for (const s of ["(127)", "CL", "Ø22.3", "LP3", "C1|C2", "PAN1", "M5"]) expect(short).toContain(s);
     expect(words.forms.find((f) => f.short === "CL")!.says).toContain("centre line");
@@ -171,8 +172,9 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
       if (!p.drawn || !p.area!.cut) expect(key.marks).toContain(p.area!.cut ? "edges" : "datum");
       expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));
     }
-    const plates = pack.find((p) => p.title === "The door: label plates")!;
-    expect(pageKey(plates).marks).toEqual(["phole", "stuck"]);
+    // The door's first page is its plates, what goes through it next dashed; its second, the plates light (v0.9 E905).
+    const door = pack.filter((p) => p.fit && p.of === "Door");
+    expect(door.map((p) => pageKey(p).marks)).toEqual([["nearest", "next", "phole", "stuck"], ["middle", "fitted"]]);
   });
   test("every mark in the list at the front is drawn", () => {
     const print = src("web/components/PackPrint.svelte");

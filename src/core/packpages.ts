@@ -50,6 +50,8 @@ export const PACK_LIST = { x: 10, w: 81, gap: 4, cols: [8, 16, 36, 55] };
 /** A row of it with its box to tick (v0.9 E236), 3 mm and room for a pen: one line of words; a line more; a note under the rows. */
 export const LIST_ROW = { one: 4.5, box: 3, note: 3.6 } as const;
 const TOP = 30;
+/** Where a page's content starts, mm down it. */
+export const PACK_TOP = TOP;
 const BOTTOM = 200;
 /** The foot of what's on a page (v0.9 E578: its whole height, the step's *Tick when done* gone from under it). */
 export const footOf = (_pg?: unknown): number => BOTTOM;
@@ -166,6 +168,18 @@ export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">
     }
     [lh, lv] = [Math.max(lh, need[0]!), Math.max(lv, need[1]!)];
   }
+}
+
+/**
+ * A piece's drawing with a list beside it (v0.9 E905): from `x0` across to the page's edge, as large as that takes, with
+ * what's round it (its datum, and any figures) in `round`, mm.
+ */
+export function plainFrame(area: { w: number; h: number }, x0: number, round: { left?: number; top?: number; right?: number } = {}): { x: number; y: number; k: number } {
+  const { left = 0, top = 0, right = 0 } = round;
+  const y = TOP - 2 + top;
+  const r = MARK_ROOM.r - right;
+  const k = Math.min((r - x0 - left) / area.w, (BOTTOM - y) / area.h);
+  return { x: r - area.w * k, y, k };
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +343,7 @@ export function frontEdge(page: Page): "left" | "right" | "top" | "bottom" | und
 // ---------------------------------------------------------------------------
 // What the marks and the short forms mean (v0.9 E173)
 
-/** Each mark the pack draws, and what it means: on the page at the front, and (shorter) in the key of a page that has it. */
+/** Each mark the pack draws, and what it means: (shorter) in the key of a page that has it, and on the page at the front, but for one that's another's there. */
 export const PACK_MARKS = {
   hole: ["a hole to drill, at its centre", "a hole to drill, at its centre: its size is in the list"],
   line: ["the line to draw, ticked at each end", "a centre line to draw for a rail or trunking, past both its ends, ticked where it starts and stops: the piece is laid on it"],
@@ -341,6 +355,9 @@ export const PACK_MARKS = {
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
   light: ["another size, or done already", "grey: another size, or done on an earlier page"],
   datum: ["measure from this corner, always", "DATUM: every figure on the page is from this corner"],
+  place: ["mm from this corner: to a label plate's nearest corner, and to the middle of the rest", ""],
+  nearest: ["mm from this corner, to each plate's nearest corner", ""],
+  middle: ["mm from this corner, to the middle of each", ""],
   edges: ["from its top and left edges, not its cut corner", "a backplate's DATUM: measured from its top and left edges, not from its cut corner"],
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
   now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
@@ -372,7 +389,7 @@ export function packLegend(project: Project): { marks: PackGlyph[]; forms: Short
   const front = panelFront(project);
   const doors = front ? doorPanes(front) : [];
   return {
-    marks: Object.keys(PACK_MARKS) as PackGlyph[],
+    marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => PACK_MARKS[g][1]),
     forms: [
       { short: "A, B, … AA", says: "a mark's letter, the same on its marking out and its drilling; no I or O, which read as 1 and 0" },
       { short: "(127)", says: "after a figure, the same mark from the opposite edge: a check, so a misread shows before a hole is made" },
@@ -405,6 +422,11 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
     for (const it of pg.items) if (it.heavy && (it.kind === "trunking" || it.kind === "rail")) has.add(it.kind);
     if (pg.items.some((it) => it.next !== undefined)) has.add("next");
     if (pg.items.some((it) => !it.heavy && it.next === undefined)) has.add("fitted");
+  } else if (pg.fit) {
+    // A piece fitted whole (v0.9 E905): what's on it is by its letter in the list.
+    const plates = pg.fit.lines.filter((l) => /^LP/.test(l.line.row.mark)).length;
+    has.add(!plates ? "middle" : plates < pg.fit.lines.length ? "place" : "nearest");
+    for (const it of pg.items) if (!it.heavy || it.holes?.length || it.stuck) has.add(it.next !== undefined ? "next" : !it.heavy ? "fitted" : it.stuck ? "stuck" : "phole");
   } else if (pg.marks) {
     for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
     if (pg.centres?.length) has.add("row");
@@ -425,6 +447,20 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
   // Halfway across or down: in a figure round the edge, or in the list where its figures are all in its rows (v0.9 E242).
   if (pg.marks && (pg.runs?.some((r) => r.note?.split(", ").includes("CL")) || pg.list?.some((r) => r.lines.some((l) => / CL$/.test(l.across ?? "") || / CL$/.test(l.down ?? ""))))) forms.push(CL);
   return { marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => has.has(g)), forms };
+}
+
+/** A key beside *Where you are* or under it (v0.9 E905), mm: where its words start, its heading, a line of them and the gap after each mark's. */
+export const SIDE_KEY = { words: 8, head: 5, line: 2.9, gap: 0.9 } as const;
+/** It laid out from the top down, `w` wide: each mark or short form with its words at its right, how far down, and what it all takes. */
+export function sideKey(key: { marks: PackGlyph[]; forms: ShortForm[] }, w: number): { rows: { g?: PackGlyph; short: string; lines: string[]; y: number }[]; tall: number } {
+  let y: number = SIDE_KEY.head;
+  const row = (words: string, by: { g?: PackGlyph; short: string }) => {
+    const q = { ...by, lines: wrapWords(words, w - SIDE_KEY.words), y };
+    y += q.lines.length * SIDE_KEY.line + SIDE_KEY.gap;
+    return q;
+  };
+  const rows = [...key.marks.map((g) => row(PACK_MARKS[g][0], { g, short: "" })), ...key.forms.map((f) => row(f.says, { short: f.short }))];
+  return { rows, tall: rows.length ? y : 0 };
 }
 
 // ---------------------------------------------------------------------------

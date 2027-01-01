@@ -9,7 +9,7 @@
  * assembly, on a frame or standing on something).
  */
 import type { PackRow } from "./buildpack";
-import { LIST_ROW, PACK_LINE, wrapWords } from "./packpages";
+import { LIST_ROW, listRoom, PACK_LINE, PACK_LIST, PACK_TOP, wrapWords } from "./packpages";
 
 /** A line of a list beside a picture. */
 export interface FitRow {
@@ -25,6 +25,8 @@ export interface FitRow {
   tag: string;
   /** How far along its rail: *216 mm*, or *touching the last*. */
   along?: string;
+  /** Where it goes on a piece, mm from its datum (v0.9 E905): a label plate's nearest corner, anything else's middle. */
+  at?: { across: string; down: string };
 }
 /** A line laid out: where down the page, how tall, what it is, and under that its tag and what it's for, as they wrap. */
 export interface FitLine {
@@ -96,6 +98,31 @@ export function railList(rows: FitRow[], down = 0): FitPlaced[] {
     return { what: L.w - L.what - (far ? L.figure : 0), words: L.w - L.what - (far ? 0 : L.touching) };
   });
 }
+/** A label's words on one line, its blank lines left out. */
+export const oneLine = (words: string): string => words.split(/\n/).map((w) => w.trim()).filter(Boolean).join(" / ");
+/**
+ * What's fitted to a piece (v0.9 E905), down the page's first column and on under *Where you are* in its second: where a
+ * line's letter, its words and its two figures (their right-hand ends) are in one, and where the columns start and end,
+ * mm; `figure`, what a figure takes with a gap before it, and `lens`, a lamp's colour.
+ */
+export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 68.6, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: 199, lens: 3.6 } as const;
+/**
+ * Its lines: its label plates, then what goes through it. Where that's more than a page anyway, its plates are on theirs
+ * and what goes through starts the next, if it takes no more pages so.
+ */
+export function pieceList(plates: FitRow[], through: FitRow[]): FitPlaced[] {
+  const L = PIECE_LIST;
+  const cols = [{ top: L.top, foot: L.foot }, { top: L.second, foot: L.foot }];
+  const lay = (rows: FitRow[]) =>
+    fitColumns(rows, cols, (r) => {
+      const w = (r.at ? L.across - L.figure : L.w) - L.what - (r.colour ? L.lens : 0);
+      return { what: w, words: w };
+    });
+  const all = lay([...plates, ...through]);
+  if (!plates.length || !through.length || fitPages(all) < 2) return all;
+  const [a, b] = [lay(plates), lay(through)];
+  return fitPages(a) + fitPages(b) > fitPages(all) ? all : [...a, ...b.map((q) => ({ ...q, page: q.page + fitPages(a) }))];
+}
 /** How many pages it takes. */
 export const fitPages = (placed: readonly { page: number }[]): number => Math.max(0, ...placed.map((q) => q.page)) + 1;
 
@@ -121,7 +148,7 @@ const COLS = {
   sized: [["No.", 8], [WHAT, 62], ["Size, mm", 20]],
 } as const;
 /** What holds the most of them: said once over the list, and by the line of any other. */
-export function heldBy(rows: readonly PackRow[]): string {
+export function heldBy(rows: readonly Pick<PackRow, "fixed">[]): string {
   const n = new Map<string, number>();
   for (const r of rows) if (r.fixed) n.set(r.fixed, (n.get(r.fixed) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";

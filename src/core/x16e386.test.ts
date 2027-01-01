@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, dimLevels, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
+import { buildPack, dimLevels, PACK_RUNS_MAX, type PackDim } from "./buildpack";
 import { plateRect } from "./ga";
 
 const { project: ks } = buildKs01(null);
@@ -20,20 +20,14 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     let n = 0;
     expect(steps.map((p) => p.step)).toEqual(steps.map((p) => (p.title.endsWith(" (continued)") ? n : ++n)));
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
-    for (const p of steps.filter((x) => !x.marks && !x.together && !x.title.includes(": terminal strip "))) {
+    for (const p of steps.filter((x) => !x.marks && !x.together && !x.fit && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
-      // A surface's rail and trunking all in the one step since v0.9 E242, what goes on a rail since E241, and what's
-      // screwed down or on a pan as long as its page (v0.9 E907).
-      if (!p.rail && !/^(Screwed down|On )/.test(p.title)) expect(p.rows.length).toBeLessThanOrEqual(p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
+      // Every list is as long as its page (v0.9 E242, E241, E907, E905; a few a step to start).
+      if (p.title.startsWith("Rail and trunking")) expect(p.rows.length).toBeLessThanOrEqual(PACK_RUNS_MAX);
       // A terminal strip on a rail is a line there, and built up on its own pages.
       const strips = new Set(p.rail?.parts.filter((q) => q.strip).map((q) => q.no));
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no).filter((n) => !strips.has(n)));
     }
-  });
-  test("a few alike side by side make one step: along a rail, a run of alike ones in a row, at most a handful (moved on by v0.9 E22)", () => {
-    const a = (x: number, y: number, k = "A") => ({ x, y, k });
-    const s = stepsOf([a(0, 0), a(10, 0), a(20, 0), a(0, 50), a(10, 50, "B"), ...Array.from({ length: 6 }, (_, i) => a(i * 10, 90))], (t) => t.k, (p, q) => Math.abs(p.y - q.y) < 1, { inOrder: true });
-    expect(s.map((x) => x.length)).toEqual([3, 1, 1, PACK_STEP_MAX, 6 - PACK_STEP_MAX]);
   });
   test("a rail: from the trunking over it, or the plate's top edge, and from the plate's left edge (KS-01's backplate)", () => {
     for (const p of steps.filter((x) => x.title === "DIN rails" && x.of.startsWith("Backplate"))) {

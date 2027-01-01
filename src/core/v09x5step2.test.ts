@@ -51,18 +51,18 @@ const fittedIn = (q: Project, it: GaItem) => buildPack(q).filter((pg) => pg.item
 describe("v0.9 E164: every label plate, and a part screwed inside the door, has a step", () => {
   test("every plate laid out is fitted once, inside the door and on a backplate too", () => {
     const steps = new Map<string, number>();
-    for (const q of pages) if (q.title.endsWith(": label plates")) for (const it of q.items.filter((x) => x.heavy)) steps.set(it.id, (steps.get(it.id) ?? 0) + 1);
+    for (const q of pages) if (q.fit) for (const it of q.items.filter((x) => x.heavy)) steps.set(it.id, (steps.get(it.id) ?? 0) + 1);
     const plates = p.pages.filter((x) => x.surface).flatMap((x) => (x.gaItems ?? []).filter((it) => it.kind === "label"));
     // LP31, E287's split plate, is one more (v0.9 E287).
     expect(plates.length).toBe(32);
     expect(plates.every((it) => steps.get(it.id) === 1)).toBe(true);
-    expect(fittedIn(p, onPlate)).toEqual(["The backplate: label plates | Backplate C2"]);
+    expect(fittedIn(p, onPlate)).toEqual(["Fit | Backplate C2"]);
     const stuck = inside.gaItems!.find((it) => it.kind === "label")!;
-    expect(fittedIn(p, stuck)).toEqual(["Inside the door: label plates | Door: inside"]);
-    // Stuck down there; the backplate's are riveted.
-    const row = (t: string) => pages.find((q) => q.title === t)!.rows[0]!;
-    expect(row("Inside the door: label plates").fixed).toBe("Adhesive: no holes");
-    expect(row("The backplate: label plates").fixed).toBe("2 × push rivet Ø3.2");
+    expect(fittedIn(p, stuck)).toEqual(["Fit | Door: inside"]);
+    // Stuck down there, said once over the two of them (v0.9 E905); the backplate's are riveted.
+    const what = (of: string) => pages.find((q) => q.fit && q.of === of)!.fit!.lines[0]!.line.row.what;
+    expect([pages.find((q) => q.fit && q.of === "Door: inside")!.fit!.held, what("Door: inside")]).toEqual(["Each plate adhesive, stuck on", expect.stringMatching(/^Label plate [^,]* mm$/)]);
+    expect(what("Backplate C2")).toMatch(/^Label plate .* mm, 2 × push rivet Ø3\.2$/);
   });
   test("a part on no rail inside the door is marked by its outline and screwed down, its figures from the same datum", () => {
     const pc = piecesOf(p).find((x) => x.kind === "inside")!;
@@ -104,9 +104,9 @@ describe("v0.9 E165: as many rivets as holes", () => {
     expect(Math.abs(holes[1]!.x - holes[0]!.x - (plateMade.w - 4 * 3.2))).toBeLessThanOrEqual(1);
     expect(holes[0]!.y).toBe(holes[1]!.y);
     expect(Math.abs((holes[0]!.x + holes[1]!.x) / 2 - (lamp.x + lamp.w / 2))).toBeLessThanOrEqual(1);
-    const row = pages.flatMap((q) => (q.title === "The door: what's fitted" ? q.rows : [])).filter((r) => r.fixed);
-    expect(row.length).toBe(1);
-    expect(row[0]!.fixed).toBe("Legend plate: 2 × push rivet Ø3.2");
+    const said = pages.flatMap((q) => q.fit?.lines ?? []).map((l) => l.line.row).filter((r) => /its legend plate by/.test(r.what));
+    expect(said.map((r) => r.id)).toEqual([lamp.id]);
+    expect(said[0]!.what).toEndWith(", its legend plate by 2 × push rivet Ø3.2");
   });
   test("the count is the holes marked for plates, whatever their size", () => {
     const holes = piecesOf(p).flatMap((pc) => marksOf(p, pc)).filter((m) => m.plate);

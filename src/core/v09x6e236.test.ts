@@ -27,7 +27,7 @@ describe("v0.9 E236: a box starts every row of every step", () => {
   test("every step has rows to tick: lines to draw and corners to mark, marks, pieces, parts, a strip's lines or what's put together", () => {
     for (const pack of Object.values(packs))
       for (const pg of pack.filter((x) => x.step))
-        expect([pg.title, (pg.drawn ? pg.drawn.lines.length + pg.drawn.outlines.length : 0) + (pg.list?.length ?? 0) + pg.rows.length + (pg.strip?.lines.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
+        expect([pg.title, (pg.drawn ? pg.drawn.lines.length + pg.drawn.outlines.length : 0) + (pg.list?.length ?? 0) + pg.rows.length + (pg.strip?.lines.length ?? 0) + (pg.fit?.lines.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
   });
 
   test("a list's rows, a little further apart, are within their columns, clear of the key and of what's to tick at the foot", () => {

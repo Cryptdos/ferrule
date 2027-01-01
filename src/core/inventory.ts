@@ -6,8 +6,8 @@
  */
 import { fixingsCount } from "./buildpack";
 import { deviceLabels } from "./devicelabels";
-import { gaItemDevice, gaItemName, gaWords, ovalRound } from "./ga";
-import { bareCutout } from "./forshow";
+import { gaItemDevice, gaItemName, gaWords } from "./ga";
+import { bareSaid } from "./picksaid";
 import type { Project } from "./model";
 import { PACK_LINE, wrapWords } from "./packpages";
 import { doorLooms } from "./packend";
@@ -88,18 +88,13 @@ export function inventory(project: Project): Inventory {
     for (const t of b.names) r.tags.add(t);
     parts.set(key, r);
   }
-  // A grommet for every cut-out with nothing in it (v0.9 E279, ruled 22 Dec 2026), generic, by its size: a round one's
-  // diameter; an oval's or a rectangle's size, then the length round it, as strip is bought by the metre. One size a line,
-  // counted. A round one in a side, the top or the bottom is a cable gland's, so none.
+  // A grommet for every cut-out with nothing in it (v0.9 E279, ruled 22 Dec 2026), by its size: one size a line, counted.
   const grommets = new Map<string, { n: number; tags: Set<string> }>();
   for (const pg of project.pages)
     for (const it of pg.gaItems ?? []) {
-      const c = bareCutout(project, it);
-      if (!c) continue;
-      const v = pg.ga?.view;
-      if ("d" in c && (v === "top" || v === "bottom" || v === "side-left" || v === "side-right")) continue;
-      const metres = (mm: number) => `${(Math.ceil(mm) / 1000).toFixed(2)} m`;
-      const what = "d" in c ? `Grommet, Ø${c.d}` : c.oval ? `Grommet, ${c.w} × ${c.h} oval, ${metres(ovalRound(c.w, c.h))}` : `Grommet, ${c.w} × ${c.h}, ${metres(2 * (c.w + c.h))}`;
+      const said = bareSaid(project, pg, it);
+      if (!said?.grommet) continue;
+      const { what } = said;
       const r = grommets.get(what) ?? { n: 0, tags: new Set<string>() };
       r.n++;
       const name = gaItemName(project, it) || gaWords(project, it.text);

@@ -155,8 +155,9 @@ describe("v0.9 E907: a part's number the same in all three places", () => {
   // Ruled 1 Jan 2027, 19:39.
   test("in its ring in the list, on the part and by each of its figures", () => {
     const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(print.match(/\{@render ringed\(/g)!.length).toBe(3);
     expect(print).toContain("{@render ringed(r.no, BOX.x");
+    expect(print.match(/\{@render whose\(no, /g)!.length).toBe(2);
+    expect(print).toContain('{#if typeof no === "number"}{@render ringed(no, x, y, WHOSE.r, WHOSE.t)}');
   });
 });
 

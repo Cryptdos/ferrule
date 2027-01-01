@@ -29,9 +29,10 @@ import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { locatedById, withElementIndex } from "./elementindex";
-import { fitPages, fitTableRows, railList, type FitLine, type FitRow } from "./packfit";
+import { deviceLabels } from "./devicelabels";
+import { fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type FitLine, type FitRow } from "./packfit";
 import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
-import { pickSaid, whySaid } from "./picksaid";
+import { bareSaid, pickSaid, whySaid } from "./picksaid";
 import { jumperChannels, jumperSideSaid } from "./jumpers";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
@@ -44,8 +45,9 @@ export interface PackItem {
   h: number;
   heavy: boolean;
   no?: number;
-  /** A round cut-out's diameter, drawn as a circle. */
+  /** A round cut-out's diameter, drawn as a circle; an oval's ends round. */
   d?: number;
+  oval?: true;
   /** A cut-out not set (v0.9 E6): marked at its centre (`x`, `y`) in place of a hole. */
   unset?: true;
   /**
@@ -61,6 +63,11 @@ export interface PackItem {
   /** A plate's fixing holes, each with its size (v0.9 E169); `stuck`, a plate with none, drawn dashed. */
   holes?: [number, number, number][];
   stuck?: true;
+  /** On a piece fitted whole (v0.9 E905): what it's marked by, the letter of its hole or its plate's number, and what it looks like. */
+  mark?: string;
+  look?: "lamp" | "button" | "selector";
+  /** A lamp's colour, by its code. */
+  colour?: string;
 }
 
 /** A line of a step: its number, what it is, its size or cut length, and a word where it butts up. */
@@ -112,6 +119,8 @@ export interface PackMark {
   corner?: "tl" | "br";
   /** What it's for: a part's tag, a plate's, a rail's piece number. */
   of?: string;
+  /** The layout item that goes through it, so it's fitted by the letter it was marked out with (v0.9 E905). */
+  id?: string;
   /** A plate's fixing hole (v0.9 E25, E165): a push rivet goes in it, or a fixing to suit. */
   plate?: true;
   /** Drawn heavy: the holes of this page's size on a drill page. */
@@ -191,8 +200,11 @@ export interface PackRun {
   text: string;
   check?: string;
   note?: string;
-  /** On a step that screws things down: which of them it's an edge of, by their numbers, and how far in its line goes, to the furthest of them (v0.9 E907). */
-  nos?: number[];
+  /**
+   * On a step that fits things by it: whose edge it's at, by their numbers (v0.9 E907) or a label plate's tag (v0.9 E905),
+   * and how far in its line goes, to the furthest of them.
+   */
+  nos?: (number | string)[];
   to?: number;
 }
 
@@ -284,6 +296,11 @@ export interface PackPage {
   legend?: true;
   /** *Rail and trunking* (v0.9 E242): its pieces fitted in order, a row each, what each butts up to (v0.9 E342: no count). */
   fitRuns?: true;
+  /**
+   * A door, or any piece with label plates or cut-outs, fitted on one step (v0.9 E905): this page's lines; what holds the
+   * most of its label plates, said once over them; and what's said at its foot.
+   */
+  fit?: { lines: { col: number; line: FitLine }[]; held?: string; foot?: string };
 }
 
 /** A line of a strip's fitting list (v0.9 E73): its number, the marker that goes in first (a terminal's tag), what to do. */
@@ -703,10 +720,6 @@ export function stripBuildRows(project: Project, ps: PlacedStrip): PackRow[] {
   });
 }
 
-/** How near a thing is to another of its step (v0.9 E112), mm between them: like jobs in one place, not across the door. */
-export const PACK_NEAR = 200;
-/** The most things a step adds (v0.8 E386, v0.9 E22): a few alike side by side, never a whole rail. */
-export const PACK_STEP_MAX = 4;
 /**
  * A cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
  * list of tags broken after a comma, at the cell's 2.4 mm.
@@ -723,39 +736,6 @@ export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
     } else line = next;
   }
   if (line || !out.length) out.push(line);
-  return out;
-}
-
-/**
- * Things in fitting order cut into steps (v0.8 E386; v0.9 E22, E112): like operations (`key`) that don't depend on each
- * other go together, a line each, up to `PACK_STEP_MAX` (four: more is overwhelming), where they're near each other
- * (`near`); one that must go in by itself (`alone`) is a step of its own. Where `inOrder` (parts along a rail, each
- * against the one before), only a run of alike ones next to each other goes together.
- */
-export function stepsOf<T>(things: T[], key: (t: T) => string, aligned: (a: T, b: T) => boolean, opts: { alone?: (t: T) => boolean; inOrder?: boolean; near?: (a: T, b: T) => boolean } = {}): T[][] {
-  const out: T[][] = [];
-  const open = new Map<string, T[][]>();
-  for (const t of things) {
-    if (opts.alone?.(t)) {
-      out.push([t]);
-      continue;
-    }
-    if (opts.inOrder) {
-      const last = out.at(-1);
-      const prev = last?.at(-1);
-      if (last && prev !== undefined && last.length < PACK_STEP_MAX && !opts.alone?.(prev) && key(prev) === key(t) && aligned(prev, t)) last.push(t);
-      else out.push([t]);
-      continue;
-    }
-    const k = key(t);
-    const step = (open.get(k) ?? []).find((s) => s.length < PACK_STEP_MAX && (!opts.near || s.some((x) => opts.near!(x, t))));
-    if (step) step.push(t);
-    else {
-      const fresh = [t];
-      out.push(fresh);
-      open.set(k, [...(open.get(k) ?? []), fresh]);
-    }
-  }
   return out;
 }
 
@@ -1002,13 +982,17 @@ const saidIn = (line: string, words: string): boolean => {
   const plain = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").trim()} `;
   return plain(line).includes(plain(words));
 };
-/** A part's line (v0.9 E907): what to pick up, what it's for, and its tag; one with no tag of its own isn't named twice. */
-function saidOf(project: Project, it: GaItem): { what: string; colour?: string; tag: string; words: string } {
+/**
+ * A part's line (v0.9 E907): what to pick up, what it's for, and its tag; one with no tag of its own isn't named twice.
+ * What's written by it isn't said again where its line says it already, but on a door (`plate`), where it's its plate's words.
+ */
+function saidOf(project: Project, it: GaItem, plate = false): { what: string; colour?: string; tag: string; words: string } {
   const k = pickSaid(project, it);
-  const [tag = "", ...rest] = nameOf(project, it).split(" · ");
-  // What's written by it, but for what its line says already: a breaker's label that's its rating.
-  const words = whySaid(project, it, rest.filter((w) => !saidIn(k.what, w)).join(" · "));
-  return { what: k.what, ...(k.colour ? { colour: k.colour } : {}), tag: tag.trim().toLowerCase() === k.what.trim().toLowerCase() ? "" : tag, words };
+  // A generic part's name is no tag: it's what it is, or what it's for.
+  const tagged = !!(it.refs?.length || it.module || it.tag);
+  const [first = "", ...rest] = nameOf(project, it).split(" · ");
+  const words = whySaid(project, it, [...(tagged ? [] : [first]), ...rest].filter((w) => (plate && tagged) || !saidIn(k.what, w)).join(" · "));
+  return { what: k.what, ...(k.colour ? { colour: k.colour } : {}), tag: tagged ? first : "", words };
 }
 const earthBarSaid = (it: GaItem) => `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`;
 /** The same, and its length, which tells one from another on a list (v0.9 E907). */
@@ -1045,13 +1029,13 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
     for (const it of items.filter((x) => x.kind === "device" && (piece.kind === "door" || throughPage(project, piece.page, x)))) {
       const c = doorCutout(project, it);
       const [cx, cy] = pt(...doorHoleCentre(it));
-      const of = gaItemName(project, it) || gaWords(project, it.text);
-      if (!c) out.push({ kind: "unset", x: cx, y: cy, of });
-      else if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
-      else if (c.oval) out.push({ kind: "oval", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of });
+      const of = { of: gaItemName(project, it) || gaWords(project, it.text), id: it.id };
+      if (!c) out.push({ kind: "unset", x: cx, y: cy, ...of });
+      else if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, ...of });
+      else if (c.oval) out.push({ kind: "oval", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, ...of });
       else {
         const [fx, fy] = pt(it.x, it.y);
-        out.push({ kind: "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of, ...(it.w > c.w + 0.5 || it.h > c.h + 0.5 ? { face: { x: fx, y: fy, w: it.w, h: it.h } } : {}) });
+        out.push({ kind: "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, ...of, ...(it.w > c.w + 0.5 || it.h > c.h + 0.5 ? { face: { x: fx, y: fy, w: it.w, h: it.h } } : {}) });
       }
     }
   }
@@ -1062,9 +1046,9 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       const c = bareCutout(project, it);
       if (!c) continue;
       const [cx, cy] = pt(it.x + it.w / 2, it.y + it.h / 2);
-      const of = gaItemName(project, it) || gaWords(project, it.text);
-      if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
-      else out.push({ kind: c.oval ? "oval" : "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of });
+      const of = { of: gaItemName(project, it) || gaWords(project, it.text), id: it.id };
+      if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, ...of });
+      else out.push({ kind: c.oval ? "oval" : "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, ...of });
     }
   // A label plate's fixing holes, each with its size (none inside the door: stuck down).
   if (piece.kind !== "inside")
@@ -1158,6 +1142,18 @@ export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[], opts: {
     return { dir: "v", at: y, text: String(y), check: String(H - y), ...(notes.length ? { note: notes.join(", ") } : {}) };
   };
   return [...[...xs].sort((a, b) => a - b).map(across), ...[...ys].sort((a, b) => a - b).map(down)];
+}
+
+/** The figures to things' corners from a piece's datum (v0.9 E111), each with whose it is and how far in its line goes (v0.9 E907). */
+function cornerRuns(pc: Piece, at: { no: number | string; corners: [number, number][] }[]): Pick<PackPage, "runs" | "datum"> {
+  const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
+  const ms = at.flatMap(({ corners }) => corners.map(([x, y]): PackMark => ({ kind: "corner", x: whole(x), y: whole(y) })));
+  const runs = runsOf(pc, ms, { datum }).map((r): PackRun => {
+    const [mine, over] = r.dir === "h" ? [0, 1] as const : [1, 0] as const;
+    const of = at.filter(({ corners }) => corners.some((c) => whole(c[mine]) === r.at));
+    return { ...r, nos: of.map((q) => q.no), to: Math.max(...of.map(({ corners }) => Math.min(...corners.map((c) => c[over])))) };
+  });
+  return { runs, datum };
 }
 
 /** A piece's rows (v0.9 E10): the y of each mark that isn't a rectangle's, for *level with* on another leaf. */
@@ -1461,7 +1457,7 @@ function pagesOf(project: Project): PackPage[] {
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
   // titled by it, its rows its pieces, the thing heavy with no number of its own.
-  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, rowOf: (it: GaItem, no: number) => PackRow, opts: { alone?: (it: GaItem) => boolean; few?: boolean; placed?: boolean; built?: (it: GaItem) => { title: string; strip: StripStep[] } } = {}) => {
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, rowOf: (it: GaItem, no: number) => PackRow, opts: { placed?: boolean; built?: (it: GaItem) => { title: string; strip: StripStep[] } } = {}) => {
     const all = page.gaItems ?? [];
     // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
     const found = steel.find((s) => s.page === page);
@@ -1481,22 +1477,8 @@ function pagesOf(project: Project): PackPage[] {
       return { head: [pieceSaid(page, name, t.startsWith("On ") ? `${first},` : first!, " on"), ...rest].join(": ") };
     };
     let n = 0;
-    const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
-    // Near (v0.9 E112): the gap between the two, across or down, whichever's more.
-    const near = (a: GaItem, b: GaItem) => Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h) <= PACK_NEAR;
-    // Its corners from the datum (v0.9 E111), as they were marked out: a check that nothing's set to a wrong mark. Each
-    // figure knows whose it is, and its line goes in to the furthest of them (v0.9 E907).
-    const runsFor = (s: GaItem[], nos: Map<string, number>): Partial<PackPage> => {
-      if (!opts.placed || !pc) return {};
-      const at = s.map((it) => ({ no: nos.get(it.id)!, b: box(it) }));
-      const ms = at.flatMap(({ b }): PackMark[] => [{ kind: "corner", corner: "tl", x: whole(b.x), y: whole(b.y) }, { kind: "corner", corner: "br", x: whole(b.x + b.w), y: whole(b.y + b.h) }]);
-      const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
-      const runs = runsOf(pc, ms, { datum }).map((r): PackRun => {
-        const of = at.filter(({ b }) => (r.dir === "h" ? [b.x, b.x + b.w] : [b.y, b.y + b.h]).some((v) => whole(v) === r.at));
-        return { ...r, nos: of.map((q) => q.no), to: Math.max(...of.map(({ b }) => (r.dir === "h" ? b.y : b.x))) };
-      });
-      return { runs, datum };
-    };
+    // Its corners from the datum (v0.9 E111), as they were marked out: a check that nothing's set to a wrong mark.
+    const runsFor = (s: GaItem[], nos: Map<string, number>): Partial<PackPage> => (!opts.placed || !pc ? {} : cornerRuns(pc, s.map((it) => ((b) => ({ no: nos.get(it.id)!, corners: [[b.x, b.y], [b.x + b.w, b.y + b.h]] as [number, number][] }))(box(it)))));
     // Its top's edge, as the layout's arrow has it (v0.9 E153).
     const sides = new Map(panSeats(project).map((s) => [s.it.id, s.seat.pole?.side] as const));
     const topOf = (it: GaItem): Pick<PackItem, "top"> => {
@@ -1515,8 +1497,7 @@ function pagesOf(project: Project): PackPage[] {
       for (let i = 0; i < things.length; i += out.at(-1)!.length) out.push(things.slice(i, i + (opts.built ? 1 : fitTableRows(things.slice(i).map((it, k) => rowOf(it, i + k + 1))))));
       return out;
     };
-    const steps = opts.few ? stepsOf(things, () => "", aligned, { ...(opts.alone ? { alone: opts.alone } : {}), near }) : listed();
-    for (const [page_, s] of steps.entries()) {
+    for (const [i, s] of listed().entries()) {
       const built = opts.built?.(s[0]!);
       const nos = new Map(built ? [] : s.map((it) => [it.id, ++n] as const));
       const items: PackItem[] = [
@@ -1531,8 +1512,8 @@ function pagesOf(project: Project): PackPage[] {
       ];
       if (built) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
-        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
-      } else out.push({ title: page_ && !opts.few ? `${title} (continued)` : title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s, nos), ...placeOf(page) });
+        built.strip.forEach((st, k) => out.push({ title: k ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
+      } else out.push({ title: i ? `${title} (continued)` : title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s, nos), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }
   };
@@ -1595,21 +1576,84 @@ function pagesOf(project: Project): PackPage[] {
     const at = new Map(steel.filter((x) => x.page === page).flatMap((pc) => outlinesOf(project, pc)).map((o) => [o.id, { across: o.across.join(" to "), down: o.down.join(" to ") }] as const));
     fit("Screwed down", page, screwedOf(page), fittedSet(page), (it, no) => ({ no, ...partOn(project, it), size: sizeOf(it), ...at.get(it.id), fixed: fixedBy(it) }), { placed: true });
   }
-  // Label plates (a backplate's and the door's inside too, v0.9 E164), and what goes through the door and the walls.
-  for (const page of [...platesP, ...insideP, ...doorsP, ...wallsP]) {
-    const all = page.gaItems ?? [];
-    const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
-    const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => doorsP.includes(page) && it.kind === "device").sort(byPlace);
-    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "door-back" ? "Inside the door" : page.ga!.view === "backplate" ? "The backplate" : page.ga!.view === "wall" ? (page.title || "Internal wall").replace(": ", ", ") : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
-    const back = page.ga!.view === "door-back";
-    fit(`${where}: label plates`, page, plates, fittedSet(page), (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), fixed: plateFixingWords(plateHoles(it, back)) }), { few: true });
-    // A handle goes on its isolator's shaft, which goes in first: a step of its own (v0.9 E22).
-    // One with its own legend plate fixed by holes says that plate's fixings too (v0.9 E165).
-    const legendFixed = (it: GaItem) => {
-      const h = it.legendPlate?.fixing ? legendPlateOf(project, page, it)?.holes : undefined;
-      return h?.at.length ? { fixed: `Legend plate: ${plateFixingWords(h)}` } : {};
+  // Label plates and what goes through (v0.9 E905): a door, or any piece with either, fitted whole on one step, as it was
+  // marked out and drilled: its label plates first (a backplate's and the door's inside's too, v0.9 E164), then what goes
+  // through it in the order of its holes' letters, never by kind, which would jump about it (ruled 1 Jan 2027, 07:58).
+  const labelled = new Set(deviceLabels(project).filter((l) => l.back).map((l) => l.id));
+  const pieceOrder = [...platesP, ...insideP, ...doorsP, ...wallsP];
+  for (const pc of [...steel].sort((a, b) => pieceOrder.indexOf(a.page) - pieceOrder.indexOf(b.page))) {
+    const { page } = pc;
+    const own = (page.gaItems ?? []).filter((it) => pc.holds(it));
+    const plates = own.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
+    const through = own.filter(pc.kind === "door" ? (it) => it.kind === "device" : pc.kind === "plate" ? (it) => !!bareCutout(project, it) : goesThrough(page)).sort(byPlace);
+    if (!plates.length && !through.length) continue;
+    const order = new Map(marks.get(pc)!.filter((m) => m.id && letters.has(m)).map((m) => [m.id!, letters.get(m)!] as const));
+    const box = (it: GaItem) => (([x, y]) => ({ x, y, w: it.w, h: it.h }))(pc.at(it.x, it.y));
+    // Each by its place from the datum, a check on the hole it's put in (ruled 1 Jan 2027, 20:09: "might as well give it to
+    // everything -- sort of like a sanity check"): a plate's nearest corner, which one stuck on goes by; the rest's middle.
+    const inside = pc.kind === "inside";
+    const from = ([x, y]: [number, number]) => ({ across: String(inside ? whole(pc.w) - whole(x) : whole(x)), down: String(whole(y)) });
+    const corner = (it: GaItem): [number, number] => ((b) => [inside ? b.x + b.w : b.x, b.y] as [number, number])(box(it));
+    const middle = (it: GaItem): [number, number] => {
+      const m = marks.get(pc)!.find((q) => q.id === it.id);
+      return m ? [m.x + (m.w ?? 0) / 2, m.y + (m.h ?? 0) / 2] : pc.at(it.x + it.w / 2, it.y + it.h / 2);
     };
-    fit(`${where}: what's fitted`, page, through, fittedSet(page), (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...legendFixed(it) }), { few: true, alone: (it) => it.part === "handle" });
+    // What holds the most of its plates, once over them, and by the line of any other, as what's screwed down is (E907).
+    const fixing = (it: GaItem) => plateFixingWords(plateHoles(it, inside)).replace(/^Adhesive:.*/, "adhesive");
+    const held = plates.length > 1 ? heldBy(plates.map((it) => ({ fixed: fixing(it) }))) : "";
+    const lines = plates.map((it): FitRow => ({ id: it.id, mark: plateTag(it), what: [`Label plate ${sizeOf(it)} mm`, fixing(it)].filter((w) => w !== held).join(", "), words: oneLine(resolveFields(it.text ?? "", project)), tag: "", at: from(corner(it)) }));
+    const parts = [...through]
+      .sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity))
+      .map((it): FitRow => {
+        const bare = bareSaid(project, page, it);
+        const q = bare ? { what: bare.what, tag: "", words: saidIn(bare.what, nameOf(project, it)) || nameOf(project, it) === it.kind ? "" : nameOf(project, it) } : saidOf(project, it, true);
+        // One with a legend plate of its own fixed by holes says that plate's fixings too (v0.9 E165).
+        const legend = it.legendPlate?.fixing ? legendPlateOf(project, page, it)?.holes : undefined;
+        return { id: it.id, mark: order.has(it.id) ? markLetter(order.get(it.id)!) : "", ...q, what: `${q.what}${legend?.at.length ? `, its legend plate by ${plateFixingWords(legend)}` : ""}`, at: from(middle(it)) };
+      });
+    const placed = pieceList(lines, parts);
+    const said = new Map([...lines, ...parts].map((r) => [r.id, r] as const));
+    const fitted = fittedSet(page);
+    const labels = through.filter((it) => labelled.has(it.id)).length;
+    const pages = fitPages(placed);
+    const pageOf = new Map(placed.map((q) => [q.line.row.id, q.page] as const));
+    for (let i = 0; i < pages; i++) {
+      const here = placed.filter((q) => q.page === i);
+      const ids = new Set(here.map((q) => q.line.row.id));
+      // One stuck on has no hole to go by (ruled 20:09): its figures round the picture too, as what's screwed down has.
+      const stuck = plates.filter((it) => ids.has(it.id) && !plateHoles(it, inside).at.length);
+      out.push({
+        title: i ? "Fit (continued)" : "Fit",
+        head: pieceSaid(page, pc.name, "Fit"),
+        of: pc.name,
+        area: areaOf(page, pc.w, pc.h),
+        say: plates.some((it) => ids.has(it.id)) && through.some((it) => ids.has(it.id)) ? "Fit these, the label plates first" : "Fit these",
+        items: [
+          ...own.filter((it) => fitted.has(it.id) && !said.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
+          ...[...plates, ...through].map((it): PackItem => {
+            const b = box(it);
+            const base = { id: it.id, kind: it.kind, ...b };
+            // On the page before, or on the next.
+            if (!ids.has(it.id)) return { ...base, heavy: false, ...(pageOf.get(it.id)! > i ? { next: "" } : {}) };
+            const r = said.get(it.id)!;
+            // A cut-out with nothing in it, as it's cut.
+            const c = it.kind === "label" ? null : bareCutout(project, it);
+            if (c) return { ...base, kind: "cutout", heavy: true, mark: r.mark, ...("d" in c ? { d: c.d } : { x: b.x + b.w / 2 - c.w / 2, y: b.y + b.h / 2 - c.h / 2, w: c.w, h: c.h, ...(c.oval ? { oval: true as const } : {}) }) };
+            const hs = it.kind === "label" ? plateHoles(it, inside) : undefined;
+            const symbol = it.part ? undefined : locatedById(project, it.refs?.[0] ?? "")?.el.symbol;
+            const look = r.colour ? ("lamp" as const) : symbol === "pushbutton" ? ("button" as const) : symbol === "selector" ? ("selector" as const) : undefined;
+            return { ...base, heavy: true, ...(r.mark ? { mark: r.mark } : {}), ...(look ? { look } : {}), ...(r.colour ? { colour: r.colour } : {}), ...(hs?.at.length ? { holes: hs.at.map(([x, y]): [number, number, number] => [b.x + x, b.y + y, hs.d]) } : hs ? { stuck: true as const } : {}) };
+          }),
+        ],
+        rows: [],
+        dims: [],
+        datum: inside ? "right" : "left",
+        ...(stuck.length ? cornerRuns(pc, stuck.map((it) => ({ no: plateTag(it), corners: [corner(it)] }))) : {}),
+        fit: { lines: here.map(({ col, line }) => ({ col, line })), ...(held && plates.some((it) => ids.has(it.id)) ? { held: held === "adhesive" ? "Each plate adhesive, stuck on" : `Each plate with ${held}` } : {}), ...(i === pages - 1 && labels ? { foot: `${labels} device label${labels === 1 ? "" : "s"}: one for each, inside the door above it` } : {}) },
+        ...placeOf(page, pc.cell),
+      });
+    }
+    for (const it of [...plates, ...through]) fitted.add(it.id);
   }
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const all = page.gaItems ?? [];
