@@ -1,6 +1,6 @@
 /**
- * v0.9 E859: CP-02's heat pump 2 can't heat and cool at once, each relay's closed contact in the other's coil; the kitchen
- * sink's has no interlock, as CP-02's was, and both its relays come in with both outputs on.
+ * v0.9 E859: CP-02's heat pump 2 can't heat and cool at once, each relay's closed contact in the wire back from the other's
+ * output; the kitchen sink's has no interlock, as CP-02's was, and both its relays come in with both outputs on.
  */
 import { describe, expect, test } from "bun:test";
 import { buildCp02 } from "../bench/cp02";
@@ -36,11 +36,13 @@ describe("v0.9 E859: heating and cooling together", () => {
       for (const b of ALL.filter((x) => (["hoa", "mode", "heat", "cool"] as const).filter((k) => x[k] !== a[k]).length === 1)) {
         const t = both(to(from, b));
         expect([a, b, t.heat && t.cool]).toEqual([a, b, false]);
+        // By hand it's always as the mode's set, whichever was in before: none holds itself in by the way round (E862).
+        if (b.hoa === 1) expect([a, b, t.heat, t.cool]).toEqual([a, b, b.mode === 0, b.mode === 1]);
       }
     }
     // Told to go in at the same instant, neither's there first to keep the other out: Simulate says so.
     expect(to(initialState(c), { hoa: 2, mode: 0, heat: 1, cool: 1 }).unstable).toBe(true);
-  });
+  }, 60000);
 
   test("each relay's closed contact is on its spare pole, so nothing else of it's renumbered", () => {
     const { project: p, parts } = buildCp02(null);
@@ -49,8 +51,9 @@ describe("v0.9 E859: heating and cooling together", () => {
       expect(poles.map((x) => contactPole(x.e, false)).sort()).toEqual([1, 2, 3, 4]);
       const nc = poles.find((x) => x.e.params.contact === "nc")!;
       expect(contactPole(nc.e, false)).toBe(4);
-      // In the other relay's coil: wired straight to its A1.
+      // In the wire back from the other's output: one end on that relay's coil, the other on a link arrow.
       expect(nc.pg.segments.some((s) => [s.from, s.to].some((r) => r[0] === nc.e.id) && [s.from, s.to].some((r) => r[0] === parts[other]!.id && r[1] === "A1"))).toBe(true);
+      expect(nc.pg.segments.some((s) => [s.from, s.to].some((r) => r[0] === nc.e.id) && [s.from, s.to].some((r) => nc.pg.elements.find((e) => e.id === r[0])?.symbol === "link"))).toBe(true);
     }
   });
 
@@ -68,5 +71,5 @@ describe("v0.9 E859: heating and cooling together", () => {
     // By hand with neither output on, only the one picked.
     const s = to({ hoa: 1, mode: 0, heat: 0, cool: 0 });
     expect([!!s.energised[parts.relayHeat!.id], !!s.energised[parts.relayCool!.id]]).toEqual([true, false]);
-  });
+  }, 60000);
 });

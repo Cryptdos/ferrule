@@ -684,25 +684,26 @@ function build(avoid: Avoid | null): Cp02 {
   w([selHOA2, "14"], [selMode, "23"]);
   const kHeat = coil(30, "HP-02\nHEATING");
   const kCool = coil(44, "HP-02\nCOOLING");
-  // Heating and cooling can't be in together (v0.9 E859): each relay's closed contact in the other's coil, before its lamp,
-  // on the pole each has spare. Both outputs are fed from the one wire and each comes back to its own relay: without these,
-  // in Hand, the relay that's in fed back through its own output and on through the other's to the other relay.
-  const locked = (k: Element, by: Element, mode: string) => {
-    const c = contact(k.pos[0], 38, by, "nc");
+  // Heating and cooling can't be in together (v0.9 E859): each relay's closed contact in the wire back from the other's
+  // output, on the pole each has spare. Both outputs are fed from the one wire and each comes back to its own relay: without
+  // these, in Hand, the relay that's in fed back through its own output and on through the other's to the other relay. Before
+  // the coils (as they were first), whichever relay was in kept the other out, so turned from Auto to Cooling by hand with
+  // both outputs on, heating held itself in by that way round (E862).
+  w([selMode, "12"], [kHeat, "A1"]);
+  w([selMode, "24"], [kCool, "A1"]);
+  const locked = (k: Element, by: Element, x: number) => {
+    const c = contact(x, 38, by, "nc");
     Object.assign(c.params, { pole: 4, poleByHand: true });
-    w([selMode, mode], [c, ends(c)[0]]);
     w([c, ends(c)[1]], [k, "A1"]);
     return [c, ends(c)[0]] as End;
   };
-  const [toHeat, toCool] = [locked(kHeat, kCool, "12"), locked(kCool, kHeat, "24")];
-  // The ways out short of a lamp's test wire, their words ending before it, Cooling's under Heating's words; the ways back
-  // from either side, level with the contacts' tops (v0.9 E860).
+  // The ways out short of a lamp's test wire, their words ending before it, one under the other; the ways back over their
+  // contacts, either side of the relays (v0.9 E860).
   linkOut("do-hp2h-out", [selHOA2, "24"], 48, 16);
-  linkOut("do-hp2c-out", [selHOA2, "24"], 61, 19);
-  linkIn("do-hp2h-back", 22, 34, toHeat);
-  linkIn("do-hp2c-back", 61, 33, toCool);
-  // The lamps level with the relays, each fed just over them, by hand: under the cooling relay's contact table and over the
-  // heating relay's, both moved for them.
+  linkOut("do-hp2c-out", [selHOA2, "24"], 48, 20);
+  twoLines(linkIn("do-hp2h-back", 24, 34, locked(kHeat, kCool, 24)));
+  twoLines(linkIn("do-hp2c-back", 52, 34, locked(kCool, kHeat, 52)));
+  // The lamps level with the relays, each fed just over them, by hand: over the two contact tables, moved down for them.
   const overhead = (k: Element, h: Element, y: number) => {
     const seg = w([k, "A1"], [h, "+V"]);
     const [a, b] = [terminalPoint(k, "A1")!, terminalPoint(h, "+V")!];
@@ -711,11 +712,11 @@ function build(avoid: Avoid | null): Cp02 {
     return seg;
   };
   kHeat.params.xrefDy = -1;
-  kCool.params.xrefDy = -10.1;
-  const fed = overhead(kHeat, lamp(58, "HP-02\nHEATING", "Gn", 47), 43);
+  kCool.params.xrefDy = -1;
+  const fed = overhead(kHeat, lamp(59, "HP-02\nHEATING", "Gn", 47), 43);
   // Its number between the two relays, clear of the wire over it.
   setWireLabelAt(p, page.id, fed.id, 8 / 31);
-  overhead(kCool, lamp(70, "HP-02\nCOOLING", "Gn", 47), 42);
+  overhead(kCool, lamp(68, "HP-02\nCOOLING", "Gn", 47), 42);
   const hpFault2 = alarm(hp2, "5", "6", 100, "HP-02\nFAULT", "HP-02\nFAULT");
   const dp3 = view(HP_DP[2]!, 120, F);
   const kDP3 = relayFrom(dp3, "1", "2", 128, "HP-02\nFLOW");
