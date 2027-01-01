@@ -7,7 +7,8 @@ import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, piecesOf } from "./buildpack";
 import type { Project } from "./model";
-import { EDGE_WORD, markBox, markFrame, topPlace, writeFirst } from "./packpages";
+import { EDGE_WORD, markBox, topPlace, writeFirst } from "./packpages";
+import { pieceFrame } from "./packplace";
 
 /**
  * v0.9 E930 (ruled 1 Jan 2027, 20:02: "do we demonstrate panel orientation anywhere? could be confusing for a square
@@ -60,7 +61,7 @@ describe("v0.9 E930: which way up a piece is", () => {
     expect(topPlace(100, [{ x: 0, y: 0, w: 100, h: 9 }])).toEqual(mid);
     // On the examples' marking out it's never on a mark.
     for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.marks?.length && !x.drawn && x.top && !(x.view && x.view.y > 0.5))) {
-      const f = markFrame(q);
+      const f = pieceFrame(q);
       const boxes = q.marks!.map((m) => ((b) => ({ x: (m.x - f.view.x) * f.k + b.x, y: (m.y - f.view.y) * f.k + b.y, w: b.w, h: b.h }))(markBox(m, f.k)));
       const t = topPlace(f.view.w * f.k, boxes);
       expect([name, q.of, boxes.filter((b) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h).length]).toEqual([name, q.of, 0]);

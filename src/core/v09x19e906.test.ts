@@ -7,7 +7,8 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, marksOf, piecesOf, type PackMark, type PackPage } from "./buildpack";
 import type { Project } from "./model";
 import { DRILL_LIST, drillList, fitPages, type DrillGroup } from "./packfit";
-import { oddSizes, pageKey, placeLetters, plainFrame } from "./packpages";
+import { oddSizes, pageKey, placeLetters } from "./packpages";
+import { pieceFrame } from "./packplace";
 
 /**
  * v0.9 E906 (ruled 1 Jan 2027, 07:44, "as long as they maintain the readability that we need"): a piece is drilled and cut on
@@ -119,7 +120,7 @@ describe("v0.9 E906: the page", () => {
     const pair = placeLetters([hole("AA", 300, 200), hole("AB", 322, 200)], 0.16, view);
     expect([pair[0]!.at[0] < 300 * 0.16, pair[1]!.at[0] > 322 * 0.16, Math.abs(pair[0]!.at[1] - 32) < 0.01, Math.abs(pair[1]!.at[1] - 32) < 0.01]).toEqual([true, true, true, true]);
     for (const [name] of all) for (const q of drills(name)) {
-      const k = plainFrame(q.area!, 138).k;
+      const { k } = pieceFrame(q);
       const ms = oddSizes(q.marks!.filter((m) => m.heavy));
       const round = ms.filter((m) => m.kind === "hole");
       for (const l of placeLetters(ms, k, { x: 0, y: 0, w: q.area!.w, h: q.area!.h }).filter((x) => !x.to)) {

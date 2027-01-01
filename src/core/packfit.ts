@@ -107,12 +107,12 @@ export const oneLine = (words: string): string => words.split(/\n/).map((w) => w
  */
 export const PIECE_LIST = { w: PACK_LIST.w, mark: 6, what: 13.5, across: 67.4, down: PACK_LIST.w, figure: 5.6, top: PACK_TOP + 5.8, second: listRoom(0).secondTop + 1.2, foot: 199, lens: 3.6 } as const;
 /**
- * Its lines: its label plates, then what goes through it. Where that's more than a page anyway, its plates are on theirs
+ * Its lines, in `two` columns or the first alone: its label plates, then what goes through it. Where that's more than a page anyway, its plates are on theirs
  * and what goes through starts the next, if it takes no more pages so.
  */
-export function pieceList(plates: FitRow[], through: FitRow[]): FitPlaced[] {
+export function pieceList(plates: FitRow[], through: FitRow[], two = true): FitPlaced[] {
   const L = PIECE_LIST;
-  const cols = [{ top: L.top, foot: L.foot }, { top: L.second, foot: L.foot }];
+  const cols = [{ top: L.top, foot: L.foot }, ...(two ? [{ top: L.second, foot: L.foot }] : [])];
   const lay = (rows: FitRow[]) =>
     fitColumns(rows, cols, (r) => {
       const w = (r.at ? L.across - L.figure : L.w) - L.what - (r.colour ? L.lens : 0);

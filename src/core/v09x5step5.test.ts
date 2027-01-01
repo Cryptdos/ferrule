@@ -7,7 +7,8 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, ovalCentres, type PackMark, type PackPage } from "./buildpack";
 import { layoutRules, panelPlates } from "./ga";
 import { newProject } from "./model";
-import { EDGE, edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, spread, whereOf, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
+import { EDGE, edgeFigures, frontEdge, listColumns, markBox, markLetter, packLegend, pageKey, placeLetters, spread, whereOf, LETTER_T, PACK_MARKS } from "./packpages";
+import { PACK_SPLIT, PIECE_PAGE, pieceFrame } from "./packplace";
 import { textWidth } from "./textwidth";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -79,7 +80,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
   test("round the edge, the figures from the datum alone, none on another or on another's line", () => {
     // A page of centre lines and outlines has its figures in its rows (v0.9 E242).
     for (const pages of all) for (const p of marked(pages).filter((x) => !x.drawn)) {
-      const f = markFrame(p);
+      const f = pieceFrame(p);
       for (const dir of ["h", "v"] as const) {
         const figs = dir === "h" ? f.across : f.down;
         expect(figs.length).toBe(p.runs!.filter((r) => r.dir === dir).length);
@@ -89,9 +90,9 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
         for (const a of figs) if (figs.every((o) => o === a || Math.abs(o.at - a.at) >= EDGE.step * figs.length)) expect(a.label).toBeCloseTo(a.at, 6);
       }
       // The piece and what's round it on the page's right, clear of the list.
-      expect(f.x).toBeGreaterThan(MARK_ROOM.x);
-      expect(f.x + f.view.w * f.k).toBeLessThanOrEqual(MARK_ROOM.r);
-      expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(MARK_ROOM.b + 0.01);
+      expect(f.x).toBeGreaterThan(PACK_SPLIT.one);
+      expect(f.x + f.view.w * f.k).toBeLessThanOrEqual(PIECE_PAGE.right);
+      expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(PIECE_PAGE.foot + 0.01);
     }
     const run = (at: number) => ({ dir: "h" as const, at, text: String(at) });
     expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.label)).toEqual(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.at));
@@ -106,7 +107,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
   });
   test("a letter touches no other letter and no mark of its page", () => {
     for (const pages of all) for (const p of marked(pages)) {
-      const f = markFrame(p);
+      const f = pieceFrame(p);
       const places = placeLetters(p.marks!, f.k, f.view);
       const box = (l: (typeof places)[number]) => ({ x: l.at[0] - textWidth(l.letter, LETTER_T) / 2, y: l.at[1] - 0.85, w: textWidth(l.letter, LETTER_T), h: 1.7 });
       const over = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -191,9 +192,13 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
 test("v0.9 E174: the company logo at the right of every export's head, where there is one; with none, the head is as it was", () => {
   const head = src("web/components/ExportHead.svelte");
   expect(head).toContain("{#if logo}<image href={logo.data}");
-  // Its columns laid out in the core since v0.9 E578 (narrower again where the initial box takes the corner).
+  // Its columns laid out in the core since v0.9 E578.
   const tb = src("core/titleblock.ts");
-  expect(tb).toContain("const col = opts.initial ? 52 : opts.logo ? 54 : 62;");
-  expect(tb).toContain("const valueW = opts.initial ? 31 : opts.logo ? 33 : 40;");
+  expect(tb).toContain("const col = opts.logo ? 54 : 62;");
+  expect(tb).toContain("const valueW = opts.logo ? 33 : 40;");
+  // A build pack's page (v0.9 E932): in its corner, or small along the foot of one whose piece is there.
+  const pack = src("web/components/PackHead.svelte");
+  expect(pack).toContain("{#if logo && !split}<image href={logo.data}");
+  expect(pack).toContain("{:else if logo}<image href={logo.data}");
   for (const f of ["PackPrint", "PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
 });

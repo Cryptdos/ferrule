@@ -10,7 +10,8 @@ import { bareCutout } from "./forshow";
 import { inventory } from "./inventory";
 import type { GaItem, Project } from "./model";
 import { FIT_ROW, fitPages, PIECE_LIST, pieceList, type FitRow } from "./packfit";
-import { PACK_LIST, PACK_T, PACK_TOP, PACK_WHERE, pageKey, plainFrame, sideKey, SIDE_KEY, wrapWords } from "./packpages";
+import { PACK_LIST, PACK_T, PACK_TOP, PACK_WHERE, sideKey, SIDE_KEY, wrapWords } from "./packpages";
+import { pieceKey } from "./packplace";
 import { plateTag } from "./ga";
 import { addGaItem } from "./ops";
 import { textWidth } from "./textwidth";
@@ -176,19 +177,11 @@ describe("v0.9 E905: the page", () => {
       expect(PIECE_LIST.mark + textWidth(l.row.mark, PACK_T)).toBeLessThan(PIECE_LIST.what);
     }
   });
-  test("the piece is as large as its lists, its datum and its figures leave room for, whole on the page", () => {
-    for (const [w, h] of [[600, 1200], [1750, 1950], [400, 2000], [1200, 300]] as const) for (const x0 of [141, PACK_LIST.x + 2 * PACK_LIST.w + 10]) for (const round of [{}, { left: 20, top: 17 }, { top: 6, right: 7.6 }]) {
-      const f = plainFrame({ w, h }, x0, round);
-      const { left = 0, top = 0, right = 0 } = round as { left?: number; top?: number; right?: number };
-      expect([f.x >= x0 + left - 1e-6, f.y >= 28 + top - 1e-6, f.x + w * f.k <= 288 - right + 1e-6, f.y + h * f.k <= 200 + 1e-6]).toEqual([true, true, true, true]);
-      expect(Math.min(f.x - x0 - left, 200 - f.y - h * f.k)).toBeCloseTo(0, 6);
-    }
-  });
   test("its key clears the second column, beside Where you are, with what's said at its foot under it", () => {
     const w = PACK_LIST.w - PACK_WHERE.w - 6;
     for (const [name] of all) for (const q of fits(name)) {
-      const key = sideKey(pageKey(q), w);
-      expect(key.rows.map((r) => r.g ?? r.short)).toEqual([...pageKey(q).marks, ...pageKey(q).forms.map((f) => f.short)]);
+      const key = sideKey(pieceKey(q), w);
+      expect(key.rows.map((r) => r.g ?? r.short)).toEqual([...pieceKey(q).marks, ...pieceKey(q).forms.map((f) => f.short)]);
       const foot = q.fit!.foot ? wrapWords(q.fit!.foot, w).length : 0;
       const two = q.fit!.lines.some((l) => l.col === 1);
       expect([name, q.of, !two || PACK_TOP + key.tall + 1 + foot * SIDE_KEY.line < PIECE_LIST.second - 3]).toEqual([name, q.of, true]);

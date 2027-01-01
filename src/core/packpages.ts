@@ -105,8 +105,13 @@ export function listColumns(rows: ListRow[], key: number, foot = BOTTOM): { cols
 // ---------------------------------------------------------------------------
 // The plate's place, and the figures round its edge (v0.9 E171)
 
-/** The plate's part of a mark-out page, mm: to the right of the list. */
-export const MARK_ROOM = { x: 178, r: 288, y: TOP, b: BOTTOM };
+/** The smallest a piece is drawn, 1:12 (v0.9 E171 for marking out; every page since v0.9 E932): 100 mm is 8.3 mm on the page. */
+export const PACK_MIN_K = 1 / 12;
+/**
+ * A wide list's rows (v0.9 E242), mm: a table's heading, the gap after it, a row, a line more in one. `room`, how far down the
+ * page its rows go with *Where you are* beside them.
+ */
+export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
 /**
  * The figures round a piece's edge, the same on every page that has them (v0.9 E171; E907, ruled 1 Jan 2027, 20:07 and
  * 20:21): their size, 2.4 mm, as 2 mm was hard to read off a printer at 300 dpi; how far apart two are; and how far out
@@ -142,45 +147,6 @@ export function edgeFigures(runs: PackRun[], k: number, dir: "h" | "v", from = 0
   const at = mine.map((r) => (r.at - from) * k);
   const label = spread(at, opts.step ?? EDGE.step, opts.lo, opts.hi);
   return mine.map((run, i) => ({ run, at: at[i]!, label: label[i]! }));
-}
-
-/** A mark-out page's plate: where its window's corner is on the page, its scale, and its edges' figures. */
-export interface MarkFrame {
-  x: number;
-  y: number;
-  k: number;
-  view: Box;
-  across: EdgeFigure[];
-  down: EdgeFigure[];
-}
-export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">): MarkFrame {
-  const view = pg.view ?? { x: 0, y: 0, w: pg.area!.w, h: pg.area!.h };
-  const right = pg.datum === "right";
-  // Room outside the edge: the longest figure along each, and the datum's word and corner at its side.
-  const long = (dir: "h" | "v") => EDGE.text + 0.6 + Math.max(0, ...(pg.runs ?? []).filter((r) => r.dir === dir).map((r) => textWidth(r.text, EDGE.t)));
-  const left = Math.max(right ? 0 : DATUM_SIDE, long("v"));
-  const top = Math.max(6, long("h"));
-  const r = right ? DATUM_SIDE : 2;
-  const w = MARK_ROOM.r - MARK_ROOM.x - left - r;
-  const k = Math.min(w / view.w, (footOf(pg) - MARK_ROOM.y - top) / view.h);
-  const across = edgeFigures(pg.runs ?? [], k, "h", view.x, { lo: 1.6, hi: view.w * k + 1 });
-  const down = edgeFigures(pg.runs ?? [], k, "v", view.y, { lo: 0.8, hi: view.h * k + 1 });
-  return { x: MARK_ROOM.x + left + (w - view.w * k) / 2, y: MARK_ROOM.y + top, k, view, across, down };
-}
-
-/** What's round a piece with a list beside it (v0.9 E905): its datum, where anything on the page is measured from it, and the figures of `far` mm each way. */
-export const roundOf = (pg: Pick<PackPage, "datum" | "runs">, far: { h: number; v: number }): { left: number; top: number; right: number } =>
-  pg.datum ? { left: Math.max(pg.datum === "right" ? 0 : DATUM_SIDE, far.v), top: Math.max(6, far.h), right: pg.datum === "right" ? DATUM_SIDE : 0 } : { left: 0, top: 0, right: 0 };
-/**
- * A piece's drawing with a list beside it (v0.9 E905): from `x0` across to the page's edge, as large as that takes, with
- * what's round it (its datum, and any figures) in `round`, mm.
- */
-export function plainFrame(area: { w: number; h: number }, x0: number, round: { left?: number; top?: number; right?: number } = {}): { x: number; y: number; k: number } {
-  const { left = 0, top = 0, right = 0 } = round;
-  const y = TOP - 2 + top;
-  const r = MARK_ROOM.r - right;
-  const k = Math.min((r - x0 - left) / area.w, (BOTTOM - y) / area.h);
-  return { x: r - area.w * k, y, k };
 }
 
 /**
@@ -450,7 +416,7 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
     if (pg.drawn.lines.length) has.add("line");
     if (pg.drawn.outlines.length) has.add("corner");
     for (const m of pg.marks ?? []) has.add(m.kind);
-    if (!pg.area?.cut) has.add("datum");
+    has.add(pg.area?.cut ? "edges" : "datum");
   } else if (pg.rail) {
     // A rail's page (v0.9 E241) says everything in words.
   } else if (pg.fitRuns) {
@@ -504,14 +470,8 @@ export function sideKey(key: { marks: PackGlyph[]; forms: ShortForm[] }, w: numb
 // ---------------------------------------------------------------------------
 // Marking out and fitting rail and trunking (v0.9 E242)
 
-/** A page with a wide list (v0.9 E242): the list at its left, *Where you are* and the legend beside it, the piece at its right, mm. */
-export const WIDE = { x: 10, w: 129, side: 146, sideW: 27, left: 180, r: 287, y: 41, b: 194 } as const;
-/** The piece on such a page: where its corner is, and its scale; with room at its right for its datum where that's there. */
-export const wideFrame = (area: { w: number; h: number }, foot = BOTTOM, datum: "left" | "right" = "left"): { x: number; y: number; k: number } => {
-  const r = WIDE.r - (datum === "right" ? DATUM_SIDE - 3 : 0);
-  const k = Math.min((r - WIDE.left) / area.w, (foot - (BOTTOM - WIDE.b) - WIDE.y) / area.h);
-  return { x: r - area.w * k, y: WIDE.y, k };
-};
+/** A page with a wide list (v0.9 E242): where the list is, how wide, and where *Where you are* and the legend are where they're beside it, mm. */
+export const WIDE = { x: 10, w: 129, side: 146, sideW: 27 } as const;
 /** A number's circle on such a page, mm. */
 export const RUN_NO_R = 2.5;
 /**

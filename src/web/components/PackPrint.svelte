@@ -13,14 +13,16 @@
   import type { Project } from "../../core/model";
   import { DRILL_LIST, FIT_ROW, FIT_TABLE, fitLines, fitTable, PIECE_LIST, RAIL_LIST, type FitLine } from "../../core/packfit";
   import { LAYOUT_COLOURS } from "../../core/models3d";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { buildPack, cellLines, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, type PackItem, type PackMark, type PackPage, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
+  import PackHead from "./PackHead.svelte";
+  import { figureFar, pageSplit, PACK_SPLIT, pieceFrame, pieceKey, runText, WHOSE, whereUnder, whoseOf, type PieceFrame } from "../../core/packplace";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { footOf, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, plainFrame, roundOf, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { footOf, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -89,25 +91,12 @@
   const CALL = PIC_CALL;
   const NOTE = PIC_NOTE;
 
-  /** The drawing's place and scale, and each dimension's level. */
-  function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
-    if (!pg.area) return null;
-    const top = BOX.y - LINE;
-    // Where its figures from the datum are (v0.9 E111), no more round it than they and *DATUM* take, so a wide plate's as
-    // large as it can be (v0.9 E907).
-    const up = pg.runs ? figureFar(pg.runs, "h", true) : ROOM.margin;
-    const left = BOX.x + fitTable(pg.rows).w + ROOM.gap + (pg.runs ? Math.max(pg.datum === "right" ? 0 : DATUM_SIDE, figureFar(pg.runs, "v", true)) : ROOM.margin);
-    const w = ROOM.r - left - (pg.runs ? (pg.datum === "right" ? DATUM_SIDE : 2 * PACK_NO_R + 2.5) : ROOM.margin);
-    const h = footOf(pg) - top - up;
-    const k = Math.min(w / pg.area.w, h / pg.area.h);
-    return { x: left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
-  }
   const keyLen = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => key.marks.length + key.forms.length;
   /** A key down the side of a page, each mark over its words; and how much it takes, mm, with a gap under it. */
   const keyRows = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => [...key.marks.map((g) => ({ g, short: "", words: wrapWords(PACK_MARKS[g][0], WIDE.sideW) })), ...key.forms.map((f) => ({ g: undefined, short: f.short, words: wrapWords(f.says, WIDE.sideW) }))];
   const legendTall = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => (keyLen(key) ? 7 + keyRows(key).reduce((n, q) => n + 4.6 + q.words.length * 2.9, 0) : 0);
   /** The lines from a mark to the edges its figures are at (v0.9 E171): each column's to its furthest mark down, each row's across. */
-  function rules(pg: PackPage, f: MarkFrame): { x1: number; y1: number; x2: number; y2: number }[] {
+  function rules(pg: PackPage, f: PieceFrame): { x1: number; y1: number; x2: number; y2: number }[] {
     const named = (pg.marks ?? []).filter((m) => m.letter);
     const cols = new Map<number, number>();
     const rows = new Map<number, number>();
@@ -140,50 +129,11 @@
   const topBox = (pg: PackPage, w: number, boxes: readonly { x: number; y: number; w: number; h: number }[]) => (pg.top && !(pg.view && pg.view.y > 0.5) ? topPlace(w, boxes) : undefined);
   /** A thing's box on a piece drawn at `k`, page mm from its corner. */
   const boxOn = (b: { x: number; y: number; w: number; h: number }, k: number) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k });
-  /** The figures on a screw-down step (v0.9 E111), each with its check figure; whose each is, its number in a ring (v0.9 E907) or a label plate's tag (v0.9 E905). */
-  const WHOSE = { r: 1.55, t: 2.2, step: 3.3 };
-  /** Half what's by a figure takes across, and how far it is from one to the next, out from the edge and along it. */
-  const whoseOf = (runs: PackRun[]) => {
-    const half = Math.max(WHOSE.r, ...runs.flatMap((r) => r.nos ?? []).map((n) => (typeof n === "string" ? textWidth(n, LETTER_T) / 2 : 0)));
-    const across = 2 * half + WHOSE.step - 2 * WHOSE.r;
-    return { h: { half: WHOSE.r, out: WHOSE.step, along: across }, v: { half, out: across, along: WHOSE.step } };
-  };
-  /** How far out from the edge the first ring stands, past the longest of its figures; or (`all`) how far out the last one's edge is. */
-  const figureFar = (runs: PackRun[], dir: "h" | "v", all = false): number => {
-    const mine = runs.filter((r) => r.dir === dir);
-    const o = whoseOf(runs)[dir];
-    return EDGE.text + Math.max(0, ...mine.map((r) => textWidth(runText(r), EDGE.t))) + o.half + 0.9 + (all ? o.half + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * o.out : 0);
-  };
-  /** What's round a piece on its page (v0.9 E905, E906). */
-  const round = (pg: PackPage) => roundOf(pg, pg.runs ? { h: figureFar(pg.runs, "h", true), v: figureFar(pg.runs, "v", true) } : { h: 0, v: 0 });
   /** A piece's box on a wide page's plate (v0.9 E242), in page mm. */
   const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
-  const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}`;
   /** What's over a page (v0.9 E242): the operation and the piece, with *(continued)* where it is. */
   const headOf = (pg: PackPage) => (pg.head ? `${pg.head}${pg.title.endsWith(" (continued)") && !pg.head.endsWith(" (continued)") ? " (continued)" : ""}` : pg.title);
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
-  /**
-   * A dimension in page mm (v0.8 E386): its line beside what it measures, above it (`h`) or left of it (`v`), a level
-   * further out for each `level`; its extension lines from the two points; its figure over the line's middle (a third of
-   * the way down an upright one, clear of the figures over a row at its foot), or past its end where it's too short.
-   */
-  function drawn(d: PackDim, level: number, f: { x: number; y: number; k: number }) {
-    const X = (x: number) => f.x + x * f.k;
-    const Y = (y: number) => f.y + y * f.k;
-    const tw = d.text.length * DIM_T * 0.55;
-    if (d.dir === "h") {
-      const y = Y(d.b[1]) - DIM_GAP - level * DIM_STEP;
-      const [x1, x2] = [X(d.a[0]), X(d.b[0])].sort((p, q) => p - q) as [number, number];
-      const short = x2 - x1 < tw + 2;
-      return { line: [x1, y, x2, y], ext: [[X(d.a[0]), Y(d.a[1]), X(d.a[0]), y - 0.8], [X(d.b[0]), Y(d.b[1]), X(d.b[0]), y - 0.8]], text: { x: short ? x2 + 1 + tw / 2 : (x1 + x2) / 2, y: y - 0.7, rot: 0 }, h: true };
-    }
-    const x = X(d.b[0]) - DIM_GAP - level * DIM_STEP;
-    const [y1, y2] = [Y(d.a[1]), Y(d.b[1])].sort((p, q) => p - q) as [number, number];
-    const short = y2 - y1 < tw + 2;
-    return { line: [x, y1, x, y2], ext: [[X(d.a[0]), Y(d.a[1]), x - 0.8, Y(d.a[1])], [X(d.b[0]), Y(d.b[1]), x - 0.8, Y(d.b[1])]], text: { x: x - 0.7, y: short ? y2 + 1 + tw / 2 : y1 + Math.max(tw / 2 + 1, (y2 - y1) * 0.35), rot: -90 }, h: false };
-  }
-  /** An arrowhead at (x, y) pointing along +1 or -1 of its axis. */
-  const arrow = (x: number, y: number, h: boolean, s: 1 | -1) => (h ? `${x},${y} ${x - s * 1.2},${y - 0.4} ${x - s * 1.2},${y + 0.4}` : `${x},${y} ${x - 0.4},${y - s * 1.2} ${x + 0.4},${y - s * 1.2}`);
 </script>
 
 {#snippet pshape(s: TermShape, k: number, at: "done" | "now" | "later")}
@@ -227,15 +177,15 @@
 {#snippet whose(no: number | string, x: number, y: number)}
   {#if typeof no === "number"}{@render ringed(no, x, y, WHOSE.r, WHOSE.t)}{:else}<text class="letter" {x} y={y + LETTER_T * 0.37} font-size={LETTER_T} text-anchor="middle">{no}</text>{/if}
 {/snippet}
-{#snippet figures(runs: PackRun[], f: { x: number; y: number; k: number }, area: { w: number; h: number })}
+{#snippet figures(runs: PackRun[], f: PieceFrame)}
   {@const step = whoseOf(runs)}
-  {@const across = edgeFigures(runs, f.k, "h", 0, { step: step.h.along, lo: 1.6, hi: area.w * f.k + 1 })}
-  {@const down = edgeFigures(runs, f.k, "v", 0, { step: step.v.along, lo: 0.8, hi: area.h * f.k + 1 })}
-  {#each across as a, i (i)}<line class="guideline" x1={f.x + a.at} y1={f.y} x2={f.x + a.at} y2={f.y + (a.run.to ?? 0) * f.k} />{/each}
-  {#each down as a, i (i)}<line class="guideline" x1={f.x} y1={f.y + a.at} x2={f.x + (a.run.to ?? 0) * f.k} y2={f.y + a.at} />{/each}
-  {@render edges(across, down, f, runText)}
-  {#each across as a, i (i)}{#each a.run.nos ?? [] as no, n (no)}{@render whose(no, f.x + a.label, f.y - figureFar(runs, "h") - n * step.h.out)}{/each}{/each}
-  {#each down as a, i (i)}{#each [...(a.run.nos ?? [])].reverse() as no, n (no)}{@render whose(no, f.x - figureFar(runs, "v") - n * step.v.out, f.y + a.label)}{/each}{/each}
+  {@const X = (x: number) => f.x + (x - f.view.x) * f.k}
+  {@const Y = (y: number) => f.y + (y - f.view.y) * f.k}
+  {#each f.across as a, i (i)}<line class="guideline" x1={f.x + a.at} y1={f.y} x2={f.x + a.at} y2={Y(a.run.to ?? 0)} />{/each}
+  {#each f.down as a, i (i)}<line class="guideline" x1={f.x} y1={f.y + a.at} x2={X(a.run.to ?? 0)} y2={f.y + a.at} />{/each}
+  {@render edges(f.across, f.down, f, (r) => runText(r, f.checks))}
+  {#each f.across as a, i (i)}{#each a.run.nos ?? [] as no, n (no)}{@render whose(no, f.x + a.label, f.y - figureFar(runs, "h", false, f.checks) - n * step.h.out)}{/each}{/each}
+  {#each f.down as a, i (i)}{#each [...(a.run.nos ?? [])].reverse() as no, n (no)}{@render whose(no, f.x - figureFar(runs, "v", false, f.checks) - n * step.v.out, f.y + a.label)}{/each}{/each}
 {/snippet}
 
 <!-- Where you are (v0.9 E172): the panel from the front, the page's piece filled in; a side, the top or the bottom as a
@@ -369,17 +319,15 @@
   {/if}
 {/snippet}
 
-<!-- The key of a page (v0.9 E173): the marks and short forms on it, its foot at the content's. -->
-{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, foot: number)}
-  {@const top = foot - (keyLen(key) - 1) * LINE}
-  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Legend</text>{/if}
-  {#each key.marks as g, i (g)}
-    {@render glyph(g, x + 3, top + i * LINE - 0.9)}
-    <text class="cell" x={x + 12} y={top + i * LINE}>{PACK_MARKS[g][0]}</text>
-  {/each}
-  {#each key.forms as s, i (s.short)}
-    <text class="cell b" {x} y={top + (key.marks.length + i) * LINE}>{s.short}</text>
-    <text class="cell" x={x + 12} y={top + (key.marks.length + i) * LINE}>{s.says}</text>
+<!-- The key of a page (v0.9 E173): the marks and short forms on it, each with its words at its right, `w` wide; down from
+     `y`, or with its foot at the page's (v0.9 E932: on one line each, whatever was beside it, before). -->
+{#snippet keyIn(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, w: number, at: { y?: number; foot?: number })}
+  {@const q = sideKey(key, w)}
+  {@const y = at.y ?? at.foot! + SIDE_KEY.line + SIDE_KEY.gap - q.tall}
+  {#if q.rows.length}<text class="cell b" {x} {y}>Legend</text>{/if}
+  {#each q.rows as r, i (i)}
+    {#if r.g}{@render glyph(r.g, x + 2.6, y + r.y - 0.9)}{:else}<text class="cell b" {x} y={y + r.y}>{r.short}</text>{/if}
+    {#each r.lines as s, n (n)}<text class="cell" x={x + SIDE_KEY.words} y={y + r.y + n * SIDE_KEY.line}>{s}</text>{/each}
   {/each}
 {/snippet}
 
@@ -543,12 +491,14 @@
   </svg>
 {/if}
 {#each pages as pg, n (n)}
-  {@const f = frame(pg)}
+  <!-- Where its piece is, on a page that draws one (v0.9 E932), and where its lists end. -->
+  {@const split = pageSplit(pg)}
+  {@const pf = split ? pieceFrame(pg) : undefined}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
-    <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <!-- *Initial when done* in its top right corner on every page a builder works through (v0.9 E578). -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} initial={!!pg.step || !!pg.inventory} />
+    <!-- The head (v0.9 E932; v0.8 E385's before): the step, the page, *Initial when done* on every page a builder works
+         through (v0.9 E578), and the set's details along the foot. -->
+    <PackHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} {split} initial={!!pg.step || !!pg.inventory} />
 
     {#if pg.inventory}
       <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
@@ -598,7 +548,8 @@
       <!-- Rail and trunking, and what's screwed down (v0.9 E242): marked out by a centre line each, past both its ends with
            a tick where it starts and stops, and an outline by its corners; then fitted, in the order they butt up. Each in
            a row of its own at the left, the piece at the right with the same numbers on it. -->
-      {@const wf = wideFrame(pg.area, footOf(pg), pg.drawn && pg.datum)}
+      {@const wf = pf!}
+      {@const under = whereUnder(pg)}
       {@const key = pageKey(pg)}
       {@const R = PACK_ROW.row}
       {@const top = PLATES_TOP}
@@ -663,8 +614,14 @@
         {#each wrapWords(pg.foot ?? "", WIDE.w, 2.2) as w, n (n)}<text class="note" x={WIDE.x} y={top + PACK_ROW.head + pg.rows.length * R + n * 3}>{w}</text>{/each}
       {/if}
 
-      {#if pg.where}{@render whereBox(pg.where, WIDE.side, top + 12)}{/if}
-      {@render legendAt(key, WIDE.side, top + 12 + PACK_WHERE.h + PACK_WHERE.head + 8)}
+      <!-- Where you are and the key: under the list where they go there, which leaves its piece the more of the page, else beside it. -->
+      {#if under}
+        {#if pg.where}{@render whereBox(pg.where, WIDE.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+        {@render keyIn(key, WIDE.x + PACK_WHERE.w + 8, 85, { foot: footOf(pg) })}
+      {:else}
+        {#if pg.where}{@render whereBox(pg.where, WIDE.side, top)}{/if}
+        {@render legendAt(key, WIDE.side, top + PACK_WHERE.h + PACK_WHERE.head + 8)}
+      {/if}
 
       <!-- The piece. -->
       <path class="area" d={platePath(wf.x, wf.y, pg.area.w * wf.k, pg.area.h * wf.k, pg.area.cut, undefined, wf.k)} />
@@ -726,7 +683,6 @@
         {/if}
         {@const right = pg.datum === "right"}
         {@render datumOf(right ? wf.x + pg.area.w * wf.k : wf.x, wf.y, right, pg.area.w * wf.k, pg.area.h * wf.k)}
-        {#if pg.area.cut}<text class="note" x={WIDE.r} y={wf.y + pg.area.h * wf.k + 3.4} text-anchor="end">Measured from its top and left edges, not from its cut corner</text>{/if}
       {:else}
         {@const runs = pg.items.filter((it) => it.heavy)}
         {@const nos = runNumbers(runs.map((it) => ({ no: it.no!, up: it.h > it.w, box: it })), wf.k)}
@@ -755,7 +711,7 @@
       {@const two = pg.fit.lines.some((q) => q.col === 1)}
       {@const right = pg.datum === "right"}
       <!-- Round it, its datum's word and corner, and the figures of a plate that's stuck on (ruled 1 Jan 2027, 20:09). -->
-      {@const mf = plainFrame(pg.area, two ? col2 + PACK_LIST.w + 4 : col2 + PACK_WHERE.w + 10, round(pg))}
+      {@const mf = pf!}
       {@const X = (x: number) => mf.x + x * mf.k}
       {@const Y = (y: number) => mf.y + y * mf.k}
       <text class="cell b say" x={PACK_LIST.x} y={PLATES_TOP}>{pg.say}</text>
@@ -770,14 +726,10 @@
       {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
       <!-- Its key, then what's said at its foot: beside *Where you are*, or under it where the list is one column. -->
       {@const side = two ? { x: col2 + PACK_WHERE.w + 6, y: PLATES_TOP } : { x: col2, y: PLATES_TOP + PACK_WHERE.h + PACK_WHERE.head + 9 }}
-      {@const key = sideKey(pageKey(pg), L.w - PACK_WHERE.w - 6)}
-      <text class="cell b" x={side.x} y={side.y}>Legend</text>
-      {#each key.rows as q, i (i)}
-        {#if q.g}{@render glyph(q.g, side.x + 2.6, side.y + q.y - 0.9)}{:else}<text class="cell b" x={side.x} y={side.y + q.y}>{q.short}</text>{/if}
-        {#each q.lines as w, n (n)}<text class="cell" x={side.x + SIDE_KEY.words} y={side.y + q.y + n * SIDE_KEY.line}>{w}</text>{/each}
-      {/each}
-      {#each wrapWords(pg.fit.foot ?? "", L.w - PACK_WHERE.w - 6) as w, n (n)}<text class="cell todo" x={side.x} y={side.y + key.tall + 1 + n * SIDE_KEY.line}>{w}</text>{/each}
-      {#if pg.runs}{@render figures(pg.runs, mf, pg.area)}{/if}
+      {@const sideW = two ? L.w - PACK_WHERE.w - 6 : PACK_SPLIT.one - col2 - 1}
+      {@render keyIn(pieceKey(pg), side.x, sideW, side)}
+      {#each wrapWords(pg.fit.foot ?? "", sideW) as w, n (n)}<text class="cell todo" x={side.x} y={side.y + sideKey(pieceKey(pg), sideW).tall + 1 + n * SIDE_KEY.line}>{w}</text>{/each}
+      {#if pg.runs}{@render figures(pg.runs, mf)}{/if}
       <path class="area" d={platePath(mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k, pg.area.cut, undefined, mf.k)} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k)}{/if}
       {@render datumOf(right ? X(pg.area.w) : mf.x, mf.y, right, pg.area.w * mf.k, pg.area.h * mf.k)}
@@ -809,7 +761,7 @@
            cut-outs; the piece at the right, as large as the page has room for, every one with its letter. -->
       {@const L = DRILL_LIST}
       {@const right = pg.datum === "right"}
-      {@const mf = plainFrame(pg.area, L.x + L.w + 5, round(pg))}
+      {@const mf = pf!}
       {@const X = (x: number) => mf.x + x * mf.k}
       {@const Y = (y: number) => mf.y + y * mf.k}
       {@const heavy = (pg.marks ?? []).filter((m) => m.heavy)}
@@ -828,8 +780,8 @@
         <line class="rule light" x1={L.x} y1={g.foot} x2={L.x + L.w} y2={g.foot} />
       {/each}
       {#if pg.where}{@render whereBox(pg.where, L.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
-      {@render keyAt(pageKey(pg), L.x + PACK_WHERE.w + 8, footOf(pg))}
-      {#if pg.runs}{@render figures(pg.runs, mf, pg.area)}{/if}
+      {@render keyIn(pieceKey(pg), L.x + PACK_WHERE.w + 8, L.w - PACK_WHERE.w - 8, { foot: footOf(pg) })}
+      {#if pg.runs}{@render figures(pg.runs, mf)}{/if}
       <path class="area" d={platePath(mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k, pg.area.cut, undefined, mf.k)} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k)}{/if}
       {@const top = topBox(pg, pg.area.w * mf.k, (pg.marks ?? []).map((m) => ((b) => ({ x: m.x * mf.k + b.x, y: m.y * mf.k + b.y, w: b.w, h: b.h }))(markBox(m, mf.k))))}
@@ -854,7 +806,7 @@
     {:else if pg.marks && pg.area}
       <!-- Marked out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
            at its left, each across and down from the datum; round the edge, the figures from the datum alone. -->
-      {@const mf = markFrame(pg)}
+      {@const mf = pf!}
       {@const v = mf.view}
       {@const right = pg.datum === "right"}
       {@const X = (x: number) => mf.x + (x - v.x) * mf.k}
@@ -866,7 +818,9 @@
       {@render listAt(list.cols[0], PACK_LIST.x, PLATES_TOP, right)}
       {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
       {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop, right)}{/if}
-      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x, footOf(pg))}
+      <!-- Its key under the list, or under the second column's; a short list that fills its column has it under *Where you are*. -->
+      {#if list.keyIn && !list.cols[1].length}{@render keyIn(key, col2, PACK_SPLIT.one - col2 - 1, { y: PLATES_TOP + PACK_WHERE.h + PACK_WHERE.head + 9 })}
+      {:else}{@render keyIn(key, list.keyIn ? col2 : PACK_LIST.x, PACK_LIST.w, { foot: footOf(pg) })}{/if}
       {#each rules(pg, mf) as l, i (i)}<line class="guide" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />{/each}
       <path class="area" class:part={!!pg.view} d={platePath(mf.x, mf.y, v.w * mf.k, v.h * mf.k, pg.area.cut, cornersIn(pg.area.w, pg.area.h, v), mf.k)} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, v.w * mf.k, v.h * mf.k)}{/if}
@@ -1187,7 +1141,8 @@
           <text class="sp-name" x={tx} y={ty + th / 2 - (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
         {/if}
       </g>
-    {:else if f && pg.area}
+    {:else if pf && pg.area}
+      {@const f = pf}
       <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, what it is and what it's for, its
            tag, its size, and where its corners are from the datum (v0.9 E907); what holds them, once over the list. -->
       {@const table = fitTable(pg.rows)}
@@ -1214,9 +1169,9 @@
       {/each}
 
       {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
-      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8, footOf(pg))}
+      {@render keyIn(pieceKey(pg), BOX.x + PACK_WHERE.w + 8, PACK_SPLIT.table - BOX.x - PACK_WHERE.w - 10, { foot: footOf(pg) })}
 
-      {#if pg.runs}{@render figures(pg.runs, f, pg.area)}{/if}
+      {#if pg.runs}{@render figures(pg.runs, f)}{/if}
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">
         <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.35 / f.k} />
@@ -1283,15 +1238,6 @@
         {@render datumOf(right ? f.x + pg.area.w * f.k : f.x, f.y, right, pg.area.w * f.k, pg.area.h * f.k)}
       {/if}
 
-      <!-- Each of the step's things placed by dimension lines (v0.8 E386), in mm. -->
-      {#each pg.dims as d, i (i)}
-        {@const g = drawn(d, f.levels[i]!, f)}
-        {#each g.ext as e, j (j)}<line class="ext" x1={e[0]} y1={e[1]} x2={e[2]} y2={e[3]} />{/each}
-        <line class="dim" x1={g.line[0]} y1={g.line[1]} x2={g.line[2]} y2={g.line[3]} />
-        <polygon class="arrow" points={arrow(g.line[0]!, g.line[1]!, g.h, -1)} />
-        <polygon class="arrow" points={arrow(g.line[2]!, g.line[3]!, g.h, 1)} />
-        <text class="fig" x={g.text.x} y={g.text.y} text-anchor="middle" transform={g.text.rot ? `rotate(${g.text.rot} ${g.text.x} ${g.text.y})` : undefined} font-size={DIM_T}>{d.text}</text>
-      {/each}
     {/if}
   </svg>
 {/each}

@@ -30,8 +30,9 @@ import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { locatedById, withElementIndex } from "./elementindex";
 import { deviceLabels } from "./devicelabels";
+import { OVER_WHERE, PACK_SPLIT, pageSplit, pieceFrame, readable } from "./packplace";
 import { drillList, fitPages, fitTableRows, heldBy, oneLine, pieceList, railList, type DrillPlaced, type FitLine, type FitRow } from "./packfit";
-import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
+import { footOf, listColumns, markLetter, pageKey, railRoom, whereOf, frontEdge, wrapWords, writeFirst, PACK_LIST, PACK_MIN_K, PACK_ROW, PACK_TOP, WIDE, type ListRow, type PackWhere } from "./packpages";
 import { bareSaid, pickSaid, whySaid } from "./picksaid";
 import { jumperChannels, jumperSideSaid } from "./jumpers";
 
@@ -88,14 +89,6 @@ export interface PackRow {
   fixed?: string;
   /** What it's for (v0.9 E907), and where it goes: under what it is. */
   note?: string;
-}
-
-/** A dimension (v0.8 E386): kept for pages that place things by lines; the routine's marking out uses `runs`. */
-export interface PackDim {
-  dir: "h" | "v";
-  a: [number, number];
-  b: [number, number];
-  text: string;
 }
 
 /**
@@ -260,7 +253,6 @@ export interface PackPage {
   items: PackItem[];
   /** The step's box: what to take for it. */
   rows: PackRow[];
-  dims: PackDim[];
   /** *Build inventory* (v0.9 E235): its lines, each at its place. */
   inventory?: InvLine[];
   /** *Mark out* and *Drill*: the marks on the piece, and the running figures from its datum. */
@@ -745,28 +737,6 @@ export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
   return out;
 }
 
-/**
- * Each dimension's level (v0.8 E386, as E308 pushes figures apart): its line beside what it measures, and one that would
- * touch another at the same level goes a level further out. Kept for any page that places things by lines.
- */
-export function dimLevels(dims: PackDim[], k: number, charW = 1.15): number[] {
-  const taken: { dir: number; base: number; level: number; lo: number; hi: number }[] = [];
-  return dims.map((d) => {
-    const i = d.dir === "h" ? 0 : 1;
-    const lo = Math.min(d.a[i], d.b[i]) * k;
-    const hi = Math.max(d.a[i], d.b[i]) * k;
-    const mid = (lo + hi) / 2;
-    const half = (d.text.length * charW) / 2 + 0.8;
-    const span = { lo: Math.min(lo, mid - half), hi: Math.max(hi, mid + half) };
-    const base = d.b[1 - i]! * k;
-    let level = 0;
-    const at = (b: number, l: number) => b - DIM_GAP - l * DIM_STEP;
-    while (taken.some((t) => t.dir === i && Math.abs(at(t.base, t.level) - at(base, level)) < DIM_STEP - 0.5 && t.lo < span.hi + 1 && span.lo < t.hi + 1)) level++;
-    taken.push({ dir: i, base, level, ...span });
-    return level;
-  });
-}
-
 /** A number's circle on a fitting step, its radius in page mm. */
 export const PACK_NO_R = 2.2;
 /** Where a thing's number goes on a fitting step, in the piece's mm: over it, or clear beside it with an arrow to it. */
@@ -854,10 +824,6 @@ export function placeNumbers(items: PackItem[], k: number, area: { w: number; h:
   }
   return out;
 }
-
-/** A dimension level's depth beside what it measures, and its first's gap from it, in page mm. */
-export const DIM_STEP = 3.5;
-export const DIM_GAP = 2.5;
 
 // ---------------------------------------------------------------------------
 // The pieces of steel (v0.9 E10)
@@ -1169,16 +1135,15 @@ const rowsOf = (marks: PackMark[]) => new Set(marks.filter((m) => m.kind !== "re
  * A piece too big to read on a page, split (v0.9 E10): into parts across and down, each at no less than `minK` page mm
  * a mm in a room of `room` page mm, each part a window on the piece, its figures still from the piece's datum.
  */
-export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, minK = PACK_MARK_MIN_K): { x: number; y: number; w: number; h: number }[] {
+export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, minK = PACK_MIN_K): { x: number; y: number; w: number; h: number }[] {
   const nx = Math.max(1, Math.ceil((piece.w * minK) / room.w - 1e-9));
   const ny = Math.max(1, Math.ceil((piece.h * minK) / room.h - 1e-9));
   const out: { x: number; y: number; w: number; h: number }[] = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push({ x: (piece.w * i) / nx, y: (piece.h * j) / ny, w: piece.w / nx, h: piece.h / ny });
   return out;
 }
-/** A mark-out page's room for its drawing, page mm, beside its list (v0.9 E171), and the smallest scale it reads at (1:12). */
-const PACK_MARK_ROOM = { w: 95, h: 156 };
-const PACK_MARK_MIN_K = 1 / 12;
+/** A mark-out page's room for its drawing, page mm, beside one column of its list and the page's whole height (v0.9 E171, E932): a piece to 1700 by 2230 is whole. */
+const PACK_MARK_ROOM = { w: 142, h: 186 };
 
 /**
  * The label plates' fixings (v0.9 E25), counted off the holes marked for them (E165), what each is by its hole: `one`,
@@ -1223,8 +1188,7 @@ function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" 
   const it = view === "backplate" ? (/^Backplate .+/.test(name) ? low : "the backplate") : view === "door-front" ? `the door${rest ? `, ${/^Leaf/.test(rest) ? rest.toLowerCase() : rest}` : ""}` : view === "wall" ? low.replace(": ", ", ") : `the ${low}`;
   return `${op}${by} ${it}`;
 }
-/** A page of the pack's lists and tables (v0.9 E242), mm: the room down it, a table's heading and its head row, the gap over one that's under another, a row, and a line more of one. */
-export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
+export { PACK_ROW } from "./packpages";
 /** The most pieces of rail and trunking on a page (v0.9 E242): a large backplate's. */
 export const PACK_RUNS_MAX = 20;
 
@@ -1282,21 +1246,23 @@ function listRow(m: PackMark, title: string, across: (x: number) => string, down
   return { lines: [{ ...first, what: words[0]! }, { ...far, what: words[1] ?? "its far corner" }, ...words.slice(2).map((what) => ({ what }))] };
 }
 
-/** Letters by name: *K to T* for a run of them one after another, else each. */
-function lettersSaid(of: string[]): string {
-  const seq = of.map((l) => Array.from({ length: 700 }, (_, i) => i).find((i) => markLetter(i) === l)!);
-  return of.length > 2 && seq.every((n, i) => i === 0 || n === seq[i - 1]! + 1) ? `${of[0]} to ${of.at(-1)}` : of.join(", ");
+/** Letters by name, by the place each has in them: *K to T* for three or more one after another, else each. */
+function lettersSaid(of: number[]): string {
+  const runs: number[][] = [];
+  for (const n of [...of].sort((a, b) => a - b)) if (n === (runs.at(-1)?.at(-1) ?? -2) + 1) runs.at(-1)!.push(n);
+  else runs.push([n]);
+  return runs.map((r) => (r.length > 2 ? `${markLetter(r[0]!)} to ${markLetter(r.at(-1)!)}` : r.map(markLetter).join(", "))).join(", ");
 }
 
 function pagesOf(project: Project): PackPage[] {
   const out: PackPage[] = [];
   // 0. What the marks and short forms mean (v0.9 E173), at the pack's front.
-  out.push({ title: "Legend", of: "", area: null, items: [], rows: [], dims: [], legend: true });
+  out.push({ title: "Legend", of: "", area: null, items: [], rows: [], legend: true });
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
   const steel = piecesOf(project);
   const marks = new Map(steel.map((pc) => [pc, marksOf(project, pc)]));
   // 1. The inventory (v0.9 E235): what's cut, the fixings and the parts, each once, with a box to tick.
-  for (const [i, lines] of inventoryPages(inventory(project)).entries()) out.push({ title: i ? "Build inventory (continued)" : "Build inventory", of: "", area: null, items: [], rows: [], dims: [], inventory: lines });
+  for (const [i, lines] of inventoryPages(inventory(project)).entries()) out.push({ title: i ? "Build inventory (continued)" : "Build inventory", of: "", area: null, items: [], rows: [], inventory: lines });
   // 2. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum; then 3. drill, a
   // bit size at a time on each piece, its holes heavy with their figures from the datum as marked out (v0.9 E111), so
   // it's plain which are drilled and a wrong mark shows. Both in passes (v0.9 E20, E109): each its figures at least the
@@ -1358,11 +1324,14 @@ function pagesOf(project: Project): PackPage[] {
           const done = passes.slice(0, k).flat();
           const runs = runsOf(pc, pass, { datum, level }).filter(inWinRun);
           // A row at even centres, or level with one on another leaf, said under the list by its letters (v0.9 E171).
-          const notes = runs.flatMap((r): ListRow[] => {
-            const words = r.dir === "v" ? (r.note ?? "").split(", ").filter((s) => s && s !== "CL") : [];
-            const row = listed.filter((m) => m.kind !== "rect" && m.kind !== "oval" && m.y === r.at).map(say);
-            return words.length && row.length ? [{ note: true, lines: wrapWords(`${lettersSaid(row)}: ${words.join(", ")}`, PACK_LIST.w).map((what) => ({ what })) }] : [];
-          });
+          // Every row that's level with the one leaf's is one line of it.
+          const said = new Map<string, number[]>();
+          for (const r of runs.filter((q) => q.dir === "v"))
+            for (const words of (r.note ?? "").split(", ").filter((s) => s && s !== "CL")) {
+              const by = words.startsWith("level") ? words : `${words}@${r.at}`;
+              said.set(by, [...(said.get(by) ?? []), ...listed.filter((m) => m.kind !== "rect" && m.kind !== "oval" && m.y === r.at).map((m) => letters.get(m)!)]);
+            }
+          const notes = [...said].filter(([, of]) => of.length).map(([by, of]): ListRow => ({ note: true, lines: wrapWords(`${lettersSaid(of)}: ${by.replace(/@.*$/, "")}`, PACK_LIST.w).map((what) => ({ what })) }));
           const pg: PackPage = {
             title,
             head: pieceSaid(pc.page, pc.name, title),
@@ -1373,7 +1342,6 @@ function pagesOf(project: Project): PackPage[] {
             area: areaOf(pc.page, pc.w, pc.h),
             ...(parts.length > 1 ? { view: win } : {}),
             items: [],
-            dims: [],
             runs,
             centres: centresOf(pass),
             datum,
@@ -1384,8 +1352,9 @@ function pagesOf(project: Project): PackPage[] {
           return pg;
         });
         const key = (pg: PackPage) => (({ marks, forms }) => marks.length + forms.length)(pageKey(pg));
-        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits)) {
-          // Too long for its page: the letters given back, and fewer marks to a pass.
+        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits || (pageSplit(pg) === PACK_SPLIT.two && !readable(pg)))) {
+          // Too long for its page, or its second column takes the piece below its scale (v0.9 E932): the letters given
+          // back, and fewer marks to a pass.
           for (const m of fresh) letters.delete(m);
           lettered.set(pc, (lettered.get(pc) ?? 0) - fresh.length);
           continue;
@@ -1395,14 +1364,17 @@ function pagesOf(project: Project): PackPage[] {
       }
     });
   };
+  // How far down its page a wide list goes (v0.9 E242): beside *Where you are*, or over it where the piece doesn't read
+  // otherwise (v0.9 E932).
+  const roomBeside = (area: NonNullable<PackPage["area"]>, of: Partial<PackPage>) => (pieceFrame({ title: "", of: "", area, items: [], rows: [], ...of }, PACK_SPLIT.beside).k >= PACK_MIN_K ? PACK_ROW.room : OVER_WHERE - PACK_TOP);
   // A piece's centre lines and outlines (v0.9 E242), with its holes on the same page where they go: no figures round its
   // edge, as a line's and an outline's are in its row.
   const linePages = (pc: Piece): boolean => {
     const drawn = { lines: linesOf(project, pc), outlines: outlinesOf(project, pc) };
     if (!drawn.lines.length && !drawn.outlines.length) return false;
     const ms = marks.get(pc)!;
-    const { room } = PACK_ROW;
     const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
+    const room = roomBeside(areaOf(pc.page, pc.w, pc.h), { drawn, datum });
     const [W, H] = [whole(pc.w), whole(pc.h)];
     const cl = (v: number, all: number) => (Math.abs(2 * v - all) <= 1 ? " CL" : "");
     const across = (x: number) => (datum === "right" ? `${W - x} (${x})` : `${x} (${W - x})`) + cl(x, W);
@@ -1442,7 +1414,6 @@ function pagesOf(project: Project): PackPage[] {
         area: areaOf(pc.page, pc.w, pc.h),
         items: [],
         rows: [],
-        dims: [],
         ...(q.lines.length ? { say: "Draw a centre line for each piece, past both its ends, with a tick where it starts and stops" } : {}),
         lines: q.lines,
         outlines: q.outlines,
@@ -1489,7 +1460,6 @@ function pagesOf(project: Project): PackPage[] {
         area: areaOf(pc.page, pc.w, pc.h),
         items: [],
         rows: [],
-        dims: [],
         marks: ms.map((m) => (on.get(say(m)) === i ? { ...m, heavy: true, letter: say(m) } : m)),
         drill: placed.filter((g) => g.page === i),
         ...(here.length ? cornerRuns(pc, here.map((m) => ({ no: say(m), corners: [[m.x, m.y], [m.x + m.w!, m.y + m.h!]] as [number, number][] }))) : {}),
@@ -1556,8 +1526,8 @@ function pagesOf(project: Project): PackPage[] {
       ];
       if (built) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
-        built.strip.forEach((st, k) => out.push({ title: k ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
-      } else out.push({ title: i ? `${title} (continued)` : title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s, nos), ...placeOf(page) });
+        built.strip.forEach((st, k) => out.push({ title: k ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], strip: st, ...placeOf(page) }));
+      } else out.push({ title: i ? `${title} (continued)` : title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), ...runsFor(s, nos), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }
   };
@@ -1585,8 +1555,11 @@ function pagesOf(project: Project): PackPage[] {
     const name = pc?.name ?? page.title;
     const size = pc ? { w: pc.w, h: pc.h } : gaSize(project, page);
     const item = (it: GaItem, more: Partial<PackItem>): PackItem => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, heavy: false, ...more });
-    for (let i = 0; i < things.length; i += PACK_RUNS_MAX) {
-      const these = things.slice(i, i + PACK_RUNS_MAX);
+    // How many and where, the builder's (v0.9 E342): *spread about evenly* on a backplate before, and a count a piece.
+    const foot = `${capitalise(FIXING.many)}, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up.`;
+    const most = Math.min(PACK_RUNS_MAX, Math.floor((roomBeside(areaOf(page, size.w, size.h), { fitRuns: true }) - PACK_ROW.head - wrapWords(foot, WIDE.w, 2.2).length * 3) / PACK_ROW.row));
+    for (let i = 0; i < things.length; i += most) {
+      const these = things.slice(i, i + most);
       const before = things.slice(0, i);
       out.push({
         title: i ? "Rail and trunking (continued)" : "Rail and trunking",
@@ -1604,9 +1577,7 @@ function pagesOf(project: Project): PackPage[] {
           const butts = buttsWords(runOf(it), [...before, ...these.slice(0, k)].map(runOf), (id) => pieces.get(id));
           return { no: pieces.get(it.id)!, what: runWhat(it), size: `${whole(runsUp(it) ? it.h : it.w)} mm`, ...(butts ? { butts } : {}) };
         }),
-        dims: [],
-        // How many and where, the builder's (v0.9 E342): *spread about evenly* on a backplate before, and a count a piece.
-        foot: `${capitalise(FIXING.many)}, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up.`,
+        foot,
         ...placeOf(page),
       });
       for (const it of these) fitted.add(it.id);
@@ -1655,7 +1626,9 @@ function pagesOf(project: Project): PackPage[] {
         const legend = it.legendPlate?.fixing ? legendPlateOf(project, page, it)?.holes : undefined;
         return { id: it.id, mark: order.has(it.id) ? markLetter(order.get(it.id)!) : "", ...q, what: `${q.what}${legend?.at.length ? `, its legend plate by ${plateFixingWords(legend)}` : ""}`, at: from(middle(it)) };
       });
-    const placed = pieceList(lines, parts);
+    // Its list in two columns only where the piece still reads beside them (v0.9 E932, ruled 1 Jan 2027, 20:31).
+    const area = areaOf(page, pc.w, pc.h);
+    const placed = pieceList(lines, parts, pieceFrame({ title: "", of: "", area, items: [], rows: [], datum: inside ? "right" : "left", fit: { lines: [] } }, PACK_SPLIT.two).k >= PACK_MIN_K);
     const said = new Map([...lines, ...parts].map((r) => [r.id, r] as const));
     const fitted = fittedSet(page);
     const labels = through.filter((it) => labelled.has(it.id)).length;
@@ -1690,7 +1663,6 @@ function pagesOf(project: Project): PackPage[] {
           }),
         ],
         rows: [],
-        dims: [],
         datum: inside ? "right" : "left",
         ...(stuck.length ? cornerRuns(pc, stuck.map((it) => ({ no: plateTag(it), corners: [corner(it)] }))) : {}),
         fit: { lines: here.map(({ col, line }) => ({ col, line })), ...(held && plates.some((it) => ids.has(it.id)) ? { held: held === "adhesive" ? "Each plate adhesive, stuck on" : `Each plate with ${held}` } : {}), ...(i === pages - 1 && labels ? { foot: `${labels} device label${labels === 1 ? "" : "s"}: one for each, inside the door above it` } : {}) },
@@ -1795,7 +1767,6 @@ function pagesOf(project: Project): PackPage[] {
             say: r.upright ? "Fit these, top to bottom" : "Fit these, left to right",
             items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...fresh.map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
             rows: lines.map(({ line: { row } }): PackRow => ({ no: Number(row.mark), what: row.what, size: sizeOf(parts[Number(row.mark) - 1]!), ...(row.tag ? { tag: row.tag } : {}), ...(row.words ? { note: row.words } : {}), along: row.along! })),
-            dims: [],
             rail: { ...rail, parts: mine, lines, ...(best.down ? { down: best.down } : {}) },
             ...placeOf(page),
           });
@@ -1849,15 +1820,14 @@ function pagesOf(project: Project): PackPage[] {
         ...on.map(({ it }, i): PackItem => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, heavy: true, no: i + 1 })),
       ],
       rows: on.map(({ it, at }, i): PackRow => ({ no: i + 1, ...partOn(project, it, `${capitalise(frameSaid(at))}, nearest hole`), size: sizeOf(it), fixed: "the frame's own fixings" })),
-      dims: [],
       ...placeOf(page),
     });
   }
   // Then the panel's put together and its metalwork earthed (v0.9 E254).
   if (steel.some((x) => x.kind === "plate" || x.kind === "door")) {
-    togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));
+    togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));
     // And last, what verifies it was all done, and who built and checked it (v0.9 E256).
-    for (const [i, finish] of finishPages(project).entries()) out.push({ title: i ? "Finish and sign off (continued)" : "Finish and sign off", of: "", area: null, items: [], rows: [], dims: [], say: "Tick to verify that each was completed during the build", finish });
+    for (const [i, finish] of finishPages(project).entries()) out.push({ title: i ? "Finish and sign off (continued)" : "Finish and sign off", of: "", area: null, items: [], rows: [], say: "Tick to verify that each was completed during the build", finish });
   }
   return out;
 }

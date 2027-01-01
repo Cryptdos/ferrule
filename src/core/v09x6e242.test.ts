@@ -110,7 +110,7 @@ describe("v0.9 E242: marked out by a centre line each", () => {
   });
   test("its key: only what's on the page", () => {
     const p = small();
-    expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner"]);
+    expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner", "edges"]);
     expect(pageKey(step(p, "Rail and trunking")[0]!).marks).toContain("trunking");
   });
   test("past 20 pieces it goes on over the page, trunking before rail, the numbers running on", () => {

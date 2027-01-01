@@ -178,34 +178,26 @@ export function cloudPath([x, y, w, h]: [number, number, number, number], bump =
 /** Where an export's head ends, its rule (v0.8 E385): its content starts under it. */
 export const EXPORT_HEAD_H = 24;
 
-/**
- * *Initial when done* in a build pack page's head (v0.9 E578, ruled 27 Dec 2026, 08:43, turning round v0.9 E252's
- * *Tick when done* at a step's foot and v0.9 E346's *Initials* beside it): its top right corner, right of the set's
- * details, its words, its box and under it *All steps completed as stated*; no tick box. Its width and its box, mm.
- */
-export const EXPORT_INITIAL = { w: 36, box: { w: 30, h: 8 } } as const;
 /** The head's logo where the project has one (v0.9 E174), mm. */
 export const EXPORT_LOGO = { w: 40, h: 14 } as const;
-/** The head's text sizes: its title's most and least (it shrinks to stay clear of the details, v0.9 E578), its details' labels. */
+/** The head's text sizes: its title's most and least (it shrinks to stay clear of the details), its details' labels. */
 export const EXPORT_HEAD_T = { title: 5, least: 3.6, label: 2.2 } as const;
 
 /**
  * Where an export head's parts go (v0.8 E385, v0.9 E107, E174, E578), mm: its details in two columns, `rows` deep, at the
- * right (each column `col` wide, its values `valueW`, from `right`), its logo right of them, the *Initial when done* box
- * right of all (`initial`); `labelsAt` where its first column's labels end; `title` its title's size, as large as 5 mm
- * where it clears the details, smaller down to 3.6 where it's long.
+ * right (each column `col` wide, its values `valueW`, from `right`), its logo right of them; `labelsAt` where its first
+ * column's labels end; `title` its title's size, as large as 5 mm where it clears the details, smaller down to 3.6 where
+ * it's long. A build pack's pages have a head of their own (v0.9 E932, `packplace.ts`).
  */
-export function exportHeadPlace(width: number, opts: { logo: boolean; initial: boolean; title: string; labels: readonly string[]; rows: number }): { col: number; valueW: number; right: number; logoX: number; initialX: number; labelsAt: number; title: number } {
-  const initial = opts.initial ? EXPORT_INITIAL.w + 3 : 0;
-  // Narrower columns where the initial box takes the corner, so a long title still clears them.
-  const col = opts.initial ? 52 : opts.logo ? 54 : 62;
-  const valueW = opts.initial ? 31 : opts.logo ? 33 : 40;
-  const right = width - 10 - initial - (opts.logo ? EXPORT_LOGO.w + 4 : 0);
+export function exportHeadPlace(width: number, opts: { logo: boolean; title: string; labels: readonly string[]; rows: number }): { col: number; valueW: number; right: number; logoX: number; labelsAt: number; title: number } {
+  const col = opts.logo ? 54 : 62;
+  const valueW = opts.logo ? 33 : 40;
+  const right = width - 10 - (opts.logo ? EXPORT_LOGO.w + 4 : 0);
   const labelsAt = right - 2 * col + (col - valueW) - 2;
   const widest = Math.max(0, ...opts.labels.slice(0, opts.rows).map((l) => textWidth(l, EXPORT_HEAD_T.label)));
   const room = labelsAt - widest - 4 - 10;
   const title = Math.max(EXPORT_HEAD_T.least, Math.min(EXPORT_HEAD_T.title, room / Math.max(0.1, textWidth(opts.title, 1))));
-  return { col, valueW, right, logoX: width - 10 - initial - EXPORT_LOGO.w, initialX: width - 10 - EXPORT_INITIAL.w, labelsAt, title };
+  return { col, valueW, right, logoX: width - 10 - EXPORT_LOGO.w, labelsAt, title };
 }
 
 /** A date as the set's are written: day, month, year (*14/12/2026*). */

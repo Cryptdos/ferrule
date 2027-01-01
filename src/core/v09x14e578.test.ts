@@ -5,7 +5,7 @@ import { buildPack, STRIP_PAGE, stripColRows, stripSteps } from "./buildpack";
 import type { Project } from "./model";
 import { footOf } from "./packpages";
 import { placedStrips } from "./strips";
-import { EXPORT_INITIAL, exportHeadPlace } from "./titleblock";
+import { PACK_HEAD } from "./packplace";
 
 // v0.9 E578 (ruled 27 Dec 2026, 08:43, as last drafted): a strip page with its picture along its foot under the fitting
 // list's two columns; at its left the pick list, then where it goes and where you are down to the page's foot; a step
@@ -15,7 +15,7 @@ import { EXPORT_INITIAL, exportHeadPlace } from "./titleblock";
 const ks = buildKs01(null).project as Project;
 const pages = (s: string) => buildPack(ks).filter((pg) => pg.strip?.name === s);
 const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-const head = readFileSync(new URL("../web/components/ExportHead.svelte", import.meta.url), "utf8");
+const head = readFileSync(new URL("../web/components/PackHead.svelte", import.meta.url), "utf8");
 
 describe("v0.9 E578: a strip page, its fitting list in two columns over its picture", () => {
   test("X30 on one page, both columns; X0 over as few as its rows take", () => {
@@ -56,16 +56,15 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     const x5 = pages("X5")[0]!.strip!.lines;
     expect(x5.find((l) => l.do[0] === "No marker")!.marker).toBe("");
   });
-  test("Initial when done in the head's top right corner of every page a builder works through; no tick list at the foot", () => {
+  test("Initial when done in the head of every page a builder works through; no tick list at the foot", () => {
     expect(head).toContain(">Initial when done</text>");
     expect(head).toContain(">All steps completed as stated</text>");
     expect(pp).toContain("initial={!!pg.step || !!pg.inventory}");
     expect(pp).not.toContain("Tick when done");
     for (const pg of buildPack(ks)) expect("done" in pg).toBe(false);
     expect(footOf({})).toBe(200);
-    // Right of the details, in the very corner.
-    const at = exportHeadPlace(297, { logo: false, initial: true, title: "Step 69 · On rail 1, on backplate C1: terminal strip X30", labels: ["Project", "Date exported", "Panel"], rows: 3 });
-    expect(at.initialX + EXPORT_INITIAL.w).toBe(287);
-    expect(at.right).toBeLessThan(at.initialX);
+    // Beside its title, at the one place on every page (v0.9 E932; the page's top right corner before).
+    expect(head).toContain("x={B.x} y={B.y} width={B.w} height={B.h}");
+    expect(PACK_HEAD.x + PACK_HEAD.room).toBeLessThan(PACK_HEAD.box.x);
   });
 });
