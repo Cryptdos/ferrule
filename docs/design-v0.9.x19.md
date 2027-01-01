@@ -158,6 +158,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 3, three ways a size was lost were put right with it:** a tee into an earth wire or a field core with its own size and cable, one cut in two by a part, and two joined back where a part was deleted, each dropped them.
 - **PR 3, KS-01:** *Mains* is 2.5 and *Controls* 1.0, which it had none of, so its sizes say something. Its external voltages are on sheet 48 alone, so 40 hasn't moved; its sheet 35's signals were white by hand, as 48's were, and are the rows' now, so **35 moved as well**, which §3 hadn't. Its *Wire sizes* (sheet 7) has one row typed, *Earth*.
 - **PR 3, E928, calls as built:** a line on a pan assembly has its busbars to step down on, so it isn't asked. Breakers are named where they've one pole, or three (*four pole*); more than three are counted. DB-01 has four of these to put right (PR 6).
+- **PR 3, the long drawing's test timed the wait as well as the work,** and failed once on GitHub, 16 times for 12 times the sheets where it's 8 to 9 here, before and now alike. It times its own thread's work.
 - **PR 3, how long it takes:** reading every wire's size is 3 ms on CP-02, and an edit there 5 to 8 ms longer with the rows' colours set; on a job of six CP-02s, 25 ms on 145.
 
 ## 7. What follows
