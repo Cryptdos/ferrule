@@ -19,6 +19,7 @@
   const keys = $derived(partKeys(bench, settings.bar));
 
   function isActive({ item, params, use }: Found): boolean {
+    if (item.opens) return !!editor.open[item.opens] || (editor.tool === "place" && editor.placeSymbol === item.symbol);
     if (item.tool) return editor.tool === item.tool;
     return use || filter.trim() ? isHeld(editor, item, params) : editor.tool === "place" && editor.placeSymbol === item.symbol;
   }
@@ -57,7 +58,7 @@
         class="sym"
         class:active={isActive(f)}
         disabled={s.tool === "ga-dim" && !editor.onLayoutSheet}
-        title={s.tool === "ga-dim" ? (editor.onLayoutSheet ? "Draw: Dimension, of a view or a detail: click each point (it snaps to edges and middles), then double-click where the line goes. Drag it onto the hotbar to give it a key" : "Dimension goes on a layout sheet: drag it onto the hotbar to give it a key") : s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : f.use ? `Place: ${s.name}, as ${f.use}. Or drag it onto the sheet` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
+        title={s.tool === "ga-dim" ? (editor.onLayoutSheet ? "Draw: Dimension, of a view or a detail: click each point (it snaps to edges and middles), then double-click where the line goes. Drag it onto the hotbar to give it a key" : "Dimension goes on a layout sheet: drag it onto the hotbar to give it a key") : s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : s.opens ? "Show one of the panel's label plates on this sheet, as it's made: pick it from a list, then click where it goes. Drag this onto the hotbar to give it a key" : f.use ? `Place: ${s.name}, as ${f.use}. Or drag it onto the sheet` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
         draggable="true"
         ondragstart={(e) => startDrag(e, { bench, key: s.key, from: "list", ...(f.params ? { params: f.params } : {}) })}
         ondragend={() => (hot.drag = null)}

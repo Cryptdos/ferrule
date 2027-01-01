@@ -15,6 +15,7 @@ import { panBusbars, panName, panWays } from "./pan";
 import { numberUp, ratingAside } from "./crowding";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
+import { shownPlate } from "./shownplate";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
 import { PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
 import { panelRows } from "./panelrows";
@@ -129,6 +130,9 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     const spare = spareChannels(el, wired);
     if (spare.length) t.spare = spare;
   }
+  // One of the panel's label plates (v0.9 E926): as big as it is there.
+  const plate = shownPlate(project, el);
+  if (plate) t.plate = { w: plate.it.w, h: plate.it.h };
   // A lamp's test terminal fed from a rail by name (v0.8 E142): the rail's name over its stub.
   if (el.symbol === "lamp" && el.params.testPin === true && typeof el.params.testRail === "string" && el.params.testRail) {
     const d = project.distributions.find((x) => x.id === el.params.testRail);

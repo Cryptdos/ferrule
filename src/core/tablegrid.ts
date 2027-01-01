@@ -92,7 +92,7 @@ const SIDES: { value: ViewSide; label: string }[] = [
 
 /** Whether a part takes a label, as its Properties gives it one. */
 export const takesLabel = (el: Element) =>
-  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol) && !isDrawnPart(el);
+  !["junction", "text", "revtable", "legend", "bomtable", "wiresizes", "contents", "image", "plate-shown", "arrow", "highlight", "callout", "polygon", "plant-view"].includes(el.symbol) && !isDrawnPart(el);
 /** Whether it has a legend on the door (v0.8 E375). */
 const takesLegend = (project: Project, el: Element) => (el.symbol === "lamp" && !masterOf(project, el)) || el.symbol === "pushbutton" || el.symbol === "selector";
 /** A part's tag kept by *Tag fixed*: one Renumber gives, not a linked contact's (its coil's). */

@@ -2754,6 +2754,26 @@ const SYMBOLS: SymbolDef[] = [
       return { prims: [], terminals: [], body: { x: 0, y: 0, w, h } };
     },
   },
+  {
+    // One of the panel's label plates (v0.9 E926): named, and drawn from the panel as it is there (`PlateFace.svelte`).
+    id: "plate-shown",
+    noRotate: true,
+    bench: "annotate",
+    name: "Label plate",
+    group: "Drawing",
+    palette: true,
+    params: [
+      { key: "plate", label: "Plate", type: "text", default: "", hidden: true },
+      { key: "w", label: "Width (units)", type: "number", min: 4, max: 140, default: 30, help: "Or drag its corner. Its shape is the plate's own, so its height goes with it" },
+    ],
+    kind: () => null,
+    draw(el, t) {
+      const w = num(el, "w", 30, 4, 140);
+      // Its shape is the plate's; without the project, a plate's as it starts.
+      const p = t?.plate ?? { w: 100, h: 30 };
+      return { prims: [], terminals: [], body: { x: 0, y: 0, w, h: (w * p.h) / p.w } };
+    },
+  },
   // Components drawn alone (v0.9 E781): the *Symbols* of *Characters and fields*, on no list to place from.
   ...DRAWN_PARTS.map(
     (part): SymbolDef => ({
@@ -3752,6 +3772,8 @@ export interface GeometryText {
   bom?: string[][];
   /** A cut list's rows (v0.8 E382). */
   cut?: string[][];
+  /** The label plate shown (v0.9 E926): its size, mm. */
+  plate?: { w: number; h: number };
 }
 
 /**

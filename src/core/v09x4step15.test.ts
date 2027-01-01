@@ -44,7 +44,7 @@ describe("E117: on the panel's canvas, tags at a set size on screen", () => {
     expect(g).toContain('const BEST = $derived(screen ? 12 * screen : textUnits("tag"));');
     expect(g).toContain('const SMALLEST = $derived(screen ? 10 * screen : textUnits("detail"));');
     expect(g).toContain("if (screen) return { size, vertical, halo: false };");
-    expect(g).toContain("const sizes = fitted.sizes.map((m) => u(m))}");
+    expect(src("PlateFace.svelte")).toContain("const sizes = fitted.sizes.map(u);");
     expect(g).toContain("font-size={u(lsz[i] ?? tm)}");
     // Only the canvas says so: a sheet, a print, a detail and a view are as they were.
     expect(src("Canvas.svelte")).toContain("gaScreen={picture ? px : undefined}");

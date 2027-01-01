@@ -20,6 +20,7 @@
  */
 import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
+import { SHOWN_PLATE, shownStart } from "../core/shownplate";
 import { DRAWN_PARTS } from "../core/drawnparts";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, placeSite, syncSetBlocks } from "../core/runs";
@@ -3689,6 +3690,18 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "runs straight, clear of the relay's box, and its contact table is over past it.",
       "Its contact is fed from the 24V under it: the wire goes round it, not through it.",
       "TIGHT's has a wire down past it: no room to move over, so it's just inside the box.",
+    ]);
+    // Three of the door's label plates, shown here (v0.9 E926): one as it starts, its words a tag's size; one with lamps
+    // through it, their legends on it, made smaller by its corner; and one made bigger.
+    const plateOf = (text: string) => doorFront.gaItems!.find((it) => it.kind === "label" && it.text === text)!;
+    const show = (text: string, x: number, y: number, w = shownStart(plateOf(text))) => add(SHOWN_PLATE, x, y, { params: { plate: plateOf(text).id, w } });
+    parts.plateStart = show("ELECTRICITY", 72, 8);
+    parts.plateSmall = show("FILTERS", 116, 8, 28);
+    parts.plateBig = show("CAUTION\n\nTWO SUPPLIES", 72, 30, 64);
+    note(72, 54, [
+      "LABEL PLATES SHOWN (v0.9 E926): three of the door's, in their colours, as they're made:",
+      "FILTERS with its lamps' legends and holes. Any size, by its corner, its shape kept. One",
+      "to make of each, as before. Changed on the door, they change here; deleted, they go.",
     ]);
     renumber(p);
     refreshConductors(p);

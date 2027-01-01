@@ -11,6 +11,7 @@ import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry"
 import type { Element, Page, Project } from "./model";
 import { locatedById } from "./elementindex";
 import { collisionSuffix } from "./numbering";
+import { shownPlate } from "./shownplate";
 import { coilType, contactKind, contactMarkMap, contactPole, isolatorAux, isTimerCoil, parseMade, positionCode, pushPoles, selectorNames, selectorPoles, selectorPositions, type CoilType, type Prim } from "./symbols";
 
 // A selector or a push button drives the contacts drawn apart from it (v0.8 E363), as a coil does.
@@ -320,6 +321,9 @@ export function contactTableRowAt(rows: number, local: Vec, w = TABLE_W): number
 export function linkedTarget(project: Project, el: Element): string | null {
   const m = masterOf(project, el);
   if (m) return m.el.id;
+  // A label plate shown on a sheet (v0.9 E926): itself, on the panel.
+  const plate = shownPlate(project, el);
+  if (plate) return plate.it.id;
   const p = partnerOf(project, el);
   return p ? p.el.id : null;
 }

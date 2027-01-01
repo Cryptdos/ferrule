@@ -62,9 +62,9 @@ describe("E373: text that won't fit wraps at a space, and says so where it still
     expect(allPlates(p).find((x) => x.item === plate("BUS ENERGISED").id)!.lines.map((l) => l.text)).toEqual(["BUS", "ENERGISED"]);
   });
   test("no plate with text is drawn with none: the layout draws its words, amber where they won't fit", () => {
-    const layer = src("components/GaLayer.svelte");
-    expect(layer).toContain("{@const showWords = true}");
-    expect(layer).toContain("class:overfit={!fitted.fits}");
+    // One drawing of a plate, for its surface and for a sheet it's shown on, since v0.9 E926.
+    expect(src("components/GaLayer.svelte")).toContain('k={u(1)} part="words" />');
+    expect(src("components/PlateFace.svelte")).toContain("class:overfit={!words.fitted.fits}");
   });
 });
 
@@ -76,7 +76,7 @@ describe("E374: a label plate's text heights change what's drawn", () => {
     const made = plates.map((pl) => allPlates(p).find((x) => x.item === pl.id)!.lines.map((l) => l.mm));
     expect(made).toEqual([[3, 1.5], [5, 2.5], [8, 4]]);
     // On the layout, to scale: no smallest height in their place.
-    expect(src("components/GaLayer.svelte")).toContain("{@const sizes = fitted.sizes.map((m) => u(m))}");
+    expect(src("components/PlateFace.svelte")).toContain("const sizes = fitted.sizes.map(u);");
   });
 });
 

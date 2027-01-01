@@ -103,6 +103,7 @@ import { frameSnapped, GA_SIZES, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, syncSurfaceScales, fitViewScale, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
+import { dropGonePlates } from "./shownplate";
 import { descriptionTyped, dropReviewOf, followTag } from "./descfromtag";
 export { earthBarSize } from "./ga";
 
@@ -4581,6 +4582,8 @@ export function deleteGaItems(project: Project, pageId: string, ids: string[]): 
     const frames = new Set((pg.gaItems ?? []).filter((it) => it.kind === "frame" && it.detail && ids.includes(it.detail)).map((it) => it.id));
     if (frames.size) pg.gaItems = pg.gaItems!.filter((it) => !frames.has(it.id) && !(it.frame && frames.has(it.frame)));
   }
+  // So does a plate shown on a sheet (v0.9 E926).
+  dropGonePlates(project);
   // A view gone, its surface's labels follow the view that's first now (v0.9 E534).
   syncSurfaceScales(project);
 }

@@ -9,6 +9,7 @@ import type { GaItem } from "../core/model";
 import type { IconName } from "./icons";
 import type { Editor } from "./editor.svelte";
 import { sheetTakes } from "../core/ga";
+import { SHOWN_PLATE } from "../core/shownplate";
 
 /** One entry in Draft's or Annotate's list: a part to place, or a drawing tool. */
 export interface PaletteItem {
@@ -19,6 +20,8 @@ export interface PaletteItem {
   icon?: IconName;
   params?: Record<string, string>;
   tool?: "section" | "cloud" | "polygon" | "ga-dim";
+  /** It opens a list to pick from first (v0.9 E926): one of the panel's label plates. */
+  opens?: "plates";
 }
 
 /**
@@ -34,6 +37,8 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
       // A polygon is drawn corner by corner with its own tool, not placed in one click.
       s.id === "polygon"
         ? { key: "tool:polygon", name: s.name, group: s.group, symbol: s.id, tool: "polygon" }
+        : s.id === SHOWN_PLATE
+          ? { key: s.id, name: `${s.name}…`, group: s.group, symbol: s.id, icon: "plate", opens: "plates" }
         : { key: s.id, name: s.name, group: s.group, symbol: s.id, icon: s.id === "image" ? "picture" : undefined },
     );
   const all =
@@ -130,6 +135,11 @@ export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { t
   }
   const it = paletteItems(bench).find((x) => x.key === key);
   if (!it) return;
+  // One of several things there are, picked from its list (v0.9 E926): the list, and then it's in hand.
+  if (it.opens) {
+    editor.open[it.opens] = !(opts.toggle && editor.open[it.opens]);
+    return;
+  }
   const active = it.tool ? editor.tool === it.tool : isHeld(editor, it, opts.params);
   if (opts.toggle && active) {
     editor.tool = "select";
