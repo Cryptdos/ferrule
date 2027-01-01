@@ -10,13 +10,13 @@ import { ROLE_NAMES, SUPPLY_SYSTEMS } from "./model";
 import { billOfMaterials, endName, pointsSchedule } from "./schedules";
 import { railFedTests, wireSize } from "./conductors";
 import { colourText } from "./wirecolours";
-import { describeConditions, things } from "./points";
 import { address } from "./xref";
 import { conductorsOf } from "./ops";
 import { columnOf } from "./geometry";
 import { isBar } from "./symbols";
 import { isEarthWire } from "./wires";
 import { displayTag } from "./tags";
+import { functionRows } from "./logicsheet";
 import type { XSheet } from "./xlsx";
 
 /** The columns every sheet ends with, left empty to fill in. */
@@ -182,15 +182,9 @@ function io(project: Project): TestSheet {
   return { key: "io", title: "IO check", about: "Each point: what to do at the plant's terminals, what to see at its channel", columns: ["No.", "Tag", "Point", "IO type", "Signal", "Channel", "Do", "See"], rows: numbered(rows), results: true };
 }
 
+/** Read off the drawing's wiring (v0.9 E867): what's tested is what's drawn, and nobody writes it out. */
 function functions(project: Project): TestSheet {
-  const list = things(project);
-  const name = (ref: string) => list.find((t) => t.ref === ref)?.name ?? "(missing)";
-  const rows = project.expectations.map((e) => {
-    const when = describeConditions(project, e.when, e.join, list);
-    const from = e.interlock ? "Interlock" : "Expectation";
-    return e.kind === "never" ? [from, `Try to make: ${when}`, "It can't happen: the panel stops it"] : [from, `Make: ${when}; then undo it`, `${name(e.point ?? "")} ${e.on === false ? "off" : "on"}; back again when undone`];
-  });
-  return { key: "functions", title: "Functions", about: "Each interlock and each expectation, as a step: what to do, what must happen", columns: ["No.", "From", "Do", "Must happen"], rows: numbered(rows), results: true };
+  return { key: "functions", title: "Functions", about: "A box for each test. True takes all it lists at once. False takes any one: try each on its own, the rest left as it was. One that changes nothing is linked out or wired round. Read off the drawing's wiring", columns: ["No.", "Sheet", "Check", "True when", "False when"], rows: numbered(functionRows(project)), results: true };
 }
 
 function signoff(project: Project, counts: { title: string; rows: number }[]): TestSheet {
@@ -232,6 +226,12 @@ export function testSheetsHtml(project: Project): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const head = testHead(project);
   const sheets = testSheets(project);
+  // Several things in one cell of Functions break between them and never in one: a box stays with its words (v0.9 E867).
+  const cell = (s: TestSheet, c: string) => {
+    if (s.key !== "functions") return esc(c);
+    const many = c.startsWith("☐") ? c.split(/ (?=AND |OR ☐)/) : c.split(", ").map((x, i, l) => (i < l.length - 1 ? `${x},` : x));
+    return many.map((x) => `<span class="one">${esc(x)}</span>`).join(" ");
+  };
   const section = (s: TestSheet, i: number) => `
 <section>
   <header>
@@ -241,7 +241,7 @@ export function testSheetsHtml(project: Project): string {
   </header>
   <table class="rows${s.results ? "" : " signoff"}">
     ${s.results ? `<thead><tr>${[...s.columns, ...RESULT_COLUMNS].map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}
-    <tbody>${s.rows.map((r) => `<tr>${[...r, ...(s.results ? RESULT_COLUMNS.map(() => "") : [])].map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${s.columns.length + RESULT_COLUMNS.length}">Nothing on this sheet for this project.</td></tr>`}</tbody>
+    <tbody>${s.rows.map((r) => `<tr>${[...r, ...(s.results ? RESULT_COLUMNS.map(() => "") : [])].map((c) => `<td>${cell(s, c)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${s.columns.length + RESULT_COLUMNS.length}">Nothing on this sheet for this project.</td></tr>`}</tbody>
   </table>
 </section>`;
   return `<!DOCTYPE html>
@@ -262,6 +262,7 @@ export function testSheetsHtml(project: Project): string {
   table.rows td:nth-last-child(-n+3) { min-width: 18mm; }
   table.signoff td { height: 10mm; }
   table.signoff td:first-child { width: 30%; font-weight: bold; }
+  .one { display: inline-block; margin-right: 1.5mm; }
   p { margin: 0 0 3mm; }
 </style></head>
 <body>${sheets.map(section).join("")}

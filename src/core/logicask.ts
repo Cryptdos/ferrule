@@ -6,7 +6,7 @@
  * drawn: a contact moved to another pole changes nothing here.
  */
 import { all, any, asks, backOf, deadLines, keyOf, logicOf, shared, termFor, throughLines, tidy, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
-import { speaker, type Speaker } from "./logicsaid";
+import { speakerOf, type Speaker } from "./logicsaid";
 import { reasonIn, termKey, TooLong, wayWith, type State, type Wired } from "./logicsteady";
 import type { LogicWas, Never, Project, ProjectLogic, While } from "./model";
 import { parsePointRef } from "./points";
@@ -244,6 +244,9 @@ export function lineFor(logic: DrawnLogic, ref: string): Line | undefined {
   return by.get(ref);
 }
 
+/** What a line works by the name it's asked about: itself, or what goes with it. */
+export const outIn = (l: Line, ref: string): Out => (l.out.ref === ref ? l.out : (l.works.find((w) => w.out.ref === ref)?.out ?? l.out));
+
 /**
  * What stops a back-feed, by the way it comes round (ruled 31 Dec 2026, 19:39): an NC contact of the relay whose coil it comes
  * back past, in the wire from the last thing on the way. Put there, that relay in opens the way round and nothing else: before
@@ -292,7 +295,7 @@ export interface LogicFinding {
 export function logicFindings(project: Project): LogicFinding[] {
   const said = logicSaid(project);
   const logic = logicOf(project);
-  const s = speaker(project, logic);
+  const s = speakerOf(project);
   const by = wiredOf(project, logic, s);
   const out: LogicFinding[] = [];
   const name = (ref: string, l?: Line) => { const o = s.out(l?.out ?? { ref, kind: "plant" }); return l?.out.kind === "rail" ? o.main : [o.main, o.sub].filter(Boolean).join(" "); };

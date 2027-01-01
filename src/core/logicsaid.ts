@@ -2,7 +2,8 @@
  * The logic in words (v0.9 E862): each thing it asks about by what it's for, its tag under it, and a line of
  * it as a sentence. *Hand · S8-19 HP-02 Hand-off-auto*; *EF-01 Enable · BMS output A30-7:DO3*; *R8-16 · HP-02 heating*.
  */
-import { asks, isNow, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
+import { projectMemo } from "./elementindex";
+import { asks, isNow, logicOf, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
 import type { Project } from "./model";
 import { channelSaid, things, type Thing } from "./points";
 import { resolveFields } from "./fields";
@@ -59,6 +60,8 @@ const switchOf = (label: string): string => {
   return (at < 0 ? words : words.slice(0, at)).join(" ");
 };
 
+/** The drawing's, once for a project that won't change. */
+export const speakerOf = (project: Project): Speaker => projectMemo(project, project, "logicSpeaker", () => speaker(project, logicOf(project)));
 export function speaker(project: Project, logic: DrawnLogic): Speaker {
   const list = new Map(things(project).map((t) => [t.ref, t]));
   const c = circuitOf(project);
