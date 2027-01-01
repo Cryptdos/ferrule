@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildCp01 } from "../bench/cp01";
 import { buildKs01 } from "../bench/ks01";
 import { alignGaItems } from "./align";
-import { checkProject, groupOf } from "./checks";
+import { checkProject } from "./checks";
 import { onTrunking } from "./ga";
 import { addGaItem, moveGaItems, nudgeGaItems, OpError, rotateGaItems, updateGaItem } from "./ops";
 
@@ -76,7 +76,7 @@ describe("E287: Check says it once, and the fixtures have none", () => {
     const f = checkProject(project).filter((x) => x.message.endsWith("sits on trunking"));
     expect(f.map((x) => x.message)).toEqual(["Backplate C2: R7-46 sits on trunking"]);
     expect(f[0]!.level).toBe("warning");
-    expect(groupOf(f[0]!)).toBe("Panel");
+    expect(f[0]!.group).toBe("Panel");
   });
   test("CP-01's controller sits on its rail, not on the trunking under it", () => {
     const { project } = buildCp01(null);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Opened } from "../opened.svelte";
   import { confirmWiring } from "../../core/wiring";
-  import { CHECK_GROUP_NAMES, findingKey, groupOf, type Finding } from "../../core/checks";
+  import { CHECK_GROUP_NAMES, findingKey, type Finding } from "../../core/checks";
   import { countFindings, findingCounts } from "../checkcount";
   import type { Editor } from "../editor.svelte";
   import { showFinding } from "../showfinding";
@@ -58,7 +58,7 @@
    */
   let by: "kind" | "sheet" = $state("kind");
   let only = $state("");
-  const kindOf = (f: Finding) => f.group ?? groupOf(f);
+  const kindOf = (f: Finding) => f.group;
   const sheetKey = (f: Finding) => `sheet:${sheetOf(f)}`;
   const keyOf = (f: Finding) => (by === "kind" ? kindOf(f) : sheetKey(f));
   const side = $derived.by((): { key: string; name: string; n: number; num?: number; title?: string }[] => {

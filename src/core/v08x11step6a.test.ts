@@ -6,7 +6,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildBms01 } from "../bench/bms01";
 import { buildKs01 } from "../bench/ks01";
-import { checkProject, groupOf } from "./checks";
+import { checkProject } from "./checks";
 import { deviceSays, drivenFields, parseProjectDevices } from "./devices";
 import { DRIVES, drawnFromDevice, earthBarDiffers, kindDrives, partDiffers, partDriven } from "./drives";
 import { FORMAT_VERSION, type Element } from "./model";
@@ -84,7 +84,7 @@ describe("E291: what changes terminals is taken by hand", () => {
     const f = checkProject(project).find((x) => /3P DRAWN/.test(x.message))!;
     expect(f.level).toBe("warning");
     expect(f.message).toMatch(/^Sheet 17: 3P DRAWN \(F\S+\): Poles drawn 3, its device, MCB 2P 6 A type B, has 2$/);
-    expect(groupOf(f)).toBe("Devices");
+    expect(f.group).toBe("Devices");
   });
   test("Take the device's redraws it to two poles: the wire on pole 1 kept, the finding gone", () => {
     const { project, parts } = ks();

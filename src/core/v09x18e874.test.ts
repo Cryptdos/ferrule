@@ -23,7 +23,7 @@ describe("v0.9 E874: an error isn't new because a name in it changed", () => {
       had = now;
     }
   });
-  const f = (message: string, ids: string[] = ["a"], level: Finding["level"] = "error"): Finding => ({ level, message, ids });
+  const f = (message: string, ids: string[] = ["a"], level: Finding["level"] = "error"): Finding => ({ level, group: "Wiring", message, ids });
   test("another error on the same part is new, and so is the same one on another part", () => {
     const was = f("Sheet 4: FCU-01 Run is an output, and nothing supplies it");
     expect(renamedFindings([was], [f("Sheet 4: FCU-01 Start is an output, and nothing supplies it")]).size).toBe(1);

@@ -1,6 +1,6 @@
 /** v0.9 E852, ruled 31 Dec 2026, 15:08: "consistency. Y". One name for one thing. */
 import { describe, expect, test } from "bun:test";
-import { checkProject, groupOf } from "../core/checks";
+import { checkProject } from "../core/checks";
 import { layoutOf } from "../core/gridsheet";
 import { newProject } from "../core/model";
 import { networkLayout, networkSheetRows, networkTemplate, reviewNetwork, takeNetwork } from "../core/netsheet";
@@ -61,7 +61,7 @@ describe("v0.9 E852: a supply's wire number is never called a tag", () => {
     addSupply(p, { name: "Controls", voltage: 24, conductors: [{ name: "CCT", tag: 3 }, { name: "CCT0", tag: 4 }] });
     addSupply(p, { name: "Smoke", voltage: 24, conductors: [{ name: "SCT", tag: 3 }, { name: "SCT0", tag: 5 }] });
     const f = checkProject(p).filter((x) => /wire number/.test(x.message));
-    expect(f.map((x) => [x.level, x.message, groupOf(x)])).toEqual([["error", "Supplies CCT and SCT have the same wire number, 3: every wire on either would be numbered 3", "Supplies and loads"]]);
+    expect(f.map((x) => [x.level, x.message, x.group])).toEqual([["error", "Supplies CCT and SCT have the same wire number, 3: every wire on either would be numbered 3", "Supplies and loads"]]);
     expect(() => updateDistribution(p, p.distributions[0]!.id, { tag: 1.5 })).toThrow("A supply's wire number is a whole number, 0 or more");
   });
 });
