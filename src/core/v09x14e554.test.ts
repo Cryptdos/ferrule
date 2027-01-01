@@ -16,14 +16,13 @@ const RING = "Door and panel 24 V rings: run them from these two blocks";
 const room = { left: 30, right: 287 };
 
 describe("v0.9 E554: the builder's note in the pack under its block", () => {
-  test("KS-01's X21: its ring blocks carry their terminals' note, in the strip's picture, shared by the two; nothing else does", () => {
-    const st = step("X21");
-    const noted = st.pic.filter((q) => q.note);
-    expect(noted).toHaveLength(2);
-    expect(noted.every((q) => q.note === RING && q.kinds.length > 0)).toBe(true);
+  test("KS-01's X25: its ring blocks carry their terminals' note, in the strip's picture; nothing else does", () => {
+    const st = step("X25");
+    const notes = ["Door ring, both legs", "Panel ring, both legs"];
+    expect(st.pic.filter((q) => q.kinds.length).map((q) => q.note)).toEqual(notes);
     expect(st.pic.filter((q) => !q.kinds.length).every((q) => !q.note)).toBe(true);
     // The step's list says it as before, once on its block's line (v0.9 E484).
-    expect(st.lines.filter((l) => l.what.includes(`Note: ${RING}`)).length).toBeGreaterThan(0);
+    for (const n of notes) expect(st.lines.filter((l) => l.what.includes(`Note: ${n}`))).toHaveLength(1);
     // A strip with no notes has none in its picture.
     expect(step("X19").pic.some((q) => q.note)).toBe(false);
   });
@@ -74,12 +73,12 @@ describe("v0.9 E554: the builder's note in the pack under its block", () => {
     expect(tight.len).toBeLessThanOrEqual(40);
   });
 
-  test("its leader keeps off the block's numbers under the strip (v0.9 E492)", () => {
+  test("its leader keeps off a number of its block's under the strip", () => {
     const c = noteCallouts([{ w: 6, note: "Note" }], [100], 1, room, 2, textWidth, () => [103]).items[0]!;
     expect(Math.abs(c.from[0]! - 103)).toBeGreaterThanOrEqual(1.3);
   });
 
-  test("the pack draws them under its numbers, in blue, out from dashed leaders", () => {
+  test("the pack draws them under the strip, in blue, out from dashed leaders", () => {
     const pack = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
     // Laid out in the core with the rest of its picture since v0.9 E571.
     expect(pack).toContain("{@const nu = lay.nu}");

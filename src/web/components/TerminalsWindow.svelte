@@ -5,7 +5,7 @@
    * at its right a block's page, or the strip's, as the property grid (E404, E405). Every piece on the rail a row, in
    * rail order; seconds a block, for strips of 100 and more: rows added without going back to the top, dragged into a
    * new order, keys alongside clicks (10:28). No validation and no Check in it (10:55, V32): nothing judges the
-   * arrangement. Numbers are dropped onto connections from the numbers list down its left, or typed in a cell (E401);
+   * arrangement. Numbers are dropped onto blocks from the numbers list down its left, or typed in a cell (E401);
    * jumpers made as lanes (E402).
    */
   import type { Project } from "../../core/model";
@@ -25,9 +25,8 @@
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
   import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, layStripHere, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSideOf, ownSide, sideWords } from "../../core/jumpers";
-  import { dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
+  import { dropSaid, generatedBlocks, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
-  import type { TermConn } from "../../core/model";
   import { blockMarked, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals, jumperSpan } from "../../core/strips";
   import { FN_WORDS, TERM_SIZES, markerEnds, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
@@ -345,7 +344,7 @@
   });
   const potColour = (c: string | undefined) => (c ? (CONDUCTOR_CSS[c] ?? "#6b7280") : "#6b7280");
 
-  // --- The numbers list down the left, and numbers dropped onto connections (E401, 15:40, 16:20 to 17:08) ---
+  // --- The numbers list down the left, and numbers dropped onto blocks (E401, 15:40, 16:20 to 17:08) ---
   const numbers = $derived(strip ? stripNumbers(project, strip) : []);
   const unplacedN = $derived(numbers.filter((n) => !n.at).length);
   let numsShow = $state<"unplaced" | "all">("all");
@@ -384,17 +383,11 @@
     numDrag = [];
     dropTip = null;
   }
-  /** Where the dragged run's first number would go from a cell, or null: only the targets that take it are lit. */
-  function takes(t: NumberTarget | null): NumberTarget | null {
-    if (!t || !ps || !numDrag.length) return null;
-    return numberGoes(project, ps.rs, t, numDrag[0]!);
-  }
   function overTarget(t: NumberTarget | null, e: DragEvent) {
-    const at = takes(t);
-    if (!at || !ps) return void (dropTip = null);
+    if (!t || !ps || !numDrag.length) return void (dropTip = null);
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    dropTip = { text: dropSaid(ps.rs, numDrag.map(tagOfNum), at), x: e.clientX, y: e.clientY };
+    dropTip = { text: dropSaid(ps.rs, numDrag.map(tagOfNum), t, tagOfNum), x: e.clientX, y: e.clientY };
   }
   /** What a run left unplaced, said under the list till the next drop. */
   let numsNote = $state("");
@@ -406,7 +399,7 @@
     if (!t || !ids.length) return;
     let left: string[] = [];
     if (apply((p) => (left = placeNumbers(p, at().page, at().rail, strip, t, ids).left))) {
-      numsNote = left.length ? `${left.length} left unplaced: no connection after it took ${left.length === 1 ? "it" : "them"} (${left.map(tagOfNum).join(", ")})` : "";
+      numsNote = left.length ? `${left.length} left unplaced: no free block after it for ${left.length === 1 ? "it" : "them"} (${left.map(tagOfNum).join(", ")})` : "";
       numsPicked = left;
     }
   }
@@ -461,10 +454,10 @@
   // --- *What this rail takes* (E409, 13:25): a read-only fold at the foot; the bill's one place is Schedules ---
   const railTakesN = $derived(view ? railTakes(project, view) : []);
 
-  // --- Dropped on a connection's row in a block's page as well (16:20) ---
+  // --- Dropped on the *Terminal* row of a block's page as well (16:20) ---
   const pageTarget = (r: GridRow): NumberTarget | null => {
-    const m = /^L(\d)\.(f1|f2|p1|p2)$/.exec(r.id);
-    return m && one && !showStrip ? { block: one.id, level: Number(m[1]), conn: m[2] as TermConn } : null;
+    const m = /^L(\d)\.on$/.exec(r.id);
+    return m && one && !showStrip ? { block: one.id, level: Number(m[1]) } : null;
   };
 </script>
 
@@ -617,7 +610,6 @@
                   onkeydown={() => {}}
                   ondragstart={(e) => startNumDrag(n, e)}
                   ondragend={endNumDrag}
-                  title={n.boundary ? "A boundary terminal: its field end, the rest its panel ends" : "A panel number: any number at its potential can share its block"}
                 >
                   <span class="ntag">{n.tag}</span>
                   {#if n.potential}<span class="chip" style:background={potColour(n.potential.colour)} style:color={inkOn(potColour(n.potential.colour))}>{n.potential.name}</span>{:else}<span></span>{/if}
@@ -629,7 +621,7 @@
               {/each}
             </div>
             {#if numsNote}<p class="nnote" role="status">{numsNote}</p>{/if}
-            <p class="nfoot"><strong>Shift-pick</strong> numbers and drop them on a cell: they fill on, in the order picked. Dim: placed, with its block and connection.</p>
+            <p class="nfoot"><strong>Shift-pick</strong> numbers and drop them on a cell: they fill on over the free ones after it, in the order picked. Dim: placed, with its block.</p>
           </aside>
         {/if}
         <section class="table">
@@ -656,7 +648,6 @@
               lane={laneCell}
               {picked}
               dragged={!!numDrag.length}
-              {takes}
               over={overTarget}
               leave={() => (dropTip = null)}
               drop={dropNumbers}
@@ -739,9 +730,9 @@
                 rows={gridRows}
                 {marks}
                 {notes}
-                droppable={(r) => !!numDrag.length && !!takes(pageTarget(r))}
+                droppable={(r) => !!numDrag.length && !!pageTarget(r)}
                 ondragrow={(r, e) => overTarget(pageTarget(r), e)}
-                ondroprow={(r, e) => dropNumbers(takes(pageTarget(r)) ? pageTarget(r) : null, e)}
+                ondroprow={(r, e) => dropNumbers(pageTarget(r), e)}
                 of={!showStrip && pickedBlocks.length > 1 ? { value: pickedBlocks[0]!.id, options: pickedBlocks.map((b) => ({ value: b.id, label: blockLabel(b.id) })) } : null}
                 onstep={(id) => (picked = [id])}
                 onchange={onGrid}

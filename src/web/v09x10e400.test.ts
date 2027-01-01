@@ -25,10 +25,9 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(ga).toContain('add({ id: "rterms", category: c, label: "Its terminal strips", value: "Terminals…", editor: { kind: "link", to: "rterms" }');
     expect(ga).toContain("return editor.openStrips(pid, it.id);");
   });
-  test("its columns, by role (17:08), and a cell that says so where a block hasn't got a connection", () => {
-    expect(table).toContain("...CONNS.map((c) => ({ key: c, label: CONN_LABELS[c],");
-    for (const c of ["Kind", "Potential", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
-    expect(table).toContain('dead("This block hasn\'t got this connection")');
+  test("its columns: a block's one terminal (v0.9 E904; a column a connection, by role, before)", () => {
+    expect(table).not.toMatch(/Field [12]|Panel [12]/);
+    for (const c of ["Kind", "Terminal", "Potential", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
   });
   test("adding without going back to the top: a row put in anywhere, one at the foot, each a copy, the default or a gap", () => {
     expect(table).toContain("oninsert={(row, below, n) => {");

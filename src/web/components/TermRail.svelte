@@ -13,7 +13,7 @@
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
   import { jumperLabel } from "../../core/jumpers";
-  import { blockSetup, jumperName, jumperSpan, levelLead, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
+  import { blockSetup, jumperName, jumperSpan, levelName, levelsLowerFirst } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { channelY, inkOn, stripPieceShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -72,8 +72,7 @@
 
   /** A piece's shapes, in its own place: the one geometry (v0.9 E413), as the layouts and the pack draw it. */
   function shapesOf(s: RailView["strips"][number], p: BuiltPiece): TermShape[] {
-    // A level's one marker (v0.9 E483): a ring's first number along the strip, never its numbers joined.
-    const nums = p.piece?.kind === "block" ? p.piece.levels.map((l) => tagOf(levelLead(project, l))) : [];
+    const nums = p.piece?.kind === "block" ? p.piece.levels.map((l) => tagOf(l.on)) : [];
     const all = stripPieceShapes(project, s, p, { numbers: nums, tall });
     return overlays.markers ? all : all.filter((x) => !(x.t === "text" && x.role === "number"));
   }
@@ -81,7 +80,7 @@
     if (p.kind !== "block" || p.piece?.kind !== "block") return p.kind === "gap" ? `Gap · ${p.w} mm` : p.kind === "plate" ? (p.partition ? `Partition plate, by itself: ${p.partition.left === "lv" ? "mains" : "extra-low voltage"} to ${p.partition.right === "lv" ? "mains" : "extra-low voltage"}` : "End plate, by itself") : "End bracket, by itself";
     // Its levels the lower first (09:45), each by its place.
     const lv = p.piece.levels;
-    const nums = levelsLowerFirst(lv.length).map((k) => `${lv.length > 1 ? levelName(lv.length, k) : "Level"}: ${levelNumbers(lv[k]!).map(tagOf).filter(Boolean).join(", ") || "no number"}`);
+    const nums = levelsLowerFirst(lv.length).map((k) => `${lv.length > 1 ? levelName(lv.length, k) : "Level"}: ${tagOf(lv[k]!.on) || "no number"}`);
     return `Block ${p.no} · ${p.fns.map((f) => FN_WORDS[f]).join(" / ")}\n${nums.join("\n")}`;
   };
 </script>
@@ -170,7 +169,7 @@
               </g>
             {/if}
             {#if blk && overlays.potentials && mine}
-              {@const pp = pot(levelNumbers(blk.levels[0]!)[0])}
+              {@const pp = pot(blk.levels[0]!.on)}
               {#if pp}
                 <g class="band">
                   <rect x={X(p.at)} y={bandY} width={p.w} height="5.5" fill={potFill(pp.colour)} />

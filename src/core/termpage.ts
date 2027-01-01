@@ -7,12 +7,12 @@
  * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
  */
 import type { GridMark, GridOption, GridRow } from "./grid";
-import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermFn } from "./model";
+import type { Project, StripSettings, TermBlock, TermConnection, TermFn } from "./model";
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termFigures, termMarks, termSize } from "./termrules";
-import { blockBuilderNotes, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
-import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
+import { blockBuilderNotes, blockMarked, blockNumbers, blockSetup, blockTerminals, builtExtent, levelName, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
@@ -38,7 +38,7 @@ export const PUSH_HINT = "Push-in: twin ferrules fit far smaller wires than the 
 
 /** The largest wire landing on a block's numbers, mm², where any has a size (V23). */
 export function largestWire(project: Project, b: Pick<TermBlock, "levels">): number | undefined {
-  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  const ids = new Set(blockNumbers(b));
   let most: number | undefined;
   for (const c of project.conductors) {
     if (!c.terminals.some(([e]) => ids.has(e))) continue;
@@ -80,8 +80,8 @@ const CONNS_CHOICES: GridOption[] = [
 ];
 
 /**
- * A block's page (v0.9 E404): its rows, down its hierarchy. A level's connections show the numbers on them, each with
- * what its terminal's wire is; they're placed by dropping numbers (v0.9 E401), so here they read.
+ * A block's page (v0.9 E404): its rows, down its hierarchy. A level's *Terminal* is its one number (v0.9 E904), with what it
+ * does: dropped on it, or picked from its list (v0.9 E401).
  */
 export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railNo: number): GridRow[] {
   const st = stripSettingsOf(project, ps.rs.strip);
@@ -90,7 +90,6 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   // As built (v0.9 E490): its colour by its function where it has one, its strip's not reaching it (v0.9 E481).
   const setup = blockSetup(project, ps.rs.strip, b);
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
-  const pot = potentials(project);
   const nums = stripNumbers(project, ps.rs.strip);
   const wire = largestWire(project, b);
   const suggest = wire ? termSize(wire) : undefined;
@@ -132,7 +131,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   for (const n of levelsLowerFirst(b.levels.length)) {
     const l = b.levels[n]!;
     const cat = levelCategory(b.levels.length, n);
-    const term = els.get(levelNumbers(l)[0] ?? "");
+    const term = els.get(l.on ?? "");
     const drawn = term && term.symbol === "terminal" ? terminalFn(term) : undefined;
     rows.push({
       id: `L${n}.fn`,
@@ -151,32 +150,25 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       value: String(l.conns ?? 2),
       editor: chooserFor(CONNS_CHOICES),
       from: "here",
-      why: "2, 3 or 4 connections (V30): 3 has two on one side, 4 two each side.",
+      why: "How many wires it takes (V30): 2, one each side; 3, two on one side; 4, two each side. Its number and its marker are one, however many.",
     });
     if (l.conns === 3)
       rows.push({ id: `L${n}.twoOn`, category: cat, label: "Two on", value: l.twoOn ?? "field", editor: chooserFor([{ value: "field", label: "Field" }, { value: "panel", label: "Panel" }]), from: "here", why: "The side with two connections, on a level of three." });
-    const has = new Set(levelConns(l));
-    for (const c of ["f1", "f2", "p1", "p2"] as TermConn[]) {
-      if (!has.has(c)) continue;
-      const id = l.on?.[c];
-      const el = id ? els.get(id) : undefined;
-      const p = pot(id);
-      // What a number does (v0.9 E101), as `property-grid.png` and `v2-loose-b3.png` show it: *1-53 · Door 0V Ring*.
-      const said = (x: Pick<StripNumber, "tag" | "does" | "potential">) => [x.tag, x.does ?? x.potential?.name].filter(Boolean).join(" · ");
-      const mine = id ? nums.find((x) => x.id === id) : undefined;
-      // Typed or picked here as in its cell (16:33): the numbers at its potential, unplaced first, and *free* to take it off.
-      const offers = cellOffers(project, ps.rs, { block: b.id, level: n, conn: c }).filter((x) => x.id !== id);
-      rows.push({
-        id: `L${n}.${c}`,
-        category: cat,
-        label: CONN_LABELS[c],
-        value: id ?? "",
-        shown: el ? (mine ? said(mine) : [...new Set([displayTag(el, project), p?.name].filter(Boolean))].join(" · ")) : "free",
-        editor: { kind: "select", options: [{ value: "", label: "free" }, ...(id ? [{ value: id, label: mine ? said(mine) : el ? displayTag(el, project) : "?" }] : []), ...offers.map((x) => ({ value: x.id, label: `${said(x)}${x.at ? ` · ${x.at.said}` : ""}` }))] },
-        from: "here",
-        why: `The block's ${c.startsWith("f") ? "field" : "panel"} side, ${c.endsWith("1") ? "first" : "second"} connection: a number dropped on it from the numbers list, or picked here from those at its potential, unplaced first; *free* takes it off (v0.9 E401). Each says what it does: its far ends.`,
-      });
-    }
+    // What a number does (v0.9 E101), as `property-grid.png` and `v2-loose-b3.png` show it: *1-53 · Door 0V Ring*.
+    const said = (x: Pick<StripNumber, "tag" | "does" | "potential">) => [x.tag, x.does ?? x.potential?.name].filter(Boolean).join(" · ");
+    const mine = l.on ? nums.find((x) => x.id === l.on) : undefined;
+    const now = l.on ? (mine ? said(mine) : term ? displayTag(term, project) : "?") : "free";
+    rows.push({
+      id: `L${n}.on`,
+      category: cat,
+      label: "Terminal",
+      value: l.on ?? "",
+      shown: now,
+      // Typed or picked here as in its cell (16:33): the strip's numbers, unplaced first, and *free* to take it off.
+      editor: { kind: "select", options: [{ value: "", label: "free" }, ...(l.on ? [{ value: l.on, label: now }] : []), ...cellOffers(project, ps.rs, { block: b.id, level: n }).map((x) => ({ value: x.id, label: `${said(x)}${x.at ? ` · on block ${x.at.said}` : ""}` }))] },
+      from: "here",
+      why: "The drawing's number on it, one a level, whatever wires it takes: dropped on it from the numbers list, or picked here, unplaced first; one put where there's one takes its place, and *free* takes it off. Each says what it does: its far ends.",
+    });
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
@@ -241,7 +233,7 @@ export function blockNotes(project: Project, b: TermBlock): Record<string, strin
   const pot = potentials(project);
   const out: Record<string, string> = { "Family": b.connection ? "" : "the strip's", "Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
   b.levels.forEach((l, n) => {
-    const p = pot(levelNumbers(l)[0]);
+    const p = pot(l.on);
     if (p) out[levelCategory(b.levels.length, n)] = p.name;
   });
   return out;
@@ -364,11 +356,11 @@ export function resetBlockRow(project: Project, pageId: string, railId: string, 
 }
 
 export function applyBlockRow(project: Project, pageId: string, railId: string, strip: string, ids: string[], row: string, value: string): void {
-  // A number placed on a connection, or taken off (v0.9 E401, 16:33): one block's, as its cell's.
-  const on = /^L(\d)\.(f1|f2|p1|p2)$/.exec(row);
+  // A number put on it, or taken off (v0.9 E401, 16:33): one block's, as its cell's.
+  const on = /^L(\d)\.on$/.exec(row);
   if (on) {
     if (ids.length !== 1) throw new OpError("Pick one block to place a number on it");
-    const at = { block: ids[0]!, level: Number(on[1]), conn: on[2] as TermConn };
+    const at = { block: ids[0]!, level: Number(on[1]) };
     if (!value) return takeNumberOff(project, pageId, railId, strip, at);
     return void placeNumbers(project, pageId, railId, strip, at, [value]);
   }

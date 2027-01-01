@@ -22,8 +22,8 @@ describe("v0.9 E576: a fitting line split, what to get, then what to do with it"
     // X30 marked on both sides (v0.9 E556); its last block's flash cover.
     const x30 = lines("X30");
     expect(x30.filter((l) => /^Push-in/.test(l.part)).at(-1)!.do).toEqual(["Blank marker in on both sides", "Its flash cover on"]);
-    // X21's ring blocks with their note for the builder (v0.9 E484), two since v0.9 E577.
-    expect(lines("X21").filter((l) => l.do.at(-1) === "Note: Door and panel 24 V rings: run them from these two blocks")).toHaveLength(2);
+    // X25's ring blocks, each with its note for the builder (v0.9 E484, E584).
+    expect(lines("X25").filter((l) => l.marker).map((l) => l.do.at(-1))).toEqual(["Note: Door ring, both legs", "Note: Panel ring, both legs"]);
   });
   test("no click it on anywhere; the first piece says where it's clipped on, from the rail's left end", () => {
     for (const s of ["X0", "X5", "X19", "X22", "X30", "X33"]) expect(lines(s).some((l) => /click it on|tight against/i.test(l.what))).toBe(false);

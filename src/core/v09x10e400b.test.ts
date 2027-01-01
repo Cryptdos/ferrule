@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { blocksForNumbers } from "./ops";
 import { stripNumbers } from "./termnums";
-import { levelNumbers, placedStrips, stripBlocks } from "./strips";
+import { placedStrips, stripBlocks } from "./strips";
 import type { TermBlock } from "./model";
 
 const fresh = () => buildKs01(null).project;
@@ -15,35 +15,27 @@ const strip = (p: ReturnType<typeof fresh>, name: string) => placedStrips(p).fin
 describe("E400: a run of numbers dropped on the foot row, a block each, copies of the last (16:48)", () => {
   test("each number on its own copy's lower level, in the order dropped; one undo's worth, the copies picked", () => {
     const p = fresh();
-    const x21 = strip(p, "X21");
-    const page = x21.page.id;
-    const rail = x21.rail.id;
-    // X21's second ring block holds three of its numbers (two blocks of three connections since v0.9 E577): take its
-    // two field ones off, then drop them on the foot row.
-    const ring = stripBlocks(x21.rs)[1]!;
-    const two = [ring.levels[0]!.on!.f1!, ring.levels[0]!.on!.f2!];
-    delete ring.levels[0]!.on!.f1;
-    delete ring.levels[0]!.on!.f2;
-    const before = stripBlocks(x21.rs).length;
-    const { made, left } = blocksForNumbers(p, page, rail, "X21", two);
+    // X25, the 24 V ring's two blocks of three connections (v0.9 E584): both their numbers dropped on the foot row.
+    const x25 = strip(p, "X25");
+    const two = stripBlocks(x25.rs).map((b) => b.levels[0]!.on!);
+    const { made, left } = blocksForNumbers(p, x25.page.id, x25.rail.id, "X25", two);
     expect([made.length, left]).toEqual([2, []]);
-    const bs = stripBlocks(strip(p, "X21").rs);
-    expect(bs.length).toBe(before + 2);
-    // Copies of the last: its levels and connections, never its numbers.
-    expect(bs.slice(-2).map((b) => [b.levels[0]!.conns, levelNumbers(b.levels[0]!)])).toEqual([[3, [two[0]]], [3, [two[1]]]]);
+    const bs = stripBlocks(strip(p, "X25").rs);
+    // Copies of the last: its levels and connections, never its numbers; the two they came off left free, where they are.
+    expect(bs.map((b) => [b.levels[0]!.conns, b.levels[0]!.on])).toEqual([[3, undefined], [3, undefined], [3, two[0]], [3, two[1]]]);
   });
   test("a stacked last block's copies take each number on the lower level (R56)", () => {
     const p = fresh();
     const x22 = strip(p, "X22");
-    const n = stripBlocks(x22.rs)[4]!.levels[1]!.on!.f1!;
+    const n = stripBlocks(x22.rs)[4]!.levels[1]!.on!;
     const { made } = blocksForNumbers(p, x22.page.id, x22.rail.id, "X22", [n]);
-    expect((made[0] as TermBlock).levels.map((l) => levelNumbers(l))).toEqual([[], [n]]);
+    expect((made[0] as TermBlock).levels.map((l) => l.on)).toEqual([undefined, n]);
   });
-  test("a number that goes on no copy (none of the strip's) is left, and said; none going, nothing changes", () => {
+  test("a number that isn't the strip's is left, and said; none of them its own, nothing changes", () => {
     const p = fresh();
     const x22 = strip(p, "X22");
     const before = JSON.stringify(x22.rs);
-    expect(() => blocksForNumbers(p, x22.page.id, x22.rail.id, "X22", ["nothing-of-the-strip"])).toThrow(/doesn't go on a copy/);
+    expect(() => blocksForNumbers(p, x22.page.id, x22.rail.id, "X22", ["nothing-of-the-strip"])).toThrow("That number isn't X22's");
     expect(JSON.stringify(x22.rs)).toBe(before);
   });
 });

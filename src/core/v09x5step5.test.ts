@@ -165,7 +165,8 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
       const key = pageKey(p);
       const kinds = new Set(p.marks!.filter((m) => m.letter).map((m) => m.kind));
       for (const k of ["hole", "shaft", "rect", "unset"] as const) expect(key.marks.includes(k)).toBe(kinds.has(k));
-      expect([key.marks.includes("line"), key.marks.includes("corner")]).toEqual([!!p.lines?.length, !!p.outlines?.length]);
+      // What the page draws: a list that carries on to a second page has the piece drawn whole on it too.
+      expect([key.marks.includes("line"), key.marks.includes("corner")]).toEqual([!!(p.drawn ?? p).lines?.length, !!(p.drawn ?? p).outlines?.length]);
       // A backplate's is said from its edges, not its cut corner (v0.9 E260): under it where its lines are (v0.9 E242).
       if (!p.drawn || !p.area!.cut) expect(key.marks).toContain(p.area!.cut ? "edges" : "datum");
       expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));

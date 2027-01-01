@@ -909,15 +909,14 @@
       {/each}
       <!-- The strip along the foot, under the two columns: fitted on earlier pages grey, this page's solid, still to come
            outlined. Laid out by the core (v0.9 E571): a third of full size, the next scale down only where it won't fit
-           the band's width; its callouts over it (v0.9 E486), its panel side's numbers and its notes under it (v0.9 E492,
-           E554), its band as tall as they take. -->
+           the band's width; its callouts over it (v0.9 E486) and its notes under it (v0.9 E554), its band as tall as they
+           take. -->
       {@const lay = picLayout(st, STRIP_PAGE.pic)}
       {@const whole = stripBand(pg)}
       {@const sp = { xs: lay.xs, k: lay.k, w: lay.w }}
       {@const band = { y: whole.y + lay.over, h: lay.tall * lay.k }}
       {@const py = band.y}
       {@const co = lay.co}
-      {@const cu = lay.cu}
       {@const stripTop = py}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
@@ -986,23 +985,13 @@
           <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="start" dominant-baseline="central">{c.text}</text>
         </g>
       {/each}
-      <!-- A block of three or four connections' panel side's numbers under the strip and its rail (v0.9 E492), each down a
-           dashed leader from its block's foot, written along it, staggered as those over it are. -->
-      {#each cu.items as c, n (n)}
-        {@const q = st.pic[c.i]!}
-        {@const ty = py + band.h + 3 + cu.rowAt[c.row]!}
-        <g class="sp-call {q.at}">
-          <line class="sp-leader" x1={c.from} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={c.x} y2={ty - 0.3} />
-          <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="end" dominant-baseline="central">{c.text}</text>
-        </g>
-      {/each}
-      <!-- A block's note for the builder under all that (v0.9 E554), in blue: out from the foot of a dashed leader from
+      <!-- A block's note for the builder under the strip and its rail (v0.9 E554), in blue: out from the foot of a dashed leader from
            its block, neighbours with the same note joined by a line to share it; faint as its piece is where it's fitted
            on another page. -->
       {@const nu = lay.nu}
       {#each nu.items as c, n (n)}
         {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
-        {@const ny = py + band.h + 3 + cu.h + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
+        {@const ny = py + band.h + 3 + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
         <g class="sp-note {at}">
           {#each c.from as fx, m (m)}
             {@const q = st.pic[c.first + m]!}

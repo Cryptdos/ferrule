@@ -33,7 +33,7 @@ import { ENCL, PLATE_MARGIN, plateRect, gaCandidates, sizeKey, dimLayout, doorPa
 import { renumber } from "./renumber";
 import { deleteGaItems, deleteElements, updateGaItem } from "./ops";
 import { plateTextLayout } from "./ga";
-import { levelNumbers, placedStrips, syncStripNumbers } from "./strips";
+import { placedStrips, syncStripNumbers } from "./strips";
 import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
 import { masterOf } from "./xref";
@@ -938,17 +938,17 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     expect(stripsOf(p)).toEqual(once);
   });
 
-  test("a strip on its rail keeps up with the schematic (v0.9 E397, T4's split gone): a terminal deleted leaves its connection empty, its block where it is", () => {
+  test("a strip on its rail keeps up with the schematic (v0.9 E397, T4's split gone): a terminal deleted leaves its block free, where it is", () => {
     const { project: p } = fresh();
     const x1 = placedStrips(p).find((q) => q.rs.strip === "X1")!;
     const blocks = x1.rs.pieces.filter((q) => q.kind === "block");
-    const nums = blocks.map((b) => levelNumbers(b.levels[0]!)[0]!);
+    const nums = blocks.map((b) => b.levels[0]!.on!);
     const pieces = x1.pieces.map((q) => `${q.kind}@${q.at}`);
     const pg = p.pages.find((x) => x.elements.some((e) => e.id === nums[3]))!;
     deleteElements(p, pg.id, [nums[3]!]);
     expect(syncStripNumbers(p)).toBe(true);
     const after = placedStrips(p).find((q) => q.rs.strip === "X1")!;
-    const left: (string | undefined)[] = after.rs.pieces.filter((q) => q.kind === "block").map((b) => levelNumbers(b.levels[0]!)[0]);
+    const left: (string | undefined)[] = after.rs.pieces.filter((q) => q.kind === "block").map((b) => b.levels[0]!.on);
     expect(left).toEqual(nums.map((n, i) => (i === 3 ? undefined : n)));
     // Nothing moves or closes up by itself (V8, R31).
     expect(after.pieces.map((q) => `${q.kind}@${q.at}`)).toEqual(pieces);
@@ -956,7 +956,7 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     const e = p.pages.flatMap((x) => x.elements).find((x) => x.id === nums[5])!;
     e.params.strip = "X9";
     syncStripNumbers(p);
-    expect(levelNumbers(placedStrips(p).find((q) => q.rs.strip === "X1")!.rs.pieces.filter((q) => q.kind === "block")[5]!.levels[0]!)).toEqual([]);
+    expect(placedStrips(p).find((q) => q.rs.strip === "X1")!.rs.pieces.filter((q) => q.kind === "block")[5]!.levels[0]!.on).toBeUndefined();
     expect(syncStripNumbers(p)).toBe(false);
     void deleteGaItems;
   });

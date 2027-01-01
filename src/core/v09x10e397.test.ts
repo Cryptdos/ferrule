@@ -11,7 +11,7 @@ import { FORMAT_VERSION, newProject, type Project, type TermBlock } from "./mode
 import { addElement, addGaItem, addGaPage, layStrip, placeGaDevice, setStripSettings } from "./ops";
 import { panel3d } from "./panel3d";
 import { billOfMaterials } from "./schedules";
-import { blockWidth, builtExtent, levelConns, levelNumbers, placedStrips, stripBuilt, stripItem, syncStripNumbers } from "./strips";
+import { blockNumbers, blockWidth, builtExtent, placedStrips, stripBuilt, stripItem, syncStripNumbers } from "./strips";
 import { displayTag } from "./tags";
 import { parseProject } from "./validate";
 import { ownNumbers } from "./ownnumbers.testkit";
@@ -36,7 +36,7 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     old.version = 125;
     expect(() => parseProject(old)).toThrow(/Ferrule/);
   });
-  test("laid from Draft's numbers: a block each, its level's function the terminal's, its number on a connection", () => {
+  test("laid from Draft's numbers: a block each, its level's function the terminal's, its number on it", () => {
     const { p, ts, plate, rail } = rig(4);
     ts[1]!.params.function = "fuse";
     ts[3]!.params.function = "earth";
@@ -44,7 +44,7 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     const rs = rail.strips![0]!;
     expect([rs.strip, rs.at]).toEqual(["X1", 10]);
     expect(rs.pieces.map((b) => (b.kind === "block" ? b.levels.map((l) => l.fn).join("/") : b.kind))).toEqual(["feed", "fuse", "feed", "earth"]);
-    expect(rs.pieces.map((b) => (b.kind === "block" ? levelNumbers(b.levels[0]!) : []))).toEqual(ts.map((t) => [t.id]));
+    expect(rs.pieces.map((b) => (b.kind === "block" ? blockNumbers(b) : []))).toEqual(ts.map((t) => [t.id]));
   });
   test("brackets at each run's ends, end plates where the profile changes and at a run's right end, the tolerance a block (E406's rule)", () => {
     const { p, ts, plate, rail } = rig(4);
@@ -64,18 +64,15 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), { gapsAfter: { 1: 20 } });
     expect(placedStrips(p)[0]!.pieces.map((q) => q.kind)).toEqual(["bracket", "block", "block", "plate", "bracket", "gap", "bracket", "block", "block", "plate", "bracket"]);
   });
-  test("a block holds its levels (one to three, any function), each level's connections (2, 3 or 4, Two on a side), the number on each, its size, connection, colour, cover, note, linked levels and part; kept in the file", () => {
+  test("a block holds its levels (one to three, any function), each level's connections (2, 3 or 4, Two on a side) and its one number (v0.9 E904), its size, connection, colour, cover, note, linked levels and part; kept in the file", () => {
     const { p, ts, plate, rail } = rig(3);
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), { levels: [3] });
     const b = rail.strips![0]!.pieces[0] as TermBlock;
     // Its one cover, a flash cover, since v0.9 E476.
     // Its note a spare's note for the builder since v0.9 E553 (its *Note* gone).
     Object.assign(b, { size: 4, connection: "screw", colour: "Gy", flash: true, builderNote: "Spare", linked: true, part: "TB-4" } satisfies Partial<TermBlock>);
-    b.levels[0] = { fn: "disconnect", conns: 3, twoOn: "panel", on: { f1: ts[0]!.id, p2: ts[0]!.id } };
+    b.levels[0] = { fn: "disconnect", conns: 3, twoOn: "panel", on: ts[0]!.id };
     b.levels[2]!.fn = "earth";
-    expect(levelConns(b.levels[0]!)).toEqual(["f1", "p1", "p2"]);
-    expect(levelConns({ conns: 4 })).toEqual(["f1", "f2", "p1", "p2"]);
-    expect(levelConns({})).toEqual(["f1", "p1"]);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const got = back.pages.find((x) => x.id === plate)!.gaItems!.find((x) => x.id === rail.id)!.strips![0]!.pieces[0];
     expect(got).toEqual(b);
@@ -104,13 +101,13 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     expect(billOfMaterials(p).find((r) => r.item === "End bracket, 8 mm")).toMatchObject({ quantity: 2 });
     expect(builtExtent(stripBuilt(p, ps.rs)).w).toBeCloseTo(ps.w, 6);
   });
-  test("a terminal deleted in Draft leaves its connection empty and its block where it is (E401's rule, with the model)", () => {
+  test("a terminal deleted in Draft leaves its block free and where it is (E401's rule, with the model)", () => {
     const { p, pg, ts, plate, rail } = rig(3);
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id));
     const before = placedStrips(p)[0]!.pieces.map((q) => `${q.kind}@${q.at}`);
     p.pages.find((x) => x.id === pg)!.elements = p.pages.find((x) => x.id === pg)!.elements.filter((e) => e.id !== ts[1]!.id);
     expect(syncStripNumbers(p)).toBe(true);
-    expect(blocksOf(p, "X1").map((b) => levelNumbers(b.levels[0]!))).toEqual([[ts[0]!.id], [], [ts[2]!.id]]);
+    expect(blocksOf(p, "X1").map((b) => b.levels[0]!.on)).toEqual([ts[0]!.id, undefined, ts[2]!.id]);
     expect(placedStrips(p)[0]!.pieces.map((q) => `${q.kind}@${q.at}`)).toEqual(before);
   });
 });
@@ -165,7 +162,7 @@ describe("v0.9 E397: a strip on its rail is counted as what's on it", () => {
 });
 
 describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", () => {
-  const tags = (p: Project, strip: string) => blocksOf(p, strip).map((b) => b.levels.map((l) => levelNumbers(l).map((id) => displayTag(p.pages.flatMap((x) => x.elements).find((e) => e.id === id)!, p)).join("+")).join(" / "));
+  const tags = (p: Project, strip: string) => blocksOf(p, strip).map((b) => blockNumbers(b).map((id) => displayTag(p.pages.flatMap((x) => x.elements).find((e) => e.id === id)!, p)).join(" / "));
   test("KS-01: X5, X19, X6 and X7 laid, their blocks and numbers as they were, their jumpers the strips'", () => {
     // Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns read here.
     const ks = ownNumbers(buildKs01(null).project);
@@ -177,14 +174,14 @@ describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", (
     // v0.9 E402: X22, laid on a rail of its own, its three jumpers made on it.
     expect(tags(ks, "X22")).toEqual(["41-10", "41-13", "41-16", "41-25 / 41-25A", "41-28 / 41-28A"]);
     // X30's and X32's since v0.9 E453 (every block family on strips, on backplate C1, laid first); X34's since v0.9 E552
-    // (over an earth between, on the wall's rail); X21's since v0.9 E577 (across its two blocks of three connections).
-    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X21:0", "X22:0", "X22:0", "X22:1", "X34:0"]);
+    // (over an earth between, on the wall's rail); X21's and X25's since v0.9 E584 (the 24 V ring, both ways it's wired).
+    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X21:0", "X22:0", "X22:0", "X22:1", "X25:0", "X34:0"]);
   });
   test("CP-02: every strip on its rail, a block a number, in Draft's order", () => {
     const { project: cp } = buildCp02(null);
     const strips = placedStrips(cp);
     expect(strips.map((q) => q.rs.strip).sort()).toEqual(["X1", "X2", "X3", "X4", "X5", "X6", "X7"]);
-    for (const q of strips) for (const b of q.rs.pieces) expect(b.kind === "block" && b.levels.length === 1 && levelNumbers(b.levels[0]!).length === 1).toBe(true);
+    for (const q of strips) for (const b of q.rs.pieces) expect(b.kind === "block" && b.levels.length === 1 && !!b.levels[0]!.on).toBe(true);
     for (const q of strips) expect(q.x + q.w).toBeLessThanOrEqual(q.rail.x + q.rail.w);
   }, 60000);
 });

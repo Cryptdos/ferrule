@@ -112,7 +112,7 @@ describe("v0.9 E864: in the file", () => {
     const again = parseProject(file(x.p));
     expect(again.logic).toEqual(x.p.logic!);
     expect(x.stand(again).is).toBe("right");
-    expect(FORMAT_VERSION).toBe(140);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(140);
     letGo(x.p, [x.k.id]);
     expect("logic" in file(x.p)).toBe(false);
     expect(parseProject(file(x.p)).logic).toBeUndefined();

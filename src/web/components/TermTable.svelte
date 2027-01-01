@@ -2,16 +2,16 @@
   /**
    * A strip on its rail as the grid (E774, ruled 30 Dec 2026, 15:48: "Terminals table needs updating to the new standard";
    * v0.9 E400's table before): a row a piece in rail order, numbered as its blocks are, a stacked block's levels under it.
-   * What each connection holds, and what each block is, set in its cell: typed, picked from its list, filled down, pasted,
+   * The terminal on each block, and what each block is, set in its cell: typed, picked from its list, filled down, pasted,
    * or on every row picked at once. Rows picked by their numbers are dragged into a new order; on them ↵ puts in a copy, D
    * the strip's default, G a gap, J a jumper, Del takes them out. What the strip sets reads grey; set here, plain.
    */
   import type { Snippet } from "svelte";
-  import type { Project, TermBlock, TermConn } from "../../core/model";
+  import type { Project, TermBlock } from "../../core/model";
   import { applyBlockRow, blockRows, resetBlockRow } from "../../core/termpage";
   import { blocksForNumbers, moveStripPieces, placeNumbers, setStripGap, takeNumberOff } from "../../core/ops";
   import { cellOffers, stripNumbers, type NumberTarget } from "../../core/termnums";
-  import { CONN_LABELS, CONNS, type TableRow } from "../../core/termtable";
+  import type { TableRow } from "../../core/termtable";
   import { blockMarked, blockSetup, stripSettingsOf, type PlacedStrip } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
   import { TERMINAL_CSS } from "../../core/models3d";
@@ -39,7 +39,6 @@
     named,
     picked,
     dragged,
-    takes,
     over,
     leave,
     drop,
@@ -69,9 +68,8 @@
     lane: Snippet<[TableRow, number]>;
     /** The blocks and gaps picked, by id. */
     picked: string[];
-    /** Numbers being dragged in from the list, and what a connection makes of them. */
+    /** Numbers being dragged in from the list, onto a block. */
     dragged: boolean;
-    takes: (t: NumberTarget | null) => NumberTarget | null;
     over: (t: NumberTarget | null, e: DragEvent) => void;
     leave: () => void;
     drop: (t: NumberTarget | null, e: DragEvent) => void;
@@ -89,7 +87,7 @@
 
   const COLS: GCol[] = $derived([
     { key: "fn", label: "Kind", w: 190, drop: true },
-    ...CONNS.map((c) => ({ key: c, label: CONN_LABELS[c], w: 92, least: 84, drop: true })),
+    { key: "on", label: "Terminal", w: 92, least: 84, drop: true },
     { key: "pot", label: "Potential", w: 110 },
     { key: "jumpers", label: "Jumpers", w: Math.max(90, lanes + 24 + 6 * named), least: Math.max(90, lanes + 24 + 6 * named), custom: true },
     { key: "levels", label: "Levels", w: 72, drop: true },
@@ -100,13 +98,12 @@
     { key: "marker", label: "Marker", w: 74 },
     { key: "builderNote", label: "Note for the builder", w: 230 },
   ]);
-  const CONN = new Set<string>(CONNS);
   /** What's the whole block's, on its first row; the rest its level's. */
   const BLOCKS = new Set(["levels", "connection", "size", "colour", "flash", "marker", "builderNote"]);
   const blockOf = $derived(new Map(blocks.map((b) => [b.id, b])));
   const byKey = $derived(new Map(rows.map((r) => [r.key, r])));
   const st = $derived(stripSettingsOf(project, strip));
-  const targetOf = (r: TableRow | undefined, c: string): NumberTarget | null => (r?.block && r.level !== undefined && CONN.has(c) ? { block: r.block, level: r.level, conn: c as TermConn } : null);
+  const targetOf = (r: TableRow | undefined, c: string): NumberTarget | null => (r?.block && r.level !== undefined && c === "on" ? { block: r.block, level: r.level } : null);
   /** Its page's row for a cell: the one place its choices and its words are (v0.9 E404). */
   function pageRow(r: TableRow, c: string) {
     const b = r.block ? blockOf.get(r.block) : undefined;
@@ -130,18 +127,10 @@
       ...(r.impossible ? { dot: { level: "error" as const, title: `Impossible: ${r.impossible}` } } : r.notMade ? { dot: { level: "later" as const, title: `Speculative: ${r.notMade}` } } : {}),
       title: r.words ? `${r.code ?? ""} · ${r.words}` : (r.note ?? ""),
     };
-    for (const c of CONNS) {
-      const cell = r.cells?.find((x) => x.conn === c);
-      if (!cell) out[c] = r.kind === "gap" || r.byItself || (own && !r.cells) ? dead(r.byItself ? `Put in by itself: ${r.note ?? ""}` : "") : dead();
-      else if (!cell.has) out[c] = dead("This block hasn't got this connection");
-      else
-        out[c] = {
-          text: cell.tag ?? "",
-          ...(cell.worked ? { grey: true, editValue: "", title: "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put one of your own here; empty it and this comes back" } : cell.tag ? { strong: true } : { ghost: "free" }),
-        };
-    }
-    out.pot = r.potential ? { text: r.potential.name, chip: { text: r.potential.name, fill: colourOf(r.potential.colour), ink: inkOn(colourOf(r.potential.colour)) } } : r.cells ? { text: "" } : dead();
-    if (r.mains && r.cells) out.pot = { ...out.pot!, title: "Mains: its numbers reach a low-voltage supply. A cover's yours to add, in Cover" };
+    const numbered = !!b && r.level !== undefined;
+    out.on = !numbered ? dead(r.byItself ? `Put in by itself: ${r.note ?? ""}` : "") : r.number ? { text: r.number.tag, strong: true } : { text: "", ghost: "free" };
+    out.pot = r.potential ? { text: r.potential.name, chip: { text: r.potential.name, fill: colourOf(r.potential.colour), ink: inkOn(colourOf(r.potential.colour)) } } : numbered ? { text: "" } : dead();
+    if (r.mains && numbered) out.pot = { ...out.pot!, title: "Mains: its numbers reach a low-voltage supply. A cover's yours to add, in Cover" };
     out.jumpers = { text: "" };
     if (r.kind === "gap") {
       for (const c of BLOCKS) out[c] = dead();
@@ -169,7 +158,7 @@
     {
       key: "",
       rows: rows.map((r): GRow => ({ id: r.key, label: label(r), cells: cellsOf(r), ...(r.kind === "level" ? { indent: true } : {}) })),
-      empty: { hint: "", cols: { fn: "", f1: "", f2: "", p1: "", p2: "" }, ghost: { fn: "<a block>", f1: "<number>" } },
+      empty: { hint: "", cols: { fn: "", on: "" }, ghost: { fn: "<a block>", on: "<number>" } },
     },
   ]);
 
@@ -187,8 +176,8 @@
     if (!r) return undefined;
     const t = targetOf(r, c);
     if (t) {
-      const list = cellOffers(project, ps.rs, t).map((n) => ({ text: n.tag, says: [n.does ?? n.potential?.name, n.at ? `at ${n.at.said}` : ""].filter(Boolean).join(" · ") }));
-      return { strict: true, head: r.potential ? `Numbers at ${r.potential.name}, unplaced first` : "Numbers that can go here, unplaced first", list: [{ text: "", says: "free" }, ...list] };
+      const list = cellOffers(project, ps.rs, t).map((n) => ({ text: n.tag, says: [n.does ?? n.potential?.name, n.at ? `on block ${n.at.said}` : ""].filter(Boolean).join(" · ") }));
+      return { strict: true, head: `${strip}'s numbers, unplaced first`, list: [{ text: "", says: "free" }, ...list] };
     }
     if (c === "flash" || c === "marker" || c === "builderNote" || r.kind === "gap") return undefined;
     const p = pageRow(r, c);
@@ -236,13 +225,13 @@
     if (!v) return;
     let made = "";
     const ok = editor.apply((p) => {
-      if (CONN.has(c)) {
+      if (c === "on") {
         const n = stripNumbers(p, strip).find((x) => x.tag.toLowerCase() === v.toLowerCase());
         if (!n) throw new OpError(`${strip} has no terminal ${v} in Draft`);
         made = blocksForNumbers(p, page, rail, strip, [n.id]).made[0]?.id ?? "";
       }
     });
-    if (!CONN.has(c)) return void insert("copy", rows.map(pieceOf).filter(Boolean).pop() ?? null);
+    if (c !== "on") return void insert("copy", rows.map(pieceOf).filter(Boolean).pop() ?? null);
     return ok ? made : undefined;
   }
   /**
@@ -255,9 +244,9 @@
     const keys = at.read.placed ? named : at.columns.slice(Math.max(0, c0));
     const first = at.picked?.rows[0]?.row ?? at.row;
     const from = first ? at.shown.indexOf(first) : at.shown.length;
-    const numbers = CONN.has(keys[0] ?? "");
-    // Down the rows that take it, as a block's four connections are only on some.
-    const takers = at.shown.slice(Math.max(0, from)).filter((g) => { const r = byKey.get(g.id); return r?.block && (numbers ? r.cells : true); });
+    const numbers = keys[0] === "on";
+    // Down the rows that take it: a stacked block's number is on its levels' rows.
+    const takers = at.shown.slice(Math.max(0, from)).filter((g) => { const r = byKey.get(g.id); return r?.block && (numbers ? r.level !== undefined : true); });
     // One line fills every row picked; a block of them, over and over.
     const picked = new Set(at.picked?.rows.map((x) => x.row.id));
     const over = takers.filter((g) => picked.has(g.id)).length;
@@ -398,10 +387,10 @@
     {onpaste}
     {onpick}
     menuItems={(p) => { const r = p.rows.length ? byKey.get(p.rows[p.rows.length - 1]!.row.id) : undefined; return r ? menu(r) : []; }}
-    lit={(row, c) => (dragged && CONN.has(c) && !row.cells[c]?.dead ? !!takes(target(row, c)) : undefined)}
+    lit={(row, c) => (dragged && target(row, c) ? true : undefined)}
     oncellover={(row, c, e) => dragged && over(target(row, c), e)}
     oncellleave={leave}
-    oncelldrop={(row, c, e) => dragged && drop(takes(target(row, c)) ? target(row, c) : null, e)}
+    oncelldrop={(row, c, e) => dragged && drop(target(row, c), e)}
     undo={() => editor.undo()}
     redo={() => editor.redo()}
     footKeys={FOOT}

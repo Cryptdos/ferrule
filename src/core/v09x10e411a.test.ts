@@ -49,7 +49,7 @@ describe("v0.9 E411: Draft's terminal", () => {
 });
 
 describe("v0.9 E411: renumbering changes markers only", () => {
-  test("a placed number renumbered: its block, level and connection kept, its marker reads the new number", () => {
+  test("a placed number renumbered: its block and level kept, its marker reads the new number", () => {
     const p = ks();
     const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
     const x21 = placedStrips(p).find((q) => q.rs.strip === "X21")!;
@@ -63,7 +63,7 @@ describe("v0.9 E411: renumbering changes markers only", () => {
     renumber(p);
     expect(displayTag(t, p)).not.toBe(before);
     expect(JSON.stringify(placedStrips(p).map((q) => q.rs))).toBe(rails);
-    expect(numberSeats(p).get(id)).toMatchObject({ no: seat.no, level: seat.level, conn: seat.conn });
+    expect(numberSeats(p).get(id)).toMatchObject({ no: seat.no, level: seat.level });
     expect(x21.rs.strip).toBe("X21");
   }, 120000);
 });

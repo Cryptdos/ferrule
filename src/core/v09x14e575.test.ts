@@ -33,7 +33,7 @@ describe("v0.9 E575: an end plate named by the block it closes", () => {
   test("on the bill and the terminal blocks schedule, a line a kind of block it closes", () => {
     const bill = billOfMaterials(ks).filter((r) => /End plate/.test(r.item));
     expect(bill.some((r) => r.item === "End plate for screw, feed-through / feed-through, 2.5 mm², beige")).toBe(true);
-    expect(bill.find((r) => r.item === "End plate for push-in, feed-through, 2.5 mm², beige" && r.sheet === "Backplate C2")!.quantity).toBe(4);
+    expect(bill.find((r) => r.item === "End plate for push-in, feed-through, 2.5 mm², beige" && r.sheet === "Backplate C2")!.quantity).toBe(5); // X21's four blocks of two connections since v0.9 E584, one more.
     expect(bill.some((r) => /^End plate, /.test(r.item))).toBe(false);
     expect(terminalBlockSchedule(ks).some((r) => r.words === "End plate for push-in, fused / feed-through, 2.5 mm², beige")).toBe(true);
   });

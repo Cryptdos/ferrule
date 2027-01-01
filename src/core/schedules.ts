@@ -19,7 +19,7 @@ import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
-import { CONN_LABELS, blockMarked, blockWidth, levelLead, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
 import { type CoreLeg, coreEnds, coreLegs, coreMark, hasLvCore, isFieldPlant, markedCables, plantAt } from "./cables";
@@ -38,8 +38,6 @@ interface TerminalRow {
   terminal: string;
   /** The block it's placed on (v0.9 E411): its number on its strip, its level on a block of two or three; "" on none. */
   block: string;
-  /** Its connection on the block (v0.9 E411): *Field 1*, *Panel 2*; "" on none. */
-  connection: string;
   where: string;
   wire: string;
   internal: string;
@@ -134,7 +132,7 @@ export const terminalSchedule = (project: Project): TerminalRow[] => terminalRow
 /** The schedule's rows, each with its terminal's id: to go to it, and to set its strip from there (E806). */
 export function terminalRows(project: Project): { id: string; row: TerminalRow }[] {
   const rows: { id: string; row: TerminalRow }[] = [];
-  // Where each number's placed (v0.9 E411): its block and connection, read from its strip's rail.
+  // Where each number's placed (v0.9 E411): its block, read from its strip's rail.
   const seats = numberSeats(project);
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
@@ -160,7 +158,6 @@ export function terminalRows(project: Project): { id: string; row: TerminalRow }
         strip: String(el.params.strip ?? "X1"),
         terminal: displayTag(el, project),
         block: seat ? `${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()}` : ""}` : "",
-        connection: seat ? CONN_LABELS[seat.conn] : "",
         where: address(page, el.pos),
         wire,
         internal: internal.join(", "),
@@ -171,12 +168,11 @@ export function terminalRows(project: Project): { id: string; row: TerminalRow }
   return rows.sort((a, b) => natural(a.row.strip, b.row.strip) || natural(a.row.terminal, b.row.terminal));
 }
 
-/** The Terminals schedule's columns (v0.9 E411: its block and connection after its number), its table's and its CSV's. */
+/** The Terminals schedule's columns (v0.9 E411: its block after its number), its table's and its CSV's. */
 export const TERMINAL_COLS: [keyof TerminalRow, string][] = [
   ["strip", "Strip"],
   ["terminal", "Terminal"],
   ["block", "Block"],
-  ["connection", "Connection"],
   ["where", "Sheet-col"],
   ["wire", "Wire"],
   ["internal", "Internal"],
@@ -620,13 +616,8 @@ export function terminalMarkers(project: Project): StripMarkers[] {
     for (const ps of placed.filter((q) => q.rs.strip === strip)) {
       for (const p of ps.pieces) {
         if (p.kind === "bracket") brackets++;
-        // One marker a level (v0.9 E483): a ring's first number along the strip, its others laid with it, unmarked.
-        if (p.piece?.kind === "block")
-          for (const l of p.piece.levels) {
-            const lead = levelLead(project, l);
-            if (lead) mark(lead);
-            for (const id of levelNumbers(l)) laid.add(id);
-          }
+        // One marker a level (v0.9 E904), its number's.
+        if (p.piece?.kind === "block") for (const id of blockNumbers(p.piece)) mark(id);
       }
     }
     for (const e of stripTerminals(project, strip)) mark(e.id);
@@ -747,9 +738,7 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
               b.levels.forEach((l, n) => {
                 // None for a block with its markers off, an earth's to start (v0.9 E449).
                 if (levelName(b.levels.length, n) !== level || !blockMarked(b)) return;
-                // One marker a level (v0.9 E483): a ring's first number along the strip, never its numbers joined.
-                const lead = levelLead(project, l);
-                const e = lead ? elementById(project, lead) : undefined;
+                const e = l.on ? elementById(project, l.on) : undefined;
                 const text = e ? displayTag(e, project) : "";
                 out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
               });
@@ -950,7 +939,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (p.piece?.kind !== "block") continue;
         p.piece.levels.forEach((l) => {
           if (l.fn !== "fuse") return;
-          const e = els.get(levelNumbers(l)[0] ?? "");
+          const e = els.get(l.on ?? "");
           const r = fusedRating(project, e);
           fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
         });

@@ -1,6 +1,6 @@
 /**
  * v0.9.x10 PR 4: E401 aligned with `v2-loose-b3.png` and `property-grid.png` (asked in chat, 24 Dec 2026, 13:21): each
- * number says what it does (v0.9 E101), and a connection is picked on a block's page as in its cell.
+ * number says what it does (v0.9 E101), and a block's terminal is picked on its page as in its cell.
  */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
@@ -25,25 +25,24 @@ describe("E401: each number says what it does (v0.9 E101, as v2-loose-b3.png lis
   });
 });
 
-describe("E404: a connection picked on a block's page as in its cell (property-grid.png, v2-loose-b3.png)", () => {
-  test("a drop-down of the numbers at its potential, unplaced first, with what each does; free takes it off", () => {
+describe("E404: a block's terminal picked on its page as in its cell (property-grid.png, v2-loose-b3.png)", () => {
+  test("a drop-down of the strip's numbers, unplaced first, with what each does; free takes it off", () => {
     const p = fresh();
     const x19 = strip(p, "X19");
     const b = stripBlocks(x19.rs)[0]!;
     const rows = blockRows(p, x19, b, 9);
     const lower = b.levels.length - 1;
-    const f1 = rows.find((r) => r.id === `L${lower}.f1`)!;
-    expect(f1.editor.kind).toBe("select");
-    expect(f1.shown).toBe("41-19 · P41-19:S");
-    const opts = (f1.editor as { options: { value: string; label: string }[] }).options;
+    const on = rows.find((r) => r.id === `L${lower}.on`)!;
+    expect([on.label, on.editor.kind, on.shown]).toEqual(["Terminal", "select", "41-19 · P41-19:S"]);
+    const opts = (on.editor as { options: { value: string; label: string }[] }).options;
     expect(opts[0]).toEqual({ value: "", label: "free" });
     expect(opts[1]!.label).toBe("41-19 · P41-19:S");
     // Taken off, then put back, as its cell does it.
-    const id = b.levels[lower]!.on!.f1!;
-    applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id], `L${lower}.f1`, "");
-    expect(b.levels[lower]!.on?.f1).toBeUndefined();
-    applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id], `L${lower}.f1`, id);
-    expect(b.levels[lower]!.on!.f1).toBe(id);
-    expect(() => applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id, stripBlocks(x19.rs)[1]!.id], `L${lower}.f1`, id)).toThrow(/Pick one block/);
+    const id = b.levels[lower]!.on!;
+    applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id], `L${lower}.on`, "");
+    expect(b.levels[lower]!.on).toBeUndefined();
+    applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id], `L${lower}.on`, id);
+    expect(b.levels[lower]!.on).toBe(id);
+    expect(() => applyBlockRow(p, x19.page.id, x19.rail.id, "X19", [b.id, stripBlocks(x19.rs)[1]!.id], `L${lower}.on`, id)).toThrow(/Pick one block/);
   });
 });

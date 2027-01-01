@@ -34,7 +34,6 @@ import {
   type TermBlock,
   type TermLevel,
   type TermConnection,
-  type TermConn,
   type TermFn,
   type TermPiece,
   type GenericShape,
@@ -95,9 +94,9 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf, tak
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, jumperSpan, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, ownSide } from "./jumpers";
-import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
+import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, GA_SIZES, gaCandidates } from "./ga";
@@ -5752,8 +5751,8 @@ export function railStrip(project: Project, pageId: string, railId: string, stri
 
 /**
  * A strip's numbers laid on a rail as blocks (v0.9 E397), in the order given: each block of `levels[i]` levels (one where
- * none's given), each level the next number's, its function its terminal's (V1), its number on *Field 1*. Draft's
- * numbers drive it; nothing feeds back. Returns the blocks made.
+ * none's given), each level the next number's, its function its terminal's (V1). Draft's numbers drive it; nothing feeds
+ * back. Returns the blocks made.
  */
 export function layStrip(project: Project, pageId: string, railId: string, strip: string, numbers: string[], opts: { at?: number; levels?: number[]; gapsAfter?: Record<number, number> } = {}): TermBlock[] {
   const rs = railStrip(project, pageId, railId, strip, opts.at ?? 0);
@@ -5766,7 +5765,7 @@ export function layStrip(project: Project, pageId: string, railId: string, strip
     const levels: TermLevel[] = ids.map((id) => {
       const el = els.get(id);
       if (!el || el.symbol !== "terminal") throw new OpError("A strip's numbers are its terminals'");
-      return { fn: terminalFn(el), on: { f1: id } };
+      return { fn: terminalFn(el), on: id };
     });
     const b: TermBlock = { id: newId("tb"), kind: "block", levels };
     rs.pieces.push(b);
@@ -6184,7 +6183,7 @@ function putBack(rs: RailStrip, was: TermBlock[], now: TermBlock[]): void {
 
 /**
  * A level set up (v0.9 E404) on every block picked: its function, its connections (2, 3 or 4, V30) and, for 3, which
- * side has two. A connection it no longer has loses its number; the level keeps the rest.
+ * side has two. Its number stays on it, whatever its connections (v0.9 E904).
  */
 export function setBlockLevel(project: Project, pageId: string, railId: string, strip: string, ids: string[], level: number, patch: { fn?: TermFn; conns?: 2 | 3 | 4; twoOn?: "field" | "panel" }): void {
   const rs = stripOnRail(project, pageId, railId, strip);
@@ -6200,11 +6199,6 @@ export function setBlockLevel(project: Project, pageId: string, railId: string, 
       if (patch.conns !== 3) delete l.twoOn;
     }
     if (patch.twoOn) patch.twoOn === "panel" && l.conns === 3 ? (l.twoOn = "panel") : delete l.twoOn;
-    const has = new Set(levelConns(l));
-    if (l.on) {
-      for (const c of Object.keys(l.on) as TermConn[]) if (!has.has(c)) delete l.on[c];
-      if (!Object.keys(l.on).length) delete l.on;
-    }
   }
   mustBePossible(rs, bs, was);
   putBack(rs, was, bs);
@@ -6219,7 +6213,7 @@ export function stripInNumberOrder(project: Project, pageId: string, railId: str
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
   // A block's first number, its lower level's first (09:45: the lower level takes the lower number).
   const key = (b: TermBlock) => {
-    const id = levelsLowerFirst(b.levels.length).flatMap((n) => ["f1", "f2", "p1", "p2"].map((c) => b.levels[n]!.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
+    const id = levelsLowerFirst(b.levels.length).map((n) => b.levels[n]!.on).find(Boolean);
     const el = id ? els.get(id) : undefined;
     return el ? displayTag(el, project) : "";
   };
@@ -6253,58 +6247,45 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   return made.map((m) => m.id);
 }
 
+/** A strip's numbers taken off every block they're on, on whatever rail, before they're put on one here. */
+const offEverywhere = (project: Project, strip: string, id: string): void => {
+  for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const rs of it.strips ?? []) if (rs.strip === strip) takeOff(rs, id);
+};
+
 /**
- * Numbers dropped onto connections (v0.9 E401, V32): put on from the connection given, a run filling on in the order
- * picked (16:20), each on the first connection from there that takes it (`numberGoes`); a number placed already moves.
- * Refused only where none of them can go; what's left unplaced is said. Nothing else moves (R31) and nothing checks the
- * arrangement.
+ * Numbers dropped or typed on a block (v0.9 E401, V32): the first where it's put, in the place of one that's there, a run
+ * filling on over the free blocks after it (`runPlaces`); a number placed already moves. What's left unplaced is said.
+ * Nothing else moves (R31) and nothing checks the arrangement.
  */
 export function placeNumbers(project: Project, pageId: string, railId: string, strip: string, at: NumberTarget, ids: string[]): { placed: number; left: string[] } {
   const rs = stripOnRail(project, pageId, railId, strip);
+  const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
   if (!ids.length) throw new OpError("No numbers to place");
-  const { placed, left } = runPlaces(project, rs, at, ids);
-  if (!placed.length) throw new OpError(ids.length > 1 ? "None of those numbers can go there: a level takes numbers at its potential only" : "That number can't go there: a level takes numbers at its potential only");
-  for (const q of placed) {
-    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip && other !== rs) takeOff(other, q.id);
-    putOn(rs, q.id, q.at);
-  }
+  if (!ids.every((id) => mine.has(id))) throw new OpError(`Only ${strip}'s own numbers go on its blocks`);
+  const { placed, left } = runPlaces(rs, at, ids);
+  if (!placed.length) throw new OpError("That block isn't on the strip");
+  for (const q of placed) (offEverywhere(project, strip, q.id), putOn(rs, q.id, q.at));
   return { placed: placed.length, left };
 }
 
 /**
  * A run of numbers dropped on the table's foot row (v0.9 E400, 16:48): a block each at the strip's foot, a copy of the
  * last (its levels and setup, never its numbers), the strip's default where it has none, each number on its copy's
- * lower level (R56) where it goes (`numberGoes`: a boundary number on a field end); one undo. A number that goes on no
- * copy is left, and said; none going, nothing changes.
+ * lower level (R56); one undo. A number that isn't the strip's is left, and said; none of them its own, nothing changes.
  */
 export function blocksForNumbers(project: Project, pageId: string, railId: string, strip: string, ids: string[]): { made: TermBlock[]; left: string[] } {
   const rs = stripOnRail(project, pageId, railId, strip);
   if (!ids.length) throw new OpError("No numbers to place");
-  const made: TermBlock[] = [];
-  const left: string[] = [];
+  // Only the strip's own numbers, as its list has them.
   const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
-  for (const id of ids) {
-    // Only the strip's own numbers, as its list has them.
-    if (!mine.has(id)) {
-      left.push(id);
-      continue;
-    }
-    const last = stripBlocks(rs).at(-1);
-    const b = addStripPiece(project, pageId, railId, strip, last ? "copy" : "default", rs.pieces.at(-1)?.id ?? null) as TermBlock;
-    const lower = b.levels.length - 1;
-    const conn = levelConns(b.levels[lower]!)[0] ?? "f1";
-    const at = numberGoes(project, rs, { block: b.id, level: lower, conn }, id);
-    if (!at) {
-      rs.pieces = rs.pieces.filter((p) => p.id !== b.id);
-      left.push(id);
-      continue;
-    }
-    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip && other !== rs) takeOff(other, id);
-    putOn(rs, id, at);
-    made.push(b);
-  }
-  if (!made.length) throw new OpError(ids.length > 1 ? "None of those numbers goes on a copy of the last block" : "That number doesn't go on a copy of the last block");
-  return { made, left };
+  const made = ids.filter((id) => mine.has(id)).map((id) => {
+    const b = addStripPiece(project, pageId, railId, strip, stripBlocks(rs).length ? "copy" : "default", rs.pieces.at(-1)?.id ?? null) as TermBlock;
+    offEverywhere(project, strip, id);
+    putOn(rs, id, { block: b.id, level: b.levels.length - 1 });
+    return b;
+  });
+  if (!made.length) throw new OpError(ids.length > 1 ? `None of those numbers is ${strip}'s` : `That number isn't ${strip}'s`);
+  return { made, left: ids.filter((id) => !mine.has(id)) };
 }
 
 /**
@@ -6316,11 +6297,11 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
   const st = stripSettingsOf(project, strip);
   const made: TermBlock[] = [];
   for (const g of ids.length ? generatedBlocks(project, strip, ids) : []) {
-    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip) takeOff(other, g.id);
+    offEverywhere(project, strip, g.id);
     const b: TermBlock = {
       id: newId("tb"),
       kind: "block",
-      levels: [{ fn: g.fn, on: { f1: g.id } }],
+      levels: [{ fn: g.fn, on: g.id }],
       // Standard beige, whatever the strip's colour, a fused one black by its function (v0.9 E481); a fused one at 4 mm²
       // where the strip's another size (V22).
       ...(g.fn !== "fuse" && st.colour !== "Be" ? { colour: "Be" } : {}),
@@ -6333,13 +6314,9 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
   return made;
 }
 
-/** A number taken off a connection (v0.9 E401): the connection left empty, the block where it is (R31). */
+/** A block's number taken off it (v0.9 E401): the block left free, where it is (R31). */
 export function takeNumberOff(project: Project, pageId: string, railId: string, strip: string, at: NumberTarget): void {
-  const rs = stripOnRail(project, pageId, railId, strip);
-  const l = stripBlocks(rs).find((b) => b.id === at.block)?.levels[at.level];
-  if (!l?.on?.[at.conn]) return;
-  delete l.on[at.conn];
-  if (!Object.keys(l.on).length) delete l.on;
+  delete stripBlocks(stripOnRail(project, pageId, railId, strip)).find((b) => b.id === at.block)?.levels[at.level]?.on;
 }
 
 /** A strip's default block (v0.9 E405): the block given, as a pattern (no numbers, no note), or plain again (null). */
@@ -6386,5 +6363,4 @@ export function layStripHere(project: Project, pageId: string, railId: string, s
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */
 export const blockSetupOf = blockSetup;
-/** A level's connections, field side first. */
-export const connectionsOf = levelConns;
+

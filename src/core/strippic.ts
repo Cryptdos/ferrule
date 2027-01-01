@@ -1,5 +1,5 @@
 /**
- * A strip's picture in the build pack (v0.9 E413, E486, E492, E554), laid out once here for the page that draws it and
+ * A strip's picture in the build pack (v0.9 E413, E486, E554), laid out once here for the page that draws it and
  * the core that pages its fitting list over it (v0.9 E571, E578): **its blocks at a third of full size** (v0.9 E571,
  * ruled 27 Dec 2026, 08:43), the same for every strip, at the next standard scale down only where a long strip won't fit
  * the band's width (*Scale 1:3* said in its corner); **each block's number written at 3 mm** up its leader, the numbers
@@ -48,10 +48,10 @@ export function railWords(rail: { from: number; upright: boolean }): string[] {
   return mm > 0 ? [`${mm} mm from`, end] : ["At", end];
 }
 
-/** Callouts over a strip (`under` false) or under it, staggered onto rows (v0.9 E486, E492). */
+/** Callouts over a strip, staggered onto rows (v0.9 E486). */
 export interface PicCalls {
   items: { i: number; x: number; from: number; row: number; text: string; len: number }[];
-  /** Each row's offset from the strip's top (over) or foot (under). */
+  /** Each row's offset from the strip's top. */
   rowAt: number[];
   /** The room they take, mm. */
   h: number;
@@ -60,28 +60,19 @@ export interface PicCalls {
 /**
  * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name where it carries its
  * group marker (v0.9 E580), written up a dashed leader from its top; staggered onto the next row up where its
- * neighbour's would touch. **Under it** (v0.9 E492): a block of three or four connections has each connection's number at
- * its own end, its field side's above and its panel side's below (a strip turned on its rail the other way about, v0.9
- * E479): their leaders from across the block, fanned out so their words stand side by side (`from` where a leader leaves
- * the block, `x` where its words are).
+ * neighbour's would touch (`from` where a leader leaves the block, `x` where its words are).
  */
-export function picCallouts(pic: readonly StripPic[], turned: boolean, xs: readonly (number | undefined)[], k: number, under = false): PicCalls {
+export function picCallouts(pic: readonly StripPic[], xs: readonly (number | undefined)[], k: number): PicCalls {
   const items: PicCalls["items"] = [];
   const last: number[] = [];
   const pitch = PIC_CALL.t + PIC_CALL.gap;
   pic.forEach((q, i) => {
-    if (xs[i] === undefined) return;
-    const ends = q.ends ? ((turned ? !under : under) ? q.ends.panel : q.ends.field) : [];
-    const texts = q.ends ? ends : !under && q.callout ? [q.callout] : [];
-    const mid = xs[i]! + (q.w * k) / 2;
-    texts.forEach((text, n) => {
-      const from = xs[i]! + (q.w * k * (n + 1)) / (texts.length + 1);
-      const x = mid + (n - (texts.length - 1) / 2) * pitch;
-      let row = 0;
-      while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
-      last[row] = x;
-      items.push({ i, x, from, row, text, len: textWidth(text, PIC_CALL.t) });
-    });
+    if (xs[i] === undefined || !q.callout) return;
+    const x = xs[i]! + (q.w * k) / 2;
+    let row = 0;
+    while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
+    last[row] = x;
+    items.push({ i, x, from: x, row, text: q.callout, len: textWidth(q.callout, PIC_CALL.t) });
   });
   const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
   const rowAt: number[] = [];
@@ -104,7 +95,6 @@ export interface PicLayout {
   /** Its tallest piece (but a partition, which stands proud), in its own mm. */
   tall: number;
   co: PicCalls;
-  cu: PicCalls;
   nu: { items: NoteCall[]; rows: number; h: number };
   /** From the band's top to the strip's top, and from the strip's foot to the band's foot; the band's height. */
   over: number;
@@ -140,9 +130,8 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail
     return at;
   });
   const tall = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h));
-  const co = picCallouts(st.pic, !!st.turned, xs, k);
-  const cu = picCallouts(st.pic, !!st.turned, xs, k, true);
-  const laid = noteCallouts(st.pic, xs, k, { left: band.x + PIC_BAND.tag, right: band.x + band.w }, PIC_NOTE.t, textWidth, (i) => cu.items.filter((c) => c.i === i).map((c) => c.x));
+  const co = picCallouts(st.pic, xs, k);
+  const laid = noteCallouts(st.pic, xs, k, { left: band.x + PIC_BAND.tag, right: band.x + band.w }, PIC_NOTE.t, textWidth);
   const nu = { ...laid, h: laid.rows ? PIC_NOTE.lead + laid.rows * PIC_NOTE.row : 0 };
   // A partition stands proud of the blocks either side: its overhang is in the room over and under the strip.
   const proud = Math.max(0, ...st.pic.filter((q) => q.partition).map((q) => q.h - tall)) * k * 0.5;
@@ -150,7 +139,7 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail
   const across = PIC_RAIL.across * k;
   const written = st.rail ? Math.max(0, across / 2 + PIC_RAIL.gap + words.length * PIC_RAIL.row - (tall * k) / 2) : 0;
   const over = PIC_BAND.pad + Math.max(co.h, proud, written);
-  const under = Math.max(proud, cu.h || nu.h ? PIC_BAND.under + cu.h + nu.h : 0) + PIC_BAND.scaleRow;
+  const under = Math.max(proud, nu.h ? PIC_BAND.under + nu.h : 0) + PIC_BAND.scaleRow;
   const first = st.pic.findIndex((q) => q.kind !== "gap");
   const rail = st.rail
     ? {
@@ -163,5 +152,5 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail
         across,
       }
     : undefined;
-  return { n, k, xs, w, tall, co, cu, nu, over, under, h: over + tall * k + under, ...(rail ? { rail } : {}) };
+  return { n, k, xs, w, tall, co, nu, over, under, h: over + tall * k + under, ...(rail ? { rail } : {}) };
 }

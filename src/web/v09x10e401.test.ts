@@ -19,17 +19,17 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
     expect(keys).toContain('id: "strip-num-run"');
     expect(keys).toContain('id: "strip-num-add"');
   });
-  test("dragged onto a cell or a page's connection row: only the targets that take it lit, the cursor saying where it goes, a run placed in one go", () => {
-    expect(table).toContain("lit={(row, c) => (dragged && CONN.has(c) && !row.cells[c]?.dead ? !!takes(target(row, c)) : undefined)}");
-    expect(win).toContain("dropSaid(ps.rs, numDrag.map(tagOfNum), at)");
+  test("dragged onto a block's cell or its page's Terminal row, each lit: the cursor saying where it goes and whose place it takes, a run placed in one go", () => {
+    expect(table).toContain("lit={(row, c) => (dragged && target(row, c) ? true : undefined)}");
+    expect(win).toContain("dropSaid(ps.rs, numDrag.map(tagOfNum), t, tagOfNum)");
     expect(win).toContain("placeNumbers(p, at().page, at().rail, strip, t, ids)");
     expect(win).toContain('class="droptip"');
-    expect(win).toContain("droppable={(r) => !!numDrag.length && !!takes(pageTarget(r))}");
+    expect(win).toContain("droppable={(r) => !!numDrag.length && !!pageTarget(r)}");
   });
-  test("a number typed in a cell: the numbers it takes, unplaced first; empty takes it off; a worked-out end grey", () => {
+  test("a number typed in a cell: the strip's numbers, unplaced first; empty takes it off; a block with none free", () => {
     expect(table).toContain("cellOffers(project, ps.rs, t).map(");
     expect(table).toContain("if (!value) return void takeNumberOff(p, page, rail, strip, t);");
-    expect(table).toContain('...(cell.worked ? { grey: true, editValue: "",');
+    expect(table).toContain('r.number ? { text: r.number.tag, strong: true } : { text: "", ghost: "free" }');
   });
   test("the grid still knows nothing of what it's of: a drop is only a row and a callback", () => {
     expect(grid).toContain("droppable?: (r: GridRow) => boolean;");

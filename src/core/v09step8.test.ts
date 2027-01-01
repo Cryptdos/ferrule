@@ -37,7 +37,8 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     expect(c2(p)).toEqual([]);
     // X0 30.8 mm off since v0.9 E485, its fused block at its own 73.5 (it was 28.8 mm at 77.5): the figure at 31.
     setLayoutRules(p, { trunkingRoom: 31 });
-    expect(c2(p)).toEqual(["info: Backplate C2: rail 3: X0 (30.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 31 mm to trunking"]);
+    // And X25, on rail 11 under the rest since v0.9 E584, its blocks of three connections the longer.
+    expect(c2(p)).toEqual(["info: Backplate C2: rail 3: X0 (30.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 31 mm to trunking", "info: Backplate C2: rail 11: X25 (28.6 mm) nearer than 31 mm to trunking"]);
     setLayoutRules(p, { trunkingRoom: 20 });
     expect(c2(p)).toEqual([]);
   });

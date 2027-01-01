@@ -1,8 +1,8 @@
 /**
  * Terminal strips as data on their rails (v0.9 E397, V2). Draft owns the numbers: each terminal's number, its strip and
  * its *Function* (what the drawing means, V1). A strip is built on its rail in the *Terminals* window, block by block,
- * driven by no device (09:57): each block's levels, each level's function and connections, the number on each
- * connection, its size, connection, colour and cover (v0.9 E404, E408), its jumpers (v0.9 E402), and gaps. It's held
+ * driven by no device (09:57): each block's levels, each level's function, connections and one number (v0.9 E904), its
+ * size, connection, colour and cover (v0.9 E404, E408), its jumpers (v0.9 E402), and gaps. It's held
  * once, on the rail (`GaItem.strips`), and read by Panel, layouts, the pack, 3D and the bill; its settings once, by its
  * name (`Project.strips`, v0.9 E405).
  *
@@ -11,12 +11,12 @@
  * changes and at its right end, in the profile and colour of the block to its left (the block to the left dictates the
  * plate to its right, a block's open side being its right).
  */
-import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
+import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 import { bodyOf, profileOf } from "./termmodels3d";
 import { blockWords } from "./termnames";
-import { locatedById, projectMemo } from "./elementindex";
+import { projectMemo } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -25,9 +25,6 @@ export function terminalFn(el: Pick<Element, "params">): TermFn {
   const fn = String(el.params.function ?? "plain");
   return fn === "fuse" ? "fuse" : fn === "disconnect" ? "disconnect" : fn === "earth" ? "earth" : "feed";
 }
-
-/** A connection's name (17:08): a block's two sides, by role. */
-export const CONN_LABELS: Record<TermConn, string> = { f1: "Field 1", f2: "Field 2", p1: "Panel 1", p2: "Panel 2" };
 
 /** A level's name on a block of two or three: *Upper*, *Middle*, *Lower*. */
 export const levelName = (levels: number, n: number): string => (n === 0 ? "Upper" : n === levels - 1 ? "Lower" : "Middle");
@@ -69,7 +66,7 @@ export function stripNames(project: Project): string[] {
 
 /**
  * Draft drives the numbers (v0.9 E397, E401): a number whose terminal has gone from Draft, or is now on another strip,
- * comes off its connection, leaving it empty and its block where it is (nothing moves or closes up by itself: V8, R31).
+ * comes off its block, leaving it free where it is (nothing moves or closes up by itself: V8, R31).
  * Says whether anything came off.
  */
 export function syncStripNumbers(project: Project): boolean {
@@ -82,13 +79,9 @@ export function syncStripNumbers(project: Project): boolean {
         for (const p of rs.pieces) {
           if (p.kind !== "block") continue;
           for (const l of p.levels) {
-            if (!l.on) continue;
-            for (const c of Object.keys(l.on) as TermConn[]) {
-              if (stripOf.get(l.on[c]!) === rs.strip) continue;
-              delete l.on[c];
-              changed = true;
-            }
-            if (!Object.keys(l.on).length) delete l.on;
+            if (!l.on || stripOf.get(l.on) === rs.strip) continue;
+            delete l.on;
+            changed = true;
           }
         }
   return changed;
@@ -184,37 +177,12 @@ export function blockProfile(project: Pick<Project, "strips" | "groupMarkers" | 
   return `${outline}|${conns}`;
 }
 
-/** A level's connections, in the window's column order (V30): two (one each side), three (two on one side) or four. */
-export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
-  if (l.conns === 4) return ["f1", "f2", "p1", "p2"];
-  if (l.conns === 3) return l.twoOn === "panel" ? ["f1", "p1", "p2"] : ["f1", "f2", "p1"];
-  return ["f1", "p1"];
-}
-
-/** The terminals on a level, by element id, field side first: each number once. */
-export const levelNumbers = (l: Pick<TermLevel, "on">): string[] => [...new Set((["f1", "f2", "p1", "p2"] as TermConn[]).map((c) => l.on?.[c]).filter((x): x is string => !!x))];
-
-/**
- * The number a level's one marker says (v0.9 E483, ruled 25 Dec 2026, 20:22): of a ring of numbers on it (v0.9 E401),
- * the first along the strip, by sheet then left to right, the one its wires take (NU-5), never the numbers joined; its
- * only one otherwise. A ring on a supply is its supply's number on every connection, so its marker is that.
- */
-export function levelLead(project: Project, l: Pick<TermLevel, "on">): string | undefined {
-  const ids = levelNumbers(l);
-  if (ids.length < 2) return ids[0];
-  let best: { id: string; page: number; x: number; y: number } | undefined;
-  for (const id of ids) {
-    const at = locatedById(project, id);
-    if (!at) continue;
-    const it = { id, page: at.page.number, x: at.el.pos[0], y: at.el.pos[1] };
-    if (!best || it.page < best.page || (it.page === best.page && (it.x < best.x || (it.x === best.x && it.y < best.y)))) best = it;
-  }
-  return best?.id ?? ids[0];
-}
+/** The numbers on a block, by their terminals' element ids, its levels upper first: one a level at most (v0.9 E904). */
+export const blockNumbers = (b: Pick<TermBlock, "levels">): string[] => b.levels.flatMap((l) => (l.on ? [l.on] : []));
 
 /** A block's terminals in Draft (v0.9 E553): those its numbers are, in the order the drawing holds them. */
 export function blockTerminals(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): Element[] {
-  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  const ids = new Set(blockNumbers(b));
   return project.pages.flatMap((pg) => pg.elements.filter((e) => ids.has(e.id)));
 }
 
@@ -298,7 +266,7 @@ export function numberBand(project: Project): (id: string) => Band | undefined {
  * number, or only on earth levels (an earth goes with the circuit it's beside, and makes no change).
  */
 export function blockBand(b: Pick<TermBlock, "levels">, band: (id: string) => Band | undefined): Band | undefined {
-  const bands = b.levels.filter((l) => l.fn !== "earth").flatMap((l) => levelNumbers(l).map(band));
+  const bands = b.levels.filter((l) => l.fn !== "earth" && l.on).map((l) => band(l.on!));
   return bands.includes("lv") ? "lv" : bands.includes("elv") ? "elv" : undefined;
 }
 
@@ -351,8 +319,8 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     const shift = blockOff(p);
     const off = shift ? { off: shift } : {};
     const fns = p.levels.map((l) => l.fn);
-    // Each level's terminal its one marker's (v0.9 E483): a ring's first along the strip.
-    push({ kind: "block", w, h, ...off, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
+    // Each level's terminal: its number's (v0.9 E904).
+    push({ kind: "block", w, h, ...off, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(l.on ?? "")), colour: setup.colour });
     const next = blocks[i + 1];
     const nextBlock = next?.kind === "block" ? next : undefined;
     // The block to the left dictates the plate to its right (C3): wherever the side profile changes (v0.9 E560, as ruled
@@ -509,9 +477,9 @@ export function stripItem(ps: PlacedStrip): GaItem {
 export const placedStripOf = (it: GaItem): PlacedStrip | undefined => ITEM_STRIP.get(it);
 
 /** A strip's numbers on its rail, by their terminals' element ids, in rail order. */
-export const placedNumbers = (ps: Pick<PlacedStrip, "rs">): string[] => [...new Set(ps.rs.pieces.flatMap((p) => (p.kind === "block" ? p.levels.flatMap((l) => levelNumbers(l)) : [])))];
+export const placedNumbers = (ps: Pick<PlacedStrip, "rs">): string[] => ps.rs.pieces.flatMap((p) => (p.kind === "block" ? blockNumbers(p) : []));
 
-/** Where a number sits on its strip (v0.9 E401): its rail, the block and level it's on, and the connection. */
+/** Where a number sits on its strip (v0.9 E401): its rail, and the block and level it's on. */
 export interface NumberSeat {
   page: Page;
   rail: GaItem;
@@ -520,10 +488,9 @@ export interface NumberSeat {
   /** The block's number on its strip, 1 to n. */
   no: number;
   level: number;
-  conn: TermConn;
 }
 
-/** Where each number is placed on a strip, by its terminal's element id: its first connection, field side first. */
+/** Where each number is placed on a strip, by its terminal's element id. */
 export function numberSeats(project: Project): Map<string, NumberSeat> {
   const out = new Map<string, NumberSeat>();
   for (const page of project.pages)
@@ -534,10 +501,7 @@ export function numberSeats(project: Project): Map<string, NumberSeat> {
           if (p.kind !== "block") continue;
           no++;
           p.levels.forEach((l, level) => {
-            for (const conn of ["f1", "f2", "p1", "p2"] as TermConn[]) {
-              const id = l.on?.[conn];
-              if (id && !out.has(id)) out.set(id, { page, rail, rs, block: p, no, level, conn });
-            }
+            if (l.on && !out.has(l.on)) out.set(l.on, { page, rail, rs, block: p, no, level });
           });
         }
       }
