@@ -16,13 +16,14 @@ import { terminalPoint } from "./symbols";
 
 /**
  * v0.9 E895: a wire down from a module to a terminal along goes once across. With nothing between the two to turn by, the
- * router took it down to the terminals, back up under the module and down again.
+ * router took it down to the terminals, back up under the module and down again. And E896: a fused terminal's fuse, which
+ * stands out of its block, is in a wire's way.
  */
 await AvoidLib.load();
 const avoid = AvoidLib.getInstance();
 
-/** A controller over its strip, its terminals `off` along or `every` so many; a rail between for its commons; a link arrow among its wires. */
-function controller({ off = 0, every = 0, arrowAt = -1 }) {
+/** A controller over its strip, its terminals `off` along or `every` so many; a rail between for its commons; a fused terminal or a link arrow among its wires. */
+function controller({ off = 0, every = 0, arrowAt = -1, fused = [] as number[] }) {
   const p = newProject("E895");
   const pg = p.pages[0]!;
   setBoundary(p, pg.id, 56);
@@ -46,7 +47,7 @@ function controller({ off = 0, every = 0, arrowAt = -1 }) {
       pairLinkEnds(p, arrow.id, far.id);
       continue;
     }
-    const k = addElement(p, pg.id, "terminal", [every ? 20 + i * every : at[0] + off, 56], { params: { strip: "X1" } });
+    const k = addElement(p, pg.id, "terminal", [every ? 20 + i * every : at[0] + off, 56], { params: { strip: "X1", ...(fused.includes(i) ? { function: "fuse" } : {}) } });
     connect(p, pg.id, [view.id, q.pins[0]!], [k.id, "1"]);
   }
   for (const c of new Set(m.points!.map((q) => q.pins[1]!))) connect(p, pg.id, [view.id, c], [rail.id, String(terminalPoint(view, c)![0] - 4)]);
@@ -113,5 +114,26 @@ describe("v0.9 E895: a wire goes once across", () => {
     expect(left(buildBms01(avoid).project)).toEqual([[10, 1]]);
     expect(left(buildDb01(avoid).project)).toEqual([]);
     expect(left(buildKs01(avoid).project)).toEqual([[4, 1]]);
+  }, 120000);
+});
+
+describe("v0.9 E896: a fused terminal's fuse is in a wire's way", () => {
+  test("no wire goes across through the fuse out of the block, and a wire to it comes straight down", () => {
+    const { pg } = controller({ off: 20, fused: [2, 5, 9] });
+    const fuses = pg.elements.filter((e) => e.symbol === "terminal" && e.params.function === "fuse");
+    expect(fuses.length).toBe(3);
+    for (const f of fuses) {
+      const r = { x: f.pos[0] - 0.4, y: terminalPoint(f, "1")![1] + 0.1, w: 0.8, h: 2.8 };
+      for (const s of pg.segments) expect(through(s.points, r)).toBe(false);
+      const own = pg.segments.find((s) => s.to[0] === f.id)!;
+      expect(own.points[own.points.length - 2]![0]).toBe(f.pos[0]);
+    }
+  });
+
+  test("on the examples, none", () => {
+    for (const p of [buildCp01(avoid).project, buildCp02(avoid).project, buildKs01(avoid).project])
+      for (const pg of p.pages)
+        for (const f of pg.elements.filter((e) => e.symbol === "terminal" && e.params.function === "fuse" && e.params.onBlock === true))
+          for (const s of pg.segments) expect([pg.number, f.tag, through(s.points, { x: f.pos[0] - 0.4, y: terminalPoint(f, "1")![1] + 0.1, w: 0.8, h: 2.8 })]).toEqual([pg.number, f.tag, false]);
   }, 120000);
 });

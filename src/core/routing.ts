@@ -72,9 +72,13 @@ const ROW_CLEAR = STUB_LEN - BUFFER - 0.05;
 function obstacleRect(el: Element): Rect | null {
   // Annotations (text, boxes, tables, pictures) are drawn over; wires don't avoid them.
   if (NOT_OBSTACLES.has(el.symbol) || benchOf(el) === "annotate") return null;
-  // A cell of the terminal block: the block is one obstacle (blockRect), not a row of cells with gaps.
-  if (el.symbol === "terminal" && el.params.onBlock === true) return null;
   const g = localGeometry(el, "");
+  // A cell of the terminal block: the block is one obstacle (blockRect), not a row of cells with gaps. A fused one's fuse
+  // stands out of it, on the wire, and is one of its own (v0.9 E896).
+  if (el.symbol === "terminal" && el.params.onBlock === true) {
+    const out = g.body.y - g.bbox.y;
+    return out > 1 ? { x: el.pos[0] - 0.5, y: el.pos[1] + g.bbox.y + INSET, w: 1, h: out - INSET } : null;
+  }
   if (el.symbol === "plant-view") {
     // A view's pin row is kept clear like the block (v0.4.x F6): pushed out past its pins,
     // so nothing runs along it but each wire's stub into its own pin.
