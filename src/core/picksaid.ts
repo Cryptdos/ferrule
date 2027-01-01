@@ -148,6 +148,8 @@ export function pickSaid(project: Project, it: GaItem): Pick {
     return { what: `Isolator handle, ${body?.handleColours ? HANDLES[body.handleColours] : "red on yellow"}${body?.handle === "lever" ? ", lever" : ""}`, unsaid: [] };
   }
   const dev = gaItemDevice(project, it);
+  // A pan assembly is one part, its rails, its busbar and its bars in it (v0.9 E153).
+  if (it.kind === "assembly") return { what: dev?.name ?? "Pan assembly", unsaid: dev ? [] : ["device"] };
   if (it.module) {
     const m = project.plant.find((x) => x.id === it.module);
     if (m?.module) return dev ? { what: dev.name, unsaid: [] } : { what: `Controller module ${moduleTypeName(m.module)}`, unsaid: ["device"] };

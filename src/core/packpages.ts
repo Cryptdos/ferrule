@@ -62,6 +62,8 @@ export const footOf = (_pg?: unknown): number => BOTTOM;
 export const LIST_HEAD = 6.6;
 /** *Where you are*, at the top of the second column: its heading and its picture, mm. */
 export const PACK_WHERE = { w: 34, h: 34, head: 4 };
+/** Where it starts at a page's foot, mm down: the panel's bottom takes a little more, its strip between the panel and its word. */
+export const whereAtFoot = (w: Pick<PackWhere, "strip"> | undefined): number => BOTTOM - PACK_WHERE.h - PACK_WHERE.head + 2 - (w?.strip === "bottom" ? 3.2 : 0);
 
 /** Words on as many lines as a width takes, as the font measures them; one too long for a line by itself keeps it. */
 export function wrapWords(text: string, w: number, size = PACK_T): string[] {
@@ -211,7 +213,8 @@ export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[
     const c: Point = [b.x + b.w / 2, b.y + b.h / 2];
     const p: Point = [(m.x - view.x) * k, (m.y - view.y) * k];
     const places: { at: Point; far: boolean }[] = m.kind === "rect" || m.kind === "oval" ? [{ at: c, far: false }] : [];
-    for (const g of [0.35, 1.6, 3.2, 4.8, 6.4]) {
+    // Clear of an outline's own line, which the letter's white ground would cut into at any nearer.
+    for (const g of [m.kind === "rect" || m.kind === "oval" ? 0.65 : 0.35, 1.6, 3.2, 4.8, 6.4]) {
       const [dx, dy] = [b.w / 2 + w / 2 + g, b.h / 2 + h / 2 + g];
       const [nx, ny] = [b.w / 2 + w * 0.3 + g, b.h / 2 + h * 0.3 + g];
       for (const [x, y] of [[0, dy], [0, -dy], [nx, ny], [nx, -ny], [-nx, ny], [-nx, -ny], [dx, 0], [-dx, 0], [w * 0.5, dy], [-w * 0.5, dy], [w * 0.5, -dy], [-w * 0.5, -dy]] as Point[]) places.push({ at: [c[0] + x, c[1] + y], far: g > 0.35 });

@@ -294,7 +294,7 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
     expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right", "left", "right"]);
     // Marked by its outline, as what's screwed down is (v0.9 E242); its four fixings drawn on it, not marked.
     const mark = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!;
-    expect([mark.marks, mark.outlines!.map((o) => [o.what, o.fixings?.length])]).toEqual([[], [["PAN1", 4]]]);
+    expect([mark.marks, mark.outlines!.map((o) => [o.what, o.fixings?.length])]).toEqual([[], [["PAN1 · Pan assembly, 8 way TP", 4]]]);
   });
   test("it stands in the 3D view as one piece, what's on it on it", () => {
     const { project: p, ga } = ks;

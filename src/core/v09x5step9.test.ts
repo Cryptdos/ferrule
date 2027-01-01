@@ -118,7 +118,7 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     expect(pack.filter((s) => s.of === "Backplate C1" && /Screwed/.test(s.title)).some((s) => JSON.stringify(s.rows).includes(sw.tag))).toBe(false);
     // The plate's marked for the pan's outline and nothing else (v0.9 E242).
     const mark = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!;
-    expect([mark.marks, mark.outlines!.map((o) => o.what)]).toEqual([[], ["PAN1"]]);
+    expect([mark.marks, mark.outlines!.map((o) => o.what)]).toEqual([[], ["PAN1 · Pan assembly, 8 way TP"]]);
     const slot = panParts({ ...PAN_START, incomer: "block" }, ks.ga.pan!.w, ks.ga.pan!.h).slot;
     const rails = panel3d(p)!.blocks.find((b) => b.kind === "assembly")!.model!.filter((s) => s.t === "box" && s.m === "steel" && s.y[0] > slot.y);
     expect(rails).toEqual([]);

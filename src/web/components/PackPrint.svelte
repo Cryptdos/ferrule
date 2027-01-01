@@ -23,7 +23,7 @@
   import PackHead from "./PackHead.svelte";
   import { figureFar, pageSplit, PACK_SPLIT, pieceFrame, pieceKey, runText, WHOSE, whereUnder, whoseOf, type PieceFrame } from "../../core/packplace";
   import { PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { footOf, PACK_BOTTOM, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { footOf, PACK_BOTTOM, sideKey, SIDE_KEY, listColumns, listRoom, listTall, LIST_ROW, whereAtFoot, wherePlace, WHERE_CUT, WHERE_IN, packLegend, pageKey, placeLetters, oddSizes, runNumbers, wrapWords, railDrawn, RAIL_PAGE, EDGE, edgeFigures, DATUM_SIDE, EDGE_WORD, topPlace, markBox, writeFirst, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type EdgeFigure, type ListRow, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -627,7 +627,7 @@
 
       <!-- Where you are and the key: under the list where they go there, which leaves its piece the more of the page, else beside it. -->
       {#if under}
-        {#if pg.where}{@render whereBox(pg.where, WIDE.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+        {#if pg.where}{@render whereBox(pg.where, WIDE.x, whereAtFoot(pg.where))}{/if}
         {@render keyIn(key, WIDE.x + PACK_WHERE.w + 8, 85, { foot: footOf(pg) })}
       {:else}
         {#if pg.where}{@render whereBox(pg.where, WIDE.side, top)}{/if}
@@ -790,7 +790,7 @@
         {/each}
         <line class="rule light" x1={L.x} y1={g.foot} x2={L.x + L.w} y2={g.foot} />
       {/each}
-      {#if pg.where}{@render whereBox(pg.where, L.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {#if pg.where}{@render whereBox(pg.where, L.x, whereAtFoot(pg.where))}{/if}
       {@render keyIn(pieceKey(pg), L.x + PACK_WHERE.w + 8, L.w - PACK_WHERE.w - 8, { foot: footOf(pg) })}
       {#if pg.runs}{@render figures(pg.runs, mf)}{/if}
       <path class="area" d={platePath(mf.x, mf.y, pg.area.w * mf.k, pg.area.h * mf.k, pg.area.cut, undefined, mf.k)} />
@@ -1190,7 +1190,7 @@
         <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + table.w} y2={top + tall} />
       {/each}
 
-      {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {#if pg.where}{@render whereBox(pg.where, BOX.x, whereAtFoot(pg.where))}{/if}
       {@render keyIn(pieceKey(pg), BOX.x + PACK_WHERE.w + 8, PACK_SPLIT.table - BOX.x - PACK_WHERE.w - 10, { foot: footOf(pg) })}
 
       {#if pg.runs}{@render figures(pg.runs, f)}{/if}

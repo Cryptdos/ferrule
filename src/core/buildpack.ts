@@ -1020,13 +1020,12 @@ const earthBarLong = (it: GaItem) => `${earthBarSaid(it)}, ${whole(Math.max(it.w
 /** What's screwed down, in a word or two for its outline: an earth bar by what it is, a part by its tag and what it is. */
 const screwedName = (project: Project, it: GaItem): string => {
   if (it.kind === "earthbar") return earthBarSaid(it);
-  if (it.kind !== "device") return nameOf(project, it);
   const q = saidOf(project, it);
   return [q.tag, q.what].filter(Boolean).join(" · ");
 };
 /** A part on a table's line: what it is, its tag, and under it where it goes (`where`) and what it's for. */
 function partOn(project: Project, it: GaItem, where = ""): Pick<PackRow, "what" | "note" | "tag"> {
-  const q = it.kind === "device" ? saidOf(project, it) : { what: it.kind === "earthbar" ? earthBarLong(it) : nameOf(project, it), tag: "", words: "" };
+  const q = it.kind === "earthbar" ? { what: earthBarLong(it), tag: "", words: "" } : saidOf(project, it);
   const note = [where, q.words].filter(Boolean).join(" · ");
   return { what: q.what, ...(note ? { note } : {}), ...(q.tag ? { tag: q.tag } : {}) };
 }

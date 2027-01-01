@@ -9,7 +9,7 @@ import { buildLargest } from "../bench/largest";
 import { buildPack, type PackPage } from "./buildpack";
 import { panelPlates } from "./ga";
 import type { Project } from "./model";
-import { footOf, listColumns, listRoom, listTall, PACK_LIST, PACK_MIN_K, PACK_TOP, pageKey, sideKey, WIDE } from "./packpages";
+import { footOf, listColumns, listRoom, listTall, PACK_LIST, PACK_MIN_K, PACK_TOP, PACK_WHERE, pageKey, sideKey, whereAtFoot, wherePlace, WIDE } from "./packpages";
 import { OVER_WHERE, PACK_HEAD, PACK_SPLIT, packDetails, packTitle, pageSplit, PIECE_PAGE, pieceFrame, pieceKey, pieceKind, readable, whereUnder, wideFoot } from "./packplace";
 import { exportDetails } from "./titleblock";
 import { textWidth } from "./textwidth";
@@ -130,6 +130,17 @@ describe("v0.9 E932: one head for every page", () => {
     // The foot they had is the lists': down to the border, 205.
     expect(footOf()).toBe(203);
     for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.fit)) for (const l of q.fit!.lines) expect([name, said(q), l.line.y + l.line.tall <= 203]).toEqual([name, said(q), true]);
+  });
+  test("where you are, at a page's foot, ends inside its border: the bottom's word is under its strip", () => {
+    const seen = new Set<string | undefined>();
+    for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.where)) {
+      const w = q.where!;
+      const at = wherePlace(w);
+      const ends = whereAtFoot(w) + PACK_WHERE.head + 2 + at.h + (at.under ? (w.strip === "bottom" ? 7 : 3.8) + 0.6 : 0);
+      expect([name, said(q), ends <= 204]).toEqual([name, said(q), true]);
+      seen.add(w.strip);
+    }
+    expect([...seen].sort()).toEqual(["bottom", "left", "right", "top", undefined]);
   });
   test("they're on one line, each plain or said by what it is, clear of the piece", () => {
     const narrow = Math.min(...Object.values(PACK_SPLIT)) - PACK_HEAD.x - 3;
