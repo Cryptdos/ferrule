@@ -5,13 +5,12 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
-import { all, any, backOf, deadLines, holds, isNow, logicOf, type Line, type Logic, type Out, type Term } from "./logic";
+import { all, any, backOf, deadLines, holds, isNow, logicOf, type Line, type Logic, type Term } from "./logic";
 import { speaker } from "./logicsaid";
 import { type Element, type Project, clone, newProject } from "./model";
 import { addElement, addSupply, addSwitchedLine, connect, deleteSegments, linkContact } from "./ops";
-import { circuitOf, initialState, settle, type SimState } from "./sim";
-import { localGeometry } from "./symbols";
-import { controlBusbars } from "./testing";
+import { circuitOf, initialState, settle } from "./sim";
+import { asSimulated, logicPanel, topToFoot } from "./testing";
 
 const built: [string, Project][] = [
   ["CP-01", buildCp01(null).project],
@@ -22,52 +21,10 @@ const built: [string, Project][] = [
 ];
 const of = (name: string) => built.find(([n]) => n === name)![1];
 
-/** Every line of a project's logic asked against what its thing does in Simulate, each switch, button, plant's output and channel put at random: how many were asked, and which weren't so. */
-function against(p: Project, states: number): { asked: number; wrong: string[] } {
-  const logic = logicOf(p);
-  const c = circuitOf(p);
-  const s0 = initialState(c);
-  const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  let seed = 7;
-  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const byId = new Map(logic.lines.map((l) => [l.id, l]));
-  const wrong = new Set<string>();
-  let asked = 0;
-  for (let i = 0; i < states; i++) {
-    const start: SimState = { ...s0, inputs: { ...s0.inputs } };
-    for (const x of c.inputs) {
-      // Breakers, fuses and knife terminals are taken as made.
-      const e = els.get(x.el);
-      if (e && ["isolator", "fuse", "terminal"].includes(e.symbol)) continue;
-      start.inputs[x.el] = x.positions ? Math.floor(rnd() * x.positions.length) : rnd() < 0.5 ? 1 : 0;
-    }
-    const s = settle(c, start);
-    if (s.short || s.unstable) continue;
-    // A rail as its own line has it, so the line's held too.
-    const railOn = (ref: string, seen: readonly string[] = []): boolean => {
-      const l = byId.get(ref);
-      return !l || (!seen.includes(ref) && holds(l.when, (t) => (t.kind === "rail" ? railOn(t.ref, [...seen, ref]) === t.on : isNow(c, s, t))));
-    };
-    const is = (t: Term) => (t.kind === "rail" ? railOn(t.ref) === t.on : isNow(c, s, t));
-    const does = (o: Out) => (o.kind === "lamp" ? !!s.lamps[o.ref] : !!s.energised[o.ref]);
-    const ask = (o: Out, when: Logic, want = true) => {
-      asked++;
-      if ((holds(when, is) === want || !!(o.test && holds(o.test, is))) !== does(o)) wrong.add(`${o.kind} ${o.ref}`);
-    };
-    for (const l of logic.lines) {
-      if (l.out.kind !== "rail") ask(l.out, l.when);
-      for (const w of l.works) ask(w.out, { op: "is", kind: l.out.kind === "rail" ? "rail" : l.out.kind === "timer" ? "timer" : "relay", ref: l.out.ref, on: true, by: [] }, w.on);
-    }
-    for (const t of logic.through) for (const w of t.effects) ask(w.out, t.cause, w.on);
-    for (const o of logic.never) ask(o, { op: "never" });
-  }
-  return { asked, wrong: [...wrong] };
-}
-
 describe("v0.9 E862: read off the wiring", () => {
   for (const [name, p] of built)
     test(`${name}: every line does as Simulate does, in states put at random`, () => {
-      const r = against(p, 60);
+      const r = asSimulated(p, 60);
       expect(r.wrong).toEqual([]);
       expect(r.asked).toBeGreaterThan(name === "DB-01" ? 0 : 500);
     }, 120000);
@@ -126,33 +83,10 @@ describe("v0.9 E862: joined up", () => {
   });
 });
 
-/** Something with a top and a foot, its two ends' names. */
-const ends = (el: Element): [string, string] => { const [a, b] = [...localGeometry(el, "").terminals].sort((x, y) => x.at[1] - y.at[1]); return [a!.name, b!.name]; };
-
 describe("v0.9 E862: case by case", () => {
-  /** 24 V and 0 V rails, and a second rail, *FCCT*, made from the first by whatever `by` puts between them. */
-  function panel() {
-    const p = newProject("t");
-    const pg = p.pages[0]!;
-    const w = (a: [string, string], b: [string, string]) => connect(p, pg.id, a, b);
-    const { cct, ov } = controlBusbars(p, pg.id, 6, 80, 140);
-    const fcct = addSwitchedLine(p, String(cct.params.dist), { name: "FCCT" });
-    const rail = addElement(p, pg.id, "rail", [6, 20], { params: { dist: fcct.id, length: 120 } });
-    const put = (symbol: string, x: number, y: number, more: Parameters<typeof addElement>[4] = {}) => addElement(p, pg.id, symbol, [x, y], more);
-    /** Between two places, each thing wired to the next. */
-    const chain = (from: [string, string], els: readonly Element[], to: [string, string]) => {
-      let at = from;
-      for (const e of els) (w(at, [e.id, ends(e)[0]]), (at = [e.id, ends(e)[1]]));
-      w(at, to);
-    };
-    const line = (e: Element | string) => logicOf(p).lines.find((l) => l.id === (typeof e === "string" ? e : e.id));
-    const said = (e: Element | string) => { const l = line(e); return l && speaker(p, logicOf(p)).say(l.when); };
-    return { p, pg, w, put, chain, line, said, cct, ov, rail, fcct };
-  }
-
   test("a rail made from another: through a contact, what closes it; by wire alone, straight; through a fuse, through that; joined to nothing, no line", () => {
-    const made = (els: (x: ReturnType<typeof panel>) => Element[], join = true) => {
-      const x = panel();
+    const made = (els: (x: ReturnType<typeof logicPanel>) => Element[], join = true) => {
+      const x = logicPanel();
       const list = els(x);
       if (join) x.chain([x.cct.id, "10"], list, [x.rail.id, "4"]);
       return { line: x.line(x.fcct.id), said: x.said(x.fcct.id), ids: list.map((e) => e.id) };
@@ -167,8 +101,73 @@ describe("v0.9 E862: case by case", () => {
     expect(made(() => [], false).line).toBeUndefined();
   });
 
+  test("a rail through a contact, and one from that through a fuse: each its own line, and what's on either asks for the first live", () => {
+    const x = logicPanel();
+    x.chain([x.cct.id, "10"], [x.put("pushbutton", 10, 13, { label: "STOP", params: { contact: "nc" } })], [x.rail.id, "4"]);
+    const sub = addSwitchedLine(x.p, x.fcct.id, { name: "SUB" });
+    const last = addSwitchedLine(x.p, sub.id, { name: "LAST" });
+    const [r2, r3] = [sub, last].map((d, i) => x.put("rail", 6, 34 + 14 * i, { params: { dist: d.id, length: 120 } }));
+    const fuse = x.put("fuse", 16, 27, { params: { rating: "2A" } });
+    x.chain([x.rail.id, "10"], [fuse], [r2!.id, "10"]);
+    x.chain([r2!.id, "20"], [x.put("pushbutton", 26, 41, { label: "TEST" })], [r3!.id, "20"]);
+    for (const [i, r] of [x.rail, r2!, r3!].entries()) x.chain([r.id, String(40 + 10 * i)], [x.put("lamp", 46 + 10 * i, 70, { label: `ON ${i + 1}` })], [x.ov.id, String(46 + 10 * i)]);
+    const lines = logicOf(x.p).lines;
+    const s = speaker(x.p, logicOf(x.p));
+    expect(lines.map((l) => [s.out(l.out).main, s.say(l.when), l.fused ?? null, l.works.map((w) => s.out(w.out).main).join()])).toEqual([
+      ["FCCT", "Stop not pressed", null, "On 1,On 2"],
+      ["LAST", "FCCT live and Test pressed", null, "On 3"],
+      ["SUB", "FCCT live", [fuse.id], ""],
+    ]);
+    expect(asSimulated(x.p, 40).wrong).toEqual([]);
+  });
+
+  /** A load rail made from the mains, which a generator comes to as well, each through its own contactor; the neutral switched with them, or the mains' own. */
+  function changeover(neutral: boolean, interlocked = true) {
+    const x = logicPanel();
+    const supply = (name: string, a: string, b: string) => addSupply(x.p, { name, voltage: 230, system: "1ph", conductors: [{ name: a }, { name: b }] });
+    const of = (s: string, n: string) => x.p.distributions.find((d) => d.supply === s && d.name === n)!.id;
+    const [mains, gen] = [supply("Mains", "L", "N"), supply("Generator", "GL", "GN")];
+    const rail = (dist: string, at: number, y: number, length = 24) => x.put("rail", at, y, { params: { dist, length } });
+    const pair = (s: string, a: string, b: string, at: number) => {
+      const two = [rail(of(s, a), at, 24), rail(of(s, b), at, 28)] as const;
+      const inc = x.put("supply", at - 4, 40, { params: { supply: s } });
+      const [t, f] = topToFoot(inc);
+      x.w([inc.id, t], [two[0].id, "1"]), x.w([inc.id, f], [two[1].id, "2"]);
+      return two;
+    };
+    const [[l, n], [gl, gn]] = [pair(mains.id, "L", "N", 70), pair(gen.id, "GL", "GN", 104)];
+    const load = addSwitchedLine(x.p, of(mains.id, "L"), { name: "LOAD L" });
+    const back = neutral ? addSwitchedLine(x.p, of(mains.id, "N"), { name: "LOAD N" }) : undefined;
+    const [k1, k2] = [x.put("coil", 20, 60), x.put("coil", 40, 60)];
+    const con = (k: Element, at: number, y: number, contact = "no") => { const c = x.put("contact", at, y, { params: { contact } }); linkContact(x.p, c.id, k.id); return c; };
+    const [run1, run2] = [x.put("pushbutton", 20, 30, { label: "MAINS" }), x.put("pushbutton", 40, 30, { label: "GENERATOR" })];
+    x.chain([x.cct.id, "20"], [run1, ...(interlocked ? [con(k2, 20, 44, "nc")] : [])], [k1.id, "A1"]);
+    x.chain([x.cct.id, "40"], [run2, ...(interlocked ? [con(k1, 40, 44, "nc")] : [])], [k2.id, "A1"]);
+    x.w([k1.id, "A2"], [x.ov.id, "20"]), x.w([k2.id, "A2"], [x.ov.id, "40"]);
+    const ll = rail(load.id, 70, 56, 60);
+    const ln = back ? rail(back.id, 70, 66, 60) : n;
+    x.chain([l.id, "4"], [con(k1, 74, 42)], [ll.id, "4"]), x.chain([gl.id, "4"], [con(k2, 108, 42)], [ll.id, "38"]);
+    if (back) x.chain([n.id, "12"], [con(k1, 82, 42)], [ln.id, "12"]), x.chain([gn.id, "12"], [con(k2, 116, 42)], [ln.id, "46"]);
+    const lamp = x.put("lamp", 90, 61, { label: "ON" });
+    x.w([ll.id, "20"], [lamp.id, topToFoot(lamp)[0]]), x.w([lamp.id, topToFoot(lamp)[1]], [ln.id, "20"]);
+    return { ...x, k1, k2, load, back, lamp };
+  }
+  test("a changeover: the second supply's said, and that they're never both at once; a switched neutral is a rail as any other", () => {
+    const own = changeover(false);
+    expect([own.line(own.load.id)!.over, !!own.line(own.load.id)!.other]).toEqual([true, true]);
+    const x = changeover(true);
+    const s = speaker(x.p, logicOf(x.p));
+    expect(s.say(x.line(x.load.id)!.when)).toMatch(/^R\? in$/);
+    expect([s.say(x.line(x.back!.id)!.when), x.line(x.back!.id)!.over]).toEqual(["R? in", true]);
+    expect(logicOf(x.p).never).toEqual([]);
+    for (const p of [own.p, x.p]) expect(asSimulated(p, 60).wrong).toEqual([]);
+    // With nothing to keep them apart, they can be.
+    const loose = changeover(true, false);
+    expect([!!loose.line(loose.load.id)!.other, loose.line(loose.load.id)!.over]).toEqual([true, undefined]);
+  });
+
   test("another supply that comes to a rail is said apart, and nothing on the rail is read as worked by it", () => {
-    const x = panel();
+    const x = logicPanel();
     x.chain([x.cct.id, "10"], [x.put("pushbutton", 10, 13, { label: "STOP", params: { contact: "nc" } })], [x.rail.id, "4"]);
     expect(x.line(x.fcct.id)!.other).toBeUndefined();
     const other = addSupply(x.p, { name: "Other", voltage: 24, system: "dc" });
@@ -181,12 +180,12 @@ describe("v0.9 E862: case by case", () => {
   });
 
   test("a relay that holds itself in, one that could only be in already, and one with no way to it", () => {
-    const x = panel();
+    const x = logicPanel();
     const k = x.put("coil", 20, 60, { label: "RUN" });
     const [stop, start, own] = [x.put("pushbutton", 20, 30, { label: "STOP", params: { contact: "nc" } }), x.put("pushbutton", 20, 42, { label: "START" }), x.put("contact", 30, 42)];
     linkContact(x.p, own.id, k.id);
     x.chain([x.cct.id, "20"], [stop, start], [k.id, "A1"]);
-    x.chain([stop.id, ends(stop)[1]], [own], [k.id, "A1"]);
+    x.chain([stop.id, topToFoot(stop)[1]], [own], [k.id, "A1"]);
     x.w([k.id, "A2"], [x.ov.id, "20"]);
     expect(x.line(k)!.holds).toBe(true);
     expect(x.said(k)).toMatch(/^Stop not pressed and \(Start pressed or R\? in\)$/);
@@ -199,7 +198,7 @@ describe("v0.9 E862: case by case", () => {
     const lost = x.put("lamp", 90, 60);
     const gap = x.put("contact", 90, 42);
     linkContact(x.p, gap.id, k.id);
-    x.chain([gap.id, ends(gap)[1]], [lost], [x.ov.id, "90"]);
+    x.chain([gap.id, topToFoot(gap)[1]], [lost], [x.ov.id, "90"]);
     expect(logicOf(x.p).never.map((o) => o.ref).sort()).toEqual([only.id, lost.id].sort());
     // A lamp with nothing on its wires is spare, and says nothing.
     const spare = x.put("lamp", 110, 60);
@@ -226,9 +225,9 @@ describe("v0.9 E862: a feed that comes back round", () => {
         const other = s.from[0] === k ? s.to : s.from;
         if (where === "output" && other[0] !== view.id) continue;
         deleteSegments(p, pg.id, [s.id]);
-        connect(p, pg.id, other, [c.id, ends(c)[0]]);
+        connect(p, pg.id, other, [c.id, topToFoot(c)[0]]);
       }
-      connect(p, pg.id, [c.id, ends(c)[1]], [k, "A1"]);
+      connect(p, pg.id, [c.id, topToFoot(c)[1]], [k, "A1"]);
     }
     return p;
   }
@@ -245,7 +244,7 @@ describe("v0.9 E862: a feed that comes back round", () => {
     const p = interlocked("output");
     for (const id of [heat, cool]) expect([at(p, id).back, backOf(at(p, id).when)]).toEqual([undefined, undefined]);
     expect(words(p, at(p, heat).when)).toMatch(/^\(Heat pump in Hand and Heat pump mode in Heating\) or \(Heat pump in Auto and BMS DO1 on and R48-\d+ out\)$/);
-    expect(against(p, 40).wrong).toEqual([]);
+    expect(asSimulated(p, 40).wrong).toEqual([]);
   });
   test("CP-02's has none", () => {
     expect(logicOf(of("CP-02")).lines.filter((l) => l.back)).toEqual([]);

@@ -11,17 +11,16 @@
  * taken as made.
  */
 import { projectMemo } from "./elementindex";
-import type { Element, Project } from "./model";
+import type { Element, LogicKind, Project } from "./model";
 import { circuitOf, isOpenableTerminal, type Circuit, type Link, type SimState } from "./sim";
-import { steady } from "./logicsteady";
+import { mayBe, steady, termKey } from "./logicsteady";
 import { mainPoles } from "./symbols";
 import { UnionFind } from "./unionfind";
 
-type TermKind = "relay" | "timer" | "switch" | "input" | "point" | "rail" | "supply";
 /** One thing's being on or off, or a switch's being in a position. `by`: the contacts and poles it's wired by here; `via`: the relays that stand for it. */
 export interface Term {
   op: "is";
-  kind: TermKind;
+  kind: LogicKind;
   ref: string;
   on: boolean;
   /** A selector's positions, by their values. */
@@ -74,6 +73,8 @@ export interface Line {
   fused?: string[];
   /** A rail that another supply comes to as well, and how: no part of `when`, as nothing on it would work by that. */
   other?: Logic;
+  /** Never both at once, a changeover, or two returns: as it's meant. */
+  over?: true;
 }
 /** One thing that works others by itself: a fault to its lamp and the BMS. */
 export interface Through {
@@ -262,6 +263,8 @@ interface Edge {
   b: string;
   /** From `a` to `b`, in order. */
   is: Logic;
+  /** The switch it is, while it's one and not several folded up. */
+  l?: Link;
 }
 const turned = (x: Logic): Logic => (x.op === "and" ? { ...x, of: [...x.of].reverse() } : x);
 const from = (e: Edge, n: string): Logic => (e.a === n ? e.is : turned(e.is));
@@ -451,9 +454,14 @@ function read(project: Project): DrawnLogic {
   }
   const isPhase = new Set(sources.flatMap((s) => [...s.phases]));
   const isRet = new Set(sources.flatMap((s) => [...s.ret]));
-  /** Rails made from others through something: FCCT from CCT. */
+  /** Rails made from others through something: FCCT from CCT. Of several that are one piece of wiring, with no more than fuses between, the one the others are made from. */
   const made2 = project.distributions.filter((d) => d.id !== "earth" && railAt.has(d.id) && !isPhase.has(railAt.get(d.id)!) && !isRet.has(railAt.get(d.id)!));
-  const railOf = new Map(made2.map((d) => [railAt.get(d.id)!, d]));
+  const railOf = new Map<string, (typeof made2)[number]>();
+  for (const d of made2) { const n = railAt.get(d.id)!; const had = railOf.get(n); if (!had || downOf(project, had.id, d.id)) railOf.set(n, d); }
+  /** What a rail comes down from: one of its supply's own. */
+  const topOf = (d: { id: string }) => project.distributions.find((x) => !x.from && (x.id === d.id || downOf(project, d.id, x.id)));
+  /** One made from a neutral or a 0V: what comes back to it, not what's fed. */
+  const comesBack = (d: { id: string }): boolean => { const t = topOf(d); const n = t && railAt.get(t.id); return n !== undefined && isRet.has(n); };
   const supplyOfRail = (d: (typeof made2)[number]): Source | undefined => {
     // By the supply's own lines: one made from them can be joined to anything.
     const kin = project.distributions.filter((x) => x.supply === d.supply && !x.from).map((x) => railAt.get(x.id)).filter((x): x is string => !!x);
@@ -464,27 +472,27 @@ function read(project: Project): DrawnLogic {
   const next = new Map<string, Edge[]>();
   for (const x of switched) {
     if (x.is.op === "always" || x.is.op === "never") continue;
-    const e: Edge = { a: at(x.l.a), b: at(x.l.b), is: withEnds(x.l, x.is) };
+    const e: Edge = { a: at(x.l.a), b: at(x.l.b), is: withEnds(x.l, x.is), l: x.l };
     if (e.a === e.b) continue;
     for (const n of [e.a, e.b]) next.get(n)?.push(e) ?? next.set(n, [e]);
   }
   /** Where a relay's coil is fed, its other end straight to the return: live there is that relay in. */
   const coilAt = new Map<string, string>();
   for (const l of c.loads) if (l.kind === "coil" && !l.lines && !railOf.has(at(l.a)) && !isPhase.has(at(l.a)) && isRet.has(at(l.b)) && !coilAt.has(at(l.a))) coilAt.set(at(l.a), l.el);
-  /** What's between a point and any of some others, looking no further than a rail, a supply or its return; `coils`, nor than where a relay's fed. */
-  const reach = (foot: string, to: Map<string, Logic>, coils = false): { is: Logic; back: boolean } => {
+  /** What's between a point and any of some others, looking no further than a rail, a supply or its return; `coils`, nor than where a relay's fed; `lands`, by the switches on it that do alone, whatever it's on. */
+  const reach = (foot: string, to: Map<string, Logic>, coils = false, lands?: (e: Edge) => boolean): { is: Logic; back: boolean } => {
     const relay = (n: string): Term | undefined => (coils && coilAt.has(n) ? { op: "is", kind: "relay", ref: coilAt.get(n)!, on: true, by: [coilAt.get(n)!] } : undefined);
     const own = to.get(foot) ?? relay(foot);
     if (own) return { is: own, back: false };
     // On another supply, or on a return: nothing comes to it through a contact but a short.
-    if (isPhase.has(foot) || isRet.has(foot)) return { is: NEVER, back: false };
+    if (!lands && (isPhase.has(foot) || isRet.has(foot))) return { is: NEVER, back: false };
     const seen = new Set([foot]);
     const got = new Set<Edge>();
     const ends: Edge[] = [];
     for (const q = [foot]; q.length; ) {
       const n = q.pop()!;
       for (const e of next.get(n) ?? []) {
-        if (got.has(e)) continue;
+        if (got.has(e) || (lands && n === foot && !lands(e))) continue;
         const m = other(e, n);
         const live = to.get(m) ?? relay(m);
         if (!live && (isPhase.has(m) || isRet.has(m) || railOf.has(m)) && m !== foot) continue;
@@ -506,8 +514,15 @@ function read(project: Project): DrawnLogic {
     const had = endsOf.get(s);
     if (had) return had;
     const live = new Map<string, Logic>([...s.phases].map((n) => [n, s.is]));
-    for (const [n, d] of railOf) if (supplyOfRail(d) === s) live.set(n, railTerm(d));
-    const made = { live, ret: new Map<string, Logic>([...s.ret].map((n) => [n, ALWAYS])) };
+    const ret = new Map<string, Logic>([...s.ret].map((n) => [n, ALWAYS]));
+    const back: [string, { id: string }][] = [];
+    for (const [n, d] of railOf) if (supplyOfRail(d) === s) comesBack(d) ? back.push([n, d]) : live.set(n, railTerm(d));
+    // A switched neutral is its supply's return through what switches it, one from another after it.
+    for (const [n] of back.sort(([, x], [, y]) => (downOf(project, x.id, y.id) ? 1 : downOf(project, y.id, x.id) ? -1 : 0))) {
+      const way = reach(n, ret).is;
+      if (way.op !== "never") ret.set(n, way);
+    }
+    const made = { live, ret };
     endsOf.set(s, made);
     return made;
   };
@@ -604,42 +619,57 @@ function read(project: Project): DrawnLogic {
   for (const [n, d] of railOf) {
     const s = supplyOfRail(d);
     if (!s) continue;
-    const live = new Map<string, Logic>([...s.phases].map((x) => [x, s.is]));
-    for (const [m, q] of railOf) if (m !== n && supplyOfRail(q) === s && !downOf(project, q.id, d.id)) live.set(m, railTerm(q));
-    add({ ref: d.id, kind: "rail" }, reach(n, live));
-    // Another supply that comes to it through a contact: said apart, as nothing on this one would work by it.
-    const others = new Map(project.distributions.flatMap((x): [string, Logic][] => { const m = railAt.get(x.id); return x.supply !== d.supply && x.id !== "earth" && m && !s.phases.has(m) && !isRet.has(m) ? [[m, railTerm(x)]] : []; }));
-    const from2 = reach(n, others).is;
-    const l = from2.op === "never" ? undefined : lines.find((x) => x.id === d.id);
-    if (l) l.other = plain(from2, new Set());
+    const ret = comesBack(d);
+    const from = new Map<string, Logic>(ret ? [...s.ret].map((x) => [x, ALWAYS]) : [...s.phases].map((x) => [x, s.is]));
+    for (const [m, q] of railOf) if (m !== n && supplyOfRail(q) === s && comesBack(q) === ret && !downOf(project, q.id, d.id)) from.set(m, railTerm(q));
+    add({ ref: d.id, kind: "rail" }, reach(n, from));
   }
   // A rail joined to another by wire alone is that rail, whatever was to switch it: it keeps its line, saying so.
+  /** The pieces of wire each rail's bars are on, no fuse between. */
+  const bars = new Map<string, Set<string>>();
+  for (const e of els.values()) if ((e.symbol === "rail" || e.symbol === "busbar") && typeof e.params.dist === "string") for (const k of nodesOf.get(e.id) ?? []) bars.get(e.params.dist)?.add(bare.find(k)) ?? bars.set(e.params.dist, new Set([bare.find(k)]));
+  const barOf = (dist: string): ReadonlySet<string> => bars.get(dist) ?? new Set();
   for (const d of project.distributions) {
     const n = railAt.get(d.id);
-    if (!d.from || !n || d.id === "earth") continue;
+    if (!d.from || !n || d.id === "earth" || railOf.get(n) === d) continue;
     const up = project.distributions.find((x) => x.id === d.from);
-    const as = (up && railAt.get(up.id) === n ? up : undefined) ?? project.distributions.find((x) => x.id !== d.id && x.from !== d.id && railAt.get(x.id) === n);
+    const as = (up && railAt.get(up.id) === n ? up : undefined) ?? project.distributions.find((x) => x.id !== d.id && !downOf(project, x.id, d.id) && railAt.get(x.id) === n);
     if (!as) continue;
-    const barOf = (dist: string) => new Set([...els.values()].filter((e) => (e.symbol === "rail" || e.symbol === "busbar") && e.params.dist === dist).flatMap((e) => nodesOf.get(e.id) ?? []).map((k) => bare.find(k)));
     const [mine, its] = [barOf(d.id), barOf(as.id)];
     const wired = [...mine].some((k) => its.has(k));
     const by = guards.filter((l) => { const [a, b] = [bare.find(l.a), bare.find(l.b)]; return (mine.has(a) && its.has(b)) || (mine.has(b) && its.has(a)); }).map((l) => l.el);
     lines.push({ id: d.id, out: { ref: d.id, kind: "rail" }, when: railTerm(as), key: keyOf(railTerm(as), positions), works: [], ...(wired ? { straight: true as const } : { fused: [...new Set(by)] }) });
+  }
+  // Another supply that comes to one through a contact (v0.9 E875): said apart, as nothing on this one would work by it. Of several with fuses alone between, the one it lands on.
+  for (const d of project.distributions) {
+    const n = railAt.get(d.id);
+    const l = d.from && n ? lines.find((x) => x.id === d.id) : undefined;
+    if (!l || !n) continue;
+    const ret = comesBack(d);
+    const others = new Map(project.distributions.flatMap((x): [string, Logic][] => { const m = railAt.get(x.id); return x.supply !== d.supply && x.id !== "earth" && m && m !== n && comesBack(x) === ret ? [[m, railTerm(x)]] : []; }));
+    const same = project.distributions.filter((x) => railAt.get(x.id) === n);
+    const lands = (e: Edge): boolean => [e.l!.a, e.l!.b].some((k) => at(k) === n && (same.find((x) => barOf(x.id).has(bare.find(k))) ?? railOf.get(n)) === d);
+    const is = reach(n, others, false, lands).is;
+    if (is.op === "never") continue;
+    l.other = plain(is, new Set());
+    // Two returns joined is bonding, and says nothing.
+    if (ret) l.over = true;
   }
   for (const l of c.loads) {
     const out = outOf(l.el);
     if (out) add(out, rawOf(l.el));
   }
   // Ways that can never be, with each relay in or out as its own line has it, are none (`steady`).
-  const whens = new Map(lines.filter((l) => l.out.kind === "relay").map((l) => [l.id, l.when]));
+  const wired = { lines: new Map(lines.filter((l) => l.out.kind === "relay").map((l) => [termKey({ kind: "relay", ref: l.id }), l.when])), positions };
   for (const l of lines) {
     if (l.straight || l.fused || !asks(l.when).some((t) => t.kind === "relay")) continue;
-    const when = tidy(steady(l.when, whens, positions, { all, any: (x) => any(x, positions) }), positions);
+    const when = tidy(steady(l.when, wired, { all, any: (x) => any(x, positions) }), positions);
     if (when.op === "never" || when.op === "always" || JSON.stringify(when) === JSON.stringify(l.when)) continue;
     l.when = when;
     l.key = keyOf(when, positions);
     if (!backOf(when)) delete l.back;
   }
+  for (const l of lines) if (l.other && !mayBe([l.when, l.other], wired)) l.over = true;
   // It keeps itself in where it's asked to be in, never where it's asked to be out.
   for (const l of lines) if (l.holds && !asks(l.when).some((t) => t.kind === "relay" && t.ref === l.out.ref && t.on)) delete l.holds;
   // A lamp or anything else that does as a relay does goes with it; what a relay works by itself is its.
@@ -683,7 +713,8 @@ function downOf(project: Project, id: string, of: string): boolean {
 
 /** Whether anything's as a term says in Simulate now: a contact as it is, a rail by whether it's live there. */
 export function soNow(logic: DrawnLogic, c: Circuit, s: SimState): (t: Term) => boolean {
-  const live = new Set(s.live);
+  // A switched neutral is on where it's through to its supply's own.
+  const live = new Set([...s.live, ...s.returns]);
   const railLive = (ref: string): boolean => (logic.rails.get(ref) ?? []).some((n) => live.has(n));
   return (t) => (t.kind === "rail" ? railLive(t.ref) === t.on : isNow(c, s, t));
 }
@@ -691,7 +722,7 @@ export function soNow(logic: DrawnLogic, c: Circuit, s: SimState): (t: Term) => 
 export function outNow(logic: DrawnLogic, s: SimState, o: Out): boolean {
   switch (o.kind) {
     case "rail":
-      return (logic.rails.get(o.ref) ?? []).some((n) => s.live.includes(n));
+      return (logic.rails.get(o.ref) ?? []).some((n) => s.live.includes(n) || s.returns.includes(n));
     case "lamp":
       return !!s.lamps[o.ref] || !!s.energised[o.ref];
     default:

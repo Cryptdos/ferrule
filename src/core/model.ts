@@ -929,6 +929,8 @@ export interface DesignTemplate {
   plant: PlantItem[];
   /** The devices its plant is (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
+  /** *Never on while…* of its plant's points against each other (v0.9 E865), by the ids its plant has here. */
+  never?: Never[];
 }
 
 /** A network comms plant is on (design-v0.4 §7): a LAN or a bus off the controller (v0.8 E293: a LAN can pass through switches). */
@@ -1596,6 +1598,33 @@ export interface Expectation {
   interlock?: string;
 }
 
+/** What a line of the logic asks about: what it's of. */
+export type LogicKind = "relay" | "timer" | "switch" | "input" | "point" | "rail" | "supply";
+/** A line's logic as it was when it was marked right (v0.9 E864): what it asked about, and no more. */
+export type LogicWas = { op: "always" } | { op: "never" } | { op: "and" | "or"; of: LogicWas[] } | { op: "is"; kind: LogicKind; ref: string; on: boolean; at?: number[] };
+/** Something's being on or off, or a switch's being in one of some positions: by a part's id, a point's ref or a conductor's id. */
+export interface While {
+  ref: string;
+  on: boolean;
+  at?: number[];
+}
+/** *Never on while…* (v0.9 E865): what it's about and what it mustn't be on during, all of them at once; `always`, what it must be on during. */
+export interface Never {
+  id: string;
+  ref: string;
+  while: While[];
+  always?: true;
+  why?: string;
+}
+/**
+ * What's been said of the drawing's logic (v0.9 E864, E865): the lines marked right, each by what it works and as it was
+ * then, and what a thing's never to be on during. The logic itself is read off the wiring and never kept (R32).
+ */
+export interface ProjectLogic {
+  right: { ref: string; was: LogicWas }[];
+  never: Never[];
+}
+
 /** A revision cloud around what changed, on one sheet. */
 export interface Cloud {
   id: string;
@@ -1845,6 +1874,8 @@ export interface Project {
   templates: Template[];
   /** What the drawing should do, checked by simulation (controller.md §6). */
   expectations: Expectation[];
+  /** What's been said of the logic read off its wiring (v0.9 E864, E865). */
+  logic?: ProjectLogic;
   /**
    * Rows pinned in Simulate's panel (v0.8 E113), by their key (`operate:<ref>`, `watch:<ref>`, `power:<ref>`,
    * `expect:<id>`), in the order they were pinned. Kept in the file; a pin isn't a step on the undo list.

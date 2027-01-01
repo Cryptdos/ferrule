@@ -7,6 +7,7 @@ import type { Project } from "./model";
 import { channelSaid, things, type Thing } from "./points";
 import { resolveFields } from "./fields";
 import { circuitOf, initialState } from "./sim";
+import { contactKind } from "./symbols";
 
 export interface Chip {
   main: string;
@@ -44,6 +45,8 @@ const calm = (s: string): string =>
   s !== s.toUpperCase() ? s : s.split(" ").map((w, i) => (/\d/.test(w) || KEEP.test(w) || (!/[A-Z]{3}/.test(w) && !SMALL.test(w)) ? w : i ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase())).join(" ");
 /** A point named for a state: *SEF-01 running*, *not running*, where another's *EF-01 Enable on*. */
 const STATE = /^(running|healthy|proven|open|opened|closed|shut|tripped|fault|faulted|alarm|failed|ready|available|frozen|full|empty|occupied|isolated|energised|made|broken|critical fault|non-critical fault|general fault|common fault|on( .+)?|off)$/i;
+/** One that's what's wrong. */
+const WRONG = /(fault|faulted|alarm|tripped|failed|frozen)$/i;
 /** A state that's a thing it has: *LIFT-1 has a critical fault*, where PU-01 is healthy. */
 const HAS = /(fault|alarm)$/i;
 const bare = (s: string) => s.replace(/\s*\(by others\)/i, "").trim();
@@ -112,6 +115,8 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
     const who = at.item.tag || bare(at.item.description);
     return STATE.test(at.q.name) ? { main: who, state: at.q.name.toLowerCase(), sub: bare(at.item.description) } : { main: `${who} ${at.q.name}`.trim(), sub: bare(at.item.description) };
   };
+  /** A contact named for what's wrong that opens on it: *Fault*, normally closed, is closed while there's none. */
+  const opens = (t: Term): boolean => { const e = els.get(t.ref)?.e; return t.kind === "input" && !!e && contactKind(e) === "nc" && WRONG.test(list.get(t.ref)?.desc ?? ""); };
   const chip = (t: Term): Chip => {
     const th = list.get(t.ref);
     switch (t.kind) {
@@ -126,7 +131,7 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
       case "switch":
         return { main: posWords(t.ref, t.at ?? []), sub: `${th?.tag ?? ""} ${calm(th?.desc ?? "")}`.trim(), not: false };
       case "input":
-        return { main: calm(th?.desc || th?.tag || "Contact"), ...(th?.onWord === "closed" && STATE.test((th.desc ?? "").split(" ").pop() ?? "") && t.on ? {} : { state: th?.onWord ?? "on" }), sub: th?.desc ? (th.tag ?? "") : "", not: !t.on };
+        return { main: calm(th?.desc || th?.tag || "Contact"), ...(th?.onWord === "closed" && STATE.test((th.desc ?? "").split(" ").pop() ?? "") && t.on && !opens(t) ? {} : { state: th?.onWord ?? "on" }), sub: th?.desc ? (th.tag ?? "") : "", not: !t.on };
       case "point":
       case "supply":
       {
@@ -204,7 +209,7 @@ export function speaker(project: Project, logic: DrawnLogic): Speaker {
     const k = chip(t);
     const said = [k.state ?? "", k.main, list.get(t.ref)?.desc ?? ""];
     if (said.some((w) => /(healthy|proven|ready|available)$/i.test(w))) return t.on;
-    if (said.some((w) => /(fault|faulted|alarm|tripped|failed|frozen)$/i.test(w))) return !t.on;
+    if (said.some((w) => WRONG.test(w))) return opens(t) ? t.on : !t.on;
     return isNow(c, rest, t);
   };
   const odd = (ts: readonly Term[]): Term[] => ts.filter((t) => !usual(t));
