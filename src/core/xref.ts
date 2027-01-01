@@ -350,15 +350,21 @@ const TABLE_W = TABLE_TEXT * 6.6;
 /** Where the marks column ends and the address column starts. */
 const TABLE_SEP = TABLE_TEXT * 3.3;
 
+/** From a box's edge to the first grid line clear of it. */
+export const gridPast = (edge: number): number => Math.floor(edge) + 1 - edge;
+
 /**
  * Where a coil's contact table sits, relative to the coil, or wherever it
  * has been dragged to (params xrefDx/xrefDy). By default it's to the right
  * of the coil's wire, ending just above the coil: clear of the coil's own
  * wires and of a coil on the next rung at the same height, and narrow
- * enough to sit between rungs 5 columns apart.
+ * enough to sit between rungs 5 columns apart. With a wire straight down
+ * between the coil and it, it's over past that (`xrefOver`, the router's:
+ * v0.9 E902).
  */
 export function contactTableAt(el: Element, body: Rect, rows: number): Vec {
-  const dx = typeof el.params.xrefDx === "number" ? el.params.xrefDx : Math.max(1.9, body.x + body.w + 0.3);
+  const past = body.x + body.w + (el.params.xrefOver === true ? gridPast(body.x + body.w) : 0);
+  const dx = typeof el.params.xrefDx === "number" ? el.params.xrefDx : Math.max(1.9, past + 0.3);
   const dy = typeof el.params.xrefDy === "number" ? el.params.xrefDy : body.y - 0.2 - (rows * TABLE_ROW + 0.4);
   return [dx, dy];
 }
