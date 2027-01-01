@@ -1,0 +1,145 @@
+# v0.9's twentieth build: the build pack's review and the sweep before v0.10 (E584, E902 to E929, six PRs)
+
+*Written 1 Jan 2027, 13:56 on, on the user's word then: "Great work. All looks good. Happy for it to go in". It takes in what he ruled that day, from 06:49: what the last build left (E584, E902), the review of the build pack, and the sweep before v0.10. **It was started at 14:53 the same day** ("you can do everything here please").*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. **The list's sections** *From the build pack's review, 1 Jan 2027* (E903 to E914) and *From the sweep before v0.10, 1 Jan 2027* (E915 to E929), with E584 and E902, each where it was logged. **Ruled** is the user's word, by its time; **as drafted** he's seen it, in words or a picture, and left it. Where the list and this plan disagree, the list wins and the plan is corrected.
+3. **The draft's code,** in the notes folder as `pack-draft\`: a patch against `ec6d69a4` (0.9.188), the same as commits, the bench (E927), and a README saying which file holds what and what's only there for a picture. Ported entry by entry into Ferrule's own files with their tests; never applied or copied in.
+4. **The pictures he ruled on,** in `mockups\qa188\`, named by their entries: seventeen, brought in at step 0 as `docs/mockups/qa188-<name>.png`. CP-02's whole pack and KS-01's door as drafted are beside them as PDFs, and stay in the folder.
+5. `docs/functional-specification.md`: the statements each entry changes, named in it.
+6. **Struck, not built:** E586, E908, E920, E922 and E925.
+
+## 2. Ground rules
+
+### How the PRs go
+
+- **Six PRs,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
+- **The version** goes on from `0.9.188`: PR 1 is `0.9.189`, the build `v0.9.194`.
+
+### Rules, and entries turned round
+
+- **R62, new** (E929, PR 6), his words of 1 Jan 2027, 10:26 and 10:28: **Check's warnings and errors are what's left to define; with none, a draft is fully defined.** A warning says something's still open, an error that two things can't both be right. Each names what, and goes once it's put right. An info is decided, and worth a look. None is ever false: what Ferrule can't be sure of isn't told as wrong.
+- **R9 takes two more exceptions:** a strip's *Connection* starts at *Screw*, by its cost (E918; it was push-in), and *Supplies* has two rows built in, *Signals* and *External voltages*, empty to start (E921).
+- **R22 is reworded:** a label plate is drawn in its colour on a schematic sheet too, where one's shown there (E926).
+- **R39 stands:** Check's new findings are the ones E924, E927, E928 and E929 ask for.
+- **R31 stands:** E902 is the router's, on a wire it's routing; nothing that's been moved by hand moves.
+- **R40** takes the new names: *Signals* and *External voltages*; *Field side*, *Panel side*; *Strip*, *Where*, *Blocks*, *Terminals on them*, *Still to do*; *Label plate…*; *Swap with…*, *Put it on…*; *Terminal strips*, the inventory's. *Field 1* to *Panel 2* go, and *to review*.
+- **Earlier entries turned round,** each said in its own line in the list: v0.9 E549's scale buttons (E903); E401's numbers of their own on a block's connections and E492's at a ring's ends (E904); E22's four a step (E905, E907); E10's and E111's page a bit size and its figures (E906); E486, E492, E554, E576 and E483 in part (E909, E910); E224's one name widened (E914); E400's and E401's four columns (E917); LA-122's push-in (E918); E544's rail first (E919); v0.7 E33 and DR-27 in part (E921); AN-21's typed *Signals* (E921); v0.9 E890 widened, DE-21's *to review* (E927); E230's *not a warning*, E687's line and E377's level (E929).
+
+### The file
+
+**The format moves twice:** 141 in PR 1, a block's level holding one number (E904, E917); 142 in PR 3, a size held by each length of wire, and *Supplies*' *Signals* and *External voltages* (E928, E921). **So a project saved in 0.9.188 won't open in v0.9.194** (R42); the examples are rebuilt.
+
+**No library is added.**
+
+## 2a. Where the entries meet
+
+- **E904, E917, E909 and E584** are one thing: a terminal is a block with one number and one marker. E584's X21 is the only block on the examples with more, so it's redrawn in the same PR.
+- **E916, E917 and the numbers list** say what's at the far end of a terminal's wires in the same words, by one function.
+- **E917 × E918 × E919:** a strip pressed in the list that isn't on a rail opens *Lay a strip here…*; laid, it's open with its blocks on.
+- **E903** and the Network view have one zoom and one drag.
+- **E921 × E928:** a size is held by a length of wire, from one termination to the next, so that comes first. **E924** and **E928**'s checks read E921's sizes.
+- **E907 × E914 × E924:** *rating not set* in the pack and Check's line for it go by one test of a part. What a relay's for is *Logic*'s words (v0.9 E862), held once.
+- **E927 × E929 × E864 × CK-6 and CK-130:** one line for one thing (v0.9 E808). A wire left off is said as that; only what's wired, and still can't come on, is told so.
+- **E913 is last:** it finishes the four examples by what Check says once all of it is in.
+
+## 3. The order of work
+
+| PR | Version | Entries | Moves on a print |
+|---|---|---|---|
+| 1. Terminals | 0.9.189 | Step 0; E904 with E584, E916, E917, E915, E918, E919, E903 | **KS-01:** 41, its ring both ways, with 13 and 32, its door plate and cut list (E584); 13, 15 and 24, strips with nothing set, screw now (E918). **BMS-01:** 12, the same |
+| 2. The drawing | 0.9.190 | E902, E926 | **CP-02:** 29 (E902). **KS-01:** its new sheet 50, so *of 50* on every sheet and a line in its *Contents* |
+| 3. Colour and size | 0.9.191 | E928's lengths, E921, E928's check | **CP-01:** 16 to 20, 26, 28 and 29 (ten white legs of its signals', pink; its extract fans' enables, violet). **CP-02:** 1 (the two rows in its *Wire sizes*), 7 to 12 (its plant's enables, violet), 14 and 20 to 27 (its digital inputs, black before). **KS-01:** 3, 5 to 7, 40 and 48 (its two rows), 50 (its cases) |
+| 4. The build pack | 0.9.192 | E914, E911, E907, E905, E906, E909, E910, E912 | **KS-01:** the notes of 41 and 43, where they say how the pack reads |
+| 5. A point's channel | 0.9.193 | E923, E927 | **CP-01:** 36 (its two fans' *Enable* named on their channels). **KS-01:** 6 (its note, the door switch no longer to confirm), 50 (its cases) |
+| 6. A finished draft | 0.9.194 | R62 with E929, E924, E913 | What E913 puts right. **CP-01:** 3 to 8, 10, 12 to 15, 21 and 22. **CP-02:** 1, 2, 11, 12, 14 to 19, 28 to 33. **DB-01:** 3 to 10, 12 and 13. **BMS-01:** 1 to 4, 7 to 9 and 11 to 13 |
+
+Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
+
+## 4. Each PR
+
+### PR 1: terminals
+
+**Step 0:** `CLAUDE.md` names this plan, and its folder table takes it and `mockups\qa188\`; the list, this plan and the pictures come in from the folder, each picture looked at for R45; the rules are read; `bun run bun:check`.
+
+1. **E904, with E584.** A level's `on` is its terminal's id, where it was one for each connection: `model.ts`, `validate.ts`, `strips.ts`, `termnums.ts`, `termtable.ts`, `termpage.ts`, `schedules.ts`, `buildpack.ts`, `ops.ts`, `TermTable.svelte`, `TerminalsWindow.svelte`. With it go the *Terminals* schedule's *Connection*, a block's page's four rows, and *5 · field 1* in the numbers list (*5*). KS-01's ring both ways, X21 and X25, as the draft's script draws it.
+2. **E916,** then **E917,** the table and the cell that wraps: the grid's own, for any column that says it holds several. Copied, sorted, filtered and searched as its words on one line.
+3. **E915.**
+4. **E918,** by `generatedBlocks`, so a strip laid and *Generate from numbers…* make the same blocks; one undo.
+5. **E919,** on `ShortGrid` or `GridShell`; then **E903,** the Network view's `zoomAbout`, `wheelZoom` and `dragPan` taken out of it for both.
+
+*Held to:* every strip on the examples taken off and laid again by E918 leaves no number without a block (CP-01's 175, CP-02's 199, DB-01's 10, BMS-01's 55, KS-01's 93); a fused or disconnect terminal's block is one; the table's two sides and the schedule's are the same words on every terminal.
+
+### PR 2: the drawing
+
+1. **E902, the contact:** a wire that goes through a part it's wired to, in at one terminal and out at another, is routed again round it, and no other wire is.
+2. **E902, the coil's box:** a straight run just inside it is moved to the first grid line clear, staying straight, its contact table with it, where there's room; else left.
+3. **E926.** An annotation that names its plate by id and holds its scale; drawn by what draws it on its layout; out of the bill, the pack, the plates' export and Check's counts; in the DXF as a layout's plates are. Gone with its plate. Its *Go to* opens it on the panel.
+
+*Held to:* on the examples, E902 moves the wires it names and no others; drawing and editing by hand, a wire set by hand never moves.
+
+### PR 3: a wire's colour and size
+
+1. **E928, the lengths** (format 142): a size set by hand is held by each length of wire, from one termination to the next, in place of the whole conductor's: on its legs, set and cleared together, where an earth wire's and a field core's are already (`ownSize`, v0.9 E680, E687).
+2. **E921, the size from what feeds it;** then **one set by hand, carried on:** past it, on its breaker's other poles, and back along the neutral to the rail. By the draft's `wiresizes.ts`, read length by length.
+3. **E921, *Signals* and *External voltages*:** their rows in *Supplies*, and with them what copies, pastes, exports and reads the supplies; colours with them, in place of a common's carried through a contact. Empty, colours are as they are now. The examples' pink and violet set by hand come off for them: 0.75 mm², pink and violet, on CP-01, CP-02, BMS-01 and KS-01.
+4. **E921, where it's from,** in a wire's Properties; *Wire sizes* reading the two rows.
+5. **E928, the check.**
+
+*Held to:* CP-02's panel wires with no size from 301 to 17; no wire's printed size changes but where one was set; nothing's drawn thicker; a label asks only for the size it prints, so nothing's slower where nothing's kept (a script, Claude's tools).
+
+### PR 4: the build pack
+
+1. **E914 and E911:** what a part's picked by, in one function for the pack, the inventory and the bill (the draft's `picksaid.ts`); what it's for in *Logic*'s words (`logicsaid.ts`); what it's fed with read once with Check's (`supplies.ts`).
+2. **E907, E905, E906,** then **E909** and **E910,** then **E912.**
+3. About sixty tests say how the pack was. Each is turned round for what it was holding, never only for what it says now; where nothing's left of that, it goes, named in its entry's commit.
+
+*Held to:* each example's pack against its panel by script, as the draft was: every part, plate, rail, length of trunking, earth bar and strip fitted once, every hole drilled, every cut-out cut, the pick lists as the inventory. Every page looked at. Pages, with the front one, near the draft's: CP-02 27, CP-01 26, DB-01 14, BMS-01 17, KS-01 72 (52, 38, 16, 21 and 106 before).
+
+### PR 5: a point's channel
+
+1. **E923:** a finding says its group as it's made, whatever it's about is called.
+2. **E927, what works what** (the draft's `worked.ts`, with what it asks of `logic.ts`), **with its bench** in `src/bench/`: its panels drawn by Ferrule's own operations, its two judges, and a slice of each kind in the test run, of some seconds. The whole of it is a script, run before the PR goes up, its figures in §6.
+3. **E927, what's said,** and its presses; the channel offered first; *to review* gone from Design, Controller, the schedule and the specification. `v04.test.ts`'s eight that say it are turned round.
+
+*Held to:* the whole bench right, every answer, before the PR goes up: 56,316 wirings, and 15,000 panels at random or more, from seeds the draft wasn't run on. One wrong is a fault, whatever it's in. **And as quick as 0.9.188 on a job of six CP-02s:** a point's held against the channels its wiring reaches, not every channel, and what works what is read once for an operation.
+
+### PR 6: a finished draft
+
+1. **R62 and E929,** its twelve, each with a test that it's told and one that it goes.
+2. **E924.**
+3. **E913,** an example at a time, until Check has no warning and no error on it, and a test holds it there: CP-01, CP-02, DB-01, BMS-01. Its benchmark doc with it.
+4. The build's last look round, and the README's pictures.
+
+*Held to:* the bench's finished panels with nothing said, and each with one wire left off told, once.
+
+## 4a. What was checked before the build
+
+- **Every file, name and line the entries point at** is there on 0.9.188.
+- **The draft's sheets against 0.9.188's,** all 147: four moved, CP-01's 36 (E927) and KS-01's 13, 32 and 41 (E584). E918 tried on them as well: BMS-01's 12 and KS-01's 13, 15 and 24. No size or colour of E921's prints by itself.
+- **Ferrule's own tests, run on the draft:** 5,159 of 5,263 pass. Of the 104 that don't, about sixty hold the pack's pages as they were; most of the rest a strip's numbers, KS-01's ring, the bill's words, and `v04.test.ts`'s *to review*; and six ran out of time, asking on a project nothing's kept for.
+- **What they found in it, put right since:** a line marked *Right* (v0.9 E864) whose contact came off its rail was told twice, as nothing bringing it on and as never able to come on. A contact with one side still to wire is still to do, and CK-6 says so. CP-02's script took 30 s, not 10, each label on a sheet working every wire's size out again; the script asks once now.
+- **The bench, run again after that:** every wiring, 56,316, with 225,264 answers, and 15,751 panels at random, with 61,434, all right; the whole of Check on 2,307 finished panels, nothing said of any, and on 230 with one wire left off, each told, and told once.
+- **Two numbers on one level:** only KS-01's X21, on any example (E584).
+- **How long it takes.** CP-02: every wire's size 6 to 20 ms, what works what 70, the whole of Check as before. **On a job of six CP-02s** (246 sheets, 1,356 points, 60 modules) the draft's slower than it should be: Check 6.2 s for 3.9, in the background, and with Controller open 190 ms an edit for 15, as each point's held against every channel. To put right as it's ported (PR 5).
+
+## 5. What's built as drafted, for the user to look at first
+
+1. **E917:** *Potential* and *Connections* gone from the strip's table, and a number put on a block that has one taking its place.
+2. **E918:** a new strip starting as screw, 2.5 mm², or as the last one was.
+3. **E905 to E907:** CP-02's door and a rail, and KS-01's door.
+4. **E914:** a part's voltage, with none set, said as the one it's wired to, and its poles as what it needs.
+5. **E926:** a plate at 1:2 to start.
+6. **E913's colours:** everything live off CP-02's UPS in orange, as its plate says; *Signals* pink and *External voltages* violet, both 0.75 mm²; plates over the isolators reading *ORANGE AND VIOLET WIRES STAY LIVE WITH THIS ISOLATOR OFF*; a distribution block on each of DB-01's four lines.
+7. **The words** of E924's, E927's, E928's and E929's findings.
+
+## 6. Changed during build
+
+- **E921's *External voltages* came in as the build started** (1 Jan 2027, 14:52), his own addition on the picture of the *Signals* row; it's in PR 3 with it.
+- **PR 1, step 0:** `bun run bun:check`: fixed at Bun 1.5.0, the newest (18 Dec 2026). The rules were read; those this build adds to or rewords are in §2. The seventeen pictures were looked at for R45: all are of the examples.
+
+## 7. What follows
+
+- **v0.10's plan,** with the wiring pack: what it needs of this build is in the pack's review and the sweep (notes folder). The sweep is run again before v0.11.
