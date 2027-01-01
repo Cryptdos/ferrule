@@ -1,4 +1,4 @@
-# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E898, seven PRs)
+# v0.9's nineteenth build: the rulings of 31 Dec 2026 and the logic board (E781, E840, E843 to E901, seven PRs)
 
 *Written 31 Dec 2026, 17:35 on, on the user's word then: "happy to integrate rulings and board into the next build. I still need to look at the board first, but it can all go into the next build". It takes in what he ruled that day of the systems check, the QA of 0.9.180 and the review of Design, and the design board he asked for at 13:14 and 15:26. **It was started at 18:03 the same day** ("feel free to start"), PRs 5 to 7 to wait till he'd been through the board. He went through it from 18:18 to 21:49, what he said going on its entries as he said it; nothing waits on him.*
 
@@ -57,7 +57,7 @@
 | 4. The drawing | 0.9.185 | E854, E858, E860, E861, E859, and E893 to E896 | **CP-02:** its cover (E858), sheets 2 to 14 (E854), every sheet with a link arrow, sheet 8 again (E859), its modules' sheets (16 to 30: E890, E895, E896). **CP-01:** its cover, every sheet with an arrow, its modules' sheets (25 to 37: E890, E895, E896). **DB-01:** its cover, sheets 10 to 14 (E854). **BMS-01:** every sheet with an arrow, sheets 7 to 9 (E895). **KS-01:** its arrows, sheets 7 (E854), 33 and 35 (E895), and the new cases (47, 48), so *of 48* on every sheet |
 | 5. The logic | 0.9.186 | E862, E863, E864, E875, E897, E898, R61, and E865 but for what files hold already | **KS-01:** its new sheet 49, so *of 49* on every sheet and a line in its *Contents*; sheet 7 (its wire sizes table moved up to clear it); sheet 48's note. **CP-02:** sheet 8 (heat pump 2's two contacts, and E898), and 28, whose arrows say where those are |
 | 6. What hangs off it | 0.9.187 | E867, E866, E870, and E865's expectations and interlocks in files | **KS-01:** the notes of sheets 5 (its expectation gone) and 49 |
-| 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869 | None |
+| 7. Supplies drawn, sheets placed | 0.9.188 | E868, E869, and E899 to E901 | **KS-01:** sheet 48 (E900: a selector's label on two lines, and the note) |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -114,6 +114,8 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 1. **E868:** the picture, the whole panel's, the grid's widths and two-line headings.
 2. **E869:** every sheet as a picture, and the sheet list's `+` and `▾`.
+3. **E899 to E901,** faults found on the way: *Import*'s review, a selector's label, and *Logic* in Simulate.
+4. The build's last look round, and the README's pictures.
 
 ## 4a. What was checked before the build
 
@@ -161,7 +163,7 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 4, E859, calls as built:** the two contacts are on pole 4 of each relay, set by hand; the contact tables and the two lamps have moved to make room, the lamps fed from just over their relays, so a lamp lit is that relay in.
 - **PR 4, E890, the examples' own points:** CP-01's and CP-02's were nearly all *Panel only*, as they were typed before the wiring was read for them, so their modules' sheets said *SPARE* against channels that were wired. They're on their channels now. Heat pump 2's two enables are confirmed by hand, as each is behind the other's interlock. *Place sheets* leaves a relay's room for a point by a relay: CP-02's second digital input module fits one sheet by it, where its plant would have made it two.
 - **PR 4, E895, what it doesn't do:** a wire that only steps aside on its way down is left as the router has it; it's the ones that double back, and those through an arrow's words, that are routed again. Twelve channels to terminals 20 units along: 21 crossings before, 15 now; 14 apart, 59 and 33. CP-02's sheet 29 still has its four contacts looped up from the rail under them, as it's drawn.
-- **Found in PR 4 and not built, for the user:** a selector with its label on two lines prints it over its positions; a relay's contact in the middle of a chain isn't seen as the point's own (*confirm by hand* is the way, as on heat pump 2), so an output behind an interlock isn't offered its channel by E890.
+- **Found in PR 4 and not built, for the user:** a relay's contact in the middle of a chain isn't seen as the point's own (*confirm by hand* is the way, as on heat pump 2), so an output behind an interlock isn't offered its channel by E890. (A selector's label on two lines over its positions, found with it, is E900, in PR 7.)
 - **PR 5, E862, CP-02's interlock moved:** PR 4 had the two contacts before the coils, as an interlock's usually drawn. The reader found that not enough: whichever relay was in kept the other out, so with both outputs on, heat pump 2 turned from *Auto* to *Cooling* by hand left heating held in through the two outputs, and cooling never came on. Each contact's in the wire back from the other relay's output now, which is what stops the current coming back round. Sheet 8 is redrawn for it, and KS-01's 48 says so.
 - **PR 5, E862 and E875, calls as built:** a second supply on a rail is looked for through a fuse too. Two supplies that can never be there at once (a changeover), or two that only come back (a neutral), say nothing. A rail joined straight to the one it's switched from is told at the wire that does it.
 - **PR 5, E864, calls as built:** a line's held by what it does and not by how it's drawn, so a contact moved to another pole, or taken before another, leaves it right. A part that's gone is taken as off. What's asked of a thing that works by one thing alone, or has changed on it, brings it out of its chain to a line of its own; a chain has *+ Never on while…* too.
@@ -173,7 +175,11 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 6, E865, what comes in, and what doesn't:** an interlock with conditions joined by *or* is one *never* a condition. *Should be on when* is *always on while*, and no more: that it's off when they aren't is the wiring's own to say. *Never both* is asked of each of the two that the wiring works. One it can't work has nothing to be judged by, and goes: two things worked by hand or by the plant, one against a lamp, one about an analogue signal, a *never* of either of two. Six of the examples' eight came in, all held; **KS-01's two went**, as what they asked was the actuator's own travel. What was noted of one reads faint after it, in *Logic*.
 - **PR 6, E865, *+ Ask for something*** lists what the wiring can work, and nothing else: a plant's own outputs were in it, which nothing's ever wired to.
 - **PR 6, E870:** a thing's found by its tag alone as well (*R8-23*), where one thing has it.
-- **The README's pictures** are retaken once, at the build's end.
+- **PR 7, E868, calls as built:** a switched line made with `+` goes straight after the line it's from; those pasted or from a template stay in their own order. The picture has up to 56% of the window's height and scrolls past that, its grid under it. Every column's in sight from about 1,640 px wide, *Fed through* and *Sheets* taking the room the rest leave. A part pressed in the picture is shown on its sheet, not picked, and the window folds to be out of its way.
+- **PR 7, E869, calls as built:** the window's called *Sheets*. A new sheet and the title typed for it are one undo. Opened by `+`, it shuts once the new one's titled; in a tile, or opened by *Every sheet…*, it stays. Its pictures are drawn again once the edits pause. From Panel, where no sheet's open, a new one goes after the last.
+- **PR 7, E899 to E901 came in while it was being built:** a plant's own words brought in by another of its rows, found going over *Import* for E868's paste; a selector's label over its positions, found in PR 4; and a rail's second supply, not drawn in *Logic* once Simulate's on, found in the build's last look round.
+- **PR 7, found and not built, E902, for the next:** a wire that goes round a coil runs just inside its box, and one from a rail under a contact to its top can go straight through it. Both are older than this build. Three ways were tried, and each moved wires on the examples where it's tight into a label or a contact table, so it's logged with what was found, to be looked at a sheet at a time.
+- **The README's pictures** are retaken, with one of *Logic*, which has a section of its own.
 
 ## 7. What follows
 

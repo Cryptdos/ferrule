@@ -23,6 +23,8 @@ import type { WordSheet, XSheet } from "./xlsx";
 /** The sheet's columns: the grid's, but where it's drawn, which is Ferrule's to say. */
 export const SHEET_COLS = PLANT_COLS.filter((c) => c.key !== "drawn");
 const PLANT_SIDE: PCol[] = ["system", "description", "mark", "power"];
+/** What's the plant's own, whichever of its rows it's on: its device with them. */
+const PLANT_OWN: PCol[] = [...PLANT_SIDE, "device"];
 const POINT_SIDE: PCol[] = ["type", "signal", "terminals", "channel", "network"];
 
 /** Every row of Equipment, in its order, under its headings; `drawn` with where each is drawn, for a sheet to read. */
@@ -346,13 +348,14 @@ export function reviewSheet(project: Project, raw: readonly SheetLine[], opts: {
     const said = { ...(Object.keys(bad).length ? { bad } : {}), at: row(it) };
     const q = p && (l.cells.point ? p.points?.find((x) => x.name.toLowerCase() === l.cells.point!.toLowerCase()) : (p.points?.[0] ?? null));
     if (!p) return void out.push({ id: l.id, line: l.line, kind: "add", cells, what: first ? "New plant" : "Another point on it", ...said });
-    if (q === undefined && !bad.point) return void out.push({ id: l.id, line: l.line, kind: "add", cells, what: "A new point on it", ...said, ...(from ? { from: from.tag } : {}) });
+    const added = q === undefined && !bad.point;
     const was: SheetRow["was"] = {};
     for (const c of SHEET_COLS) {
-      const v = actualOf(project, row(p), c.key);
-      if (v === cells[c.key] || bad[c.key]) continue;
+      const own = PLANT_OWN.includes(c.key) || c.key === "tag";
+      const v = actualOf(project, added ? { id: "", plant: p.id, first: true } : row(p), c.key);
+      if (v === cells[c.key] || bad[c.key] || (added && !own)) continue;
       // The plant's own, once, on the row that says it.
-      if (PLANT_SIDE.includes(c.key) || c.key === "device" || c.key === "tag") {
+      if (own) {
         if (shownAt.has(`${p.id}:${c.key}`) || (l.cells[c.key] !== undefined && l.cells[c.key] !== cells[c.key])) continue;
         shownAt.add(`${p.id}:${c.key}`);
       }
@@ -360,6 +363,7 @@ export function reviewSheet(project: Project, raw: readonly SheetLine[], opts: {
     }
     const n = Object.keys(was).length;
     const words = (Object.entries(was) as [PCol, string][]).map(([k, v]) => `${PLANT_COLS.find((c) => c.key === k)!.label} ${v || "none"} → ${cells[k] || "none"}`).join(" · ");
+    if (added) return void out.push({ id: l.id, line: l.line, kind: "add", cells, ...(n ? { was } : {}), what: ["A new point on it", words].filter(Boolean).join(" · "), ...said, ...(from ? { from: from.tag } : {}) });
     if (from) return void out.push({ id: l.id, line: l.line, kind: "rename", cells, was, from: from.tag, what: first ? `${from.tag} renamed` : `With ${from.tag}'s rename`, ...said });
     out.push({ id: l.id, line: l.line, kind: n ? "change" : Object.keys(bad).length ? "problem" : "same", cells, ...(n ? { was } : {}), what: n ? words : (Object.values(bad)[0]?.says ?? "The same"), ...said });
   });
@@ -375,9 +379,14 @@ export function reviewSheet(project: Project, raw: readonly SheetLine[], opts: {
   const order = (r: SheetRow) => r.line ?? 1e9;
   return { rows: out.sort((a, b) => order(a) - order(b)), after };
 }
-/** The rows to be taken, put in; what's to go, taken out. The caller makes it one undo. */
+/**
+ * The rows to be taken, put in; what's to go, taken out. The caller makes it one undo. What's its plant's own is said once, on
+ * one of its rows: left there, another of them doesn't bring it in (E899).
+ */
 export function takeSheet(project: Project, rows: readonly SheetRow[], taken: (r: SheetRow) => boolean, library: readonly DeviceEntry[] = []): void {
-  putLines(project, rows.filter((r) => r.line !== undefined && taken(r) && r.kind !== "same" && !(r.kind === "problem" && !r.cells.tag)).map((r) => ({ cells: Object.fromEntries((Object.entries(r.cells) as [PCol, string][]).filter(([k]) => k !== "drawn")), ...(r.from ? { from: r.from } : {}) })), library);
+  const here = new Set(project.plant.filter((p) => !p.module).map((p) => p.tag));
+  const brings = (r: SheetRow) => (Object.entries(r.cells) as [PCol, string][]).filter(([k]) => k !== "drawn" && (!PLANT_OWN.includes(k) || !here.has(r.from ?? r.cells.tag) || r.was?.[k] !== undefined || !!r.bad?.[k]));
+  putLines(project, rows.filter((r) => r.line !== undefined && taken(r) && r.kind !== "same" && !(r.kind === "problem" && !r.cells.tag)).map((r) => ({ cells: Object.fromEntries(brings(r)), ...(r.from ? { from: r.from } : {}) })), library);
   for (const r of rows) {
     if (r.kind !== "gone" || !taken(r)) continue;
     const [what, id, ...name] = r.id.split(":");

@@ -379,6 +379,19 @@ export function pastedValue(r: GridRow, text: string): { value: string } | { why
 }
 
 /**
+ * The room left shared between the columns that give (v0.9 E871), in their order: each down to its least, one that's read and
+ * never typed in to no more than its words want (E868), and what it doesn't need to the others.
+ */
+export function shareOut(room: number, mine: readonly { least: number; want: number }[]): number[] {
+  const out = mine.map(() => 0);
+  let left = room;
+  mine
+    .map((c, i) => ({ ...c, i }))
+    .sort((a, b) => a.want - b.want)
+    .forEach((c, n) => (left -= out[c.i] = Math.max(c.least, Math.min(c.want, Math.floor(left / (mine.length - n))))));
+  return out;
+}
+/**
  * How many of a grid's columns are kept in sight as it's scrolled: those asked for, `width` px of them, or none in a grid so
  * narrow (a tile, a small screen) that the rest would never be seen past them (v0.9 E877).
  */

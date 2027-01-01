@@ -51,6 +51,8 @@ function put(project: Project, d: Distribution, l: Line, cols: readonly Said[], 
   }
 }
 const OWN: readonly Said[] = ["tag", "byName", "byTerminal", "colour", "size"];
+/** What's its supply's own, whichever of its lines it's on. */
+const SUPPLYS: readonly Said[] = ["system", "voltage"];
 
 /** Lines put on one supply, new or here already: its conductors by their roles, then its switched lines under theirs. `cols`, those of its own it takes. */
 function onSupply(project: Project, s: Supply, ls: readonly Line[], fresh: boolean, cols: readonly Said[], say: Say, at: Map<number, string>): void {
@@ -193,19 +195,19 @@ export function reviewSupplies(project: Project, raw: readonly Cells[], edits: R
       const cells = Object.fromEntries(SUPPLY_SHEET.map((c) => [c.key, bad?.[c.key as Said] ? typed[c.key as Said] : supplyText(after, r, c.key as Said)])) as Record<Said, string>;
       const flags = bad ? { bad } : {};
       const b = before!.get(r.id);
-      if (!b) {
-        const fresh = !project.supplies.some((s) => s.id === r.supply.id);
-        const what = !fresh ? "A new conductor on it" : told.has(r.supply.id) ? "Another conductor on it" : "New supply";
+      // What it's set against: its own row, or, a new conductor, another of its supply's for what's the supply's own.
+      const b0 = b ?? [...before!.values()].find((x) => x.supply.id === r.supply.id);
+      if (!b0) {
+        out.push({ ...row, kind: "add", cells, what: told.has(r.supply.id) ? "Another conductor on it" : "New supply", ...flags });
         told.add(r.supply.id);
-        out.push({ ...row, kind: "add", cells, what, ...flags });
         continue;
       }
       const was: Partial<Record<Said, string>> = {};
       for (const { key } of SUPPLY_SHEET as readonly { key: Said }[]) {
-        const v = supplyText(project, b, key);
-        if (v === cells[key] || bad?.[key]) continue;
+        const v = supplyText(project, b0, key);
+        if (v === cells[key] || bad?.[key] || (!b && !SUPPLYS.includes(key))) continue;
         // Its supply's own, once, on the row that says it.
-        if (key === "system" || key === "voltage") {
+        if (SUPPLYS.includes(key)) {
           if (told.has(`${r.supply.id}:${key}`)) continue;
           told.add(`${r.supply.id}:${key}`);
         }
@@ -215,14 +217,19 @@ export function reviewSupplies(project: Project, raw: readonly Cells[], edits: R
       // A system with fewer conductors takes the others with it, which is said on the row that does it.
       const gone = was.system === undefined ? [] : [...before!.values()].filter((x) => x.supply.id === r.supply.id && !now!.has(x.id)).map((x) => x.d.name);
       if (gone.length) words.push(`${gone.join(", ")} go${gone.length === 1 ? "es" : ""}, and what's on ${gone.length === 1 ? "it" : "them"} is local`);
-      out.push({ ...row, kind: words.length ? "change" : bad ? "problem" : "same", cells, what: words.join(" · ") || Object.values(bad ?? {})[0]?.says || "The same", ...(words.length ? { was } : {}), ...flags });
+      if (!b) out.push({ ...row, kind: "add", cells, what: ["A new conductor on it", ...words].join(" · "), ...(words.length ? { was } : {}), ...flags });
+      else out.push({ ...row, kind: words.length ? "change" : bad ? "problem" : "same", cells, what: words.join(" · ") || Object.values(bad ?? {})[0]?.says || "The same", ...(words.length ? { was } : {}), ...flags });
     }
   return out.sort((a, b) => a.line - b.line);
 }
-/** Those ticked, put in: a new one whole, of one here the cells that change alone. The caller makes it one undo. */
+/**
+ * Those ticked, put in: a new one whole, of one here the cells that change alone. The caller makes it one undo. What's its
+ * supply's own is said once, on one of its rows: left there, a new conductor's doesn't bring it in (E899).
+ */
 export function takeSupplies(project: Project, rows: readonly SupplyReviewRow[], taken: (r: SupplyReviewRow) => boolean): void {
+  const here = new Set(project.supplies.map((s) => s.name));
   const lines = rows.filter((r) => taken(r) && (r.kind === "add" || r.kind === "change")).map((r): Cells => {
-    const ok = Object.fromEntries((Object.entries(r.cells) as [Said, string][]).filter(([k]) => !r.bad?.[k]));
+    const ok = Object.fromEntries((Object.entries(r.cells) as [Said, string][]).filter(([k]) => !r.bad?.[k] && (!SUPPLYS.includes(k) || !here.has(r.cells.supply) || r.was?.[k] !== undefined)));
     if (r.kind === "add") return ok;
     return Object.fromEntries((Object.entries(ok) as [Said, string][]).filter(([k]) => k === "supply" || k === "role" || k === "name" || r.was?.[k] !== undefined));
   });

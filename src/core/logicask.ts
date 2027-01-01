@@ -249,8 +249,8 @@ export function notHeldShort(s: Speaker, n: Never, h: NotHeld): string {
 
 /** Each of a piece of logic's terms, marked. */
 const marked = (q: Logic, as: { missing: true } | { stray: true }): Logic => (q.op === "is" ? { ...q, ...as } : q.op === "and" || q.op === "or" ? { ...q, of: q.of.map((y) => marked(y, as)) } : q);
-/** A line with the feed from another supply drawn in it, as another way in: what's wrong is seen beside what's right. */
-export const withStray = (x: Logic, other: Logic | undefined, positions: Positions): Logic => (other ? any([x, marked(other, { stray: true })], positions) : x);
+/** A line with the feed from another supply drawn in it, as another way in: what's wrong is seen beside what's right. `plain`, with no mark on it: it's wired, and can be what feeds it (v0.9 E901). */
+export const withStray = (x: Logic, other: Logic | undefined, positions: Positions, plain = false): Logic => (other ? any([x, plain ? other : marked(other, { stray: true })], positions) : x);
 /**
  * A line with what's asked of it and isn't in its wiring drawn where it would go (ruled 31 Dec 2026, 18:29, "it was just
  * information - not malleable to work with"): in series for *never on while*, side by side for *always on while*.

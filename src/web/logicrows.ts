@@ -149,13 +149,14 @@ export function stepTo(v: Listed, scope: Scope, here: number, at: string, shown:
 
 /** Whether a line has a relay in it that can be opened out (*In full*). */
 export const canOpen = (v: Listed, l: Line): boolean => asks(l.when).some((t) => t.kind === "relay" && t.on && t.ref !== l.id && v.logic.lines.some((x) => x.id === t.ref));
-/** A line as it's drawn: in full or not, with what's asked of it and isn't wired, and with what's there and shouldn't be. `plain`, as it's wired alone, while Simulate runs. */
+/** A line as it's drawn: in full or not, with what's asked of it and isn't wired, and with what's there and shouldn't be. `plain`, while Simulate runs: all that's wired, unmarked, and nothing that isn't (v0.9 E901). */
 export function pictureOf(v: Listed, l: Line, full: boolean, plain = false): Logic {
   const positions = v.by.positions;
   const x: Logic = l.straight ? { ...(l.when as Term), ...(plain ? {} : { stray: true as const }) } : full ? inFull(v.logic, l, positions) : l.when;
-  if (plain) return x;
+  const other = l.over ? undefined : l.other;
+  if (plain) return withStray(x, other, positions, true);
   const missing = v.asked.flatMap((a) => (a.n.ref === l.id && a.during && a.stand && !a.stand.ok && a.stand.blind ? [{ ...(a.n.always ? { always: true as const } : {}), during: a.during }] : []));
-  return withStray(withMissing(x, missing, positions), l.over ? undefined : l.other, positions);
+  return withStray(withMissing(x, missing, positions), other, positions);
 }
 
 // --- Where things are, and what's lit --------------------------------------------------------------------------------------

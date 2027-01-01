@@ -2,26 +2,32 @@
   /**
    * Supplies (v0.6 E29), on the grid (E812, ruled 30 Dec 2026, 21:18): a row a conductor, its supply's name, system and
    * voltage set on any of its rows; a switched line (E49) under what it's switched from, made with a conductor's (+); a new
-   * supply in the empty row. What feeds each is read from the drawing. The picked one's a property list beside it, several's
-   * what they share.
+   * supply in the empty row. What feeds each is read from the drawing. Beside it the picked one's supply is drawn (E868), over
+   * its settings, a property list with its conductors as tabs, several's what they share; with none picked, the whole panel's.
    */
   import { onMount, tick, untrack } from "svelte";
-  import { gridMerged } from "../../core/grid";
+  import { gridMerged, type GridRow } from "../../core/grid";
   import { SUPPLY_SYSTEMS, VOLTAGES_OFFERED, EARTH_DIST, WIRE_SIZES, roleSwitches } from "../../core/model";
   import { addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateElement } from "../../core/ops";
+  import { parsePointRef } from "../../core/points";
   import { SUPPLY_COLS, deleteSupplyRows, fedThrough, notColour, readColour, readSystem, setSupplyCell, sheetsSaid, supplyPropSets, supplyProps, supplyRows, supplyText, type SCol, type SupplyRow } from "../../core/supplygrid";
+  import { supplyPictures } from "../../core/supplypicture";
   import { SUPPLY_SHEET, anyHere, pasteSupplies, reviewSupplies, suppliesPastedSaid, takeSupplies, type SupplyReviewRow } from "../../core/supplypaste";
   import { coreChoices } from "../../core/wirepage";
   import { changeDistributionColour } from "../colourask";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
+  import HeadTabs from "./HeadTabs.svelte";
   import Modal from "./Modal.svelte";
   import PasteReview from "./PasteReview.svelte";
   import PropGrid from "./PropGrid.svelte";
   import type { RvRow } from "./ReviewTable.svelte";
+  import SupplyMap from "./SupplyMap.svelte";
+  import SupplyPicture from "./SupplyPicture.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   let gridOf: DataGrid | undefined = $state();
+  let win: Modal | undefined = $state();
 
   const rows = $derived(supplyRows(editor.project));
   const byId = $derived(new Map(rows.map((r) => [r.id, r])));
@@ -137,17 +143,50 @@
     ].filter(Boolean);
     if (said.length) editor.flash(said.join(". "));
   }
-  /** A line switched from a conductor (E49), its name ready to type over. */
+  /** A line switched from a conductor (E49), straight after it, its name ready to type over and Enter staying on it (E868). */
   function switched(from: string) {
     let id = "";
-    if (editor.apply((p) => void (id = addSwitchedLine(p, from).id))) void tick().then(() => gridOf?.editAt(id, "name"));
+    if (editor.apply((p) => void (id = addSwitchedLine(p, from, { next: true }).id))) void tick().then(() => gridOf?.editAt(id, "name", true));
   }
 
   // --- The picked one ------------------------------------------------------------------------------------
   let picks: string[] = $state([]);
   const onpick = (p: GPick) => (picks = [...new Set(p.rows.map((x) => x.row.id))]);
   const picked = $derived(picks.flatMap((id) => byId.get(id) ?? []));
-  const propRows = $derived(gridMerged(picked.map((r) => supplyProps(editor.project, r, fed.get(r.id)))));
+  /** One conductor picked: its supply's are tabs over its own settings (E868), as a plant's points are. Several, what they share. */
+  const one = $derived(picked.length === 1 ? picked[0]! : undefined);
+  const propRows = $derived.by((): GridRow[] => {
+    const list = gridMerged(picked.map((r) => supplyProps(editor.project, r, fed.get(r.id))));
+    if (!one) return list;
+    const supplys = (r: GridRow) => SUPPLYS.includes(r.id);
+    return [...list.filter(supplys), { id: "tabs", category: "", label: "", value: "", editor: { kind: "held", wide: true } }, ...list.filter((r) => !supplys(r)).map((r) => ({ ...r, category: "" }))];
+  });
+  /** The one supply that's picked, by whichever of its rows, drawn over them. */
+  const pics = $derived(supplyPictures(editor.project));
+  const pic = $derived(picked.every((r) => r.supply.id === picked[0]!.supply.id) ? pics.get(picked[0]?.supply.id ?? "") : undefined);
+  const pickRow = (id: string) => void (gridOf?.pickCell(id, "supply"), gridOf?.takeKeys());
+  function pickSupply(id: string) {
+    const r = rows.find((x) => x.supply.id === id);
+    if (r) pickRow(r.id);
+  }
+  /** The bin at the tabs' end: after it, the one at its left is picked, or at its right where there's none (21:11). */
+  function dropTab(r: SupplyRow) {
+    const tabs = rows.filter((x) => x.supply.id === r.supply.id).map((x) => x.id);
+    const i = tabs.indexOf(r.id);
+    const to = tabs[i - 1] ?? tabs[i + 1];
+    remove([{ id: r.id, cells: {} }]);
+    if (to) void tick().then(() => !byId.has(r.id) && pickRow(to));
+  }
+  /** A part in the picture: gone to and ringed on its sheet with nothing picked, the window folded out of its way. */
+  function goPart(ref: string) {
+    const plant = parsePointRef(ref)?.plant;
+    const page = editor.project.pages.find((p) => p.elements.some((e) => (plant ? e.params.plant === plant : e.id === ref)));
+    const id = plant ? page?.elements.find((e) => e.params.plant === plant)?.id : ref;
+    if (!page || !id) return;
+    editor.goToSheet(page.id);
+    editor.showLit({ parts: [id], arrows: [], segs: [] }, true);
+    win?.fold();
+  }
   function change(id: string, value: string) {
     if (picked.length === 1 && (id === "colour" || id === "stripe")) return colourTo(picked[0]!.id, supplyPropSets(picked[0]!.d, id, value).value);
     const had = editor.project.distributions.length;
@@ -207,7 +246,22 @@
   />
 {/if}
 
-<Modal title="Supplies" store="supplies" {onclose} width={1500}>
+{#snippet held(r: GridRow)}
+  {#if r.id === "tabs" && one}
+    <div class="tabs">
+      <HeadTabs
+        label="{one.supply.name}'s conductors"
+        tabs={rows.filter((x) => x.supply.id === one.supply.id).map((x) => ({ key: x.id, name: x.d.name, ...(x.d.from ? { title: `Switched from ${byId.get(x.d.from)?.d.name ?? "another"}` } : {}) }))}
+        on={one.id}
+        onpick={pickRow}
+        next={roleSwitches(one.d.role) ? { title: `One switched from ${one.d.name}: its own name, number and colour, its supply's voltage`, run: () => switched(one.id) } : undefined}
+        del={one.d.from ? { title: `Delete ${one.d.name}`, run: () => dropTab(one) } : undefined}
+      />
+    </div>
+  {/if}
+{/snippet}
+
+<Modal bind:this={win} title="Supplies" store="supplies" {onclose} width={1600}>
   <div class="sview">
     <div class="gridbox">
       <DataGrid
@@ -233,8 +287,10 @@
         flash={(m) => editor.flash(m)} />
     </div>
     <div class="side">
+      {#if pic}<SupplyPicture {pic} picked={picks} onpick={pickRow} onsupply={pickSupply} onpart={goPart} />{:else if rows.length}<SupplyMap {pics} onsupply={pickSupply} onpart={goPart} />{/if}
       {#if propRows.length}
-        {#key picks.join()}<PropGrid rows={propRows} plain onchange={change} label={picked.length === 1 ? "The conductor picked" : "The conductors picked"} />{/key}
+        <!-- From one of its supply's to another it stays where it's scrolled to, its tabs under the pointer. -->
+        {#key one ? one.supply.id : picks.join()}<PropGrid rows={propRows} plain {held} onchange={change} label={one ? "The conductor picked" : "The conductors picked"} />{/key}
       {:else if picks.includes(EARTH_DIST)}
         <p class="hint">The panel's one Earth: every earth symbol, earth terminal and earth block is on it, and a rail on it is an earth rail. For a separate clean earth, add a conductor on a supply and pick it on its blocks.</p>
       {:else}
@@ -247,9 +303,9 @@
 <style>
   .sview {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 364px;
     grid-template-rows: minmax(0, 1fr);
-    height: min(600px, calc(100vh - 220px));
+    height: min(680px, calc(100vh - 190px));
     min-height: 300px;
     border: 1px solid var(--line);
     border-radius: 6px;
@@ -266,6 +322,10 @@
     flex-direction: column;
     min-height: 0;
     border-left: 1px solid var(--line);
+  }
+  /* Across the list, as a point's are. */
+  .tabs {
+    margin: 0 -8px -6px -18px;
   }
   .hint {
     margin: 0;

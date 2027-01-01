@@ -68,6 +68,7 @@
   import { forget3d, packPictures, ready3d } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import LogicWindow from "./LogicWindow.svelte";
+  import SheetsWindow from "./SheetsWindow.svelte";
   import { logicBrowser } from "../logicbrowser";
   import ChecksDialog from "./ChecksDialog.svelte";
   import RenumberDialog from "./RenumberDialog.svelte";
@@ -152,7 +153,7 @@
   watchUpdates();
   // What the 3D view keeps while it's shut goes with the project (v0.9 E883), once its window, if it's open, has let go of it.
   onDestroy(() => queueMicrotask(forget3d));
-  type DialogName = "panel" | "logic" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
+  type DialogName = "panel" | "sheets" | "logic" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -1154,6 +1155,8 @@
     <Modal title="To draw" store="todraw" width={1180} fill away={editor.todrawAway} onclose={() => toggle("todraw")}>
       <ToDrawView {editor} />
     </Modal>
+  {:else if name === "sheets"}
+    <SheetsWindow {editor} onclose={() => ((editor.sheetAsked = false), toggle("sheets"))} />
   {:else if name === "logic"}
     <LogicWindow {editor} {sim} onclose={() => toggle("logic")} />
   {:else if name === "table"}

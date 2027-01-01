@@ -61,6 +61,8 @@ export type KeyContext =
   | "grid"
   /** The *Logic* window's lines holding the keyboard (v0.9 E863). */
   | "logic"
+  /** Every sheet as a picture, holding the keyboard (v0.9 E869). */
+  | "sheets"
   /** The sheet's right-click menu (v0.9 E497): its items' keys, shown on the menu, never in the hint box. */
   | "menu";
 
@@ -202,6 +204,12 @@ export const KEYS = [
   // The sheet's right-click menu (v0.9 E497): what's under the pointer, each item with its key, so the menu teaches them.
   { id: "logic-line", on: ["logic"], key: "↑ ↓", does: "to the line before, or after" },
   { id: "logic-right", on: ["logic"], key: "Enter", does: "mark the line you're on right, and go to the next" },
+  { id: "sheets-go", on: ["sheets"], key: "Enter", does: "go to the one picked, or put the new one after it" },
+  { id: "sheets-pick-add", on: ["sheets"], key: "Ctrl+click", does: "pick another sheet as well, or let it go", mods: ["ctrl"] },
+  { id: "sheets-pick-run", on: ["sheets"], key: "Shift+click", does: "pick every sheet from the last picked to this one", mods: ["shift"] },
+  { id: "sheets-rename", on: ["sheets"], key: "F2", does: "type its title" },
+  { id: "sheets-duplicate", on: ["sheets"], key: "Ctrl+D", does: "duplicate those picked", mods: ["ctrl"] },
+  { id: "sheets-size", on: ["sheets"], key: "Ctrl+wheel", does: "bigger pictures, or smaller", mods: ["ctrl"] },
   { id: "menu-open", bench: ["draft", "annotate"], on: ["sheet"], key: "Right-click", does: "a menu for what's under the pointer, each item with its key" },
   { id: "menu-rotate", bench: ["draft", "annotate"], on: ["menu"], key: "R", does: "turn it" },
   { id: "menu-cut", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+X", does: "cut what's picked, to move it to another sheet" },

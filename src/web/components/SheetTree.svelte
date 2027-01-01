@@ -152,12 +152,14 @@
 <div class="tree">
   <div class="actions">
     <div class="addwrap" use:dismiss={{ isOpen: () => addMenu, close: () => (addMenu = false) }}>
-      <button class="icon" title="Add a sheet after this one" onclick={() => add()}><Icon name="plus" size={15} /></button>
+      <!-- Every sheet as a picture, to say where it goes (v0.9 E869): Enter there is after this one, as + alone was. -->
+      <button class="icon" title="A new sheet: say where, among them all. Enter puts it after this one" onclick={() => editor.showSheets(true)}><Icon name="plus" size={15} /></button>
       <button class="icon drop" title="More kinds of sheet" onclick={() => (addMenu = !addMenu)}>▾</button>
       {#if addMenu}
         <div class="menu" role="menu">
-          <button role="menuitem" onclick={() => add()}>Sheet</button>
+          <button role="menuitem" onclick={() => add()}>Sheet after this one</button>
           <button role="menuitem" onclick={() => add("layout")} title="For notes, a revision list or a legend, and views and details of the panel: nothing is drafted on it">Layout sheet</button>
+          <button role="menuitem" onclick={() => ((addMenu = false), editor.showSheets(false))} title="Every sheet as a picture: see where you stand, move them about, go to one">Every sheet…</button>
           <button role="menuitem" onclick={() => ((addMenu = false), editor.showSchedule("sheets"))} title="Every sheet a row: type a set's titles, or paste them from a spreadsheet, and put them in order">Sheets schedule…</button>
         </div>
       {/if}
