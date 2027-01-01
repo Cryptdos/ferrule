@@ -51,6 +51,7 @@ import { Nets, wiringOf } from "./wiring";
 import { blockNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
 import { otherPotentials, potentials } from "./termtable";
 import { jumperLabel } from "./jumpers";
+import { noStepDowns } from "./wiresizes";
 import { locatedById } from "./elementindex";
 import type { TermFn } from "./model";
 
@@ -231,7 +232,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // The panel.
   [/the layout|layout sheet|on the panel|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across/, "Panel"],
   // Supplies and loads.
-  [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same wire number|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
+  [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same wire number|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor|nowhere to step down/, "Supplies and loads"],
   // Plant and controller.
   [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
   // Numbering and tags, the text that says them included.
@@ -504,6 +505,7 @@ function checkAll(project: Project): Finding[] {
     // A supply shorted to its return through contacts alone (v0.9 E293), closed at rest or once something makes.
     out.push(...contactShortChecks(project, circuit));
     // A supply's load against its rating is Simulate's alone (v0.8 E107): CK-18 is withdrawn.
+    out.push(...stepDownChecks(project));
   }
 
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
@@ -1698,12 +1700,33 @@ function signalChecks(project: Project, nets: Nets): Finding[] {
   return out;
 }
 
-/** Names in a list as a finding says them: *A, B and C*. */
 /** Which of two lists of terminals' numbers the other hasn't, as said: *3 and 4*, *5–9 and 12*. */
 const numbersOnly = (a: readonly string[], b: readonly string[]): string => {
   const ns = a.filter((t) => isWholeNumber(t) && !b.includes(t)).map(Number).sort((x, y) => x - y);
   return listed(runs(ns.map((n) => [n, String(n)] as const)).split(", ").filter(Boolean));
 };
+/**
+ * A line with places of more than one size and nowhere to step down (v0.9 E928, CK-154): one a line, with what would do it.
+ * By its name, with its number where another has the same name.
+ */
+function stepDownChecks(project: Project): Finding[] {
+  const poles: Record<number, string> = { 1: "double pole", 3: "four pole" };
+  return noStepDowns(project).map(({ line, sizes, breakers, page, at }) => {
+    const name = line.tag !== undefined && !line.markWithName && project.distributions.some((d) => d !== line && d.name === line.name) ? `${line.name} ${line.tag}` : line.name;
+    const more = [1, 3].flatMap((n) => {
+      const tags = breakers.filter((b) => b.poles === n).map((b) => displayTag(b.el, project) || "its breaker");
+      return tags.length ? [`${listed(tags.length > 3 ? [...tags.slice(0, 2), `${tags.length - 2} more`] : tags)} ${poles[n]}`] : [];
+    });
+    return {
+      level: "warning",
+      message: `${name} goes from ${sizes[0]} to ${listed(sizes.slice(1))} with nowhere to step down: ${more.length ? `make ${listed(more)}, or ` : ""}put a terminal or a distribution block on ${name}`,
+      pageId: page.id,
+      ids: [at],
+    };
+  });
+}
+
+/** Names in a list as a finding says them: *A, B and C*. */
 const listed = (names: string[]): string => (names.length < 2 ? (names[0] ?? "nothing") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**

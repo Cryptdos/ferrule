@@ -24,7 +24,7 @@ import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
-import type { LogicKind, LogicWas, Never, ProjectLogic, While } from "./model";
+import { WIRE_ROWS, type LogicKind, type LogicWas, type Never, type ProjectLogic, type While, type WireRow } from "./model";
 import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
@@ -123,6 +123,7 @@ export function parseProject(input: unknown): Project {
     ...(typeof input.plateTags === "number" && Number.isInteger(input.plateTags) && input.plateTags > 0 ? { plateTags: input.plateTags } : {}),
     plant: parsePlant(input.plant),
     ...parseSupplies(input.supplies, input.distributions, true),
+    ...parseWireRows(input.wireRows),
     pages: [],
     conductors: [],
     revisions: arr(input.revisions)
@@ -319,16 +320,10 @@ export function parseDesignTemplate(v: unknown): DesignTemplate {
 }
 
 /** A template, from a project file or a library file. */
-/** A template's wires' own sizes and cables (v0.9 E230). */
-function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][number], "sizes"> {
-  const sizes: NonNullable<Project["templates"][number]["sizes"]> = {};
-  if (isObj(t.sizes))
-    for (const [id, v] of Object.entries(t.sizes)) {
-      if (!isObj(v)) continue;
-      const own = { ...(typeof v.size === "string" && v.size ? { size: v.size } : {}), ...(typeof v.cable === "string" && v.cable ? { cable: v.cable } : {}) };
-      if (Object.keys(own).length) sizes[id] = own;
-    }
-  return Object.keys(sizes).length ? { sizes } : {};
+/** A template's wires' cables (v0.9 E230). */
+function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][number], "cables"> {
+  const cables = isObj(t.cables) ? Object.fromEntries(Object.entries(t.cables).filter((x): x is [string, string] => typeof x[1] === "string" && !!x[1])) : {};
+  return Object.keys(cables).length ? { cables } : {};
 }
 
 export function parseTemplate(t: Record<string, unknown>, i = 0): Project["templates"][number] {
@@ -430,6 +425,17 @@ function parseSupplies(sv: unknown, dv: unknown, project = false): { supplies: P
     if (x && x.id !== EARTH_DIST && !distributions.includes(x)) distributions.push(x);
   }
   return { supplies, distributions };
+}
+
+/** *Supplies*' two built-in rows (v0.9 E921), each with what's set of it. */
+function parseWireRows(v: unknown): Pick<Project, "wireRows"> {
+  const out: NonNullable<Project["wireRows"]> = {};
+  for (const k of Object.keys(WIRE_ROWS) as WireRow[]) {
+    const from = isObj(v) && isObj(v[k]) ? (v[k] as Record<string, unknown>) : {};
+    const own = { ...(strOr(from.colour) ? { colour: colourCode(strOr(from.colour)) } : {}), ...(cleanSize(strOr(from.size)) ? { size: cleanSize(strOr(from.size)) } : {}) };
+    if (Object.keys(own).length) out[k] = own;
+  }
+  return Object.keys(out).length ? { wireRows: out } : {};
 }
 
 function parsePlant(v: unknown): Project["plant"] {
@@ -1016,7 +1022,6 @@ function parseConductors(v: unknown): Project["conductors"] {
       ...(c.locked === true ? { locked: true } : {}),
       ...(c.released === true ? { released: true } : {}),
       ...(text(c.cable) ? { cable: text(c.cable) } : {}),
-      ...(text(c.size) ? { size: cleanSize(text(c.size)) } : {}),
       terminals: arr(c.terminals).filter(
         (t): t is [string, string] => Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === "string"),
       ),

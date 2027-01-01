@@ -6,7 +6,6 @@
  * delete things, edit devices or replace Schedules. Properties stays the place for the one or few things picked on a sheet.
  */
 import { putOnStrips } from "./renumber";
-import { supplyOf } from "./conductors";
 import { screenCores } from "./schedules";
 import { columnOf } from "./geometry";
 import { isDrawnPart } from "./drawnparts";
@@ -14,12 +13,13 @@ import { arrowSaid } from "./linksaid";
 import { deviceById } from "./ga";
 import type { GridOption, GridRow } from "./grid";
 import { EARTH_DIST, WIRE_SIZES, plantLabel, type Conductor, type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment } from "./model";
-import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, setConductorNumber, setConductorSize, setFlip, setLampTestFeed, setRotation, setTagLocks, setViewSide, setWireColour, setWireKind, supplyTree, updateElementAnywhere, updatePlant } from "./ops";
+import { conductorLabel, deviceKeySuits, newPoles, hasWires, setConductorCable, setConductorNumber, setWireSizes, setFlip, setLampTestFeed, setRotation, setTagLocks, setViewSide, setWireColour, setWireKind, supplyTree, updateElementAnywhere, updatePlant } from "./ops";
 import { paramKeyOf, paramRows, paramValue } from "./partpage";
 import { arrowOnEnd, canFlip, canRotate, isBar, requireSymbol, textDown, turnsOf, viewLayout, viewSides, type ViewSide } from "./symbols";
 import { displayTag } from "./tags";
 import { WIRE_COLOURS, colourName, coreCode, coreParts, swatchCss } from "./wirecolours";
 import { fromIncomer, isFieldWire } from "./wires";
+import { sizeFrom, wireSizes } from "./wiresizes";
 import { masterOf } from "./xref";
 import type { Rotation } from "./geometry";
 
@@ -212,9 +212,15 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
     case "label":
       return { text: "", faint: true, dead: true, title: "Doesn't apply to it: a wire has no label, its number is its tag" };
     case "size": {
-      const own = cond.size ?? "";
-      const sup = supplyOf(project, cond)?.size ?? "";
-      return own ? { text: own, value: own, edit: { kind: "text", options: WIRE_SIZES.map((s) => opt(s, s)) } } : { text: sup ? `${sup}, its supply's` : "", value: "", grey: !!sup, faint: !sup, edit: { kind: "text", options: WIRE_SIZES.map((s) => opt(s, s)) }, title: sup ? "Its supply's: set only where it differs, it then prints at the end of its label" : "On no supply: none unless given one" };
+      // Each of its lengths, from a termination to the next, has its own or what feeds it gives (v0.9 E921, E928).
+      const sizes = wireSizes(project);
+      const its = legs.flatMap((s) => sizes.get(s.id) ?? []);
+      const edit = { kind: "text" as const, options: WIRE_SIZES.map((s) => opt(s, s)) };
+      const own = alike(its.map((w) => (w.own ? w.size : "")));
+      if (own) return { text: own, value: own, edit };
+      const says = alike(its.map((w) => (w.size ? `${w.size}, ${sizeFrom(project, w)}` : "")));
+      if (own === undefined || says === undefined) return { text: "(mixed)", faint: true, edit, title: "Its lengths differ, from a termination to the next: one typed here is set on them all" };
+      return { text: says, value: "", grey: !!says, faint: !says, edit, title: says ? "What feeds it gives it: set only where it differs, it then prints with its colour" : "Nothing gives it one: none unless it's given one" };
     }
     case "colour": {
       const auto = alike(legs.map((s) => !s.colourSet));
@@ -406,7 +412,7 @@ export function setColumn(project: Project, things: TThing[], key: string, value
       for (const [pg, ids] of bySheet(els.filter((t) => canFlip(t.el)))) setFlip(project, pg, ids, value === "1");
       break;
     case "size":
-      for (const w of wires) setConductorSize(project, w.cond.id, value);
+      setWireSizes(project, project.pages.flatMap((pg) => pg.segments.filter((s) => wires.some((w) => w.cond.id === s.conductor))), value);
       break;
     case "cable":
       for (const w of wires) setConductorCable(project, w.cond.id, value);

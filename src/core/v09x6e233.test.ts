@@ -2,9 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
 import { newProject, type Project, type Segment } from "./model";
-import { addElement, addPage, connect, linkFromSource, moveWireEnd, setConductorCable, setWireColour, setConductorSize, updateElement, wire } from "./ops";
+import { addElement, addPage, connect, linkFromSource, moveWireEnd, setConductorCable, setWireColour, setWires, updateElement, wire } from "./ops";
 import { renumber } from "./renumber";
 import { terminalPoint } from "./symbols";
+import { sizeOfLeg } from "./wiresizes";
 import { keysFor } from "../web/keys";
 
 /** A three-pole breaker over four terminals, its ways on the first three, the fourth and a lamp free. */
@@ -25,7 +26,7 @@ describe("v0.9 E233: a wire's end is moved", () => {
   test("a loose end dropped on a terminal joins it: the link end goes, and the wire's the same one", () => {
     const { p, pg, q, t, lamp, w } = board();
     const it = w[2]!;
-    setConductorSize(p, it.conductor, "2.5");
+    setWires(p, pg.id, [it.id], { size: "2.5" });
     setConductorCable(p, it.conductor, "Cat6");
     setWireColour(p, pg.id, [it.id], "Vt");
     const was = { ...of(p, it) };
@@ -36,7 +37,7 @@ describe("v0.9 E233: a wire's end is moved", () => {
     expect(links(p)).toEqual([]);
     expect([it.from, it.to]).toEqual([[lamp.id, "+V"], [t[2]!.id, "1"]]);
     const now = of(p, it);
-    expect([now.number, now.size, now.cable, it.colour, it.colourSet]).toEqual([was.number, "2.5", "Cat6", "Vt", true]);
+    expect([now.number, it.ownSize, now.cable, it.colour, it.colourSet]).toEqual([was.number, "2.5", "Cat6", "Vt", true]);
     expect(now.terminals.length).toBe(2);
     expect(checkProject(p).filter((f) => /link end/.test(f.message))).toEqual([]);
   });
@@ -57,23 +58,24 @@ describe("v0.9 E233: a wire's end is moved", () => {
     expect(on.conductor).not.toBe(w[0]!.conductor);
   });
 
-  test("a leg of a larger wire leaves the number with it; its cable and its size go with both", () => {
+  test("a leg of a larger wire leaves the number with it; a size set on one of its lengths stays on that (v0.9 E928)", () => {
     const { p, pg, t, w, lamp } = board();
     const far = addElement(p, pg.id, "terminal", [70, 46]);
     const on = connect(p, pg.id, [t[0]!.id, "2"], [t[1]!.id, "2"]);
     const n = of(p, on).number;
     expect(n).not.toBe("");
-    setConductorSize(p, on.conductor, "4.0");
+    setWires(p, pg.id, [on.id], { size: "4.0" });
     connect(p, pg.id, [t[1]!.id, "2"], [lamp.id, "-V"]);
     const leg = connect(p, pg.id, [lamp.id, "-V"], [t[2]!.id, "2"]);
     const all = of(p, leg);
-    expect([of(p, on).id, all.size, all.terminals.length > 5]).toEqual([all.id, "4.0", true]);
+    // On no supply, the one set is carried on to the rest of it.
+    expect([of(p, on).id, leg.ownSize, sizeOfLeg(p, leg).size, all.terminals.length > 5]).toEqual([all.id, undefined, "4.0", true]);
     const was = all.number;
     moveWireEnd(p, pg.id, leg.id, "from", { terminal: [far.id, "1"] });
     // Two of its terminals go with the leg and the rest stay: the rest has the number.
     expect(of(p, on).number).toBe(was);
     expect(of(p, leg).id).not.toBe(of(p, on).id);
-    expect(of(p, leg).size).toBe("4.0");
+    expect([on.ownSize, sizeOfLeg(p, leg).size]).toEqual(["4.0", ""]);
     expect(w.length).toBe(3);
   });
 

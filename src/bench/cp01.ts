@@ -702,15 +702,13 @@ function build(avoid: Avoid | null): Cp01 {
   const fx = (pin: string) => xOf(fan, pin);
   // Enable: the run relay closes the fan's own 24 V onto its input, through disconnect terminals.
   const cRun = contact(fx("24V"), 40, kSF);
-  const en1 = out([cRun, "14"], fan, "24V", "disconnect");
-  const en2 = out([cRun, "13"], fan, "DI1", "disconnect");
-  colour([en1.seg, en2.seg], "Vt");
+  out([cRun, "14"], fan, "24V", "disconnect");
+  out([cRun, "13"], fan, "DI1", "disconnect");
   // Speed: 0 V, and the BMS's 0–10 V through a changeover of the run relay.
   out(tap(r0, fx("GND")), fan, "GND");
   const cSpd = contact(fx("A1"), 30, kSF, "co");
   linkIn("speed-SF", fx("A1"), 16, [cSpd, "14"]);
-  const spd = out([cSpd, "11"], fan, "A1");
-  colour([spd.seg], "Pk");
+  out([cSpd, "11"], fan, "A1");
   const fanE = term(fx("A1") + 3, B, "earth");
   w([screen(fx("24V"), B + 3, fx("A1") - fx("24V"), "4C 0.75 mm² SCREENED"), "E2"], [fanE, "2"]);
   const fanSheet = page;
@@ -781,9 +779,8 @@ function build(avoid: Avoid | null): Cp01 {
   });
   text(tx("6") + 8, B - 10, "AHU FANS' BUS: END OF LINE,\n120Ω ACROSS D+ AND D-");
   const cTw = contact(tx("1"), 40, null);
-  const tw1 = out([cTw, "14"], tw, "1", "disconnect");
-  const tw2 = out([cTw, "13"], tw, "2", "disconnect");
-  colour([tw1.seg, tw2.seg], "Vt");
+  out([cTw, "14"], tw, "1", "disconnect");
+  out([cTw, "13"], tw, "2", "disconnect");
   const twSpd = term(tx("3"), B);
   onEnd(linkIn("speed-TW", tx("3"), 30, [twSpd, "1"]));
   w([twSpd, "2"], [tw, "3"]);
@@ -925,7 +922,7 @@ function build(avoid: Avoid | null): Cp01 {
     // Two units higher on sheet 27 (v0.8 E95): its wires to the controller's inputs stay as clear as at 6 units. Two lower
     // on sheet 28: theirs run under the words on the link ends (v0.9 E860).
     const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : page.title === "Digital inputs 2, part 1" ? 47 : 44, of);
-    colour([w([s.mv, chPins(m, ch)[0]!], [c, "13"])], "Pk");
+    w([s.mv, chPins(m, ch)[0]!], [c, "13"]);
     w([c, "14"], tap(s.v0, x));
     ret0(s, m, ch);
   };
@@ -940,7 +937,7 @@ function build(avoid: Avoid | null): Cp01 {
       const q = it.points!.find((pp) => pp.name === point)!;
       const a = term(xOf(v, q.pins[0]!), MB);
       const b = term(xOf(v, q.pins[1]!), MB);
-      colour([w([s.mv, chPins(m, ch)[0]!], [a, "1"])], "Pk");
+      w([s.mv, chPins(m, ch)[0]!], [a, "1"]);
       w([a, "2"], [v, q.pins[0]!]);
       w([v, q.pins[1]!], [b, "2"]);
       w([b, "1"], tap(s.v0, xOf(v, q.pins[1]!)));
@@ -972,7 +969,7 @@ function build(avoid: Avoid | null): Cp01 {
     const v = view(it, x, MF);
     const a = term(x, MB);
     const b = term(xOf(v, "C"), MB);
-    colour([w([s.mv, chPins(UI, ch)[0]!], [a, "1"])], "Pk");
+    w([s.mv, chPins(UI, ch)[0]!], [a, "1"]);
     w([a, "2"], [v, "S"]);
     w([v, "C"], [b, "2"]);
     w([b, "1"], tap(s.v0, xOf(v, "C")));
@@ -991,7 +988,7 @@ function build(avoid: Avoid | null): Cp01 {
       w([t, "2"], [v, pin]);
       if (to.startsWith("link:")) linkOut(to.slice(5), [t, "1"], xOf(v, pin), 44);
       else {
-        colour([w([s.mv, chPins(UI, to)[0]!], [t, "1"])], "Pk");
+        w([s.mv, chPins(UI, to)[0]!], [t, "1"]);
         ret0(s, UI, to);
         allocate(p, it.id, point, { module: UI.id, point: to });
       }
@@ -1093,7 +1090,7 @@ function build(avoid: Avoid | null): Cp01 {
     const v = view(it, cur + 3, MF);
     out(tap(sh.v0, xOf(v, "SN")), v, "SN", "plain", "", MB);
     out(tap(sh.v24!, xOf(v, "SP")), v, "SP", "fuse", "1A", MB);
-    colour([out([sh.mv, vo!], v, "Y", "plain", "", MB).seg], "Pk");
+    out([sh.mv, vo!], v, "Y", "plain", "", MB);
     const t = term(xOf(v, "X"), MB);
     w([t, "2"], [v, "X"]);
     // Under the rails, in the room before the next valve's terminals.

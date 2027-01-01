@@ -14,8 +14,8 @@ function rig() {
   const a = connect(p, pg.id, [t[0]!.id, "2"], [t[1]!.id, "1"]);
   const b = connect(p, pg.id, [t[0]!.id, "2"], [t[2]!.id, "1"]);
   const c = connect(p, pg.id, [t[3]!.id, "2"], [t[4]!.id, "1"]);
-  const size = (s: typeof a) => p.conductors.find((x) => x.id === s.conductor)!;
-  return { p, pg, a, b, c, size };
+  const cable = (s: typeof a) => p.conductors.find((x) => x.id === s.conductor)!.cable;
+  return { p, pg, a, b, c, cable };
 }
 /** What colourask reads and does of the editor. */
 const editorOf = (p: ReturnType<typeof rig>["p"]) => {
@@ -24,14 +24,14 @@ const editorOf = (p: ReturnType<typeof rig>["p"]) => {
 };
 
 describe("v0.9 E228: several wires together", () => {
-  test("a size and a cable are the whole wire's: one picked by two of its legs is set once", () => {
-    const { p, pg, a, b, c, size } = rig();
+  test("a cable is the whole wire's, one picked by two of its legs set once; a size each length's (v0.9 E928)", () => {
+    const { p, pg, a, b, c, cable } = rig();
     expect(a.conductor).toBe(b.conductor);
     setWires(p, pg.id, [a.id, b.id, c.id], { size: "1.5" });
     setWires(p, pg.id, [a.id, c.id], { cable: "Cat6" });
-    expect([size(a), size(c)].map((x) => [x.size, x.cable])).toEqual([["1.5", "Cat6"], ["1.5", "Cat6"]]);
+    expect([a, b, c].map((x) => [x.ownSize, cable(x)])).toEqual([["1.5", "Cat6"], ["1.5", "Cat6"], ["1.5", "Cat6"]]);
     setWires(p, pg.id, [a.id, b.id, c.id], { size: "" });
-    expect([size(a).size, size(c).size]).toEqual([undefined, undefined]);
+    expect([a, b, c].map((x) => x.ownSize)).toEqual([undefined, undefined, undefined]);
   });
 
   test("a colour on all of them is one step, and Check's line for each with none goes", () => {

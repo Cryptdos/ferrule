@@ -35,10 +35,11 @@
  * Incoming supply's arrow is a field leg like any other; the arrow still
  * gives its conductor's colour, carried through it to the panel beyond.
  */
-import type { Project, Segment } from "./model";
+import type { Project, Segment, WireRow } from "./model";
 import { isBar, poleMates, requireSymbol } from "./symbols";
 import { barColour, colourCode, supplyArrowColour } from "./wirecolours";
 import { isEarthWire, isFieldWire } from "./wires";
+import { wireRowsOf } from "./wiresizes";
 
 /** An earth wire's *Auto* colour (v0.9 E609): green-yellow, by itself, a functional earth's too (no pink, 08:42). */
 export const EARTH_AUTO = "GnYe";
@@ -65,10 +66,23 @@ interface ColourGraph {
    * by itself, and none passes its colour on, so the rest of its conductor keeps its own (a bonded 0 V stays white).
    */
   earth: Set<string>;
+  /**
+   * The legs on one of *Supplies*' built-in rows that has a colour (v0.9 E921), a signal's or an external voltage's: each
+   * one's *Auto* is that, by itself, in place of a common's carried through a contact, and none passes its colour on. Given
+   * where it's known: an edit's own fills leave it to `followRows`, run once it's all done.
+   */
+  row: ReadonlyMap<string, string>;
+}
+
+/** What each leg on a built-in row takes, where that row has a colour. `on`, each leg's row, where it's been read. */
+function rowColours(project: Project, on?: Map<string, WireRow>): Map<string, string> {
+  const rows = project.wireRows;
+  if (!rows?.signals?.colour && !rows?.external?.colour) return new Map();
+  return new Map([...(on ?? wireRowsOf(project))].flatMap(([leg, k]) => (rows[k]?.colour ? [[leg, colourCode(rows[k]!.colour!)] as const] : [])));
 }
 
 /** The project's legs and what joins them. */
-function colourGraph(project: Project): ColourGraph {
+function colourGraph(project: Project, row: ReadonlyMap<string, string> = new Map()): ColourGraph {
   const parent = new Map<string, string>();
   const find = (x: string): string => {
     let r = x;
@@ -158,7 +172,7 @@ function colourGraph(project: Project): ColourGraph {
   for (const [k, c] of given) givenAt.set(find(k), c);
   for (const [k, b] of barOf) barAt.set(find(k), b);
   const fieldEnds = new Map<string, [string, string]>(field.map((s) => [s.id, [find(key(s.from[0], s.from[1])), find(key(s.to[0], s.to[1]))]]));
-  return { legs, ends, legsAt, given: givenAt, barAt, fieldEnds, earth };
+  return { legs, ends, legsAt, given: givenAt, barAt, fieldEnds, earth, row };
 }
 
 /** Where a fill or a search starts: legs, and blocks or rails. */
@@ -182,8 +196,8 @@ function seedGroups(g: ColourGraph, seed: ColourSeed): string[] {
  * one colour it's connected to, a wave at a time, so a leg two colours reach
  * stays as it is. Returns the legs coloured.
  */
-export function fillColours(project: Project, seed: ColourSeed, opts: { barsFirst?: boolean } = {}): string[] {
-  const g = colourGraph(project);
+export function fillColours(project: Project, seed: ColourSeed, opts: { barsFirst?: boolean; row?: ReadonlyMap<string, string> } = {}): string[] {
+  const g = colourGraph(project, opts.row);
   // Refilled (v0.8 E92): blocks, rails and arrows fill first, legs set by hand then fill what's left,
   // so a leg set by hand (an earth tee) doesn't take over the legs a supply colours.
   const got = opts.barsFirst ? fillPlan(g, seed, new Set(), { hand: false }) : new Map<Segment, string>();
@@ -231,6 +245,12 @@ function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { 
         take.push([s, EARTH_AUTO]);
         continue;
       }
+      // So is one on a built-in row, its row's (v0.9 E921).
+      const row = g.row.get(id);
+      if (row) {
+        take.push([s, row]);
+        continue;
+      }
       // On a block, a rail or an arrow, its supply's colour, over any carried to its other end (E803).
       const on = new Set([...new Set(g.ends.get(id)!)].flatMap((e) => g.given.get(e) ?? []));
       if (on.size) {
@@ -240,8 +260,8 @@ function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { 
       const cs = new Set<string>();
       for (const e of new Set(g.ends.get(id)!)) {
         for (const o of g.legsAt.get(e) ?? []) {
-          // An earth wire passes no colour on (v0.9 E609): the rest of its conductor keeps its own.
-          const oc = o === id || g.earth.has(o) ? "" : colourOf(g.legs.get(o)!);
+          // An earth wire passes no colour on (v0.9 E609): the rest of its conductor keeps its own. Nor does a signal's.
+          const oc = o === id || g.earth.has(o) || g.row.has(o) ? "" : colourOf(g.legs.get(o)!);
           if (oc) cs.add(oc);
         }
       }
@@ -255,7 +275,7 @@ function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { 
 
 /** What *Auto* gives a leg (v0.8 E92): what it'd take if it had no colour, empty for none. A field leg's is none. */
 export function autoColourOfLeg(project: Project, id: string): string {
-  const g = colourGraph(project);
+  const g = colourGraph(project, rowColours(project));
   if (!g.legs.has(id)) return "";
   return fillPlan(g, { legs: [id] }, new Set([id])).get(g.legs.get(id)!) ?? "";
 }
@@ -324,6 +344,49 @@ export function refollow(project: Project, seed: ColourSeed, from: string): stri
     for (const [was, legs] of other) for (const id of refollow(project, { legs }, was)) cleared.add(id);
   }
   return [...cleared];
+}
+
+/**
+ * *Auto* legs on a built-in row have its colour (v0.9 E921), and one that's on it no more loses it: for after a change,
+ * whatever it was to, as which row a wire's on is read from the drawing and Design. `was`, the colour a row had before;
+ * `on`, each leg's row, where it's been read.
+ */
+export function followRows(project: Project, was = "", on?: Map<string, WireRow>): void {
+  const rows = [project.wireRows?.signals?.colour, project.wireRows?.external?.colour, was].flatMap((c) => (c ? [colourCode(c)] : []));
+  if (!rows.length) return;
+  const row = rowColours(project, on);
+  const off: Segment[] = [];
+  for (const pg of project.pages)
+    for (const s of pg.segments) {
+      if (s.colourSet) continue;
+      const c = row.get(s.id);
+      if (c) s.colour = c;
+      else if (s.colour && rows.includes(s.colour)) off.push(s);
+    }
+  if (!off.length) return;
+  // One with that colour and on no row had it from one, unless what it's joined to gives it: a rail, or a wire set by hand.
+  const g = colourGraph(project, row);
+  const done = new Set<string>();
+  const cleared: string[] = [];
+  for (const s of off) {
+    if (done.has(s.id) || !g.legs.has(s.id)) continue;
+    const run = [s.id];
+    let fed = false;
+    done.add(s.id);
+    for (const id of run)
+      for (const e of g.ends.get(id)!) {
+        if (g.given.get(e) === s.colour) fed = true;
+        for (const o of g.legsAt.get(e) ?? []) {
+          const x = g.legs.get(o)!;
+          if (x.colour !== s.colour || g.row.has(o) || done.has(o)) continue;
+          if (x.colourSet) fed = true;
+          else (done.add(o), run.push(o));
+        }
+      }
+    if (!fed) cleared.push(...run);
+  }
+  for (const id of cleared) delete g.legs.get(id)!.colour;
+  if (cleared.length) fillColours(project, { legs: cleared }, { barsFirst: true, row });
 }
 
 /**

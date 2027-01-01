@@ -16,7 +16,7 @@
  * A strip's jumper joins nothing here (v0.9 E398, turning v0.9 E152 round):
  * the drawing says what exists, so a link is drawn as a wire.
  */
-import { EARTH_DIST, type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
+import { EARTH_DIST, type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId } from "./model";
 import { fieldEnd, isOnEarth } from "./wires";
 import { elementById } from "./elementindex";
 export { withElementIndex } from "./elementindex";
@@ -181,9 +181,8 @@ export function refreshConductors(project: Project, moved?: MovedWire): void {
       number: best?.number ?? "",
       ...(best?.locked ? { locked: true } : {}),
       ...(best?.released ? { released: true } : {}),
-      // A leg parted from a larger wire has no number of its own yet, but it's the cable and the size it was.
+      // A leg parted from a larger wire has no number of its own yet, but it's the cable it was.
       ...((best ?? own)?.cable ? { cable: (best ?? own)!.cable! } : {}),
-      ...((best ?? own)?.size ? { size: (best ?? own)!.size! } : {}),
       terminals: group.map(unkey),
     };
     used.add(conductor.id);
@@ -258,18 +257,6 @@ export function numberingTerminal(project: Project, c: Conductor): { el: Element
 export function markingSupply(project: Project, c: Conductor): Distribution | undefined {
   const d = supplyOf(project, c);
   return d?.numberByTerminal && numberingTerminal(project, c) ? undefined : d;
-}
-
-/**
- * A wire's size (v0.7 E33): its own, else its supply's conductor's; none on no
- * supply unless given one. `printed` is what its label adds: its own size, with its unit,
- * where it differs from its supply's.
- */
-export function wireSize(project: Project, c: Conductor): { size: string; printed: string } {
-  const supply = supplyOf(project, c)?.size ?? "";
-  const own = c.size ?? "";
-  // Printed with its unit (ruled 30 Nov 2026): 1.5 alone isn't clear on a wire.
-  return { size: own || supply, printed: own && own !== supply ? sizeText(own) : "" };
 }
 
 /**

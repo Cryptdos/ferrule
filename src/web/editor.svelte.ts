@@ -9,14 +9,13 @@ import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
 import { type PanelView, inView } from "../core/panelview";
-import { OpError, ensurePanel, lengthAsLaid, titleModuleViews } from "../core/ops";
+import { OpError, ensurePanel, lengthAsLaid, settleWires, titleModuleViews } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { syncDetailFrames, syncDoorDevices } from "../core/ga";
 import { newStripStart, syncStripNumbers } from "../core/strips";
 import { railToLayOn, stripLines } from "../core/termtable";
 import { takeKept } from "../core/plantgrid";
-import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, renamedFindings, type Finding } from "../core/checks";
 import { api, ConflictError, NotRunningError } from "./api";
@@ -590,7 +589,7 @@ export class Editor {
       const page = draft.pages.find((p) => p.id === this.pageId) ?? draft.pages[0];
       if (page) routePage(getAvoid(), page);
       for (const pg of moved) if (pg !== page) routePage(getAvoid(), pg);
-      refreshConductors(draft);
+      settleWires(draft);
       // A strip's numbers follow the schematic (v0.9 E397); detail frames follow their details.
       syncStripNumbers(draft);
       // Door devices at their devices' sizes (v0.8 E189).

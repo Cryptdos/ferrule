@@ -44,7 +44,7 @@ import { arrangeAsNet, ensurePanel,
   connect,
   placePlantView,
   setBoundary,
-  setConductorSize,
+  setWires,
   setDevices,
   setFlip,
   setGroupSide,
@@ -447,7 +447,7 @@ function build(avoid: Avoid | null): Db01 {
   renumber(p);
   refreshConductors(p);
   // The incomer's cables are larger than the bars' wiring.
-  for (const c of p.conductors) if (c.terminals.some(([el]) => el === qInc.id || el === inc.id)) setConductorSize(p, c.id, "120");
+  for (const pg of p.pages) setWires(p, pg.id, pg.segments.filter((s) => [s.from[0], s.to[0]].some((id) => id === qInc.id || id === inc.id)).map((s) => s.id), { size: "120" });
   void incSheet;
   // The top rails' colours clear of their section's title, their column with them (v0.9 E854).
   slideCodesClear(p);

@@ -15,6 +15,7 @@ import { compile, conditionMet, initialState, toggle } from "../core/sim";
 import { localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { parseProject } from "../core/validate";
+import { legWire } from "../core/wires";
 import { buildDb01 } from "./db01";
 
 await AvoidLib.load();
@@ -127,16 +128,20 @@ describe("DB-01 fixture", () => {
   });
 
   test("the incomer's wires are 120mm², every other power wire its supply's 2.5mm²", () => {
-    const inc = p.conductors.filter((c) => c.terminals.some(([el]) => el === ex.parts.qInc!.id));
+    const inc = p.pages.flatMap((pg) => pg.segments.filter((s) => s.from[0] === ex.parts.qInc!.id || s.to[0] === ex.parts.qInc!.id).map((s) => ({ pg, s })));
     expect(inc.length).toBe(8);
-    for (const c of inc) expect(c.size).toBe("120");
+    for (const { pg, s } of inc) expect([s.ownSize, legWire(p, pg, s).size]).toEqual(["120", "120"]);
     expect(p.distributions.filter((d) => d.supply === p.supplies[0]!.id).map((d) => d.size)).toEqual(["2.5", "2.5", "2.5", "2.5"]);
   });
 
-  test("checks: no errors; one warning, the door isolator's handle with no cut-out set (v0.9 E6); its notes are the ones the benchmark lists", () => {
+  test("checks: no errors; the door isolator's handle with no cut-out set (v0.9 E6), and its four lines with nowhere to step down (v0.9 E928); its notes are the ones the benchmark lists", () => {
     const found = checkProject(p);
     // Its isolator's device gives no cut-out (v0.9 E6, CK-114): left as found, the user's call (plan §6).
-    expect(found.filter((m) => m.level !== "info").map((m) => m.message)).toEqual(["Door: Q10-7's handle has no cut-out set: give its device a cut-out"]);
+    // Its tails are 120 mm² straight onto its rails (v0.9 E928): E913's to put right, with the handle.
+    expect(found.filter((m) => m.level !== "info").map((m) => m.message).sort()).toEqual([
+      "Door: Q10-7's handle has no cut-out set: give its device a cut-out",
+      ...["L1", "L2", "L3", "N"].map((n) => `${n} goes from 120 to 2.5 with nowhere to step down: put a terminal or a distribution block on ${n}`),
+    ]);
     const notes = found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door): /, "")).filter((m, i, a) => a.indexOf(m) === i);
     expect(notes).toEqual([
       "3 items have a fixed tag or a locked number",

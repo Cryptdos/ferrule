@@ -20,17 +20,17 @@ const offered = (p: Project, strip: string, mm = lengthAsLaid(p, strip, newStrip
 };
 
 describe("v0.9 E919: Terminals… opens on a list of every strip", () => {
-  test("KS-01's 23: where each is, its blocks, its terminals on them, and the 7 with some to place", () => {
+  test("KS-01's 24: where each is, its blocks, its terminals on them, and the 8 with some to place", () => {
     const { project: p } = buildKs01(null);
     const all = stripLines(p);
-    expect(all).toHaveLength(23);
+    expect(all).toHaveLength(24);
     const by = new Map(all.map((l) => [l.strip, l]));
     expect(by.get("X0")).toMatchObject({ where: ["Backplate C2, Rail 3"], blocks: 28, drawn: 32, placed: 28 });
     expect(by.get("X14")).toMatchObject({ where: ["Wall C1|C2: right face, Rail 1"], blocks: 5, drawn: 5, placed: 5 });
     // One whose blocks have no number of Draft's, and one on no rail yet.
     expect(by.get("X30")).toMatchObject({ where: ["Backplate C1, Rail 1"], blocks: 8, drawn: 0, placed: 0 });
     expect(by.get("X12")).toEqual({ strip: "X12", where: [], kept: false, blocks: 0, drawn: 7, placed: 0 });
-    expect(all.filter((l) => l.placed < l.drawn).map((l) => `${l.strip} ${l.drawn - l.placed}`)).toEqual(["X0 4", "X12 7", "X13 15", "X16 5", "X35 9", "X36 3", "X37 4"]);
+    expect(all.filter((l) => l.placed < l.drawn).map((l) => `${l.strip} ${l.drawn - l.placed}`)).toEqual(["X0 4", "X12 7", "X13 15", "X16 5", "X35 9", "X36 3", "X37 4", "X38 2"]);
   });
   test("CP-01's 7, every terminal on a block", () => {
     const all = stripLines(buildCp01(null).project);

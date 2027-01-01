@@ -2,14 +2,14 @@
  * Rows of Supplies that come in, a spreadsheet's or another project's (E812, ruled 30 Dec 2026, 21:18; E853, ruled 31 Dec
  * 2026, 15:08: "follow import rules?"): each its cells by column. A supply's known by its name, a conductor by its *Role*, a
  * switched line by its name under the one it's *from*; a line with no supply's name is the one above's; the Earth's is built
- * in, and passed over. One that isn't here is added. One that is follows *Import*'s rules: a cell that differs is changed, an
+ * in, and passed over; *Signals*' and *External voltages*' (v0.9 E921) set the colour and size of those rows. One that isn't here is added. One that is follows *Import*'s rules: a cell that differs is changed, an
  * empty one leaves what's there, and nothing's removed. As there, what a paste would do is worked out by doing it on a copy.
  */
 import { nextName } from "./devices";
-import { ROLE_NAMES, clone, roleLetter, systemOf, type Distribution, type Project, type Supply } from "./model";
+import { ROLE_NAMES, WIRE_ROWS, clone, roleLetter, systemOf, type Distribution, type Project, type Supply, type WireRow } from "./model";
 import { OpError, addSupply, addSwitchedLine, conductorsOf, switchableFrom, updateSupply } from "./ops";
 import type { RowKind } from "./review";
-import { SUPPLY_COLS, readSystem, readVolts, setSupplyCell, supplyRows, supplyText, type SCol } from "./supplygrid";
+import { BUILT_ROWS, SUPPLY_COLS, builtText, readSystem, readVolts, setSupplyCell, supplyRows, supplyText, type SCol } from "./supplygrid";
 
 type Cells = Partial<Record<SCol, string>>;
 /** The columns a sheet says: not what's read from the drawing. */
@@ -23,20 +23,26 @@ const said = (c: Cells) => c.role?.trim().toLowerCase() ?? "";
 /** The conductor a switched line's *from*. */
 const from = (c: Cells) => /^(?:switched\s+)?from\s+(.+)$/i.exec(c.role?.trim() ?? "")?.[1]?.trim();
 
+/** One of the two built-in rows that are wires and no supply (v0.9 E921), by its name: a supply that's called that has a voltage, a role or a system. */
+const builtOf = (l: Cells): WireRow | undefined => (l.voltage?.trim() || l.role?.trim() || !/^(built in)?$/i.test(l.system?.trim() ?? "") ? undefined : BUILT_ROWS.find((r) => r.name.toLowerCase() === l.supply?.trim().toLowerCase())?.row);
+const OWN_ROW = ["colour", "size"] as const;
+/** Their lines, the last of each. */
+const builtLines = (lines: readonly Cells[]): { i: number; row: WireRow; cells: Cells }[] => [...new Map(lines.flatMap((cells, i) => { const row = builtOf(cells); return row ? [[row, { i, row, cells }] as const] : []; })).values()];
+
 /** The lines, a supply's together, each with its supply's name. */
 function bySupply(lines: readonly Cells[]): Map<string, Line[]> {
   const by = new Map<string, Line[]>();
   let above = "";
   lines.forEach((l, i) => {
-    if (!Object.values(l).some((v) => v?.trim())) return;
+    if (!Object.values(l).some((v) => v?.trim()) || builtOf(l)) return;
     const name = l.supply?.trim() || above;
     above = name;
     if (name && !(name.toLowerCase() === "earth" && (said(l) === "earth" || !l.voltage))) by.set(name, [...(by.get(name) ?? []), { i, cells: { ...l, supply: name } }]);
   });
   return by;
 }
-/** Whether any of them is a supply that's here already: they're reviewed before they go in (E853). */
-export const anyHere = (project: Project, lines: readonly Cells[]): boolean => [...bySupply(lines).keys()].some((n) => project.supplies.some((s) => s.name === n));
+/** Whether any of them is a supply that's here already, or a built-in row that's filled: they're reviewed before they go in (E853). */
+export const anyHere = (project: Project, lines: readonly Cells[]): boolean => [...bySupply(lines).keys()].some((n) => project.supplies.some((s) => s.name === n)) || builtLines(lines).some((l) => OWN_ROW.some((c) => l.cells[c]?.trim() && builtText(project, l.row, c)));
 
 /** Its own cells set, those a line says; one that can't be is said, and left. */
 function put(project: Project, d: Distribution, l: Line, cols: readonly Said[], say: Say): void {
@@ -44,6 +50,18 @@ function put(project: Project, d: Distribution, l: Line, cols: readonly Said[], 
     if (!l.cells[c]?.trim()) continue;
     try {
       setSupplyCell(project, d.id, c, l.cells[c]!);
+    } catch (e) {
+      if (!(e instanceof OpError)) throw e;
+      say(l.i, c, e.message);
+    }
+  }
+}
+/** A built-in row's line put in: its colour and its size, those it says. */
+function putBuilt(project: Project, l: { i: number; row: WireRow; cells: Cells }, say: Say): void {
+  for (const c of OWN_ROW) {
+    if (!l.cells[c]?.trim()) continue;
+    try {
+      setSupplyCell(project, `row:${l.row}`, c, l.cells[c]!);
     } catch (e) {
       if (!(e instanceof OpError)) throw e;
       say(l.i, c, e.message);
@@ -115,6 +133,8 @@ export interface SuppliesPasted {
   made: string[];
   here: string[];
   left: string[];
+  /** The built-in rows it filled (v0.9 E921). */
+  rows?: WireRow[];
 }
 /**
  * Lines that are more rows, put straight in: a new supply for each name that isn't here, with its numbers, so they match from
@@ -133,6 +153,14 @@ export function pasteSupplies(project: Project, lines: readonly Cells[], copies 
     const s = addOne(project, there ? nextName(name, project.supplies.map((x) => x.name)) : name, ls, there ? OWN.filter((c) => c !== "tag") : OWN, say, new Map());
     out.made.push(conductorsOf(project, s.id)[0]!.id);
   }
+  // Theirs fill what's empty: a row that says something else already is the review's.
+  if (!copies)
+    for (const l of builtLines(lines)) {
+      const empty = Object.fromEntries(OWN_ROW.filter((c) => !builtText(project, l.row, c)).map((c) => [c, l.cells[c]]));
+      const had = JSON.stringify(project.wireRows?.[l.row] ?? {});
+      putBuilt(project, { ...l, cells: empty }, (_i, _c, why) => void out.left.push(`${WIRE_ROWS[l.row]}: ${why}`));
+      if (JSON.stringify(project.wireRows?.[l.row] ?? {}) !== had) out.rows = [...(out.rows ?? []), l.row];
+    }
   return out;
 }
 /** What it did, said: how many came in, what's here already, and the first of what couldn't go in. */
@@ -141,6 +169,7 @@ export function suppliesPastedSaid(project: Project, r: SuppliesPasted): string 
   const names = r.made.map((id) => project.supplies.find((s) => s.id === project.distributions.find((d) => d.id === id)?.supply)?.name ?? "");
   return [
     r.made.length ? `${and(names)} added` : "",
+    r.rows ? `${and(r.rows.map((x) => WIRE_ROWS[x]))} set` : "",
     r.here.length ? `${and(r.here)} ${r.here.length === 1 ? "is" : "are"} here already, left as ${r.here.length === 1 ? "it is" : "they are"}` : "",
     r.left.length ? `${r.left[0]}${r.left.length > 1 ? `, and ${r.left.length - 1} more left out` : ""}` : "",
   ].filter(Boolean).join(". ");
@@ -179,6 +208,7 @@ export function reviewSupplies(project: Project, raw: readonly Cells[], edits: R
   const wrong = new Map<number, Partial<Record<Said, { says: string }>>>();
   const after = clone(project);
   const at = putLines(after, lines, (i, c, says) => wrong.set(i, { ...(wrong.get(i) ?? {}), [c]: { says } }));
+  for (const l of builtLines(lines)) putBuilt(after, l, (i, c, says) => wrong.set(i, { ...(wrong.get(i) ?? {}), [c]: { says } }));
   const [now, before] = [after, project].map((p) => new Map(supplyRows(p).map((r) => [r.id, r])));
   const told = new Set<string>();
   const out: SupplyReviewRow[] = [];
@@ -220,6 +250,13 @@ export function reviewSupplies(project: Project, raw: readonly Cells[], edits: R
       if (!b) out.push({ ...row, kind: "add", cells, what: ["A new conductor on it", ...words].join(" · "), ...(words.length ? { was } : {}), ...flags });
       else out.push({ ...row, kind: words.length ? "change" : bad ? "problem" : "same", cells, what: words.join(" · ") || Object.values(bad ?? {})[0]?.says || "The same", ...(words.length ? { was } : {}), ...flags });
     }
+  for (const l of builtLines(lines)) {
+    const bad = wrong.get(l.i);
+    const cells = Object.fromEntries(SUPPLY_SHEET.map((c) => [c.key, bad?.[c.key as Said] ? (l.cells[c.key] ?? "").trim() : builtText(after, l.row, c.key)])) as Record<Said, string>;
+    const was = Object.fromEntries(OWN_ROW.filter((c) => !bad?.[c] && builtText(project, l.row, c) !== cells[c]).map((c) => [c, builtText(project, l.row, c)]));
+    const words = OWN_ROW.filter((c) => c in was).map((c) => `${SUPPLY_COLS.find((x) => x.key === c)!.label} ${was[c] || "none"} → ${cells[c] || "none"}`);
+    out.push({ id: `line:${l.i + 1}`, line: l.i + 1, kind: words.length ? "change" : bad ? "problem" : "same", cells, what: words.join(" · ") || Object.values(bad ?? {})[0]?.says || "The same", ...(words.length ? { was } : {}), ...(bad ? { bad } : {}) });
+  }
   return out.sort((a, b) => a.line - b.line);
 }
 /**
@@ -234,4 +271,5 @@ export function takeSupplies(project: Project, rows: readonly SupplyReviewRow[],
     return Object.fromEntries((Object.entries(ok) as [Said, string][]).filter(([k]) => k === "supply" || k === "role" || k === "name" || r.was?.[k] !== undefined));
   });
   putLines(project, lines, () => undefined);
+  for (const l of builtLines(lines)) putBuilt(project, l, () => undefined);
 }

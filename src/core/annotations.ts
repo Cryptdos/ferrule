@@ -4,7 +4,8 @@
  */
 import { withDevice } from "./drives";
 import { TEXT_MM, lineUnits, type Vec } from "./geometry";
-import { cleanSize, sizeText, type Element, type Project } from "./model";
+import { WIRE_ROWS, cleanSize, sizeText, type Element, type Project, type WireRow } from "./model";
+import { lineSize } from "./wiresizes";
 import { colourText } from "./wirecolours";
 import { resolveFields } from "./fields";
 import { sheetsOf } from "./panel";
@@ -612,9 +613,10 @@ export function panelDataTable(rows: { name: string; value: string }[], size: nu
 
 /**
  * The Wire sizes table's rows: each supply's conductor, as its tag, supply and
- * name, its colour and size; then the rows added by hand, in their order
- * (v0.8 E38), each its name, colour (as a wire's label prints it) and size,
- * empty if it has none.
+ * name, its colour and size (its own, or the one's it's switched from); *Supplies*'
+ * *Signals* and *External voltages*, each where it's filled (v0.9 E921); then the
+ * rows added by hand, in their order (v0.8 E38), each its name, colour (as a wire's
+ * label prints it) and size, empty if it has none.
  */
 export function wireSizeRows(project: Project, el: Element): string[][] {
   const mm = sizeText;
@@ -622,9 +624,12 @@ export function wireSizeRows(project: Project, el: Element): string[][] {
     project.distributions
       .filter((d) => d.supply === s.id)
       // A conductor marked with its name (v0.8 E232) prints no number.
-      .map((d) => [[d.markWithName ? undefined : d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(d.size ?? "")]),
+      .map((d) => [[d.markWithName ? undefined : d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(lineSize(project, d).size)]),
   );
-  for (const r of el.sizeRows ?? []) rows.push([r.name, colourText(r.colour), mm(cleanSize(r.size))]);
+  const set = (Object.entries(WIRE_ROWS) as [WireRow, string][]).filter(([k]) => project.wireRows?.[k]);
+  for (const [k, name] of set) rows.push([name, colourText(project.wireRows![k]!.colour), mm(project.wireRows![k]!.size ?? "")]);
+  // One typed here under either's name gives way to it.
+  for (const r of el.sizeRows ?? []) if (!set.some(([, name]) => name.toLowerCase() === r.name.trim().toLowerCase())) rows.push([r.name, colourText(r.colour), mm(cleanSize(r.size))]);
   return rows;
 }
 

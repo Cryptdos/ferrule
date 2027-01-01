@@ -8,13 +8,14 @@
 import type { Project } from "./model";
 import { ROLE_NAMES, SUPPLY_SYSTEMS } from "./model";
 import { billOfMaterials, endName, pointsSchedule } from "./schedules";
-import { railFedTests, wireSize } from "./conductors";
+import { railFedTests } from "./conductors";
 import { colourText } from "./wirecolours";
 import { address } from "./xref";
 import { conductorsOf } from "./ops";
 import { columnOf } from "./geometry";
 import { isBar } from "./symbols";
-import { isEarthWire } from "./wires";
+import { isEarthWire, legWire } from "./wires";
+import { lineSize } from "./wiresizes";
 import { displayTag } from "./tags";
 import { functionRows } from "./logicsheet";
 import type { XSheet } from "./xlsx";
@@ -87,7 +88,7 @@ function wires(project: Project): TestSheet {
         y: p[1],
         x: p[0],
         // An earth wire (v0.9 E609, E605's kept): green-yellow, by itself, with no number and no marker to look for.
-        row: [isEarthWire(project, page, seg) ? EARTH_WIRE : (c?.number ?? ""), end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
+        row: [isEarthWire(project, page, seg) ? EARTH_WIRE : (c?.number ?? ""), end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? legWire(project, page, seg).size : "", `${page.number}-${columnOf(p[0])}`],
       });
     }
   }
@@ -98,7 +99,7 @@ function wires(project: Project): TestSheet {
       sheet: f.page.number,
       y: f.el.pos[1],
       x: f.el.pos[0],
-      row: [f.dist.tag === undefined ? "" : String(f.dist.tag), endName(project, f.el, "LT"), rail, colourText(f.dist.colour), f.dist.size ?? "", `${f.page.number}-${columnOf(f.el.pos[0])}`],
+      row: [f.dist.tag === undefined ? "" : String(f.dist.tag), endName(project, f.el, "LT"), rail, colourText(f.dist.colour), lineSize(project, f.dist).size, `${f.page.number}-${columnOf(f.el.pos[0])}`],
     });
   }
   rows.sort((p, q) => p.sheet - q.sheet || p.y - q.y || p.x - q.x);

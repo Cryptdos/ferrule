@@ -73,6 +73,7 @@ import {
   type Section,
   type Segment,
   type TerminalRef,
+  type WireRow,
   type WireSizeRow,
   clone,
   cleanSize,
@@ -92,7 +93,8 @@ import { ownKind, ownLegs, isFieldWire, isOrthogonal, nearestPointOnRoute, route
 import { keepTap, railTap, turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf, takePoles } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
-import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
+import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, followRows, refollow } from "./legcolours";
+import { lengthOf, shareOwnSizes, wireSizes } from "./wiresizes";
 import { otherPotentials } from "./termtable";
 import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, ownSide } from "./jumpers";
@@ -223,8 +225,8 @@ export function addElement(
   if (symbol !== "plant-view") for (const k of PLANT_VIEW_KEYS) delete el.params[k];
   // A selector's positions table on the sheet (v0.8 E363): ticked to start where it has more than two positions.
   if (symbol === "selector" && opts.params?.table === undefined) el.params.table = selectorPositions(el) !== "2";
-  // A Wire sizes table starts with one row of its own, Signals, deleted like any other (v0.8 E38).
-  if (symbol === "wiresizes") el.sizeRows = (opts.sizeRows ?? [{ name: "Signals", colour: "", size: "" }]).map((r) => ({ name: r.name, colour: r.colour ? colourCode(r.colour) : "", size: r.size }));
+  // A Wire sizes table starts with none of its own (v0.9 E921: one before, *Signals*, which *Supplies* has now).
+  if (symbol === "wiresizes") el.sizeRows = (opts.sizeRows ?? []).map((r) => ({ name: r.name, colour: r.colour ? colourCode(r.colour) : "", size: r.size }));
   // A label written on lines wraps at its widest line instead (v0.2.1 note 18).
   if (symbol !== "text" && opts.label?.includes("\n") && opts.params?.labelWidth === undefined) el.params.labelWidth = labelWidthFor(opts.label, project);
   // A terminal placed with no strip typed follows the one before it (A51), at the next Renumber.
@@ -919,10 +921,11 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     to: [junction.id, "j"],
     route: seg.route,
     points: seg.route === "manual" ? simplifyRoute([...pts.slice(0, leg + 1), p]) : [],
-    // A tee leaves both halves the colour the wire had, set by hand or *Auto* (v0.6 E4, v0.8 E92).
+    // A tee leaves both halves the colour the wire had, set by hand or *Auto* (v0.6 E4, v0.8 E92), and its size and cable.
     ...(seg.colour ? { colour: seg.colour } : {}),
     ...(seg.colourSet ? { colourSet: true } : {}),
     ...(seg.showColour === false ? { showColour: false } : {}),
+    ...ownOf(seg),
   };
   const second: Segment = {
     id: newId("w"),
@@ -934,12 +937,16 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     ...(seg.colour ? { colour: seg.colour } : {}),
     ...(seg.colourSet ? { colourSet: true } : {}),
     ...(seg.showColour === false ? { showColour: false } : {}),
+    ...ownOf(seg),
   };
   for (const s of [first, second]) if (s.route === "manual" && s.points.length < 3) s.route = "auto";
   page.segments.splice(page.segments.indexOf(seg), 1, first, second);
   refreshConductors(project);
   return junction;
 }
+
+/** A leg's own size and cable, for what it's cut into (v0.9 E928): each piece is the wire it was. */
+const ownOf = (seg: Segment): Pick<Segment, "ownSize" | "ownCable"> => ({ ...(seg.ownSize ? { ownSize: seg.ownSize } : {}), ...(seg.ownCable ? { ownCable: seg.ownCable } : {}) });
 
 /**
  * Where a part dropped on a wire cuts into it (v0.9 E393): the wire, and the two of the part's terminals on its run,
@@ -1063,6 +1070,7 @@ export function cutIntoWire(project: Project, pageId: string, elId: string, cut:
     ...(seg.showColour === false ? { showColour: false } : {}),
     ...(seg.field !== undefined ? { field: seg.field } : {}),
     ...(seg.showNumber !== undefined ? { showNumber: seg.showNumber } : {}),
+    ...ownOf(seg),
   };
   const first: Segment = { id: newId("w"), conductor: seg.conductor, from: seg.from, to: [el.id, cut.first], route: seg.route, points: seg.route === "manual" ? upTo(s1, a) : [], ...keep };
   const second: Segment = { id: newId("w"), conductor: "", from: [el.id, cut.second], to: seg.to, route: seg.route, points: seg.route === "manual" ? fromOn(s2, b) : [], ...keep };
@@ -1083,6 +1091,14 @@ export function cutIntoWire(project: Project, pageId: string, elId: string, cut:
   const was = project.conductors.find((c) => c.id === seg.conductor);
   page.segments.splice(page.segments.indexOf(seg), 1, first, second);
   refreshConductors(project, was ? { wire: kept.id, was: clone(was) } : undefined);
+  // A size set by hand stays where it was set, and the piece past the part takes it from there (v0.9 E921).
+  if (seg.ownSize) {
+    const has = wireSizes(project);
+    for (const x of [first, second]) {
+      const w = has.get(x.id);
+      if (w?.own && w.size === w.instead) for (const l of lengthOf(project, x.id)!.legs) delete l.seg.ownSize;
+    }
+  }
   return [first, second];
 }
 
@@ -1101,8 +1117,8 @@ export function dropOrphanJunctions(page: Page): void {
       const farA = a.from[0] === j.id ? a.to : a.from;
       const farB = b.from[0] === j.id ? b.to : b.from;
       if (!sameRef(farA, farB)) {
-        // Joined back into one, it keeps a colour set by hand on the first; else it's *Auto* (v0.8 E92).
-        page.segments.push({ id: a.id, conductor: a.conductor, from: farA, to: farB, route: "auto", points: [], ...(a.colourSet ? { colourSet: true, ...(a.colour ? { colour: a.colour } : {}) } : {}) });
+        // Joined back into one, it keeps a colour set by hand on the first; else it's *Auto* (v0.8 E92). Its size is both's.
+        page.segments.push({ id: a.id, conductor: a.conductor, from: farA, to: farB, route: "auto", points: [], ...(a.colourSet ? { colourSet: true, ...(a.colour ? { colour: a.colour } : {}) } : {}), ...ownOf(b), ...ownOf(a) });
       }
     }
   }
@@ -1539,22 +1555,21 @@ export function setConductorCable(project: Project, conductorId: string, cable: 
 }
 
 /**
- * Several wires' *Size* or *Cable* together (v0.9 E228), by the legs picked: each is the whole wire's, so one picked by
- * two of its legs is set once.
+ * Several wires' *Size* or *Cable* together (v0.9 E228), by the legs picked. A cable is the whole wire's, so one picked by
+ * two of its legs is set once; a size, the length's each is of (v0.9 E928).
  */
 export function setWires(project: Project, pageId: string, ids: string[], patch: { size?: string; cable?: string }): void {
   const page = getPage(project, pageId);
   // E680, E687: an earth wire's and a field core's are their own.
   const own = ids.map((id) => getSegment(page, id)).filter((s) => ownKind(project, page, s));
+  const panel = ids.map((id) => getSegment(page, id)).filter((s) => !own.includes(s));
   for (const seg of own)
     for (const s of ownLegs(project, page, seg)) {
       if (patch.size !== undefined) { const v = cleanSize(patch.size); if (v) s.ownSize = v; else delete s.ownSize; }
       if (patch.cable !== undefined) { const v = patch.cable.trim(); if (v) s.ownCable = v; else delete s.ownCable; }
     }
-  for (const c of new Set(ids.map((id) => getSegment(page, id)).filter((s) => !own.includes(s)).map((s) => s.conductor))) {
-    if (patch.size !== undefined) setConductorSize(project, c, patch.size);
-    if (patch.cable !== undefined) setConductorCable(project, c, patch.cable);
-  }
+  if (patch.size !== undefined) setWireSizes(project, panel, patch.size);
+  if (patch.cable !== undefined) for (const c of new Set(panel.map((s) => s.conductor))) setConductorCable(project, c, patch.cable);
 }
 
 /** Release a wire from *Lock numbering* (v0.7 E27), so Renumber can change its number; kept until the lock goes off. */
@@ -1566,15 +1581,36 @@ export function setConductorReleased(project: Project, conductorId: string, rele
 }
 
 /**
- * A wire's own size (v0.7 E33), in mm² as given. The same as its supply's, or
- * empty, clears it: a wire at its supply's size holds none and prints none.
+ * Panel wires' own size (v0.7 E33), in mm² as given: each length's the legs are of, from a termination to the next (v0.9
+ * E921, E928). The one it has from what feeds it, or empty, clears it: it holds none and prints none.
  */
-export function setConductorSize(project: Project, conductorId: string, size: string): void {
-  const c = project.conductors.find((x) => x.id === conductorId);
-  if (!c) throw new OpError(`No conductor "${conductorId}"`);
+export function setWireSizes(project: Project, legs: readonly Segment[], size: string): void {
+  const lengths = [...new Map(legs.flatMap((s) => { const l = lengthOf(project, s.id); return l && !l.field ? [[l.legs[0]!.seg.id, l] as const] : []; })).values()];
+  for (const l of lengths) for (const { seg } of l.legs) delete seg.ownSize;
   const v = cleanSize(size);
-  if (v && v !== (supplyOf(project, c)?.size ?? "")) c.size = v;
-  else delete c.size;
+  if (!v || !lengths.length) return;
+  const has = wireSizes(project);
+  for (const l of lengths) if (has.get(l.legs[0]!.seg.id)?.size !== v) for (const { seg } of l.legs) seg.ownSize = v;
+}
+
+/** Every wire settled after a change: its conductors, one size a length, and the colour of those on a built-in row (v0.9 E921). */
+export function settleWires(project: Project): void {
+  refreshConductors(project);
+  followRows(project, "", shareOwnSizes(project));
+}
+
+/** The colour or the size of one of *Supplies*' two built-in rows (v0.9 E921); empty clears it. What's on it follows. */
+export function setWireRow(project: Project, kind: WireRow, patch: { colour?: string; size?: string }): void {
+  const row = { ...project.wireRows?.[kind] };
+  if (patch.colour !== undefined) row.colour = patch.colour.trim() ? colourCode(patch.colour) : "";
+  if (patch.size !== undefined) row.size = cleanSize(patch.size);
+  const was = project.wireRows?.[kind]?.colour ?? "";
+  const kept = { ...(row.colour ? { colour: row.colour } : {}), ...(row.size ? { size: row.size } : {}) };
+  const all = { ...project.wireRows, [kind]: kept };
+  if (!Object.keys(kept).length) delete all[kind];
+  if (Object.keys(all).length) project.wireRows = all;
+  else delete project.wireRows;
+  if ((row.colour ?? "") !== was) followRows(project, was);
 }
 
 /**

@@ -196,8 +196,11 @@ export const FORMAT = "ferrule";
  *     pattern with a part left out, a part taken apart, or no number (`skip`, `end.a`, v0.9 E722, E745, E753); *Suggest*'s
  *     spare and *as listed* (v0.9 E731).
  * 141: v0.9.x19 PR 1, a block's level holds one number (`on`, v0.9 E904), where it had one a connection.
+ * 142: v0.9.x19 PR 3, a size set by hand is a length of wire's, on its legs (`ownSize`, v0.9 E921, E928), where a panel
+ *     wire's was its conductor's (`size`), and so a template's; the colour and size of *Supplies*' *Signals* and *External
+ *     voltages* (`wireRows`, v0.9 E921).
  */
-export const FORMAT_VERSION = 141;
+export const FORMAT_VERSION = 142;
 
 export type ParamValue = string | number | boolean;
 
@@ -298,8 +301,13 @@ export interface Segment {
   showColour?: boolean;
   /** Print its size here (E684). Unset: once a sheet. */
   showSize?: boolean;
-  /** An earth wire's or a field core's own size and cable (E680, E687): never the panel wire's it meets. */
+  /**
+   * Its size set by hand, in mm² as given ("6.0"). A panel wire's (v0.9 E921, E928) is one length's, from a termination to
+   * the next, on all of that length's legs; everything past it takes it (`wiresizes.ts`). An earth wire's and a field
+   * core's (E680, E687) is its own, never the panel wire's it meets, and is carried on by nothing.
+   */
   ownSize?: string;
+  /** An earth wire's or a field core's own cable (E680, E687). */
   ownCable?: string;
   /** How far along its rail from straight under its other end it lands, units, where it was put there by hand (E750). Unset: straight. */
   tapBy?: number;
@@ -466,12 +474,6 @@ export interface Conductor {
   released?: boolean;
   /** The cable it's in (v0.6 E48), free text: Cat6, USB, 2-pair screened. Printed beside its label; Schedules lists it. */
   cable?: string;
-  /**
-   * Its conductor size in mm², its own (v0.7 E33), as given ("6.0"): set
-   * only where it differs from its supply's, or on a wire on no supply. It
-   * prints at the end of its label. Ferrule works none out and checks none.
-   */
-  size?: string;
   terminals: TerminalRef[];
 }
 
@@ -1656,8 +1658,8 @@ export interface Template {
   distributions?: Distribution[];
   /** The devices its parts and plant are (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
-  /** Its wires' own sizes and cables, by a leg of each (v0.9 E230). */
-  sizes?: Record<string, { size?: string; cable?: string }>;
+  /** Its wires' cables, by a leg of each (v0.9 E230); a size set by hand is on its legs (v0.9 E928). */
+  cables?: Record<string, string>;
 }
 
 /**
@@ -1762,6 +1764,10 @@ export interface Distribution {
   from?: string;
 }
 
+/** The built-in rows of *Supplies* that are wires and no supply (v0.9 E921): a signal's, and another's voltage the panel switches. */
+export type WireRow = "signals" | "external";
+export const WIRE_ROWS: Record<WireRow, string> = { signals: "Signals", external: "External voltages" };
+
 /**
  * A three-phase supply's voltage to neutral (v0.8 E123), from its voltage between lines: the nominal one, not
  * the sum (400 gives 230, 415 gives 240, 380 gives 220); any other is its voltage over √3, to the nearest volt.
@@ -1830,6 +1836,8 @@ export interface Project {
   supplies: Supply[];
   /** The supplies' conductors, which distribution blocks and power rails pick. */
   distributions: Distribution[];
+  /** The colour and size of every signal wire, and of every one with an external voltage (v0.9 E921): *Supplies*' two built-in rows. */
+  wireRows?: Partial<Record<WireRow, { colour?: string; size?: string }>>;
   pages: Page[];
   conductors: Conductor[];
   revisions: Revision[];

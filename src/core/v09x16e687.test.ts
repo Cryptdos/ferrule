@@ -74,7 +74,7 @@ describe("v0.9 E687: the cable schedule follows the marks", () => {
   test("a field core's size is its own or its mark's, on its markers too, never its supply's", () => {
     const { project: p } = buildKs01(null);
     const rows = wireMarkers(p).filter((m) => /^X35:46-7$/.test(m.end));
-    expect(rows.map((m) => [m.what, m.text, m.size])).toEqual([["wire", "1", ""], ["core, panel end", "46-7", "4"]]);
+    expect(rows.map((m) => [m.what, m.text, m.size])).toEqual([["wire", "1", "2.5"], ["core, panel end", "46-7", "4"]]);
   });
   test("a wire of its own with a cable of its own is a named cable, its ends its own", () => {
     const { project: p } = buildKs01(null);

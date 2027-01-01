@@ -5,7 +5,7 @@ import { checkProject } from "./checks";
 import { clipOf, leftOutText, pasteClip } from "./copy";
 import { newProject, type Element, type Page, type PlantItem } from "./model";
 import { viewsOf } from "./modules";
-import { addElement, addLayoutSheet, setTagLocks, addPage, addPlant, addProjectDevice, connect, deleteElements, duplicateElements, duplicatePage, linkContact, linkFromSource, pasteGaItems, placePlantView, setConductorCable, setConductorSize, tieLamp, wire } from "./ops";
+import { addElement, addLayoutSheet, setTagLocks, addPage, addPlant, addProjectDevice, connect, deleteElements, duplicateElements, duplicatePage, linkContact, linkFromSource, pasteGaItems, placePlantView, setConductorCable, setWires, tieLamp, wire } from "./ops";
 import { renumber } from "./renumber";
 import { saveSheetTemplate, stampTemplate } from "./templates";
 import { buttonOf, lampIn, masterOf } from "./xref";
@@ -24,7 +24,7 @@ function circuit() {
   wire(p, pg.id, { terminal: [hold.id, "14"] }, { wire: a.id, at: [20, 44] });
   const b = connect(p, pg.id, [x1.id, "2"], [lamp.id, "+V"]);
   const away = connect(p, pg.id, [x2.id, "2"], [out.id, "2"]);
-  setConductorSize(p, b.conductor, "2.5");
+  setWires(p, pg.id, [b.id], { size: "2.5" });
   setConductorCable(p, b.conductor, "Cat6");
   renumber(p);
   const parts = [pb, k, hold, lamp, x1, x2];
@@ -77,7 +77,7 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
       expect(r.pg.segments.length - before.segments).toBe(page === r.pg ? 4 : 0);
       const b = mine.find((s) => [s.from[0], s.to[0]].includes(lamp.id))!;
       const c = r.p.conductors.find((x) => x.id === b.conductor)!;
-      expect([c.size, c.cable, c.number]).toEqual(["2.5", "Cat6", ""]);
+      expect([b.ownSize, c.cable, c.number]).toEqual(["2.5", "Cat6", ""]);
       // A tag fixed by hand isn't the copy's: Renumber gives it one.
       expect(made.every((e) => !e.tag && !e.params.locked)).toBe(true);
       renumber(r.p);
@@ -121,7 +121,7 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
     const { p, pg } = circuit();
     saveSheetTemplate(p, pg.id, "Start");
     const back = parseProject(JSON.parse(JSON.stringify(p))).templates[0]!;
-    expect([new Set(Object.values(back.sizes ?? {}).map((x) => `${x.size} ${x.cable}`)), "jumpers" in back]).toEqual([new Set(["2.5 Cat6"]), false]);
+    expect([Object.values(back.cables ?? {}), back.segments.flatMap((s) => s.ownSize ?? []), "jumpers" in back]).toEqual([["Cat6"], ["2.5"], false]);
   });
 
   test("a device stays the copy's, and a rail its supply's; on the same sheet the copies keep together at its edge", () => {

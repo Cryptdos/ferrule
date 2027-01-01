@@ -4,8 +4,8 @@
  * each cell says, takes and sets; the picked one's property list is made of the same.
  */
 import type { GridRow } from "./grid";
-import { EARTH_DIST, ROLE_NAMES, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Project, type Supply, type SupplySystem } from "./model";
-import { OpError, conductorsOf, deleteSupply, deleteSwitchedLine, distParamKeys, setSwitchedFrom, supplyTree, switchableFrom, updateDistribution, updateSupply } from "./ops";
+import { EARTH_DIST, ROLE_NAMES, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_ROWS, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Project, type Supply, type SupplySystem, type WireRow } from "./model";
+import { OpError, conductorsOf, deleteSupply, deleteSwitchedLine, distParamKeys, setSwitchedFrom, setWireRow, supplyTree, switchableFrom, updateDistribution, updateSupply } from "./ops";
 import { runs } from "./modules";
 import { panBusbars, panName } from "./pan";
 import { circuitOf } from "./sim";
@@ -15,6 +15,7 @@ import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { WIRE_COLOURS, colourName, coreCode, coreParts, knownColour } from "./wirecolours";
 import { coreChoices, stripeChoices } from "./wirepage";
+import { lineSize, wireRowsOf } from "./wiresizes";
 
 export type SCol = "supply" | "system" | "voltage" | "role" | "name" | "tag" | "byName" | "byTerminal" | "colour" | "size" | "fed" | "sheets";
 /** All of them in sight (v0.9 E868): a tick's long name on two lines, and the two that are read from the drawing in the room the rest leave. */
@@ -49,10 +50,42 @@ export function supplyRows(project: Project): SupplyRow[] {
 
 /** The sheets with a block or a rail on a conductor. */
 export const sheetsOn = (project: Project, id: string): number[] => project.pages.filter((pg) => pg.elements.some((e) => distParamKeys(e).some((k) => e.params[k] === id))).map((pg) => pg.number);
+/** The size a line given none has from the one it's switched from (v0.9 E921), and whose it is: *1.0, CCT's*. */
+export function sizeGiven(project: Project, d: Distribution): string {
+  const { size, line } = d.size ? { size: "", line: undefined } : lineSize(project, d);
+  return size ? `${size}, ${project.distributions.find((x) => x.id === line)?.name ?? "its line"}'s` : "";
+}
 /** Them as they're said: *9–20, 23*. */
 export const sheetsSaid = (project: Project, id: string): string => runs(sheetsOn(project, id).map((n) => [n, String(n)] as const));
 /** The blocks and rails on it, on every sheet. */
 export const barsOnConductor = (project: Project, id: string): number => project.pages.reduce((n, pg) => n + pg.elements.filter((e) => distParamKeys(e).some((k) => e.params[k] === id)).length, 0);
+
+/**
+ * The two built-in rows under the supplies (v0.9 E921): a signal's wires and an external voltage's, each with a colour and a
+ * size, set there and nowhere else.
+ */
+export const BUILT_ROWS = (Object.keys(WIRE_ROWS) as WireRow[]).map((row) => ({ id: `row:${row}`, row, name: WIRE_ROWS[row] }));
+export const builtRow = (id: string): WireRow | undefined => BUILT_ROWS.find((r) => r.id === id)?.row;
+/** Which wires each is, said where it's picked. */
+export const ROW_SAYS: Record<WireRow, string> = {
+  signals: "A wire on a controller's input or its analogue output, whatever feeds it through a contact, and one on any other IO point that no supply feeds, with what it goes on through. Straight on a rail or a block it's the supply's, and a relay output's stays its supply's, switched.",
+  external: "A wire with someone else's voltage, which the panel only switches: a drive's own 24 V out through a contact and back to its enable, or a fire alarm's onto a relay, with what it goes on through. It stays live with the panel's isolator off. One that reaches a controller's input is a signal.",
+};
+/** What a cell of one says. */
+export function builtText(project: Project, row: WireRow, col: SCol): string {
+  const own = project.wireRows?.[row];
+  return col === "supply" ? WIRE_ROWS[row] : col === "system" ? "Built in" : col === "colour" ? (own?.colour ? colourName(own.colour) : "") : col === "size" ? (own?.size ?? "") : "";
+}
+/** The wires each takes in, and the sheets they're on. */
+export function builtOn(project: Project): Record<WireRow, { wires: number; sheets: string }> {
+  const on = wireRowsOf(project);
+  const said = (row: WireRow) => {
+    const pages = project.pages.filter((pg) => pg.segments.some((s) => on.get(s.id) === row));
+    const wires = new Set(pages.flatMap((pg) => pg.segments.filter((s) => on.get(s.id) === row).map((s) => s.conductor))).size;
+    return { wires, sheets: runs(pages.map((pg) => [pg.number, String(pg.number)] as const)) };
+  };
+  return { signals: said("signals"), external: said("external") };
+}
 
 /** What a cell says, in words. */
 export function supplyText(project: Project, r: SupplyRow, col: Exclude<SCol, "fed" | "sheets">): string {
@@ -112,6 +145,13 @@ const yes = (v: string) => /^(yes|y|1|true|✓)$/i.test(v.trim());
 /** One cell set, by its words; refused (an `OpError`) where they say nothing it knows. One gone with a change before it is left. */
 export function setSupplyCell(project: Project, id: string, col: SCol, typed: string): void {
   if (id === EARTH_DIST) throw new OpError("The Earth's built in: there's nothing to set");
+  const row = builtRow(id);
+  if (row) {
+    if (col !== "colour" && col !== "size") throw new OpError(`${WIRE_ROWS[row]} is built in: its colour and its size are what's set`);
+    const colour = col === "colour" ? readColour(typed) : undefined;
+    if (col === "colour" && colour === undefined) throw new OpError(notColour(typed));
+    return setWireRow(project, row, col === "colour" ? { colour } : { size: typed.trim().replace(/\s*mm(²|2|\^2)?$/i, "") });
+  }
   const d = project.distributions.find((x) => x.id === id);
   if (!d) return;
   const v = typed.trim();
@@ -217,6 +257,24 @@ export function bandSays(s: Supply): string {
   const b = voltageBand(s);
   return b === "lv" ? "Low voltage: rails drawn heavy" : b === "elv" ? "Extra-low voltage: rails drawn light" : "No voltage yet: rails drawn light";
 }
+/** One of the two built-in rows, picked, as the property grid's (v0.9 E921). */
+export function builtProps(project: Project, row: WireRow, on: { wires: number; sheets: string }): GridRow[] {
+  const own = project.wireRows?.[row];
+  const { main, stripe } = coreParts(own?.colour);
+  const c = WIRE_ROWS[row];
+  return [
+    { id: "colour", category: c, label: "Colour", value: main, editor: { kind: "colour", options: coreChoices(undefined) }, why: "Every wire that's one has it, unless it's given its own. None: each takes the colour of what it's connected to" },
+    { id: "stripe", category: c, label: "Stripe", value: stripe, editor: { kind: "colour", options: stripeChoices() }, why: "A second colour along it", ...(main ? {} : { off: "Pick its colour first" }) },
+    { id: "size", category: c, label: "Size", value: own?.size ?? "", editor: { kind: "combo", unit: "mm²", options: WIRE_SIZES.map((x) => ({ value: x, label: x })), placeholder: "None given" }, why: "Every wire that's one has it, unless it's given its own" },
+    { id: "wires", category: c, label: "Wires", value: String(on.wires), shown: on.wires ? `${on.wires}, on ${/^\d+$/.test(on.sheets) ? "sheet" : "sheets"} ${on.sheets}` : "None on the drawing yet", editor: { kind: "read" }, why: "Read from the drawing and Design" },
+  ];
+}
+/** What one of them's changed to: its colour and stripe are one. */
+export function builtSets(project: Project, row: WireRow, id: string, value: string): { colour?: string; size?: string } {
+  const { main, stripe } = coreParts(project.wireRows?.[row]?.colour);
+  return id === "size" ? { size: value } : { colour: id === "stripe" ? coreCode(main, value) : coreCode(value, stripe) };
+}
+
 /** The picked row as the property grid's: its supply's, then its own. */
 export function supplyProps(project: Project, r: SupplyRow, fed: { text: string; warn?: string } | undefined): GridRow[] {
   const { d, supply: s } = r;
@@ -235,7 +293,7 @@ export function supplyProps(project: Project, r: SupplyRow, fed: { text: string;
     { id: "byTerminal", category: b, label: "Number by terminal", value: d.numberByTerminal ? "1" : "0", editor: { kind: "tick" }, why: "A wire on it that reaches a terminal takes the terminal's number, as a pan's neutral does" },
     { id: "colour", category: b, label: "Colour", value: main, editor: { kind: "colour", options: coreChoices(undefined) }, why: "Its blocks', rails' and wires' colour, unless one's given its own" },
     { id: "stripe", category: b, label: "Stripe", value: stripe, editor: { kind: "colour", options: stripeChoices() }, why: "A second colour along it", ...(main ? {} : { off: "Pick its colour first" }) },
-    { id: "size", category: b, label: "Size", value: d.size ?? "", editor: { kind: "combo", unit: "mm²", options: WIRE_SIZES.map((x) => ({ value: x, label: x })), placeholder: "None given" }, why: "Every wire on it has it, unless one's given its own" },
+    { id: "size", category: b, label: "Size", value: d.size ?? "", editor: { kind: "combo", unit: "mm²", options: WIRE_SIZES.map((x) => ({ value: x, label: x })), placeholder: sizeGiven(project, d) || "None given" }, why: "Every wire on it has it, and what it feeds, unless one's given its own. A line given none has the one's it's switched from" },
     { id: "fed", category: b, label: "Fed through", value: fed?.text ?? "", shown: fed?.text || (sheets ? "Nothing found" : "On no sheet yet"), editor: { kind: "read" }, why: "Read from the drawing", ...(fed?.warn ? { check: { level: "warning", why: fed.warn } } : {}) },
     { id: "sheets", category: b, label: "Sheets", value: sheets, shown: sheets || "None yet", editor: { kind: "read" }, why: "Those with a block or a rail on it" },
   ];
