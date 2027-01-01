@@ -9,8 +9,11 @@ import { all, any, asks, backOf, deadLines, keyOf, logicOf, outNow, shared, soNo
 import { speakerOf, type Speaker } from "./logicsaid";
 import { reasonIn, termKey, TooLong, wayWith, type State, type Wired } from "./logicsteady";
 import type { LogicWas, Never, Project, ProjectLogic, While } from "./model";
-import { parsePointRef } from "./points";
+import { elementById } from "./elementindex";
+import { isAnalogueForm, isInputForm, parsePointRef } from "./points";
 import { atRest, circuitOf, type Circuit, type SimState } from "./sim";
+import { contactKind, selectorPositions } from "./symbols";
+import { contactMade, masterOf } from "./xref";
 
 export type Positions = (ref: string) => number;
 /** How many positions each switch has. */
@@ -59,6 +62,35 @@ export function termOf(project: Project, w: While): Term | undefined {
   const at = (w.at ?? Array.from({ length: n }, (_, v) => v).filter((v) => (v !== 0) === w.on)).filter((v) => v < n);
   return at.length ? { ...t, on: true, at } : undefined;
 }
+
+const pointOf = (project: Project, ref: string) => { const at = parsePointRef(ref); return at && project.plant.find((p) => p.id === at.plant)?.points?.find((q) => q.name === at.point); };
+/**
+ * A thing as it's asked against: a relay's or a switch's contact is that relay in or out, that switch in the positions it's made in;
+ * a lamp is nothing to ask against.
+ */
+export function askedOf(project: Project, c: While): While | undefined {
+  const el = elementById(project, c.ref);
+  if (!el) return pointOf(project, c.ref) || project.distributions?.some((d) => d.id === c.ref) ? c : undefined;
+  if (el.symbol === "lamp") return undefined;
+  const master = masterOf(project, el)?.el;
+  if (!master) return c;
+  if (master.symbol !== "selector") return { ref: master.id, on: (el.symbol === "contact" && contactKind(el) === "nc") !== c.on };
+  const made = contactMade(project, el);
+  const at = Array.from({ length: Number(selectorPositions(master)) }, (_, v) => v).filter((v) => made.includes(v) === c.on);
+  return at.length ? { ref: master.id, on: true, at } : undefined;
+}
+/**
+ * A thing as it's asked about, where the wiring can work it: a relay, by its coil or a contact, a lamp, a rail, a plant's or a
+ * controller's input. An analogue one's there or it isn't, and has no line of its own.
+ */
+export function workedOf(project: Project, c: While): While | undefined {
+  const el = elementById(project, c.ref);
+  if (!el) { const q = pointOf(project, c.ref); return q ? (isInputForm(q.form) && !isAnalogueForm(q.form) ? c : undefined) : askedOf(project, c); }
+  if (el.symbol === "lamp") return c;
+  const a = askedOf(project, c);
+  return a && elementById(project, a.ref)?.symbol === "coil" ? a : undefined;
+}
+
 /** What it's asked against, where all of it's still there. */
 export function whileOf(project: Project, n: Never): Term[] | undefined {
   const ts = n.while.map((w) => termOf(project, w));

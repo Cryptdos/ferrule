@@ -160,7 +160,7 @@ describe("MCP over HTTP", () => {
 });
 
 describe("MCP simulation", () => {
-  test("simulate, judging expectations as it goes", async () => {
+  test("simulate, and what it says of a *never* that comes true; the logic read, and one asked", async () => {
     const project = (await call("create_project", { name: "Sim Panel" })).data.id;
     const add = async (symbol: string, x: number, y: number, params = {}) =>
       (await call("add_element", { project, sheet: 1, symbol, x, y, params })).data;
@@ -187,15 +187,24 @@ describe("MCP simulation", () => {
     await call("renumber", { project });
     const run = (await call("simulate", { project, actions: [{ toggle: s1.id }] })).data;
     expect(run.steps[1].energised).toEqual(["C1-11"]);
-    expect(run.steps[1].broken).toBeUndefined();
-    // A saved expectation, named by tag, judged as the actions go (v0.6 E19: there's no check_logic).
+    expect(run.steps[1].happened).toBeUndefined();
+    // One asked by tag, judged there and then, and said in Simulate as it comes true (v0.9 E870, in place of an expectation).
     const tags = run.steps[1].energised[0] as string;
     const other = (await call("get_page", { project, sheet: 1 })).data.elements.find((e: { id: string }) => e.id === q2.id).tag;
-    const set = (await call("set_expectation", { project, kind: "never", when: [{ thing: tags }, { thing: other }], join: "and" })).data;
-    expect(set.expectations[0].text).toMatch(/^Never: C.* energised and C.* energised$/);
+    const set = (await call("set_never", { project, thing: tags, while: [{ thing: other }], why: "one at a time" })).data;
+    expect(set).toMatchObject({ asked: `${tags} never on while ${other} is in`, why: "one at a time", held: false });
+    expect(set.how).toContain(`nothing in its wiring looks at ${other}`);
     const both = (await call("simulate", { project, actions: [{ toggle: s1.id }, { toggle: s2.id }] })).data;
-    expect(both.steps[2].broken).toEqual([set.expectations[0].text]);
-    expect((await call("check_logic", { project })).error).toBe(true);
+    expect(both.steps[2].happened).toEqual([set.asked]);
+    const read = (await call("read_logic", { project, thing: tags })).data;
+    expect(read.lines[0]).toMatchObject({ sheet: 1, nevers: [{ id: set.id, held: false }] });
+    expect((await call("read_logic", { project, sheet: 1 })).data.lines.length).toBe(2);
+    // Turned round, listed, taken away; what the wiring doesn't work can't be asked about.
+    expect((await call("set_never", { project, id: set.id, always: true })).data.asked).toBe(`${tags} always on while ${other} is in`);
+    expect((await call("set_never", { project })).data.length).toBe(1);
+    expect((await call("set_never", { project, id: set.id, delete: true })).data).toEqual([]);
+    expect((await call("set_never", { project, thing: s1.tag, while: [{ thing: other }] })).error).toBe(true);
+    for (const gone of ["check_logic", "set_expectation"]) expect((await call(gone, { project })).error).toBe(true);
   });
 });
 

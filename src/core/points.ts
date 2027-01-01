@@ -697,11 +697,16 @@ export function missingRefs(project: Project, e: Expectation, list = things(proj
 
 /**
  * A thing named by tag as people write it ("R3-12", "SF-01 Running",
- * "SF-01:Running", "A3-23:DI2", "A3-23 DI2"), or by its ref. Where a point
- * is drawn, "(4-10)", needn't be given.
+ * "SF-01:Running", "A3-23:DI2", "A3-23 DI2"), or by its ref or its whole name.
+ * Where a point is drawn, "(4-10)", needn't be given. A relay's tag is the
+ * relay, not one of its contacts.
  */
 export function findThing(project: Project, name: string, list = things(project)): Thing | undefined {
   const key = (s: string) => s.trim().toLowerCase().replace(/\s*\(\d+-\d+\)$/, "").replace(/:/, " ");
   const n = key(name);
-  return list.find((t) => t.ref === name) ?? list.find((t) => key(t.name) === n);
+  const whole = list.find((t) => t.ref === name) ?? list.find((t) => key(t.name) === n);
+  if (whole) return whole;
+  // By its tag alone, where it's a label or a description that's said first (v0.9 E870).
+  const tagged = list.filter((t) => key(t.kind === "plant" ? `${t.tag} ${t.point ?? ""}` : (t.tag ?? "")) === n && !/ contact \d/.test(t.name));
+  return tagged.length === 1 ? tagged[0] : undefined;
 }
