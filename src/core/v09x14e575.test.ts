@@ -3,13 +3,14 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import type { Project } from "./model";
 import { billOfMaterials, terminalBlockSchedule } from "./schedules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E575 (ruled 27 Dec 2026, 08:43, as last drafted): an end plate named by the block it closes, the one before it, in
 // that block's words, its width not said: its fitting line *End plate for screw, feed-through / feed-through, 2.5 mm²,
 // beige*; in the pick list a sub-item under its block's line, *1 × End plate, for it*; on the bill and the terminal blocks
 // schedule a line a kind of block it closes. Found on a print of the pack: *1 × End plate, 1.5 mm*, saying nothing of
 // which plate to get.
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const step = (s: string) => buildPack(ks).find((pg) => pg.strip?.name === s)!.strip!;
 
 describe("v0.9 E575: an end plate named by the block it closes", () => {
@@ -33,7 +34,7 @@ describe("v0.9 E575: an end plate named by the block it closes", () => {
   test("on the bill and the terminal blocks schedule, a line a kind of block it closes", () => {
     const bill = billOfMaterials(ks).filter((r) => /End plate/.test(r.item));
     expect(bill.some((r) => r.item === "End plate for screw, feed-through / feed-through, 2.5 mm², beige")).toBe(true);
-    expect(bill.find((r) => r.item === "End plate for push-in, feed-through, 2.5 mm², beige" && r.sheet === "Backplate C2")!.quantity).toBe(4);
+    expect(bill.find((r) => r.item === "End plate for push-in, feed-through, 2.5 mm², beige" && r.sheet === "Backplate C2")!.quantity).toBe(5); // X21's four blocks of two connections since v0.9 E584, one more.
     expect(bill.some((r) => /^End plate, /.test(r.item))).toBe(false);
     expect(terminalBlockSchedule(ks).some((r) => r.words === "End plate for push-in, fused / feed-through, 2.5 mm², beige")).toBe(true);
   });

@@ -195,8 +195,9 @@ export const FORMAT = "ferrule";
  *     plant's view of some of its points, the map's IO (v0.9 E687, E771, E805, E772, E743, E742). **The rest:** a tag's
  *     pattern with a part left out, a part taken apart, or no number (`skip`, `end.a`, v0.9 E722, E745, E753); *Suggest*'s
  *     spare and *as listed* (v0.9 E731).
+ * 141: v0.9.x19 PR 1, a block's level holds one number (`on`, v0.9 E904), where it had one a connection.
  */
-export const FORMAT_VERSION = 140;
+export const FORMAT_VERSION = 141;
 
 export type ParamValue = string | number | boolean;
 
@@ -324,21 +325,19 @@ export interface Segment {
 export type TermFn = "feed" | "fuse" | "disconnect" | "earth";
 /** A block's connection (v0.9 E397): push-in or screw. */
 export type TermConnection = "push" | "screw";
-/**
- * A level's connection by its side (v0.9 E397, 17:08), field side first, as the *Terminals* window's columns name them:
- * *Field 1*, *Field 2*, *Panel 1*, *Panel 2*.
- */
-export type TermConn = "f1" | "f2" | "p1" | "p2";
 
 /** One level of a terminal block (v0.9 E397), upper first. */
 export interface TermLevel {
   fn: TermFn;
-  /** Its connections (V30): 2 to start, *Field 1* and *Panel 1*; 3, two on `twoOn`'s side; 4, two each side. */
+  /** Its connections (V30): 2 to start, one each side; 3, two on `twoOn`'s side; 4, two each side. */
   conns?: 3 | 4;
   /** A 3-connection level's side with two (V30): unset, the field side. */
   twoOn?: "panel";
-  /** The drawing's number on each connection (V32): its terminal, by element id. A connection with none is empty. */
-  on?: Partial<Record<TermConn, string>>;
+  /**
+   * The drawing's number on it (V32): its terminal, by element id. None, it's free. **One number and one marker, whatever
+   * wires it takes** (v0.9 E904, ruled 1 Jan 2027, 07:33): two wires out of a terminal are two connections of its block.
+   */
+  on?: string;
 }
 
 /**

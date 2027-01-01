@@ -48,8 +48,8 @@ import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsCh
 import { netName, portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
-import { levelNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
-import { levelFirst, otherPotentials, potentials } from "./termtable";
+import { blockNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
+import { otherPotentials, potentials } from "./termtable";
 import { jumperLabel } from "./jumpers";
 import { locatedById } from "./elementindex";
 import type { TermFn } from "./model";
@@ -588,25 +588,24 @@ function checkAll(project: Project): Finding[] {
           for (const b of ps.rs.pieces) {
             if (b.kind !== "block") continue;
             no++;
-            for (const l of b.levels)
-              for (const id of levelNumbers(l)) {
-                const at = locatedById(project, id);
-                if (!at || terminalFn(at.el) === l.fn) continue;
-                const drawn = terminalFn(at.el);
-                out.push({
-                  level: "warning",
-                  message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${ps.rs.strip}'s ${displayTag(at.el, project)} is ${FN_DRAWN[drawn]} on the drawing, on ${FN_ON[l.fn]} (block ${no}): the panel would be built ${builtAs(drawn, l.fn)}`,
-                  pageId: at.page.id,
-                  ids: [id],
-                });
-              }
+            for (const l of b.levels) {
+              const at = l.on ? locatedById(project, l.on) : undefined;
+              if (!at || terminalFn(at.el) === l.fn) continue;
+              const drawn = terminalFn(at.el);
+              out.push({
+                level: "warning",
+                message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${ps.rs.strip}'s ${displayTag(at.el, project)} is ${FN_DRAWN[drawn]} on the drawing, on ${FN_ON[l.fn]} (block ${no}): the panel would be built ${builtAs(drawn, l.fn)}`,
+                pageId: at.page.id,
+                ids: [at.el.id],
+              });
+            }
           }
           // A jumper bridging a block at another potential than its first block's, its tooth in (v0.9 E448, ruled
           // 15:38): its tooth came out as it was made or stretched; one put back joins what the drawing keeps apart.
           const bs = stripBlocks(ps.rs);
           for (const j of ps.rs.jumpers ?? []) {
             const out1 = new Set(j.out ?? []);
-            const said = (id: string) => pot(levelFirst(bs.find((b) => b.id === id)?.levels[j.level] ?? {}))?.name ?? "";
+            const said = (id: string) => pot(bs.find((b) => b.id === id)?.levels[j.level]?.on)?.name ?? "";
             for (const id of otherPotentials(project, ps.rs, j, true, pot)) {
               if (out1.has(id)) continue;
               out.push({

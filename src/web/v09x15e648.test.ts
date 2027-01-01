@@ -73,19 +73,15 @@ describe("v0.9 E650: nothing under the picture", () => {
 
 describe("v0.9 E624: the picture moved with a drag, as a sheet is", () => {
   test("the left button, the middle, or Space with the left over a card too; the wheel zooms round the pointer", () => {
-    expect(markup).toContain("use:wheelZoom use:dragPan");
-    expect(view).toContain("if (e.button !== 0 && e.button !== 1) return;");
-    expect(view).toContain("if (!space && e.button === 0 && t.closest(\".menu, .plus, .ulq, .ulwhy, [draggable='true']\")) return;");
-    expect(view).toContain("if (space) e.preventDefault();");
-    expect(view).toContain("el.scrollLeft += q.left + ((x - was.left) * next) / old - x;");
+    // Held once since v0.9 E903, for the Terminals window's rail too; what it does is tested there (`v09x19e903`).
+    expect(markup).toContain("use:wheelZoom={{ leave: MENUS,");
+    expect(markup).toContain("use:dragPan={{ space: () => space, leave: TOOLS, own: CARDS }}");
+    expect(view).toContain("const CARDS = \".menu, .plus, .ulq, .ulwhy, [draggable='true']\";");
   });
   test("a click that moves under 4 px still picks; a drag picks nothing as it's let go; its words never picked as text", () => {
-    expect(view).toContain("if (!moved && Math.hypot(dx, dy) < 4) return;");
-    expect(view).toContain('node.addEventListener("click", stop, { capture: true, once: true });');
     expect(view).toMatch(/\.picture \{[^}]*user-select: none;/);
   });
   test("a grab cursor only where it can move: at its fit, shown whole, none", () => {
-    expect(view).toContain('node.classList.toggle("canmove", node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1)');
     expect(view).toMatch(/\.picture:global\(\.canmove\) \{\s*cursor: grab;/);
     expect(view).not.toMatch(/\.picture \{[^}]*cursor: grab;/);
   });

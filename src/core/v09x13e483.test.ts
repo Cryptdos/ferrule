@@ -1,6 +1,6 @@
 /**
  * v0.9 E804 (ruled 30 Dec 2026, 20:44 and 20:51, withdrawing v0.9 E483's numbers): a terminal keeps its own number, by
- * where it is, whatever supply it's on, the wires on it reading the supply's; and a ring is one marker (v0.9 E483).
+ * where it is, whatever supply it's on, the wires on it reading the supply's; and a terminal is one marker (v0.9 E904).
  */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
@@ -18,11 +18,11 @@ const numbers = (p: Project, n: string) => terms(p, n).map((e) => `${displayTag(
 const clone = (p: Project): Project => JSON.parse(JSON.stringify(p));
 
 describe("v0.9 E804: every terminal by where it is, whatever supply it's on", () => {
-  test("KS-01's X21, its rings fed in on 24 V and back out on it: a number each, every wire on them reading 3", () => {
-    const x21 = numbers(ks, "X21");
-    expect(new Set(x21).size).toBe(6);
-    for (const n of x21) expect(n).toMatch(/^41-\d+$/);
-    for (const n of x21) expect(new Set(wireMarkers(ks).filter((r) => r.where === n && r.what === "wire").map((r) => r.text))).toEqual(new Set(["3"]));
+  // Drawn both ways since v0.9 E584 (six terminals on two blocks before): X21, a terminal a leg; X25, a terminal a ring.
+  test("KS-01's 24 V ring, X21 and X25, fed in on 24 V and back out on it: a number each, every wire on them reading 3", () => {
+    expect([new Set(numbers(ks, "X21")).size, new Set(numbers(ks, "X25")).size]).toEqual([4, 2]);
+    for (const n of [...numbers(ks, "X21"), ...numbers(ks, "X25")]) expect(n).toMatch(/^41-\d+$/);
+    for (const n of [...numbers(ks, "X21"), ...numbers(ks, "X25")]) expect(new Set(wireMarkers(ks).filter((r) => r.where === n && r.what === "wire").map((r) => r.text))).toEqual(new Set(["3"]));
   });
   test("a terminal between a supply and the field keeps its own, the wire to the supply reading the supply's (E804): X24's 0 V", () => {
     expect(numbers(ks, "X24")).toEqual(["44-11 (fuse)", "44-13", "44-15 (disconnect)", "44-29 (fuse)", "44-31", "44-33 (disconnect)", "44-47 (fuse)", "44-49", "44-51 (disconnect)"]);
@@ -48,15 +48,13 @@ describe("v0.9 E804: every terminal by where it is, whatever supply it's on", ()
   });
 });
 
-describe("v0.9 E483: a ring is one marker, its first number along the strip, never its numbers joined", () => {
-  // Two blocks of three connections since v0.9 E577: each block's one marker its first number along the strip.
-  test("X21: six numbers, a marker a block, each its first along the strip", () => {
-    const p = ks;
-    const sorted = [...terms(p, "X21")].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
-    // The first's three numbers (the 24 V in and the door ring), then the second's (the panel ring and the 24 V on).
-    const firsts = [sorted[0]!, sorted[3]!].map((e) => displayTag(e, p));
-    expect(terminalMarkerExport(p).filter((r) => r.strip === "X21").map((r) => r.text)).toEqual(firsts);
-    expect(stripSteps(p, strip(p, "X21"))[0]!.lines.filter((l) => l.marker).map((l) => l.marker)).toEqual(firsts);
-    expect(terminalMarkers(p).find((s) => s.strip === "X21")!.markers.map((m) => m.text)).toEqual(firsts);
+describe("v0.9 E904: a terminal is one marker, whatever wires it takes", () => {
+  test("X21's four blocks and X25's two, two of three connections: a marker a block, its terminal's, in the export, the pack and the marker sheet", () => {
+    for (const s of ["X21", "X25"]) {
+      const mine = [...terms(ks, s)].sort((a, b) => a.pos[0] - b.pos[0]).map((e) => displayTag(e, ks));
+      expect(terminalMarkerExport(ks).filter((r) => r.strip === s).map((r) => r.text)).toEqual(mine);
+      expect(stripSteps(ks, strip(ks, s))[0]!.lines.filter((l) => l.marker).map((l) => l.marker)).toEqual(mine);
+      expect(terminalMarkers(ks).find((m) => m.strip === s)!.markers.map((m) => m.text)).toEqual(mine);
+    }
   });
 });

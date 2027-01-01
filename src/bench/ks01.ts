@@ -1306,11 +1306,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // with its lip each end (26 mm): drawn solid, no slot shortened.
   addGaItem(p, doorPlate!.id, { kind: "rail", x: 10, y: 395, w: 28, h: 35, upright: undefined });
   for (const [x, w] of [[45, 20], [72, 15], [94, 8]] as const) addGaItem(p, doorPlate!.id, { kind: "rail", x, y: 395, w, h: 35, upright: undefined });
-  // v0.9 E397: X0's blocks laid on the rail from 20 mm, a terminal a block in Draft's order, its brackets and plates put
-  // in by themselves.
-  const x0Rail = layStripAt(p, doorPlate!.id, "X0", 20, 267.5);
+  // v0.9 E397: X0's blocks laid on the rail from 18 mm, a terminal a block in Draft's order, its brackets and plates put
+  // in by themselves (20 till v0.9 E918: a screw strip, as any with nothing set, its fused block the wider).
+  const x0Rail = layStripAt(p, doorPlate!.id, "X0", 18, 267.5);
   // v0.9 E408: a warning cover on X0's mains blocks, the designer's: since v0.9 E476 the one cover, a flash cover, on
-  // L1's, push-in, in its own place; L2's and L3's group cover gone with the form.
+  // L1's, in its own place; L2's and L3's group cover gone with the form.
   {
     const bs = x0Rail.strips!.find((x) => x.strip === "X0")!.pieces.filter((x): x is TermBlock => x.kind === "block");
     bs[0]!.flash = true;
@@ -2541,6 +2541,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // brackets and plates put in by themselves. v0.9 E398: a jumper over its first three, made on the strip.
   {
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });
+    // Push-in, set on it: a strip with nothing set is screw (v0.9 E918).
+    setStripSettings(p, "X5", { connection: "push" });
     const rail = layStripAt(p, doorPlate!.id, "X5", 130, 407.5, [1, 1, 1, 1, 1, 2, 2, 1, 1]);
     const rs = rail.strips!.find((q) => q.strip === "X5")!;
     const blocks = rs.pieces.filter((q) => q.kind === "block");
@@ -2910,16 +2912,29 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       w([t, "2"], [l, "+V"]);
       w([l, "-V"], [s0, String(t.pos[0] - 10)]);
     });
-    // v0.9 E401: X21, a ring at 24 V, each number fed from the line. Since v0.9 E577 (ruled 27 Dec 2026, 08:05) six
-    // numbers on two blocks of three connections, jumpered: the first's panel side the 24 V in, its field side the door
-    // ring's two ends; the second's field side the panel ring's, its panel side the 24 V carried on (five wires on the
-    // one block of four before, which couldn't be built).
-    const s24b = rail(V24!.id, 84, 66, 50);
-    // v0.9 E484: each with the same note for the builder, said once on its block's line in the pack.
-    const x21 = [0, 1, 2, 3, 4, 5].map((i) => add("terminal", 88 + 8 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these two blocks" } }));
-    x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
-    // Fed in on 3 and back out on 3 (v0.9 E584), each numbered by where it is all the same (E804): a feed at each ring's end.
-    x21.forEach((t) => w([t, "2"], [add("rail", t.pos[0], 82, { params: { dist: V24!.id, length: 2, drawsAs: "feed" } }), "0"]));
+    // The 24 V ring (v0.9 E584, ruled 1 Jan 2027), both ways it's wired: a terminal is one block with one marker, however
+    // many wires it takes (v0.9 E904). X21: a terminal a leg, four of them on standard blocks. X25: a terminal a ring, its
+    // 24 V in and its two legs out, on a block of three connections each. Each with its own note for the builder.
+    const ring = (strip: string, x0: number, out: { at: number; legs: number[]; note: string }[]) => {
+      const line = rail(V24!.id, x0, 66, 26);
+      for (const { at, legs, note: builderNote } of out) {
+        const t = add("terminal", x0 + at, 74, { params: { strip, builderNote } });
+        w([line, String(at)], [t, "1"]);
+        for (const dx of legs) w([t, "2"], [add("rail", x0 + dx, 80, { params: { dist: V24!.id, length: 2, drawsAs: "feed" } }), "0"]);
+      }
+      add("text", x0 + 2.9, 84.4, { label: "DOOR RING\nLEG 1  LEG 2" });
+      add("text", x0 + 16.9, 84.4, { label: "PANEL RING\nLEG 1  LEG 2" });
+    };
+    ring("X21", 84, [
+      { at: 4, legs: [4], note: "Door ring, leg 1" },
+      { at: 8, legs: [8], note: "Door ring, leg 2" },
+      { at: 18, legs: [18], note: "Panel ring, leg 1" },
+      { at: 22, legs: [22], note: "Panel ring, leg 2" },
+    ]);
+    ring("X25", 116, [
+      { at: 6, legs: [4, 8], note: "Door ring, both legs" },
+      { at: 20, legs: [18, 22], note: "Panel ring, both legs" },
+    ]);
     // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
     // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
     // Clear of the frame's edge for the switched line's longer name, its terminals off X19's columns.
@@ -2960,11 +2975,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
-      "X21 (v0.9 E401, E577, E804): a ring at 24 V on two blocks of",
-      "three connections, jumpered: each number its own, in on 3 and",
-      "out on 3; a marker a block; a builder's note (E484), once on each",
-      "line in the pack, blue under them (E554), and in Terminals;",
-      "there X0's boundary numbers show their panel ends dashed.",
+      "X21 and X25 (v0.9 E584, E904): a 24 V ring, both ways it's",
+      "wired. X21: a terminal a leg, on standard blocks. X25: a",
+      "terminal a ring, one wire in and two out, on a block of",
+      "three. One number and one marker a terminal; each with its",
+      "note for the builder (E484, E554).",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",
       "mains and extra-low voltage meet (v0.9 E406). Flash",
@@ -2986,8 +3001,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     // v0.9 E397: X19, X6 and X7 laid on a rail of their own, each from Draft's numbers: X19 a block of three levels and
     // a disconnect alone, grey; X6 four feed-throughs and a block of two, its upper level fused; X7 two blocks of two.
     // v0.9 E398: X6's jumper across its four, X7's across its blocks' upper levels, each made on its strip.
-    // 200 mm since v0.9 E401 and E406, for X21 after X7 and X19's gap (150 before).
-    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 200, h: 35 });
+    // 200 mm since v0.9 E401 and E406, for X21 after X7 and X19's gap (150 before); 210 since v0.9 E584, X21 four blocks.
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 210, h: 35 });
     let rx = 30;
     const laid = (strip: string, levels: number[], set: (blocks: TermBlock[], rs: RailStrip) => void) => {
       const rail = layStripAt(p, doorPlate!.id, strip, rx, 607.5, levels);
@@ -3010,20 +3025,15 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     const s7 = laid("X7", [2, 2], (bs) => bs.forEach((b) => (b.size = 4)));
     addStripJumper(p, doorPlate!.id, s7.rail.id, "X7", s7.blocks.map((b) => b.id), 0);
     setStripSettings(p, "X7", { group: true });
-    // v0.9 E401, E577: X21's six numbers on two blocks of three connections, two on the field side, as dragged, its
-    // other blocks gone: the first's panel connection the 24 V in, its field ones the door ring's; the second's field ones
-    // the panel ring's, its panel one the 24 V carried on; a jumper across the two (one block of four before).
-    const s21 = laid("X21", [1, 1, 1, 1, 1, 1], (bs) => {
-      const ids = bs.map((b) => b.levels[0]!.on!.f1!);
-      bs[0]!.levels[0] = { fn: "feed", conns: 3, on: { p1: ids[0]!, f1: ids[1]!, f2: ids[2]! } };
-      bs[1]!.levels[0] = { fn: "feed", conns: 3, on: { f1: ids[3]!, f2: ids[4]!, p1: ids[5]! } };
-    });
-    const r21 = s21.rail.strips!.find((x) => x.strip === "X21")!;
-    r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id || x.id === s21.blocks[1]!.id);
-    addStripJumper(p, doorPlate!.id, s21.rail.id, "X21", [s21.blocks[0]!.id, s21.blocks[1]!.id], 0);
+    // v0.9 E584: X21, a terminal a leg of the 24 V rings: four standard blocks, a jumper across them. It and X25 push-in, as
+    // X22 is, whose fused blocks of two levels at 2.5 mm² are made in nothing else; the strips with nothing set are screw,
+    // as any strip starts (v0.9 E918).
+    for (const s of ["X21", "X22", "X25"]) setStripSettings(p, s, { connection: "push" });
+    const s21 = laid("X21", [1, 1, 1, 1], () => {});
+    addStripJumper(p, doorPlate!.id, s21.rail.id, "X21", s21.blocks.map((b) => b.id), 0);
     // v0.9 E411: X23 after X21, 2 mm clear of it, running off rail 9's end; its fused number put on a feed-through block
     // in Terminals. Check says both.
-    // Its start from X21's end since v0.9 E577, X21's two blocks the longer (at 214 before).
+    // Its start from X21's end since v0.9 E577, as X21 comes to be built (at 214 before).
     const e21 = placedStrips(p, getPage(p, doorPlate!.id)).find((x) => x.rs.strip === "X21")!;
     const r9 = layStripAt(p, doorPlate!.id, "X23", e21.x + e21.w + 2, 607.5);
     const b23 = r9.strips!.find((x) => x.strip === "X23")!.pieces.filter((x) => x.kind === "block");
@@ -3042,6 +3052,13 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     setBlocks(p, doorPlate!.id, r22.id, "X22", [b22[4]!], { colour: "Be" });
     // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
     slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
+    // v0.9 E584, E904: X25 on a rail of its own under those, a terminal a ring: two blocks of three connections, two on the
+    // field side for its legs, the 24 V in on the panel side; each its one number and its one marker, a jumper across them.
+    const r25 = addGaItem(p, doorPlate!.id, { kind: "rail", x: 60, y: 860, w: 120, h: 35 });
+    layStripAt(p, doorPlate!.id, "X25", 75, 877.5, [1, 1]);
+    const b25 = r25.strips!.find((x) => x.strip === "X25")!.pieces.filter((x) => x.kind === "block").map((b) => b.id);
+    setBlockLevel(p, doorPlate!.id, r25.id, "X25", b25, 0, { conns: 3 });
+    addStripJumper(p, doorPlate!.id, r25.id, "X25", b25, 0);
     // v0.9 E413: X19's 5 mm gap dimensioned where it's placed, a chain from its first run's end to its second's start.
     const runs19 = stripRuns(p, getPage(p, doorPlate!.id)).filter((r) => r.id.endsWith(":X19:1") || r.id.endsWith(":X19:2"));
     addGaDim(p, doorPlate!.id, { axis: "h", style: "chain", at: Math.round(runs19[0]!.y - 8), points: [{ v: runs19[0]!.x + runs19[0]!.w, item: runs19[0]!.id, edge: "end" }, { v: runs19[1]!.x, item: runs19[1]!.id, edge: "start" }] });

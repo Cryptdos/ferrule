@@ -37,22 +37,24 @@ describe("v0.9 E400: every piece on the rail is a row, in rail order (16:33)", (
     expect(tableRows(ks, strip(ks, "X7"))[0]!.note).toBe("X7 on it as the group marker, the strip's setting");
     expect(rows[0]!.note).toBe("");
   });
-  test("a stacked block is one row, a sub-row a level, the lower first (17:29, 09:45), each with its own connections", () => {
+  test("a stacked block is one row, a sub-row a level, the lower first (17:29, 09:45), each with its own number", () => {
     const rows = tableRows(ks, strip(ks, "X19"));
     const b = rows.find((r) => r.no === "1")!;
     expect(b).toMatchObject({ kind: "block", what: "Feed-through / Disconnect / Feed-through", note: "3 levels" });
-    expect(b.cells).toBeUndefined();
+    expect([b.level, b.number]).toEqual([undefined, undefined]);
     expect(rows.filter((r) => r.kind === "level").map((r) => `${r.no} ${r.what}`)).toEqual(["1.1 Lower · Feed-through", "1.2 Middle · Disconnect", "1.3 Upper · Feed-through"]);
     expect(rows.filter((r) => r.kind === "level").map((r) => r.level)).toEqual([2, 1, 0]);
-    expect(rows.find((r) => r.no === "1.2")!.cells!.map((c) => c.has)).toEqual([true, false, true, false]);
+    expect(rows.filter((r) => r.kind === "level").every((r) => /^\d+-\d+$/.test(r.number!.tag))).toBe(true);
   });
-  test("a connection a block hasn't got is marked (🚫), one it has shows its number or nothing", () => {
-    const row = tableRows(ks, strip(ks, "X0")).find((r) => r.no === "1")!;
-    expect(row.cells!.map((c) => c.conn)).toEqual(["f1", "f2", "p1", "p2"]);
-    expect(row.cells!.map((c) => c.has)).toEqual([true, false, true, false]);
-    expect(row.cells![0]!.tag).toMatch(/^\d+-\d+$/);
+  test("a block's row has its one number (v0.9 E904), or nothing", () => {
+    const rows = tableRows(ks, strip(ks, "X0"));
+    expect(rows.find((r) => r.no === "1")!.number!.tag).toMatch(/^\d+-\d+$/);
+    const p = clone(ks);
+    const b = stripBlocks(strip(p, "X0").rs)[0]!;
+    delete b.levels[0]!.on;
+    expect(tableRows(p, strip(p, "X0")).find((r) => r.no === "1")!.number).toBeUndefined();
   });
-  test("a level's potential is its first number's wire: its line and number, as Simulate says it", () => {
+  test("a level's potential is its number's wire: its line and number, as Simulate says it", () => {
     const rows = tableRows(ks, strip(ks, "X0")).filter((r) => r.potential);
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) expect(r.potential!.name).toBeTruthy();

@@ -562,8 +562,8 @@
   }
 
   /**
-   * Panel's *Terminals…* (v0.9 E400): the Terminals window on the rail picked (or the rail of a strip picked), else the
-   * first rail with a strip on the surface in view, else its first rail. Open, it closes.
+   * Panel's *Terminals…* (v0.9 E400): the Terminals window on the rail picked (or the rail of a strip picked), else on the
+   * list of every strip (v0.9 E919; the first rail on the surface in view before). Open, it closes.
    */
   function openTerminals() {
     if (open.strips) return toggle("strips");
@@ -571,7 +571,7 @@
     const items = pg.gaItems ?? [];
     const pickedRail = items.find((it) => it.kind === "rail" && editor.selection.includes(it.id));
     const fromStrip = editor.selection.map((id) => /^strip:([^:]+):(.+)$/.exec(id)).find(Boolean);
-    const rail = pickedRail ?? (fromStrip ? items.find((it) => it.id === fromStrip[1]) : undefined) ?? items.find((it) => it.kind === "rail" && it.strips?.length) ?? items.find((it) => it.kind === "rail");
+    const rail = pickedRail ?? (fromStrip ? items.find((it) => it.id === fromStrip[1]) : undefined);
     if (rail) editor.openStrips(pg.id, rail.id, fromStrip?.[2] ?? "");
     else {
       editor.stripsOn = null;

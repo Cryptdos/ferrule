@@ -1,6 +1,7 @@
 // v0.9 E411 (2 of 3): Design's Parts and Schedules read the rail (ruled 13:27 to 17:28). A strip's row says how many of
 // its numbers are placed (X1 · 15 of 17 placed, rail 5), with Terminals…; the Terminals schedule adds each number's block
-// and connection; the bill counts markers, group markers and fuse holders, exotic not marked (V24).
+// (and its connection till v0.9 E904: one number a level); the bill counts markers, group markers and fuse holders, exotic not
+// marked (V24).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
@@ -34,22 +35,18 @@ describe("v0.9 E411: Design's Parts, a row a strip", () => {
   });
 });
 
-describe("v0.9 E411: the Terminals schedule, each number's block and connection", () => {
+describe("v0.9 E411: the Terminals schedule, each number's block", () => {
   test("its columns, the table's and the CSV's", () => {
-    expect(TERMINAL_COLS.map(([, h]) => h)).toEqual(["Strip", "Terminal", "Block", "Connection", "Sheet-col", "Wire", "Internal", "External"]);
+    expect(TERMINAL_COLS.map(([, h]) => h)).toEqual(["Strip", "Terminal", "Block", "Sheet-col", "Wire", "Internal", "External"]);
     const dlg = src("../web/components/SchedulesDialog.svelte");
     expect(dlg).toContain('table("terminals", terms, TERMINAL_COLS)');
     // The grid's columns, read only, since v0.9 E424: the same as the CSV's.
     expect(dlg).toContain('<SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]}');
   });
-  test("a number's block, its level on a block of two or three, and its connection; blank on none", () => {
+  test("a number's block, and its level on a block of two or three; blank on none", () => {
     const p = ks();
-    const by = Object.fromEntries(terminalSchedule(p).map((r) => [r.terminal, [r.block, r.connection]]));
-    expect(by["1-68"]).toEqual(["10", "Field 1"]);
-    expect(by["28-66"]).toEqual(["5, upper", "Field 1"]);
-    expect(by["41-14"]).toEqual(["1, middle", "Field 1"]);
-    expect(by["41-25A"]).toEqual(["4, lower", "Field 1"]);
-    expect(by["35-11"]).toEqual(["", ""]);
+    const by = Object.fromEntries(terminalSchedule(p).map((r) => [r.terminal, r.block]));
+    expect(by).toMatchObject({ "1-68": "10", "28-66": "5, upper", "41-14": "1, middle", "41-25A": "4, lower", "35-11": "" });
   }, 120000);
 });
 
@@ -77,8 +74,9 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
     // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
     // And since v0.9 E485 X0's fused block's markers at 6.1 mm; X22's four back at 5.1 mm since v0.9 E561, its fused
-    // blocks of two levels at their body's width. X21 on two blocks since v0.9 E577 (one of four connections before), a marker each.
-    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(54);
+    // blocks of two levels at their body's width. X21 on four blocks and X25 on two since v0.9 E584 (two between them from
+    // v0.9 E577), a marker each (v0.9 E904).
+    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(58);
     expect(rows.some((r) => /exotic|usually to order/i.test(r.item))).toBe(false);
   }, 120000);
 });

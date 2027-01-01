@@ -5,7 +5,7 @@ import { newProject } from "./model";
 import { addElement, addGaItem, addGaPage, addPage, connect, layStrip, setPageType } from "./ops";
 import { compile, initialState, toggle } from "./sim";
 import { fitScale, gaCandidates, scaleText, suitsKey } from "./ga";
-import { levelNumbers, placedStrips, syncStripNumbers } from "./strips";
+import { placedStrips, syncStripNumbers } from "./strips";
 import { parseProject } from "./validate";
 import { localGeometry } from "./symbols";
 
@@ -86,7 +86,7 @@ describe("GA sheets", () => {
     const blocks = () => placedStrips(p)[0]!.rs.pieces.filter((q) => q.kind === "block");
     addElement(p, pg, "terminal", [28, 30]);
     expect(syncStripNumbers(p)).toBe(false);
-    expect(blocks().map((b) => levelNumbers(b.levels[0]!))).toEqual([[t1.id], [t2.id]]);
+    expect(blocks().map((b) => b.levels[0]!.on)).toEqual([t1.id, t2.id]);
   });
 
   test("a device suits schematic parts: lamps and push buttons apart; a terminal none (v0.9 E397)", () => {

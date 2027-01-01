@@ -49,7 +49,7 @@ describe("v0.9 E476: one cover, the flash cover", () => {
     const table = readFileSync(new URL("../web/components/TermTable.svelte", import.meta.url), "utf8");
     expect(table).toContain('{ key: "flash", label: "Cover", w: 70 }');
     expect(table).toContain('out.flash = { text: b.flash ? "Yes" : "No", tick: !!b.flash, title: "A flash cover over it" };');
-    expect(table).toContain("Mains: its numbers reach a low-voltage supply. A cover's yours to add, in Cover");
+    expect(table).toContain("Mains: its number reaches a low-voltage supply. A cover's yours to add, in Cover");
     expect(win).not.toContain("COVER_WORDS");
   });
 });

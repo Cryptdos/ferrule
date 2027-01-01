@@ -6,9 +6,10 @@ import { setBlockBuilderNote, setBlocks } from "./ops";
 import { placedStrips, stripBlocks, stripBom, stripCovers, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockRows } from "./termpage";
 import { tableRows } from "./termtable";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E408: spares, covers and notes (ruled 15:52, ruling 24; 16:04, ruling 27). */
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 

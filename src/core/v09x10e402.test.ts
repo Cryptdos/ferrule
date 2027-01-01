@@ -8,6 +8,7 @@ import { jumperName, placedStrips, stripBlocks, stripBom } from "./strips";
 import { tableLanes, tableRows } from "./termtable";
 import { blockRows } from "./termpage";
 import { stripSteps } from "./buildpack";
+import { pushIn } from "./pushin.testkit";
 
 /** Strip X1 of `n` terminals laid on a rail, a block each or `levels` a block; its blocks. */
 function rig(n: number, opts: { levels?: number[]; fns?: string[]; connection?: "push" | "screw" } = {}) {
@@ -17,12 +18,13 @@ function rig(n: number, opts: { levels?: number[]; fns?: string[]; connection?: 
   const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
   const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 400, h: 35 });
   const blocks = layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), opts.levels ? { levels: opts.levels } : {}) as TermBlock[];
+  pushIn(p);
   if (opts.connection) blocks.forEach((b) => (b.connection = opts.connection));
   const rs = rail.strips![0]!;
   return { p, plate, rail, rs, blocks, ids: blocks.map((b) => b.id) };
 }
 
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const x22 = placedStrips(ks).find((q) => q.rs.strip === "X22")!;
 const x22b = stripBlocks(x22.rs);
 

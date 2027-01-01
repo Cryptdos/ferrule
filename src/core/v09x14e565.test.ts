@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import type { Project } from "./model";
 import { billOfMaterials } from "./schedules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E565 (as drafted): a block's line in the bill reads its full name, *Push-in, feed-through, 4 mm², beige*, its colour
 // always said, beige too, with no *Terminal block* words and no code; the code is the terminal blocks schedule's (E564).
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const bill = billOfMaterials(ks);
 const blocks = bill.filter((r) => /^(Push-in|Screw), /.test(r.item));
 

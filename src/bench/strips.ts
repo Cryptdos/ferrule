@@ -30,7 +30,7 @@ export function stripSize(p: Project, strip: string, levels?: number[]): { w: nu
   const pieces: TermBlock[] = [];
   for (let i = 0, k = 0; i < ts.length; k++) {
     const n = levels?.[k] ?? 1;
-    pieces.push({ id: `b${k}`, kind: "block", levels: ts.slice(i, i + n).map((e) => ({ fn: terminalFn(e), on: { f1: e.id } })) });
+    pieces.push({ id: `b${k}`, kind: "block", levels: ts.slice(i, i + n).map((e) => ({ fn: terminalFn(e), on: e.id })) });
     i += n;
   }
   const rs: RailStrip = { strip, at: 0, pieces };

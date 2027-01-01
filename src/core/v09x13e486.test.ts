@@ -26,23 +26,15 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
     expect(x30.filter((q) => q.kinds.length).every((q) => q.callout === undefined)).toBe(true);
     expect(x30.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X30", "X30"]);
   });
-  // A ring's block of three or four connections has each connection's number at its end since v0.9 E492
-  // (v09x13e492.test.ts), its one callout gone; X21's are on two blocks of three since v0.9 E577, each its own number
-  // since v0.9 E804 (all *3* by v0.9 E483 before it).
-  test("a ring's block: its connections' numbers at its ends, in place of its one callout (v0.9 E492)", () => {
-    const bs = pic("X21").filter((q) => q.kinds.length);
-    expect(bs).toHaveLength(2);
-    for (const b of bs) expect(b.callout).toBeUndefined();
-    expect(bs.map((b) => b.ends)).toEqual([
-      { field: ["41-49", "41-53"], panel: ["41-45"] },
-      { field: ["41-57", "41-61"], panel: ["41-65"] },
-    ]);
+  // A block of three connections has its one number over it as any other since v0.9 E904 (each connection's at its end from
+  // v0.9 E492, that entry turned round).
+  test("a ring's block of three connections: its one number over it", () => {
+    expect(pic("X25").filter((q) => q.kinds.length).map((q) => q.callout)).toEqual(["41-62", "41-69"]);
   });
   test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
     // Laid out in the core since v0.9 E571, which pages the list over the picture's band.
     const core = readFileSync(new URL("./strippic.ts", import.meta.url), "utf8");
-    // From across the block since v0.9 E492, where a block's connections each have one.
     expect(src).toContain(`<line class="sp-leader" x1={c.from}`);
     expect(src).toContain(`transform="rotate(-90 {c.x} {ty})"`);
     expect(core).toContain("const pitch = PIC_CALL.t + PIC_CALL.gap;");

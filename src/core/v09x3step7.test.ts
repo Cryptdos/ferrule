@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { buildPack, stripColRows } from "./buildpack";
 import { buildKs01 } from "../bench/ks01";
 import { buildCp02 } from "../bench/cp02";
+import { pushIn } from "./pushin.testkit";
 
 let cpBuilt: ReturnType<typeof buildCp02> | null = null;
 /** CP-02, built once and copied: it's slow to build. */
@@ -13,6 +14,7 @@ const cp02 = () => {
 
 describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goes", () => {
   const { project: ks } = buildKs01(null);
+  pushIn(ks);
   const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!;
   // Its blocks named in full, as their lines name them, since v0.9 E478: levels, connection, size, colour.
   test("its pick list by setup (v0.9 E413, over E397's by generic name): its blocks, then the bill's brackets, plates and jumpers, then its markers by width", () => {
@@ -102,6 +104,7 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
       const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
       const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
       const blocks = layStrip(p, plate, rail.id, "X9", t.map((e) => e.id), { at: 0 });
+      pushIn(p);
       addStripJumper(p, plate, rail.id, "X9", blocks.slice(from, to).map((b) => b.id), 0);
       return stripSteps(p, placedStrips(p).find((q) => q.rs.strip === "X9")!);
     };

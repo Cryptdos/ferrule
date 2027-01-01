@@ -10,10 +10,11 @@ import { addElement, addGaItem, addGaPage, addStripJumper, layStrip } from "./op
 import { compile, initialState, settle } from "./sim";
 import { jumperName, jumperSpan, placedStrips } from "./strips";
 import { parseProject } from "./validate";
+import { pushIn } from "./pushin.testkit";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-/** Strip X1 of `n` terminals, each on a conductor of its own, laid on a rail; its blocks. */
+/** Strip X1 of `n` terminals, each on a conductor of its own, laid on a rail; its blocks, push-in. */
 function rig(n: number, opts: { levels?: number[]; fns?: string[] } = {}) {
   const p = newProject("t");
   const pg = p.pages[0]!.id;
@@ -21,6 +22,7 @@ function rig(n: number, opts: { levels?: number[]; fns?: string[] } = {}) {
   const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
   const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 400, h: 35 });
   const blocks = layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), opts.levels ? { levels: opts.levels } : {});
+  pushIn(p);
   return { p, pg, ts, plate, rail, blocks };
 }
 
@@ -49,8 +51,8 @@ describe("v0.9 E398: a jumper is the strip's, never the drawing's", () => {
     const js = placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}: ${jumperName(q.rs, j)}`));
     // X22's three since v0.9 E402: J1 with its tooth out over the switched line, J2 and J3 across the fused blocks.
     // X30's and X32's since v0.9 E453, on backplate C1; X34's since v0.9 E552, over its earth, its tooth out there; X21's
-    // since v0.9 E577, across its two blocks of three connections.
-    expect(js).toEqual(["X30: Jumper, 2 way", "X32: Jumper, 2 way", "X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way", "X21: Jumper, 2 way", "X22: Jumper, 3 way, tooth out at 2", "X22: Jumper, 2 way", "X22: Jumper, 2 way", "X34: Jumper, 3 way, tooth out at 2"]);
+    // four blocks' and X25's two's since v0.9 E584.
+    expect(js).toEqual(["X30: Jumper, 2 way", "X32: Jumper, 2 way", "X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way", "X21: Jumper, 4 way", "X22: Jumper, 3 way, tooth out at 2", "X22: Jumper, 2 way", "X22: Jumper, 2 way", "X25: Jumper, 2 way", "X34: Jumper, 3 way, tooth out at 2"]);
     const c = compile(ks);
     const s = settle(c, initialState(c));
     const lamps = ks.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "lamp" && ["SECOND", "THIRD", "FOURTH"].includes(e.label ?? ""));

@@ -118,14 +118,13 @@ export interface NoteCall {
 }
 
 /**
- * The notes for the builder under a strip's picture (v0.9 E554, as drafted: under the strip, on a leader from its block, as
- * the callouts under it are drawn, v0.9 E492). Each note runs along under the strip, out from the foot of its leader, so
- * a sentence reads as one; neighbouring blocks with the same note share it, each with its leader down to a line joining
- * them (X21's four blocks of a ring, one note). A note goes on the row nearest the strip where neither its words nor its
+ * The notes for the builder under a strip's picture (v0.9 E554, as drafted: under the strip, on a leader from its block).
+ * Each note runs along under the strip, out from the foot of its leader, so a sentence reads as one; neighbouring blocks
+ * with the same note share it, each with its leader down to a line joining them. A note goes on the row nearest the strip where neither its words nor its
  * line touch another's, and no leader crosses another's words; it runs left of its leaders where it would run off the
  * picture, and is cut short, with *…*, where it's longer than the picture's width. `pics` and `xs` are the picture's
  * pieces and where each starts, `k` its scale, `[left, right]` the picture's room along the strip; `avoid(i)` is where a
- * block's numbers under the strip stand (v0.9 E492), which its leader keeps off.
+ * block's number under the strip stands, which its leader keeps off.
  */
 export function noteCallouts(
   pics: readonly { w: number; note?: string }[],

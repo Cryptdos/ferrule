@@ -8,6 +8,6 @@ const table = readFileSync(new URL("./components/TermTable.svelte", import.meta.
 describe("the Terminals window as v2-loose-b3.png lays it out: its numbers", () => {
   test("E401: what each number does, in the list and the offers (v0.9 E101)", () => {
     expect(win).toContain('<span class="ndoes" title={n.doesAll ?? ""}>{n.does ?? ""}</span>');
-    expect(table).toContain("says: [n.does ?? n.potential?.name, n.at ? `at ${n.at.said}` : \"\"].filter(Boolean).join(\" · \")");
+    expect(table).toContain("says: [n.does ?? n.potential?.name, n.at ? `on block ${n.at.said}` : \"\"].filter(Boolean).join(\" · \")");
   });
 });

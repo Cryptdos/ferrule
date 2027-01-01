@@ -8,12 +8,13 @@ import { blockColourStart, blockSetup, placedStrips, stripBlocks, stripBom, stri
 import { generatedBlocks, stripNumbers } from "./termnums";
 import { blockRows } from "./termpage";
 import { fnColour, termMarks } from "./termrules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E481: a fused block black to start (ruled 19:02, turning round part of C7): as an earth's green and yellow is by
 // its function, a fused block's black is by its; its own colour, set, is kept, and its strip's doesn't reach it. Found
 // on 0.9.145: a fused block took its strip's beige, so it didn't stand out. Since v0.9 E561 a single-level fused block's
 // alone: a block of levels with a fused level is its strip's colour, its fuse a black add-on on its top.
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 const at = (p: Project, n: string) => ({ page: strip(p, n).page.id, rail: strip(p, n).rail.id });
 const fused: TermBlock = { id: "f", kind: "block", levels: [{ fn: "fuse" }] };

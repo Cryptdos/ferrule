@@ -25,10 +25,9 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(ga).toContain('add({ id: "rterms", category: c, label: "Its terminal strips", value: "Terminals…", editor: { kind: "link", to: "rterms" }');
     expect(ga).toContain("return editor.openStrips(pid, it.id);");
   });
-  test("its columns, by role (17:08), and a cell that says so where a block hasn't got a connection", () => {
-    expect(table).toContain("...CONNS.map((c) => ({ key: c, label: CONN_LABELS[c],");
-    for (const c of ["Kind", "Potential", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
-    expect(table).toContain('dead("This block hasn\'t got this connection")');
+  test("its columns: a block's one terminal and what's on each side of it (v0.9 E904, E917; a column a connection, and Potential, before)", () => {
+    expect(table).not.toMatch(/Field [12]|Panel [12]|"Potential"/);
+    for (const c of ["Kind", "Terminal", "Field side", "Panel side", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
   });
   test("adding without going back to the top: a row put in anywhere, one at the foot, each a copy, the default or a gap", () => {
     expect(table).toContain("oninsert={(row, below, n) => {");
@@ -100,8 +99,8 @@ describe("v0.9 E404, E405: the page at its right is the property grid", () => {
     expect(win).toContain("{#if splittable}");
   });
   // Through `layStripHere` since v0.9 E545, which moves one laid elsewhere or begins one not laid yet.
-  test("a project's first strip asks its connection and size (R9)", () => {
-    expect(win).toContain("{#if firstStrip && toLay.length}");
-    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
+  test("every strip not laid before asks its connection and size (v0.9 E918; the project's first alone before)", () => {
+    expect(win).toContain("{#if toLay.find((t) => t.name === laying?.name)?.fresh}");
+    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, { connection: l.connection, size: l.size })");
   });
 });

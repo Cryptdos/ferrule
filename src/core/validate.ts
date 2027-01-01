@@ -25,7 +25,7 @@ import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from ".
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
 import type { LogicKind, LogicWas, Never, ProjectLogic, While } from "./model";
-import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
+import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
 import { fieldEnd, wiresOffPart } from "./wires";
@@ -1044,7 +1044,6 @@ function legendPlateOf(v: unknown): { legendPlate?: GaItem["legendPlate"] } {
 // Terminal strips as data on their rails (v0.9 E397, E398, E405, E399)
 
 const TERM_FNS: readonly TermFn[] = ["feed", "fuse", "disconnect", "earth"];
-const TERM_CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
 const posNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
 /** A block's own setup, as a block or a strip's default block holds it: each where it's given and sensible. */
@@ -1053,14 +1052,12 @@ function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kin
     .filter(isObj)
     .slice(0, 3)
     .map((l): TermLevel => {
-      const on: Partial<Record<TermConn, string>> = {};
-      if (isObj(l.on)) for (const c of TERM_CONNS) if (typeof l.on[c] === "string" && l.on[c]) on[c] = l.on[c] as string;
       const conns = l.conns === 3 || l.conns === 4 ? l.conns : undefined;
       return {
         fn: TERM_FNS.includes(l.fn as TermFn) ? (l.fn as TermFn) : "feed",
         ...(conns ? { conns } : {}),
         ...(conns === 3 && l.twoOn === "panel" ? { twoOn: "panel" as const } : {}),
-        ...(Object.keys(on).length ? { on } : {}),
+        ...(typeof l.on === "string" && l.on ? { on: l.on } : {}),
       };
     });
   return {

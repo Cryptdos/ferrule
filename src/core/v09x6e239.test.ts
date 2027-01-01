@@ -66,8 +66,8 @@ describe("v0.9 E239: where you are", () => {
     const heads = new Set(packs[0]!.map((p) => p.head));
     // A rail named as the layout badges it since v0.9 E390, its cut piece beside it where the two differ; a strip's own
     // pages name the rail alone (its cut pieces are 13 and 26 since v0.9 E341's trunking and E343's M4 bar on C2; 27 since
-    // v0.9 E402's rail 10 for X22, piece 20, came before it).
-    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 1, cut piece 27, on the left side"]) expect(heads).toContain(h);
+    // v0.9 E402's rail 10 for X22, piece 20, came before it; 28 since v0.9 E584's rail 11 for X25, piece 21, did).
+    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 1, cut piece 28, on the left side"]) expect(heads).toContain(h);
   });
 
   // Since v0.9 E578 a step's page has *Initial when done* in the head's corner, the details narrower beside it, and a

@@ -1002,8 +1002,8 @@
       case "terminals": {
         const seat = numberSeats(editor.project).get(eid);
         const strip = String(el.params.strip ?? "X1");
-        const laid = placedStrips(editor.project).find((q) => q.rs.strip === strip);
-        return seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips("", "", strip);
+        // On none, its strip's rail, or a rail to lay it on (v0.9 E919).
+        return seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : editor.openStrips("", "", strip);
       }
       case "retake": {
         const shot = parseShot(el.params.shot);

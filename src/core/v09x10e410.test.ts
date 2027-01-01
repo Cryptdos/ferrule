@@ -8,8 +8,9 @@ import { builtExtent, placedStrips, type PlacedStrip } from "./strips";
 import { clearSaid, stripClear } from "./termtable";
 import { applyPlacedStripRow, placedStripRows } from "./termpage";
 import { checkProject } from "./checks";
+import { pushIn } from "./pushin.testkit";
 
-const ks = () => (buildKs01(null) as { project: Project }).project;
+const ks = () => pushIn((buildKs01(null) as { project: Project }).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const plate = (p: Project) => strip(p, "X0").page;
 
@@ -77,7 +78,7 @@ describe("v0.9 E410: a picked strip's Properties", () => {
     ]);
     const by = Object.fromEntries(rows.map((r) => [r.id, r]));
     expect(by["p.strip"]!.value).toBe("X0");
-    expect(by["p.at"]!.value).toBe("10");
+    expect(by["p.at"]!.value).toBe("8");
     expect(by["p.at"]!.editor).toMatchObject({ kind: "number", unit: "mm" });
     // 173.9 since v0.9 E485: its fused block 6.1 wide.
     expect(by["p.length"]!.value).toBe("173.9 mm");

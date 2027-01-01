@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildPack, stripBuildRows } from "./buildpack";
 import { buildKs01 } from "../bench/ks01";
-import { levelNumbers, placedStrips } from "./strips";
+import { placedStrips } from "./strips";
 
 // v0.9 E24: terminal strips built up a piece at a time, from their rails since v0.9 E397.
 describe("v0.9 E24: terminal strips built up a piece at a time", () => {
@@ -52,7 +52,7 @@ describe("v0.9 E24: a long strip carries on, on the next page, under its step's 
     x0.rs.pieces.forEach((q, i) => {
       if (q.kind !== "block" || !(i % 2)) return;
       q.levels[0]!.fn = "fuse";
-      const e = els.get(levelNumbers(q.levels[0]!)[0] ?? "");
+      const e = els.get(q.levels[0]!.on ?? "");
       if (e) e.params.function = "fuse";
     });
     const pack = buildPack(project);

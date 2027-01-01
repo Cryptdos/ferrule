@@ -160,10 +160,10 @@ export const KEYS = [
   { id: "strip-gap", on: ["strip-table"], key: "G", does: "a gap, under the picked row" },
   { id: "strip-delete", on: ["strip-table"], key: "Del", does: "take the picked rows out" },
   { id: "strip-move", on: ["strip-table"], key: "↑ ↓", does: "move the pick" },
-  // Its numbers list and cells (v0.9 E401, 16:20, 16:33): numbers dropped onto connections, or typed in a cell.
+  // Its numbers list and cells (v0.9 E401, 16:20, 16:33): numbers dropped onto blocks, or typed in a cell.
   { id: "strip-num-run", on: ["strip-table"], key: "Shift+click", does: "pick a run of numbers in the list, from the last one picked", mods: ["shift"] },
   { id: "strip-num-add", on: ["strip-table"], key: "Ctrl+click", does: "add a number to the run picked, or take it away", mods: ["ctrl"] },
-  { id: "strip-cell-type", on: ["strip-table"], key: "Click a connection", does: "type its number: ↵ places it, Tab the next connection, Esc leaves it" },
+  { id: "strip-cell-type", on: ["strip-table"], key: "Click a terminal", does: "type its number: ↵ places it, Tab the next cell, Esc leaves it" },
   // Jumpers as lanes beside the rows (v0.9 E402, 17:23): made with J, edited on their lanes.
   { id: "strip-jumper", on: ["strip-table"], key: "J", does: "a jumper across the picked rows, on their level, where the blocks can take it" },
   { id: "strip-jumper-end", on: ["strip-table"], key: "Drag a lane's end", does: "stretch or shorten its jumper, as far as its blocks allow: where it stops, it says why" },
@@ -171,6 +171,8 @@ export const KEYS = [
   { id: "strip-jumper-off", on: ["strip-table"], key: "Del, a jumper picked", does: "take the jumper off" },
   // The grid (v0.9 E419, 18:45): its keys along its foot, brief; then how cells are picked, as a spreadsheet's (E424).
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
+  // A list whose rows open what they're of, the Terminals window's strips (v0.9 E919): in place of *edits*.
+  { id: "grid-open", on: ["grid"], key: "Enter", does: "opens it" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, X, V", does: "copy, cut, paste" },
   // Delete empties what's picked (v0.9 E674), as the right-click's *Clear*.
   { id: "grid-clear", on: ["grid"], key: "Delete", does: "clears" },
@@ -226,10 +228,10 @@ export type KeyId = (typeof KEYS)[number]["id"];
  * editable grid's: Enter edits, copy and paste, undo, and Duplicate ×n where it duplicates; a read-only one's: copy with
  * the column heads.
  */
-export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean; ticks?: boolean } = {}): KeyRow[] {
+export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean; ticks?: boolean; opens?: boolean } = {}): KeyRow[] {
   // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512);
   // Space where it has tick boxes (v0.9 E537).
-  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", ...(o.ticks ? ["grid-tick"] : []), "grid-copy", "grid-clear", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
+  const ids: string[] = o.readonly ? [...(o.opens ? ["grid-open"] : []), "grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", ...(o.ticks ? ["grid-tick"] : []), "grid-copy", "grid-clear", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
   return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
 }
 

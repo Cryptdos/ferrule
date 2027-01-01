@@ -32,14 +32,14 @@ describe("v0.9 E411: Draft's terminal", () => {
     expect("splitProblem" in ops).toBe(false);
     expect("stripSplitNames" in ops).toBe(false);
   });
-  test("Terminals… in its Properties: the window on its block, else its strip's rail, else asking for a rail", () => {
+  test("Terminals… in its Properties: the window on its block, else on its strip's rail, else its strip's form open on a rail with room (v0.9 E919; a rail to pick before)", () => {
     const props = src("../web/components/Props.svelte");
-    expect(props).toContain("seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips(\"\", \"\", strip)");
+    expect(props).toContain("seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : editor.openStrips(\"\", \"\", strip)");
     // Its row, *Its block* (v0.9 E414: the grid's).
     expect(props).toContain('add({ id: "termBlock", category: "Strip", label: "Its block", value: seat ? `${seat.rs.strip}, block ${seat.no}');
     const win = src("../web/components/TerminalsWindow.svelte");
-    expect(win).toContain("{on.strip} isn't laid on a rail yet: pick a rail, then <strong>Lay a strip here…</strong>.");
-    expect(win).toContain("editor.openStrips(r.page, r.rail, on?.strip ?? \"\")");
+    expect(win).toContain("if (!on?.lay) return;");
+    expect(win).toContain("layOf(on.strip);");
   });
   test("nothing in the window writes back to Draft (13:32): Draft is the data driver", () => {
     const win = src("../web/components/TerminalsWindow.svelte");
@@ -49,7 +49,7 @@ describe("v0.9 E411: Draft's terminal", () => {
 });
 
 describe("v0.9 E411: renumbering changes markers only", () => {
-  test("a placed number renumbered: its block, level and connection kept, its marker reads the new number", () => {
+  test("a placed number renumbered: its block and level kept, its marker reads the new number", () => {
     const p = ks();
     const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
     const x21 = placedStrips(p).find((q) => q.rs.strip === "X21")!;
@@ -63,7 +63,7 @@ describe("v0.9 E411: renumbering changes markers only", () => {
     renumber(p);
     expect(displayTag(t, p)).not.toBe(before);
     expect(JSON.stringify(placedStrips(p).map((q) => q.rs))).toBe(rails);
-    expect(numberSeats(p).get(id)).toMatchObject({ no: seat.no, level: seat.level, conn: seat.conn });
+    expect(numberSeats(p).get(id)).toMatchObject({ no: seat.no, level: seat.level });
     expect(x21.rs.strip).toBe("X21");
   }, 120000);
 });

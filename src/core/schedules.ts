@@ -19,7 +19,7 @@ import type { XSheet } from "./xlsx";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
-import { CONN_LABELS, blockMarked, blockWidth, levelLead, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
 import { type CoreLeg, coreEnds, coreLegs, coreMark, hasLvCore, isFieldPlant, markedCables, plantAt } from "./cables";
@@ -32,14 +32,13 @@ import { blockWays, earthConductors, earthWires, isDrain, isEarthBar, isEarthWir
 import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
+import { lineOfWire, linePotential, type Potential } from "./termtable";
 
 interface TerminalRow {
   strip: string;
   terminal: string;
   /** The block it's placed on (v0.9 E411): its number on its strip, its level on a block of two or three; "" on none. */
   block: string;
-  /** Its connection on the block (v0.9 E411): *Field 1*, *Panel 2*; "" on none. */
-  connection: string;
   where: string;
   wire: string;
   internal: string;
@@ -108,6 +107,8 @@ function sizesOf(project: Project, conductors: string[]): string {
 export function endName(project: Project, el: Element | undefined, term: string): string {
   if (!el) return "?";
   if (el.symbol === "junction") return "(junction)";
+  // A screen's drain (v0.9 E916): a point of the cable's screen, whichever end of it.
+  if (el.symbol === "screen") return "Screen";
   const tag = displayTag(el, project);
   if (el.symbol === "terminal") return `${el.params.strip ?? "X1"}:${tag}`;
   // An earth rail, or an earth symbol, says Earth (v0.8 E149): which bar it lands on is the builder's.
@@ -134,49 +135,34 @@ export const terminalSchedule = (project: Project): TerminalRow[] => terminalRow
 /** The schedule's rows, each with its terminal's id: to go to it, and to set its strip from there (E806). */
 export function terminalRows(project: Project): { id: string; row: TerminalRow }[] {
   const rows: { id: string; row: TerminalRow }[] = [];
-  // Where each number's placed (v0.9 E411): its block and connection, read from its strip's rail.
+  // Where each number's placed (v0.9 E411): its block, read from its strip's rail.
   const seats = numberSeats(project);
+  // What's on each side of it, in the Terminals window's words (v0.9 E916).
+  const doing = terminalsDo(project);
   for (const page of project.pages) {
-    const byId = new Map(page.elements.map((e) => [e.id, e]));
     for (const el of page.elements) {
       if (el.symbol !== "terminal") continue;
-      const internal: string[] = [];
-      const external: string[] = [];
-      let wire = "";
-      for (const seg of page.segments) {
-        const mine = seg.from[0] === el.id ? seg.from : seg.to[0] === el.id ? seg.to : null;
-        if (!mine) continue;
-        const other = mine === seg.from ? seg.to : seg.from;
-        const o = byId.get(other[0]);
-        wire ||= wireNumber(project, seg);
-        const name = endName(project, o, other[1]);
-        // The field side is wherever the other end is out in the field,
-        // or the bottom of the terminal when there's no boundary.
-        const field = o ? o.zone === "external" : false;
-        (field || (page.boundaryY === null && mine[1] === "2") ? external : internal).push(name);
-      }
+      const does = doing(el.id);
       const seat = seats.get(el.id);
       rows.push({ id: el.id, row: {
         strip: String(el.params.strip ?? "X1"),
         terminal: displayTag(el, project),
         block: seat ? `${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()}` : ""}` : "",
-        connection: seat ? CONN_LABELS[seat.conn] : "",
         where: address(page, el.pos),
-        wire,
-        internal: internal.join(", "),
-        external: external.join(", "),
+        wire: page.segments.filter((s) => s.from[0] === el.id || s.to[0] === el.id).map((s) => wireNumber(project, s)).find(Boolean) ?? "",
+        internal: panelSaid(does),
+        external: does.field.join(", "),
       } });
     }
   }
   return rows.sort((a, b) => natural(a.row.strip, b.row.strip) || natural(a.row.terminal, b.row.terminal));
 }
 
-/** The Terminals schedule's columns (v0.9 E411: its block and connection after its number), its table's and its CSV's. */
+/** The Terminals schedule's columns (v0.9 E411: its block after its number), its table's and its CSV's. */
 export const TERMINAL_COLS: [keyof TerminalRow, string][] = [
   ["strip", "Strip"],
   ["terminal", "Terminal"],
   ["block", "Block"],
-  ["connection", "Connection"],
   ["where", "Sheet-col"],
   ["wire", "Wire"],
   ["internal", "Internal"],
@@ -184,16 +170,22 @@ export const TERMINAL_COLS: [keyof TerminalRow, string][] = [
 ];
 
 /** What a terminal does (v0.9 E101): what its wires go to on each side, and where it's drawn (*25 · 37*). */
-interface TerminalDoes {
-  panel: string;
-  field: string;
+export interface TerminalDoes {
+  /** The parts its wires end at on its field side, and on its panel side, each once; *Earth* last where it's on the earth. */
+  field: string[];
+  panel: string[];
+  /** The supply its panel side is on, as its wires are marked, in its colour (*24V 3*): said after those, never twice. */
+  supply?: Potential;
   where: string;
 }
+/** Its panel side in words: *R11-16/1:11*; *X0:1-54, 24V 3*. */
+export const panelSaid = (d: Pick<TerminalDoes, "panel" | "supply">): string => [...d.panel, ...(d.supply ? [d.supply.name] : [])].join(", ");
 
 /**
- * What each terminal does, for the strip window (v0.9 E101), so it needn't be looked up on the drawing: the parts its
- * wires end at on its panel side and its field side, as the terminal schedule tells the two apart, tees and link ends
- * followed; a plant's terminal with the point it's on; and its potential by name, where it's on a supply's conductor.
+ * What each terminal does, for the strip window (v0.9 E101) and the *Terminals* schedule (v0.9 E916), so it needn't be
+ * looked up on the drawing: the parts its wires end at on its field side (out in the field, or its bottom on a sheet with
+ * no boundary) and on its panel side, tees and link ends followed to them; a plant's terminal with the point it's on; and
+ * the supply its panel side is on.
  */
 export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   type At = { page: Page; seg: Segment; mine: TerminalRef; other: TerminalRef };
@@ -202,14 +194,14 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   for (const page of project.pages)
     for (const seg of page.segments)
       for (const [mine, other] of [[seg.from, seg.to], [seg.to, seg.from]] as const) at.set(mine[0], [...(at.get(mine[0]) ?? []), { page, seg, mine, other }]);
-  const condOf = new Map(project.conductors.map((c) => [c.id, c]));
+  const line = lineOfWire(project);
   const named = (el: Element, term: string) => {
     const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
     const point = item && pointOfPin(item).get(term);
     return `${endName(project, el, term)}${point ? ` · ${point}` : ""}`;
   };
-  /** The real ends a wire comes to, from here: on through tees and link ends. */
-  const endsOf = (x: At, from: string): string[] => {
+  /** The real ends a wire comes to, from here: on through tees and link ends; but a rail of the supply it's on (`on`), said once. */
+  const endsOf = (x: At, from: string, on?: string): string[] => {
     const out: string[] = [];
     const seen = new Set([x.seg.id]);
     const queue: { ref: TerminalRef; seg: string }[] = [{ ref: x.other, seg: x.seg.id }];
@@ -219,7 +211,7 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
       if (!el || el.id === from) continue;
       const through = el.symbol === "junction" ? [el.id] : el.symbol === "link" ? el.links : null;
       if (!through) {
-        out.push(named(el, ref[1]));
+        if (on === undefined || !isBar(el) || el.params.dist !== on) out.push(named(el, ref[1]));
         continue;
       }
       for (const id of through)
@@ -233,22 +225,15 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   };
   return (id) => {
     const it = els.get(id);
-    if (!it) return { panel: "", field: "", where: "" };
-    const panel: string[] = [];
-    const field: string[] = [];
-    let cond: string | undefined;
-    for (const x of at.get(id) ?? []) {
-      const out = els.get(x.other[0])?.e.zone === "external" || (x.page.boundaryY === null && x.mine[1] === "2");
-      (out ? field : panel).push(...endsOf(x, id));
-      if (!out) cond ??= x.seg.conductor;
-    }
-    cond ??= project.conductors.find((c) => c.terminals.some(([e]) => e === id))?.id;
-    const c = cond ? condOf.get(cond) : undefined;
-    const name = isOnEarth(it.e) ? "Earth" : c ? supplyOf(project, c)?.name : undefined;
-    const said = [...new Set(panel)];
+    if (!it) return { panel: [], field: [], where: "" };
+    const out = (x: At) => els.get(x.other[0])?.e.zone === "external" || (x.page.boundaryY === null && x.mine[1] === "2");
+    const [field, panel] = [true, false].map((f) => (at.get(id) ?? []).filter((x) => out(x) === f)) as [At[], At[]];
+    const supply = panel.map((x) => line(x.seg.conductor)).find(Boolean);
+    const ends = [...new Set(panel.flatMap((x) => endsOf(x, id, supply?.id)))];
     return {
-      panel: [said.join(", "), name && !said.some((x) => x === name || x.startsWith(`${name} `)) ? name : ""].filter(Boolean).join(" · "),
-      field: [...new Set(field)].join(", "),
+      field: [...new Set(field.flatMap((x) => endsOf(x, id)))],
+      panel: [...ends.filter((x) => x !== "Earth"), ...(isOnEarth(it.e) || ends.includes("Earth") ? ["Earth"] : [])],
+      ...(supply ? { supply: linePotential(supply) } : {}),
       where: `${it.pg.number} · ${columnOf(it.e.pos[0])}`,
     };
   };
@@ -602,7 +587,7 @@ interface StripMarkers {
 /**
  * The terminal markers schedule (v0.8 E317): a row a strip, its markers in the order they're fitted, from its rails
  * (v0.9 E397), then any of its numbers on no block yet, in Draft's order; and how many of its name its brackets take
- * where it shows it as a group marker.
+ * where it shows it as a group marker. None for a block that has none (v0.9 E915), an earth's to start, on a block or not.
  */
 export function terminalMarkers(project: Project): StripMarkers[] {
   const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { pg, e }] as const)));
@@ -620,16 +605,11 @@ export function terminalMarkers(project: Project): StripMarkers[] {
     for (const ps of placed.filter((q) => q.rs.strip === strip)) {
       for (const p of ps.pieces) {
         if (p.kind === "bracket") brackets++;
-        // One marker a level (v0.9 E483): a ring's first number along the strip, its others laid with it, unmarked.
-        if (p.piece?.kind === "block")
-          for (const l of p.piece.levels) {
-            const lead = levelLead(project, l);
-            if (lead) mark(lead);
-            for (const id of levelNumbers(l)) laid.add(id);
-          }
+        // One marker a level (v0.9 E904), its number's.
+        if (p.piece?.kind === "block") for (const id of blockNumbers(p.piece)) blockMarked(p.piece) ? mark(id) : laid.add(id);
       }
     }
-    for (const e of stripTerminals(project, strip)) mark(e.id);
+    for (const e of stripTerminals(project, strip)) if (terminalFn(e) !== "earth") mark(e.id);
     const st = stripSettingsOf(project, strip);
     const group = st.group ? brackets : 0;
     return { strip, markers, carriers: group, on: group ? `its end bracket${group > 1 ? "s" : ""}` : "", ends: markerEnds(st.markers) };
@@ -747,9 +727,7 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
               b.levels.forEach((l, n) => {
                 // None for a block with its markers off, an earth's to start (v0.9 E449).
                 if (levelName(b.levels.length, n) !== level || !blockMarked(b)) return;
-                // One marker a level (v0.9 E483): a ring's first number along the strip, never its numbers joined.
-                const lead = levelLead(project, l);
-                const e = lead ? elementById(project, lead) : undefined;
+                const e = l.on ? elementById(project, l.on) : undefined;
                 const text = e ? displayTag(e, project) : "";
                 out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
               });
@@ -950,7 +928,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (p.piece?.kind !== "block") continue;
         p.piece.levels.forEach((l) => {
           if (l.fn !== "fuse") return;
-          const e = els.get(levelNumbers(l)[0] ?? "");
+          const e = els.get(l.on ?? "");
           const r = fusedRating(project, e);
           fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
         });

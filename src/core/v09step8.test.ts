@@ -24,7 +24,7 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     expect(() => setLayoutRules(p, { spareRail: 120 })).toThrow(/0 to 100/);
   });
 
-  test("room from trunking: on KS-01's rail 3, nothing nearer than 25 mm; the figure at 31, X0 and the row under the run; at 20, gone", () => {
+  test("room from trunking: on KS-01's rail 3, nothing nearer than 25 mm; the figure at 32, X0 and the row under the run; at 20, gone", () => {
     const { project: p } = buildKs01(null);
     // Backplate C2's: C1's rail holds v0.9 E453's case, its tall strips' own lines among KS-01's findings.
     const c2 = (q: Project) => lines(q, ROOM).filter((l) => l.includes("Backplate C2"));
@@ -35,19 +35,20 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     ]);
     // X0 is longer since v0.9 E397, so the row after it moved along, Q14-6 out from under the run (it was 22.5 mm).
     expect(c2(p)).toEqual([]);
-    // X0 30.8 mm off since v0.9 E485, its fused block at its own 73.5 (it was 28.8 mm at 77.5): the figure at 31.
-    setLayoutRules(p, { trunkingRoom: 31 });
-    expect(c2(p)).toEqual(["info: Backplate C2: rail 3: X0 (30.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 31 mm to trunking"]);
+    // X0 31.5 mm off since v0.9 E918, a screw strip (30.8 mm since v0.9 E485, its fused block push-in): the figure at 32.
+    setLayoutRules(p, { trunkingRoom: 32 });
+    expect(c2(p).filter((l) => l.includes("rail 3"))).toEqual(["info: Backplate C2: rail 3: X0 (31.5 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 32 mm to trunking"]);
     setLayoutRules(p, { trunkingRoom: 20 });
     expect(c2(p)).toEqual([]);
   });
 
   test("spare rail: rails 2 and 3 with less than 20% free; the figure at 0, the lines gone", () => {
     const { project: p } = buildKs01(null);
-    // Rail 3 holds X0, longer since v0.9 E397 and again since v0.9 E406's partition plates, counted with its parts.
+    // Rail 3 holds X0, longer since v0.9 E397 and again since v0.9 E406's partition plates and E918's screw fused block,
+    // counted with its parts.
     // And C1's rail, its four strips of v0.9 E453's case on it (9% spare since v0.9 E561's fused blocks of levels at their
     // body's width; 8% since v0.9 E560 took out its plates between widths alone, 7% before).
-    expect(lines(p, SPARE)).toEqual(["info: Backplate C1: rail 1: 9% spare, less than 20%", "info: Backplate C2: rail 3: 4% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
+    expect(lines(p, SPARE)).toEqual(["info: Backplate C1: rail 1: 9% spare, less than 20%", "info: Backplate C2: rail 3: 3% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
     setLayoutRules(p, { spareRail: 0 });
     expect(lines(p, SPARE)).toEqual([]);
   });

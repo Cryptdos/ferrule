@@ -3,13 +3,14 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, markerRuns } from "./buildpack";
 import type { Project } from "./model";
 import { billOfMaterials, terminalMarkerExport } from "./schedules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E579 (ruled 27 Dec 2026, 08:43, as drafted): in the pick list each block's markers a sub-item under its line, as
 // its end plates are (E575): *6 × Marker, for it: blank*, *2 × Marker, for it: 10, 11*; their width not said, the markers
 // being the block's own kind, whoever makes it; the end brackets' group markers under them, *2 × Group marker, for it:
 // X30*. The bill and the terminal markers schedule count them as before, by width. Found on a print of the pack: *8 ×
 // Blank marker, 5.1 mm*, with nothing to say which block it's for.
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const pick = (s: string) => buildPack(ks).find((pg) => pg.strip?.name === s)!.strip!.pick!;
 
 describe("v0.9 E579: a block's markers a sub-item of it in the pick list", () => {

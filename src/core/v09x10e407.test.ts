@@ -4,9 +4,10 @@ import { clone, type Project } from "./model";
 import { generateFromNumbers, setStripSettings } from "./ops";
 import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { generatedBlocks, stripNumbers } from "./termnums";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E407: Generate from numbers…, common blocks only (ruled 11:24, 13:33, 14:16, 15:36 to 15:54). */
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 
@@ -22,7 +23,7 @@ describe("v0.9 E407: Generate from numbers… proposes a common block a number",
     const fused = ns.find((n) => n.tag === "1-68")!;
     const g = generatedBlocks(ks, "X0", [fused.id, ns.find((n) => n.tag === "16-22")!.id]);
     expect(g.map((b) => [b.tag, b.fn, b.size, b.from ?? ""])).toEqual([
-      ["1-68", "fuse", 4, "10 · field 1"],
+      ["1-68", "fuse", 4, "10"],
       ["16-22", "feed", 2.5, ""],
     ]);
   });
@@ -46,7 +47,7 @@ describe("v0.9 E407: what's ticked goes in at the strip's foot, one undo", () =>
     const bs = stripBlocks(strip(p, "X0").rs);
     expect(bs.length).toBe(before + 2);
     expect(bs.slice(-2).map((b) => b.id)).toEqual(made.map((b) => b.id));
-    expect(bs.slice(-2).map((b) => b.levels[0]!.on!.f1)).toEqual([ids[0], ids[2]]);
+    expect(bs.slice(-2).map((b) => b.levels[0]!.on)).toEqual([ids[0], ids[2]]);
     expect(bs.slice(-2).map((b) => b.colour)).toEqual(["Be", "Be"]);
     expect(stripNumbers(p, "X0").filter((n) => !n.at).map((n) => n.tag)).toEqual(["16-22", "16-34"]);
   });
@@ -57,7 +58,7 @@ describe("v0.9 E407: what's ticked goes in at the strip's foot, one undo", () =>
     generateFromNumbers(p, w.page, w.rail, "X0", [n.id]);
     const bs = stripBlocks(strip(p, "X0").rs);
     expect(bs[9]!.levels[0]!.on).toBeUndefined();
-    expect(bs.at(-1)!.levels[0]).toMatchObject({ fn: "fuse", on: { f1: n.id } });
+    expect(bs.at(-1)!.levels[0]).toMatchObject({ fn: "fuse", on: n.id });
     expect(bs.at(-1)!.size).toBe(4);
     expect(() => generateFromNumbers(p, w.page, w.rail, "X0", [])).toThrow("Nothing to generate");
   });

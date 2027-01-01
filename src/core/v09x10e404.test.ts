@@ -4,16 +4,17 @@ import { buildKs01 } from "../bench/ks01";
 import { gridCategories, gridMerged, gridSearch, gridSorted, optionLabel, type GridRow } from "./grid";
 import { clone, type Page, type Project, type TermBlock } from "./model";
 import { railNumber } from "./ga";
-import { blockBuilderNotes, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, blockNumbers, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockMarks, blockNotes, blockRows, largestWire, PUSH_HINT } from "./termpage";
 import { tableRows } from "./termtable";
 import { addStripPiece, setBlocks, splitIntoCommon } from "./ops";
 import { applyStripRow, stripRows } from "./termpage";
 import { ownNumbers } from "./ownnumbers.testkit";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E404: the property grid, one component, and a block's page. */
 // Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
-const ks = ownNumbers(buildKs01(null).project);
+const ks = ownNumbers(pushIn(buildKs01(null).project));
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const rowsOf = (p: Project, name: string, n: number) => {
   const ps = strip(p, name);
@@ -77,11 +78,14 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
     expect(row(rows, "name").value).toBe("Terminal block, push-in, 2.5 mm², feed-through");
     expect(row(rows, "place").value).toBe("block 6 of 28 · X0 on rail 3");
   });
-  test("a level's connections read their numbers, with their potential; one a block hasn't got isn't a row", () => {
+  test("a level's one *Terminal* reads its number and what it does (v0.9 E904), free where it has none", () => {
     const { rows } = rowsOf(ks, "X0", 6);
-    expect(row(rows, "L0.f1").shown).toMatch(/^\d+-\d+/);
-    expect(rows.some((x) => x.id === "L0.f2")).toBe(false);
-    expect(row(rows, "L0.p1").shown).toBe("free");
+    expect(row(rows, "L0.on")).toMatchObject({ label: "Terminal" });
+    expect(row(rows, "L0.on").shown).toMatch(/^\d+-\d+/);
+    expect(rows.some((x) => /^L0\.[fp][12]$/.test(x.id))).toBe(false);
+    const p = clone(ks);
+    delete stripBlocks(strip(p, "X0").rs)[5]!.levels[0]!.on;
+    expect(row(rowsOf(p, "X0", 6).rows, "L0.on").shown).toBe("free");
   });
   test("a stacked block: a category a level, the lower first (09:45), each by its place, with its function", () => {
     const { rows } = rowsOf(ks, "X19", 1);
@@ -101,8 +105,8 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("a size is suggested from its largest wire, ferruled, and only where it differs: never applied (V3, V23)", () => {
     const p = clone(ks);
     const ps = strip(p, "X0");
-    const b = stripBlocks(ps.rs).find((x) => p.conductors.some((c) => c.terminals.some(([e]) => x.levels.some((l) => Object.values(l.on ?? {}).includes(e)))))!;
-    const c = p.conductors.find((x) => x.terminals.some(([e]) => b.levels.some((l) => Object.values(l.on ?? {}).includes(e))))!;
+    const b = stripBlocks(ps.rs).find((x) => p.conductors.some((c) => c.terminals.some(([e]) => blockNumbers(x).includes(e))))!;
+    const c = p.conductors.find((x) => x.terminals.some(([e]) => blockNumbers(b).includes(e)))!;
     c.size = "6.0";
     expect(largestWire(p, b)).toBe(6);
     const rows = blockRows(p, ps, b, 3);
@@ -150,17 +154,17 @@ describe("v0.9 E404: what a change on the page does, on every block picked, one 
     applyBlockRow(p, w.page, w.rail, "X6", [id!], "levels", "1");
     expect(stripBlocks(strip(p, "X6").rs)[4]!.levels.map((l) => l.fn)).toEqual(["fuse"]);
   });
-  test("a level's connections drop a number they lose; a two-level block of four isn't offered (V30)", () => {
+  test("a level keeps its number whatever its connections (v0.9 E904); a two-level block of four isn't offered (V30)", () => {
     const p = clone(ks);
     const w = at(p, "X0");
     const [id] = ids(p, "X0", [2]);
-    applyBlockRow(p, w.page, w.rail, "X0", [id!], "L0.conns", "4");
-    const lv = stripBlocks(strip(p, "X0").rs)[1]!.levels[0]!;
-    expect(lv.conns).toBe(4);
-    lv.on = { ...lv.on, f2: "x", p2: "y" };
-    applyBlockRow(p, w.page, w.rail, "X0", [id!], "L0.conns", "3");
-    const b = stripBlocks(strip(p, "X0").rs)[1]!;
-    expect(Object.keys(b.levels[0]!.on ?? {})).not.toContain("p2");
+    const lv = () => stripBlocks(strip(p, "X0").rs)[1]!.levels[0]!;
+    const on = lv().on!;
+    expect(on).toBeTruthy();
+    for (const [conns, is] of [["4", 4], ["3", 3], ["2", undefined], ["3", 3]] as const) {
+      applyBlockRow(p, w.page, w.rail, "X0", [id!], "L0.conns", conns);
+      expect([lv().conns, lv().on]).toEqual([is, on]);
+    }
     applyBlockRow(p, w.page, w.rail, "X0", [id!], "L0.twoOn", "panel");
     expect(stripBlocks(strip(p, "X0").rs)[1]!.levels[0]).toMatchObject({ conns: 3, twoOn: "panel" });
     // Two levels of four connections: in no catalogue we know, so speculative, allowed and marked (09:25).

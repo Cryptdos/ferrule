@@ -5,11 +5,12 @@ import { clone, type Project, type TermBlock } from "./model";
 import { panel3d } from "./panel3d";
 import { blockHeight, blockWidth, placedStrips, stripBlocks, stripBuilt, stripItem, type PlacedStrip } from "./strips";
 import { stackOf, termFigures } from "./termrules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E485: each block drawn at its catalogued size (as drafted, 21:00). Found refitting the models (19:19 to 20:59):
 // a 4 mm² two-level screw block was drawn 69.5 long, the compact one's length, where its body is 95.5; a fused block and
 // a block of three or four wires likewise came out short.
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 const blk = (levels: TermBlock["levels"], o: Partial<TermBlock> = {}): TermBlock => ({ id: "b", kind: "block", levels, ...o });
 const H = (b: TermBlock, p: Project = ks, s = "X22") => blockHeight(p, s, b);
@@ -48,12 +49,13 @@ describe("v0.9 E485: each block at its catalogued size", () => {
     // No stack of three feed-throughs at 4 mm²: the strip's figure for three levels.
     expect(H(blk([{ fn: "feed" }, { fn: "feed" }, { fn: "feed" }], { size: 4 }))).toBe(termFigures(ks).height.push["3"]);
   });
-  test("KS-01: the layout, the pack and the 3D follow (X6's 4 mm² fused screw block, X22's fused pair, X21's blocks of three)", () => {
+  test("KS-01: the layout, the pack and the 3D follow (X6's 4 mm² fused screw block, X22's fused pair, X25's blocks of three)", () => {
     const len = (n: string) => stripBuilt(ks, strip(ks, n).rs).filter((q) => q.kind === "block").map((q) => q.h);
     expect(len("X6")).toContain(95.5);
     expect(len("X22").filter((h) => h > 100)).toEqual([127.5, 127.5]);
-    // Two blocks of three connections since v0.9 E577, each its one extra clamp's end (one block of four before, 55 + 22.8).
-    expect(len("X21")).toEqual([55 + 11.4, 55 + 11.4]);
+    // Two blocks of three connections (v0.9 E584's X25; X21's before), each its one extra clamp's end; X21's of two.
+    expect(len("X25")).toEqual([55 + 11.4, 55 + 11.4]);
+    expect(len("X21")).toEqual([55, 55, 55, 55]);
     const x22 = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(x22.pic.filter((q) => q.kinds?.includes("fuseTerminal")).map((q) => q.h)).toEqual([127.5, 127.5]);
     const m = panel3d(ks)!;

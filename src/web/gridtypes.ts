@@ -3,6 +3,11 @@ import type { HeldFields } from "../core/valuefields";
 /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
 export interface GCell {
   text: string;
+  /**
+   * The several things it holds, one by one, in a column that holds several (v0.9 E917), a supply's line as a chip in its
+   * colour; `text` is them on one line, a comma between, as it's copied, sorted, filtered and found by.
+   */
+  several?: (string | { text: string; fill: string; ink: string })[];
   /** Repeated from the row above's thing (a plant's tag on its later rows): grey. */
   grey?: boolean;
   /** Bold (a plant's tag on its first row). */
@@ -106,6 +111,12 @@ export interface GCol {
   device?: boolean;
   /** Its cells are drawn by its owner (`custom`): a strip's jumpers, as lanes (E774). */
   custom?: boolean;
+  /**
+   * Its cells can hold several things (v0.9 E917, ruled 1 Jan 2027, 09:47 and 09:52): while it's too narrow for them on one
+   * line they run onto the next, never broken inside one, and the row's as tall as they take; dragged wide enough, they're
+   * on one line and the row's one line high again. It starts as wide as the widest one of them.
+   */
+  several?: true;
 }
 export interface GChoices {
   head?: string;

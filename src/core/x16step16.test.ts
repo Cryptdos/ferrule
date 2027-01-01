@@ -41,9 +41,9 @@ describe("E382: a cut list", () => {
     const { project: p, parts } = buildKs01(null);
     const t = texts(localGeometry(parts.cutList!, elementTexts(parts.cutList!, p)).prims);
     // 23–24 since v0.9 E361's rail for X19 (19) came before them; 19 apart since v0.9 E401 and E406 made it 200 mm;
-    // 24–25 since v0.9 E402's rail for X22 (20) came before them too.
-    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "24–25", "TOTAL DIN rail 35 mm"]));
-    expect(t).not.toContain("19, 24–25");
+    // 24–25 since v0.9 E402's rail for X22 (20) came before them too, 25–26 since v0.9 E584's for X25 (21).
+    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "25–26", "TOTAL DIN rail 35 mm"]));
+    expect(t).not.toContain("19, 25–26");
     const cp = buildCp02(null).project;
     const sheet = sheetsOf(cp).at(-1)!;
     expect(sheet.title).toBe("Cut list");
