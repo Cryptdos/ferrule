@@ -16,7 +16,7 @@ import { terminalColourName } from "./devices";
 import { jumperLabel } from "./jumpers";
 import { blockCode, blockWords } from "./termnames";
 
-/** A level's potential, as its number's wire says it: its line and number (*0V 4*), else the wire's number. */
+/** A level's potential, as its number's wire says it: its line and number (*0V 4*), else the wire's number. The rail's bands colour it. */
 export interface Potential {
   name: string;
   /** Its line's core colour code (*Bu*), where it's on a line that has one. */
@@ -43,6 +43,8 @@ export interface TableRow {
   block?: string;
   /** A level row's level, 0 the upper. */
   level?: number;
+  /** Its connections, where it's more than two: said under its *Kind* (v0.9 E917). */
+  conns?: 3 | 4;
   /** A gap's length, mm. */
   len?: number;
   /** Why a block is speculative as it stands (ruled 24 Dec 2026, 09:19, 09:25): its row says so. It's allowed. */
@@ -193,7 +195,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(l.on);
-      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], ...numberOn(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...finish, ...base });
+      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], ...numberOn(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...(l.conns ? { conns: l.conns } : {}), ...notMade, ...finish, ...base });
       return;
     }
     out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...finish, ...base });
@@ -202,7 +204,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     for (const n of levelsLowerFirst(b.levels.length)) {
       const l = b.levels[n]!;
       const potential = pot(l.on);
-      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, ...numberOn(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...base });
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, ...numberOn(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...(l.conns ? { conns: l.conns } : {}), ...base });
     }
   });
   return out;

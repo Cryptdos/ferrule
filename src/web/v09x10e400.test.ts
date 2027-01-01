@@ -25,9 +25,9 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(ga).toContain('add({ id: "rterms", category: c, label: "Its terminal strips", value: "Terminals…", editor: { kind: "link", to: "rterms" }');
     expect(ga).toContain("return editor.openStrips(pid, it.id);");
   });
-  test("its columns: a block's one terminal (v0.9 E904; a column a connection, by role, before)", () => {
-    expect(table).not.toMatch(/Field [12]|Panel [12]/);
-    for (const c of ["Kind", "Terminal", "Potential", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
+  test("its columns: a block's one terminal and what's on each side of it (v0.9 E904, E917; a column a connection, and Potential, before)", () => {
+    expect(table).not.toMatch(/Field [12]|Panel [12]|"Potential"/);
+    for (const c of ["Kind", "Terminal", "Field side", "Panel side", "Jumpers", "Levels", "Connection", "Size, mm²", "Colour", "Cover", "Marker", "Note for the builder"]) expect(table).toContain(`label: "${c}"`);
   });
   test("adding without going back to the top: a row put in anywhere, one at the foot, each a copy, the default or a gap", () => {
     expect(table).toContain("oninsert={(row, below, n) => {");

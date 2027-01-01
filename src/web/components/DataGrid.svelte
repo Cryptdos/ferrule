@@ -308,6 +308,8 @@
   let part: Record<string, string> = $state({});
   const partSays = (q: string, v: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => (w.startsWith("!") ? w.length === 1 || !v.toLowerCase().includes(w.slice(1)) : v.toLowerCase().includes(w)));
   const cellText = (r: GRow, k: string) => r.cells[k]?.text ?? "";
+  /** It holds more than one thing, in a column that can (E917): they wrap. */
+  const several = (c: GCol, x: GCell | undefined) => !!c.several && (x?.several?.length ?? 0) > 1;
   const passes = (r: GRow) => Object.entries(filters).every(([k, allowed]) => allowed.includes(cellText(r, k))) && Object.entries(part).every(([k, q]) => partSays(q, cellText(r, k)));
   /** The sorts before this one: rows alike in this column keep the order the last gave them, as a spreadsheet's do. */
   let sortPast: { key: string; dir: 1 | -1 }[] = $state([]);
@@ -634,8 +636,10 @@
   let seenTop = $state(0);
   /** How tall a line of each kind is, off those drawn. */
   let tall = $state.raw({ head: 27, row: 27, empty: 27 });
+  /** The rows more than a line high (E917), by id, as they were when last drawn: those scrolled past keep their places. */
+  let high = $state.raw(new Map<string, number>());
   type Drawn = Line | { kind: "gap"; key: string; h: number };
-  const tops = $derived(lines.length > MANY ? lineTops(lines, (l) => tall[l.kind]) : null);
+  const tops = $derived(lines.length > MANY ? lineTops(lines, (l) => (l.kind === "row" && high.get(l.r.id)) || tall[l.kind]) : null);
   const drawn = $derived.by((): Drawn[] => {
     if (!tops) return lines;
     const out: Drawn[] = [];
@@ -663,6 +667,15 @@
     };
     const was = untrack(() => tall);
     const now = { head: of("ghead") ?? was.head, row: of("row") ?? was.row, empty: of("empty") ?? was.empty };
+    // Where a cell can wrap, a row's as tall as what's in it: the least of them is a line's, the rest kept each by its own.
+    if (cols.some((c) => c.several)) {
+      const its = [...box.querySelectorAll<HTMLElement>("tr")].flatMap((x) => (x.dataset.row === undefined ? [] : [[x.dataset.row, x.getBoundingClientRect().height] as const]));
+      now.row = its.length ? Math.min(...its.map(([, h]) => h)) : was.row;
+      const old = untrack(() => high);
+      const seen = new Map(old);
+      for (const [id, h] of its) h > now.row + 1 ? seen.set(id, h) : seen.delete(id);
+      if (its.some(([id]) => Math.abs((seen.get(id) ?? 0) - (old.get(id) ?? 0)) > 0.05)) high = seen;
+    }
     if (Math.max(Math.abs(now.head - was.head), Math.abs(now.row - was.row), Math.abs(now.empty - was.empty)) > 0.05) tall = now;
   });
   /** The mark's column: wider where it's named (v0.9 E473). */
@@ -750,10 +763,12 @@
     const g = document.createElement("canvas").getContext("2d")!;
     const family = getComputedStyle(box!).fontFamily;
     const wide = (text: string, strong = false) => ((g.font = `${strong ? 600 : 400} 12px ${family}`), g.measureText(text).width);
-    const room = (x: GCell | undefined) => (x?.go ? 18 : 0) + (x?.pill ? 24 : 0) + (x?.plus ? 22 : 0) + (x?.badge ? 14 : 0) + (x?.fixed ? 15 : 0) + 14 * (x?.depth ?? 0) + (c.drop ? 14 : 0);
+    const room = (x: GCell | undefined) => (x?.go ? 18 : 0) + (x?.pill ? 24 : 0) + (x?.plus ? 22 : 0) + (x?.badge ? 14 : 0) + (x?.fixed ? 15 : 0) + (x?.swatch ? 18 : 0) + 14 * (x?.depth ?? 0) + (c.drop ? 14 : 0);
     // On two lines, as wide as the wider of them, parted where that's least.
     const named = c.wrap ? Math.min(...c.label.split(" ").map((_, i, l) => Math.max(wide(l.slice(0, i + 1).join(" ")), wide(l.slice(i + 1).join(" "))))) + Math.min(head, 18) : wide(c.label) + head;
-    const most = Math.max(named, ...over.flatMap((v) => [...v.rows.map((x) => wide(cellText(x, c.key) || (x.cells[c.key]?.ghost ?? x.cells[c.key]?.act?.text ?? ""), x.cells[c.key]?.strong) + room(x.cells[c.key]) + 20), wide(v.empty?.ghost?.[c.key] ?? "") + 20]));
+    // Of several things in a cell (E917), the widest one of them: the rest run onto the next line.
+    const words = (x: GRow, its = x.cells[c.key]) => (several(c, its) ? Math.max(...its!.several!.map((y) => (typeof y === "string" ? wide(`${y},`, its!.strong) : wide(y.text) + 16))) : wide(cellText(x, c.key) || (its?.ghost ?? its?.act?.text ?? ""), its?.strong));
+    const most = Math.max(named, ...over.flatMap((v) => [...v.rows.map((x) => words(x) + room(x.cells[c.key]) + 20), wide(v.empty?.ghost?.[c.key] ?? "") + 20]));
     return Math.min(600, Math.ceil(most));
   }
   /** Fitted by its head pressed twice, a column's as it starts, never one set by hand: it's fitted again next time. */
@@ -2146,6 +2161,7 @@
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
                       {#if cell.tick !== undefined}<!-- The box drawn from what's stored (v0.9 E679): a click on the box itself had the browser put its own tick back over the one stored, so the click is the span's and the box only shows it. --><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="tkat" class:off={!canEdit(l, c.key)} onclick={(e) => canEdit(l, c.key) && tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()}><input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" /></span>
                       {:else if c.custom && custom}{@render custom(l.r, c.key)}
+                      {:else if several(c, cell)}<span class="t ls">{#each cell.several! as x, k (k)}{#if typeof x === "string"}<span>{x}{typeof cell.several![k + 1] === "string" ? "," : ""}</span>{:else}<span class="chip" style:background={x.fill} style:color={x.ink} style:border-color={x.fill}>{x.text}</span>{/if}{" "}{/each}</span>
                       {:else if cell.chip}<span class="chip {cell.chip.kind ?? ''}" class:dashed={cell.chip.dashed} style:background={cell.chip.fill} style:color={cell.chip.ink} style:border-color={cell.chip.fill} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
@@ -2390,6 +2406,34 @@
     overflow: hidden;
     text-overflow: ellipsis;
     position: relative;
+  }
+  /* Several things in a cell wrap where its column's too narrow for them on one line, never inside one (E917); one wider
+     than the column by itself is cut short as any cell's words are. Beside a ▾, which stays at the cell's right. */
+  .ls {
+    display: block;
+    white-space: normal;
+    padding: 3px 0;
+    line-height: 19px;
+  }
+  td.cell:has(> .dd) > .ls {
+    display: inline-block;
+    max-width: calc(100% - 18px);
+    vertical-align: middle;
+  }
+  td.cell > .ls ~ .dd {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .ls > span {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    margin-right: 4px;
   }
   /* Drawn by its owner, over the line between two rows where what it draws runs on: a jumper's lane (E774). */
   td.cust {

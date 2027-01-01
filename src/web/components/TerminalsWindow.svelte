@@ -352,8 +352,11 @@
   const numsShown = $derived(
     numbers.filter((n) => (numsShow === "all" || !n.at) && (!numsFind.trim() || `${n.tag} ${n.potential?.name ?? ""}`.toLowerCase().includes(numsFind.trim().toLowerCase()))),
   );
-  /** The numbers picked in the list, in the order picked: a run drops in that order (16:20). */
+  /** The numbers picked in the list, in the order picked: a run drops in that order (16:20). None once the list's gone. */
   let numsPicked = $state<string[]>([]);
+  $effect(() => {
+    if (!unplacedN && numsPicked.length) numsPicked = [];
+  });
   let numsAnchor = "";
   function pickNumber(n: StripNumber, e: MouseEvent) {
     if (held(e, "strip-num-run") && numsAnchor) {
@@ -585,7 +588,8 @@
         </form>
       {/if}
       <div class="body">
-        {#if strip}
+        <!-- Only while some are still to place (v0.9 E917): after that the table has its width. -->
+        {#if strip && unplacedN}
           <aside class="nums" aria-label="{strip}'s numbers">
             <div class="nh">
               <strong>Terminals · {strip}</strong>
@@ -633,6 +637,8 @@
           {#if !ps}
             <p class="hint">Lay a strip on this rail to start: <button onclick={startLaying}>Lay a strip here…</button></p>
           {:else}
+            <!-- Another strip is another table: its columns start as wide as what's in them. -->
+            {#key `${rail!.id} ${strip}`}
             <TermTable
               {editor}
               {project}
@@ -668,6 +674,7 @@
               menu={rowMenu}
               colourOf={potColour}
             />
+            {/key}
             {#if numDrag.length}<div class="dropfoot" role="presentation" ondragover={overFoot} ondragleave={() => (dropTip = null)} ondrop={dropFoot}>Drop here: a block each at the foot, copies of the last</div>{/if}
           {/if}
         </section>
@@ -1124,11 +1131,12 @@
     font-weight: 600;
   }
   /* The Jumpers column's lanes (v0.9 E402): every lane the jumper's red, as the rail draws it. */
+  /* As tall as its row, whatever its other cells take (v0.9 E917), so a lane runs on from row to row. */
   .lanes {
-    position: relative;
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
-    height: 25px;
   }
   .ln {
     position: absolute;

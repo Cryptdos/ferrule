@@ -55,7 +55,7 @@ describe("which lines of a long grid are drawn", () => {
 
   test("the grid draws by it, the rest a bare line as tall as they'd be; a short one whole", () => {
     const src = readFileSync(new URL("./components/DataGrid.svelte", import.meta.url), "utf8");
-    expect(src).toContain("const tops = $derived(lines.length > MANY ? lineTops(lines, (l) => tall[l.kind]) : null);");
+    expect(src).toContain("const tops = $derived(lines.length > MANY ? lineTops(lines, (l) => (l.kind === \"row\" && high.get(l.r.id)) || tall[l.kind]) : null);");
     expect(src).toContain("{#each drawn as l (");
     expect(src).not.toContain("{#each lines as l (");
     // Nothing else looks for a row on the page: a row out of sight isn't there to be found.

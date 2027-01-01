@@ -14,14 +14,15 @@
   import type { TableRow } from "../../core/termtable";
   import { blockMarked, blockSetup, stripSettingsOf, type PlacedStrip } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
+  import { terminalsDo } from "../../core/schedules";
   import { TERMINAL_CSS } from "../../core/models3d";
   import type { GridOption } from "../../core/grid";
   import { sizeKey } from "../../core/termrules";
-  import { inkOn } from "../../core/termdraw";
   import { OpError } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import type { PasteAt } from "../pastecells";
   import { plainKey, type KeyRow } from "../keys";
+  import { kindCell, sideCells } from "../termcells";
   import DataGrid, { type GCell, type GChoices, type GCol, type GPick, type GRow } from "./DataGrid.svelte";
   import type { MenuItem } from "./ContextMenu.svelte";
 
@@ -86,9 +87,10 @@
   } = $props();
 
   const COLS: GCol[] = $derived([
-    { key: "fn", label: "Kind", w: 190, drop: true },
+    { key: "fn", label: "Kind", w: 190, drop: true, several: true },
     { key: "on", label: "Terminal", w: 92, least: 84, drop: true },
-    { key: "pot", label: "Potential", w: 110 },
+    { key: "field", label: "Field side", w: 236, several: true },
+    { key: "panel", label: "Panel side", w: 196, several: true },
     { key: "jumpers", label: "Jumpers", w: Math.max(90, lanes + 24 + 6 * named), least: Math.max(90, lanes + 24 + 6 * named), custom: true },
     { key: "levels", label: "Levels", w: 72, drop: true },
     { key: "connection", label: "Connection", w: 104, drop: true },
@@ -98,6 +100,8 @@
     { key: "marker", label: "Marker", w: 74 },
     { key: "builderNote", label: "Note for the builder", w: 230 },
   ]);
+  /** A level's terminal, and what's on each side of it. */
+  const SIDES = ["on", "field", "panel"];
   /** What's the whole block's, on its first row; the rest its level's. */
   const BLOCKS = new Set(["levels", "connection", "size", "colour", "flash", "marker", "builderNote"]);
   const blockOf = $derived(new Map(blocks.map((b) => [b.id, b])));
@@ -111,6 +115,8 @@
     const id = c === "fn" ? `L${r.level ?? 0}.fn` : c;
     return blockRows(project, ps, b, railNo).find((x) => x.id === id);
   }
+  /** What's at the far end of each terminal's wires, in the *Terminals* schedule's words (v0.9 E917). */
+  const does = $derived(terminalsDo(project));
   const words = (colour: string) => terminalColourName(colour);
   /** A body's colour as it's drawn: an earth's green and yellow by its wire's code. */
   const tint = (colour: string) => TERMINAL_CSS[colour] ?? colour;
@@ -122,15 +128,19 @@
     const b = r.block ? blockOf.get(r.block) : undefined;
     const own = r.kind === "block";
     out.fn = {
-      text: r.what,
+      ...kindCell(r),
       ...(r.kind === "block" ? { strong: true } : r.byItself ? { grey: true } : {}),
       ...(r.impossible ? { dot: { level: "error" as const, title: `Impossible: ${r.impossible}` } } : r.notMade ? { dot: { level: "later" as const, title: `Speculative: ${r.notMade}` } } : {}),
       title: r.words ? `${r.code ?? ""} · ${r.words}` : (r.note ?? ""),
     };
     const numbered = !!b && r.level !== undefined;
-    out.on = !numbered ? dead(r.byItself ? `Put in by itself: ${r.note ?? ""}` : "") : r.number ? { text: r.number.tag, strong: true } : { text: "", ghost: "free" };
-    out.pot = r.potential ? { text: r.potential.name, chip: { text: r.potential.name, fill: colourOf(r.potential.colour), ink: inkOn(colourOf(r.potential.colour)) } } : numbered ? { text: "" } : dead();
-    if (r.mains && numbered) out.pot = { ...out.pot!, title: "Mains: its numbers reach a low-voltage supply. A cover's yours to add, in Cover" };
+    if (!numbered) for (const c of SIDES) out[c] = dead(r.byItself ? `Put in by itself: ${r.note ?? ""}` : "");
+    else {
+      const sides = sideCells(r.number && does(r.number.id), colourOf);
+      out.on = r.number ? { text: r.number.tag, strong: true } : { text: "", ghost: "free" };
+      out.field = sides.field;
+      out.panel = { ...sides.panel, ...(r.mains ? { title: "Mains: its number reaches a low-voltage supply. A cover's yours to add, in Cover" } : {}) };
+    }
     out.jumpers = { text: "" };
     if (r.kind === "gap") {
       for (const c of BLOCKS) out[c] = dead();
@@ -164,7 +174,7 @@
 
   const editable = (row: GRow, c: string) => {
     const r = byKey.get(row.id);
-    if (!r || row.cells[c]?.dead || c === "pot" || c === "jumpers") return false;
+    if (!r || row.cells[c]?.dead || c === "field" || c === "panel" || c === "jumpers") return false;
     if (r.kind === "gap") return c === "size";
     if (c === "fn") return !!r.block && r.level !== undefined;
     return !!r.block;
@@ -191,7 +201,8 @@
 
   /** A cell set, on a project being changed: refused, it says why. */
   function setOne(p: Project, r: TableRow, c: string, v: string) {
-    const value = v.trim();
+    // A kind copied with its connections (*Feed-through, 4 connections*) is its kind.
+    const value = (c === "fn" ? v.split(",")[0]! : v).trim();
     if (r.kind === "gap") {
       if (c === "size") setStripGap(p, page, rail, strip, r.key, Number(value.replace(/mm$/i, "")));
       return;

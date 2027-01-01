@@ -57,7 +57,7 @@ describe("v0.9 E408: mains marked by supply; v0.9 E444: no Add cover", () => {
   test("no Add cover button (a cover is set in the block's page); mains, a cover and a note shown on a row", () => {
     expect(win).not.toContain("Add cover ▾");
     expect(win).not.toContain("addCovers(");
-    expect(table).toContain('title: "Mains: its numbers reach a low-voltage supply. A cover\'s yours to add, in Cover"');
+    expect(table).toContain('title: "Mains: its number reaches a low-voltage supply. A cover\'s yours to add, in Cover"');
     expect(table).toContain('title: "A flash cover over it"');
     // Its note for the builder since v0.9 E553: a block's Note went, the one note typed on its row or its page.
     expect(table).toContain('const note = r.forBuilder ?? "";');
