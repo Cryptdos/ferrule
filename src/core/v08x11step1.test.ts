@@ -39,7 +39,7 @@ describe("E282: Design's bar", () => {
     expect(seg).toContain(">Place sheets…</button>");
   });
   test("Points schedule is Schedules, still opening on its Points tab, and shut from it (v0.9 E790); Duplicate ×n… is off the bar", () => {
-    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules}');
+    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" active={editor.inSight("schedules")} onclick={toggleSchedules}');
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
@@ -47,7 +47,7 @@ describe("E282: Design's bar", () => {
   test("Devices… is on the bar once, not again in Parts' own buttons; in Design it opens the window (v0.9 E43)", () => {
     expect(bar.match(/>Devices…<\/button>/g)).toBeNull();
     expect(bar.match(/>Devices<\/button>/g)).toBeNull();
-    expect(bar).toContain('<LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")}');
+    expect(bar).toContain('<LabelButton icon="devices" label="Devices" active={editor.inSight("devices")} onclick={() => toggle("devices")}');
   });
 });
 

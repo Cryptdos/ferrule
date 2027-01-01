@@ -3124,6 +3124,8 @@
   - *To look at once built:* CP-01's sheets 26 to 34 and CP-02's 16 to 23; a module dragged along over its strip, and back.
 - [x] **E896. A wire keeps off a fused terminal's fuse.** *Built: PR 626.* *Fix, found building E895, 1 Jan 2027. `routing.ts`; DR-21, v0.4.x F6.* A fused terminal's fuse stands out of its block, on the wire, and the router knew only the block: a wire could go across through it, and those beside it stepped aside at the top and back at the foot. It's in the way as any part is, so the wires beside one come straight down. *To look at once built:* CP-01's sheets 32 to 34 and CP-02's 16 to 18, each with fused terminals among its wires.
 
+- [x] **E897. In *Design*, a window that's in a tile beside the sheet comes out floating from its button.** *Built: PR 627.* *Fix, found building E863, 1 Jan 2027. `editor.svelte.ts`, `EditorView.svelte`, `DesignView.svelte`; WN-10.* *Design* shows no tiles, so *Check*, *Schedules*, *Logic*, *Devices* or any other window put beside the sheet wasn't there to be seen in it: its button was lit all the same, its first press shut the tile you couldn't see, and it took a second to open it. Its button's lit there only while it's in sight, and a press floats it over *Design* and puts it away again, its tile as it was back at the sheet. Whatever opens one from *Design* (a part's device, a finding's *Show*, a schedule) does the same. *To look at once built:* *Check* and *Logic* in tiles, then *Design* and back; a device gone to from *Parts* with *Devices* in a tile.
+
 ## To rule on
 
 *Logged 27 Dec 2026, 11:26, on your word in chat. Each entry here waits for your ruling, one at a time, and is in no build until it's ruled and a plan names it: the fifteenth build (`design-v0.9.x14.md`) doesn't take it.*

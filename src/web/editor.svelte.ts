@@ -160,7 +160,7 @@ export class Editor {
   suppliesAt: { id?: string; add?: true; give?: { page: string; el: string } } | null = $state(null);
   openSupplies(at: { id?: string; add?: true; give?: { page: string; el: string } }): void {
     this.suppliesAt = at;
-    this.open.distribution = true;
+    this.openWindow("distribution");
   }
   /**
    * Go to a thing in Design's Equipment (v0.5 A70, v0.8 E265): a part's line in *Parts*, where its device is picked; a
@@ -183,12 +183,12 @@ export class Editor {
    */
   goToDevice(id: string): void {
     this.devicePick = { device: id };
-    this.open.devices = true;
+    this.openWindow("devices");
   }
   /** The Devices window on a library device, its Library tab (v0.9 E525: Parts' ↗ on a library device offered). */
   goToLibraryDevice(id: string): void {
     this.devicePick = { libDevice: id };
-    this.open.devices = true;
+    this.openWindow("devices");
   }
   /** A device just made (v0.9 E225), whose name is to be typed over: taken by its page as it opens. Not saved. */
   deviceToName: string = $state("");
@@ -204,7 +204,7 @@ export class Editor {
   openDevices(ids: string[]): void {
     this.devicesFirst = ids;
     this.devicePick = ids.length ? { device: ids[0]! } : {};
-    this.open.devices = true;
+    this.openWindow("devices");
   }
   /** A plant whose panel is to open (v0.8 E348: Check's *Show*), taken by Equipment. Not saved. */
   setUpAsk: string = $state("");
@@ -427,7 +427,7 @@ export class Editor {
     const told = this.message && !this.messageAction && this.messageAt === this.edits ? this.message.replace(/\.?\s*$/, ".") : "";
     this.flash(
       told ? `${told} ${heading}: ${said}` : said,
-      { label: "Show", run: () => (this.open.checks = true) },
+      { label: "Show", run: () => this.openWindow("checks") },
       { tone: "error", ...(told ? {} : { heading, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}) }), timed: true },
     );
   }
@@ -449,7 +449,7 @@ export class Editor {
   /** A finding's ↗ in Properties (v0.9 E495): the Check window opened on it, its heading open and it lit. */
   showInCheck(f: Finding): void {
     this.checkFocus = findingKey(f);
-    this.open.checks = true;
+    this.openWindow("checks");
   }
   /** The Check window closed (v0.8 E242): what it showed under *New* goes to its groups. */
   checksClosed(): void {
@@ -773,6 +773,17 @@ export class Editor {
   windowTile(name: string): string | null {
     return leaves(this.tiles).find((l) => l.content.type === "window" && l.content.name === name)?.id ?? null;
   }
+  /** Windows in a tile that are brought out, floating, over Design, which shows no tiles (v0.9 E897). Their tiles stay as they were. Not saved. */
+  overDesign: Record<string, boolean> = $state({});
+  /** Whether a window's in sight: open and, in Design, not left in its tile beside the sheet (v0.9 E897). */
+  inSight(name: string): boolean {
+    return !!this.open[name] && (this.mode !== "design" || !this.windowTile(name) || !!this.overDesign[name]);
+  }
+  /** Open a window where it's seen: in Design, one that's in a tile floats there. */
+  openWindow(name: string): void {
+    this.open[name] = true;
+    if (this.mode === "design" && this.windowTile(name)) this.overDesign[name] = true;
+  }
 
   /**
    * Put a window in a tile (design-v0.3 §7): dropped on a side guide it
@@ -790,6 +801,7 @@ export class Editor {
     tree = dropOn(tree, target, zone, { kind: "leaf", id: tileId(), content: { type: "window", name } });
     this.tiles = tree;
     this.open[name] = true;
+    this.overDesign[name] = false;
     if (zone === "center" && at.content.type === "window") this.open[at.content.name] = false;
     this.keepActiveSheet();
   }
@@ -810,9 +822,9 @@ export class Editor {
    */
   openLogic(ref = ""): void {
     this.logic.ask = ref;
-    if (this.open.logic || this.windowTile("logic")) return;
-    this.open.logic = true;
-    if (this.mode === "design" || window.innerWidth <= 1000) return;
+    const already = this.open.logic;
+    this.openWindow("logic");
+    if (already || this.mode === "design" || window.innerWidth <= 1000) return;
     this.dockBeside("logic");
     const t = this.tiles;
     if (t.kind === "split" && t.dir === "row") this.setTiles({ ...t, ratio: Math.max(0.5, Math.min(0.75, 1 - 640 / window.innerWidth)) });
@@ -893,7 +905,7 @@ export class Editor {
   scheduleAsked = $state("");
   showSchedule(tab: string): void {
     this.scheduleAsked = tab;
-    this.open.schedules = true;
+    this.openWindow("schedules");
   }
 
   /**

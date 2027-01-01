@@ -13,7 +13,7 @@ describe("v0.9 E525: each device offered has the grid's ↗", () => {
     expect(card).toContain('<button class="fit" role="option"');
   });
   test("a library device opens on the Library tab", () => {
-    expect(src("./editor.svelte.ts")).toContain("goToLibraryDevice(id: string): void {\n    this.devicePick = { libDevice: id };\n    this.open.devices = true;");
+    expect(src("./editor.svelte.ts")).toContain("goToLibraryDevice(id: string): void {\n    this.devicePick = { libDevice: id };\n    this.openWindow(\"devices\");");
     expect(src("./components/DevicesWindow.svelte")).toContain('if (editor.devicePick.libDevice && untrack(() => tab) === "project") tab = "library";');
   });
 });
