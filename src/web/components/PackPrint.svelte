@@ -447,9 +447,16 @@
   {/each}
 {/snippet}
 
-<!-- What's fitted, a line a part in the order it goes on (v0.9 E907): a box to tick, its number, what to pick up with what
-     it's for under it, and its tag; on a rail, how far along. -->
-{#snippet fitList(lines: { col: number; line: FitLine }[], xs: number[], at: { mark: number; what: number; tag: number }, w: number)}
+<!-- What's under a part's name (v0.9 E907): its tag in bold, then what it's for, on as many lines as they take. -->
+{#snippet underIt(lines: string[], tag: string, x: number, y: number, step: number)}
+  {#each lines as ln, n (n)}
+    {@const bold = n ? 0 : tag.length}
+    <text class="why" {x} y={y + n * step}>{#if bold}<tspan class="whytag">{ln.slice(0, bold)}</tspan>{/if}{ln.slice(bold)}</text>
+  {/each}
+{/snippet}
+<!-- What's fitted, a line a part in the order it goes on (v0.9 E907): a box to tick, its number, what to pick up, and under
+     it its tag and what it's for; on a rail, how far along. -->
+{#snippet fitList(lines: { col: number; line: FitLine }[], xs: number[], at: { mark: number; what: number }, w: number)}
   {#each lines as q, i (i)}
     {@const x = xs[q.col]!}
     {@const l = q.line}
@@ -461,8 +468,7 @@
     <text class="cell b" x={x + at.mark} y={l.y + l.tall / 2 + 0.9} text-anchor="middle">{l.row.mark}</text>
     {#if l.row.colour}<circle class="lens" cx={x + at.what + 1.2} cy={y - 0.85} r="1.15" style:fill={LAYOUT_COLOURS.lens(l.row.colour)} />{/if}
     {#each l.what as s, k (k)}<text class="cell" x={x + at.what + dx} y={y + k * FIT_ROW.line}>{s}</text>{/each}
-    {#each l.words as s, k (k)}<text class="why" x={x + at.what + dx} y={y + (l.what.length + k) * FIT_ROW.line}>{s}</text>{/each}
-    {#if l.row.tag}<text class="cell b" x={x + at.tag} {y} style:font-size="{Math.min(T, (T * (w - at.tag - (far ? 10.5 : 0))) / (textWidth(l.row.tag, T) * 1.06))}px">{l.row.tag}</text>{/if}
+    {@render underIt(l.words, l.row.tag, x + at.what + dx, y + l.what.length * FIT_ROW.line, FIT_ROW.line)}
     {#if far}<text class="figure" x={x + w} y={y + 0.2} text-anchor="end">{l.row.along}</text>
     {:else if l.row.along}<text class="note" x={x + w} y={y + (n - 1) * FIT_ROW.line} text-anchor="end">{l.row.along}</text>{/if}
     <line class="rule light" x1={x} y1={l.y + l.tall} x2={x + w} y2={l.y + l.tall} />
@@ -567,15 +573,15 @@
         {/each}
       {/if}
       {#if nOut}
-        {@render tableHead("Mark the outline of these: hold each to its corners, and mark through its own holes", yOut, [[0, "Done"], [9.5, "What"], [52, "Size"], [74, "Down"], [102, "Across"]])}
+        {@render tableHead("Mark the outline of these: hold each to its corners, and mark through its own holes", yOut, [[0, "Done"], [9.5, "What"], [52, "Size"], [74, "Across"], [102, "Down"]])}
         {#each pg.outlines ?? [] as o, i (o.id)}
           {@const y = yOut + PACK_ROW.head + i * R}
           {@const words = wrapWords(o.what, 41)}
           {@render rowAt(y)}
           {#each words.slice(0, 2) as w, n (n)}<text class="cell" x={WIDE.x + 9.5} y={y + (n - (Math.min(2, words.length) - 1) / 2) * 2.7}>{n === 1 && words.length > 2 ? `${w}…` : w}</text>{/each}
           <text class="cell" x={WIDE.x + 52} {y}>{o.size}</text>
-          <text class="cell" x={WIDE.x + 74} {y}><tspan class="figure">{o.down[0]} to {o.down[1]}</tspan> ({o.downCheck})</text>
-          <text class="cell" x={WIDE.x + 102} {y}><tspan class="figure">{o.across[0]} to {o.across[1]}</tspan> ({o.acrossCheck})</text>
+          <text class="cell" x={WIDE.x + 74} {y}><tspan class="figure">{o.across[0]} to {o.across[1]}</tspan> ({o.acrossCheck})</text>
+          <text class="cell" x={WIDE.x + 102} {y}><tspan class="figure">{o.down[0]} to {o.down[1]}</tspan> ({o.downCheck})</text>
         {/each}
       {/if}
       {#if pg.list?.length}
@@ -825,7 +831,6 @@
         <text class="cell b" {x} y={PLATES_TOP + 5.4}>Done</text>
         <text class="cell b" x={x + RAIL_LIST.mark} y={PLATES_TOP + 5.4} text-anchor="middle">No.</text>
         <text class="cell b" x={x + RAIL_LIST.what} y={PLATES_TOP + 5.4}>What, and what it's for</text>
-        <text class="cell b" x={x + RAIL_LIST.tag} y={PLATES_TOP + 5.4}>Tag</text>
         {#each ["From the", pg.rail.up ? "top" : "left end"] as w, i (w)}<text class="cell b" x={x + colW} y={PLATES_TOP + 2.5 + i * 2.9} text-anchor="end">{w}</text>{/each}
         <line class="rule" x1={x} y1={PLATES_TOP + 7} x2={x + colW} y2={PLATES_TOP + 7} />
       {/each}
@@ -856,7 +861,7 @@
       {#each R.parts as q (q.part.id)}
         {@const light = !q.part.here}
         {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
-        <rect class="onrail" class:light x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
+        <rect class="onrail" class:light class:later={q.part.later} x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
         {#if !light && !q.part.strip && q.part.tag}
           {#each q.second ? [q.tag, q.second] : [q.tag] as t, n (n)}
             <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
@@ -1057,12 +1062,9 @@
         <!-- Its number in a ring, as it is on the part and by its figures (v0.9 E907). -->
         {@render ringed(r.no, BOX.x + table.cols[0]!.x + PACK_NO_R, top + tall / 2)}
         {#each cells as lines, j (j)}
-          {#each j ? lines : [] as ln, n (n)}<text class="cell" class:b={["Tag", "Down", "Across"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+          {#each j ? lines : [] as ln, n (n)}<text class="cell" class:b={["Across", "Down"].includes(table.cols[j]!.title)} x={BOX.x + table.cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
-        {#each table.notes[i]! as ln, n (n)}
-          {@const tag = n ? "" : table.tags[i]!}
-          <text class="why" x={BOX.x + table.cols[1]!.x} y={y + (cells[1]!.length + n) * LINE}>{#if tag}<tspan class="whytag">{tag}</tspan>{/if}{ln.slice(tag.length)}</text>
-        {/each}
+        {@render underIt(table.notes[i]!, r.tag ?? "", BOX.x + table.cols[1]!.x, y + cells[1]!.length * LINE, LINE)}
         <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + table.w} y2={top + tall} />
       {/each}
 
@@ -1237,6 +1239,9 @@
     fill: #fff;
     stroke: #000;
     stroke-width: 0.25;
+  }
+  .onrail.later {
+    stroke-dasharray: 1.2 0.8;
   }
   .onrail.light {
     stroke: #bbb;

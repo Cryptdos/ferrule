@@ -9,7 +9,7 @@ import { buildPack, outlinesOf, piecesOf, type PackItem, type PackPage, type Pac
 import { inventory } from "./inventory";
 import { speakerOf } from "./logicsaid";
 import type { Project } from "./model";
-import { FIT_ROW, FIT_TABLE, fitColumns, fitLines, fitPages, fitTable, fitTableRows, heldBy, RAIL_LIST, type FitRow } from "./packfit";
+import { FIT_ROW, FIT_TABLE, fitColumns, fitLines, fitPages, fitTable, fitTableRows, heldBy, RAIL_LIST, railList, type FitRow } from "./packfit";
 import { PACK_T, RAIL_PAGE, railDrawn, railRoom } from "./packpages";
 import { cutPieces } from "./schedules";
 import { placedStrips } from "./strips";
@@ -93,10 +93,16 @@ describe("v0.9 E907: what a relay's for, held once with Logic's", () => {
 });
 
 describe("v0.9 E907: a rail's page", () => {
-  test("CP-02's rail 3 has its 26 parts on one page, its picture further down it", () => {
-    const pages = rails("CP-02").filter((q) => q.title.replace(" (continued)", "") === "On rail 3");
-    expect(pages.map((q) => q.rows.length)).toEqual([26]);
-    expect(pages[0]!.rail!.down).toBeGreaterThan(0);
+  test("CP-02's rail 3: its first five relays and its strip on a page, and the twenty after the strip on one", () => {
+    const pages = rails("CP-02").filter((q) => q.title.startsWith("On rail 3"));
+    expect(pages.map((q) => q.rows.length)).toEqual([6, 20]);
+    expect(pages[0]!.rows.at(-1)).toMatchObject({ what: "Terminal strip", tag: "X2", note: "built next, on its own page" });
+    expect(pages[1]!.rows[0]!.along).toBe("334 mm");
+  });
+  test("its picture goes further down the page where that gets its list on one", () => {
+    const row = (i: number): FitRow => ({ id: `${i}`, mark: `${i}`, what: "Relay 24 V AC, two changeover", words: "Lift 1 critical fault", tag: "R1-1", along: "10 mm" });
+    const rows = Array.from({ length: 26 }, (_, i) => row(i + 1));
+    expect([0, 6].map((down) => fitPages(railList(rows, down)))).toEqual([2, 1]);
   });
   test("its lines over its picture, and its picture's figures over the page's foot, on every example", () => {
     for (const [name] of all) for (const q of rails(name)) {
@@ -107,12 +113,41 @@ describe("v0.9 E907: a rail's page", () => {
       expect(down).toBeLessThanOrEqual(railRoom(q.rail!));
     }
   });
-  test("its words clear of its tags, and its tags of its figures", () => {
+  test("its words clear of its figures, and its tag first under what it is", () => {
     for (const [name] of all) for (const q of rails(name)) for (const { line: l } of q.rail!.lines) {
-      for (const w of l.what) expect([name, w, textWidth(w, PACK_T) <= RAIL_LIST.tag - RAIL_LIST.what || !w.includes(" ")]).toEqual([name, w, true]);
-      const room = / mm$/.test(l.row.along!) ? RAIL_LIST.w - RAIL_LIST.what : RAIL_LIST.w - RAIL_LIST.what - textWidth("touching the last", 2);
-      for (const w of l.words) expect([name, w, textWidth(w, FIT_ROW.small) <= room]).toEqual([name, w, true]);
+      const far = / mm$/.test(l.row.along!);
+      const room = RAIL_LIST.w - RAIL_LIST.what;
+      for (const w of l.what) expect([name, w, textWidth(w, PACK_T) <= room - (far ? textWidth(l.row.along!, 3) : 0)]).toEqual([name, w, true]);
+      for (const w of l.words) expect([name, w, textWidth(w, FIT_ROW.small) <= room - (far ? 0 : textWidth("touching the last", 2))]).toEqual([name, w, true]);
+      // Ruled 1 Jan 2027, 19:51: no column of its own, here or on any page.
+      expect([name, (l.words[0] ?? "").startsWith(l.row.tag)]).toEqual([name, true]);
     }
+  });
+  // Ruled 1 Jan 2027, 19:49: "so it's always built left to right … stopping placing relays mid way to start placing a
+  // terminal strip".
+  test("built left to right: up to a strip, the strip, then on from it; every part once, none fitted over a gap still to be filled", () => {
+    for (const [name] of all) {
+      const pack = packs.get(name)!;
+      const done = new Map<string, number>();
+      for (const q of pack.filter((x) => x.rail || x.strip)) {
+        if (!q.rail) continue;
+        const nos = q.rail.lines.map((l) => Number(l.line.row.mark));
+        const at = pack.indexOf(q);
+        // Every strip before it along the rail has been built on a page before this one.
+        for (const s of q.rail.parts.filter((x) => x.strip && x.no < nos[0]!)) expect([name, s.tag, pack.findIndex((x) => x.strip?.name === s.tag) < at]).toEqual([name, s.tag, true]);
+        // Its list goes on from where the last one stopped; a strip is the last on its page, and its own pages are next.
+        const last = done.get(q.rail.id) ?? 0;
+        const before = q.rail.parts.filter((x) => x.no > last && x.no < nos[0]!);
+        expect([name, q.title, before.filter((x) => !x.strip)]).toEqual([name, q.title, []]);
+        const strips = q.rail.parts.filter((x) => x.strip && nos.includes(x.no));
+        expect(strips.length).toBeLessThanOrEqual(1);
+        if (strips[0]) expect([name, strips[0].no, pack[at + 1]!.strip!.name]).toEqual([name, nos.at(-1)!, strips[0].tag]);
+        // What's still to come is dashed, what's on already light.
+        for (const x of q.rail.parts) expect([!!x.later, x.here]).toEqual([x.no > nos.at(-1)!, nos.includes(x.no)]);
+        done.set(q.rail.id, nos.at(-1)!);
+      }
+    }
+    expect(rails("CP-02").map((q) => q.title).filter((t) => t.startsWith("On rail 3"))).toEqual(["On rail 3", "On rail 3, after X2"]);
   });
 });
 
@@ -126,8 +161,8 @@ describe("v0.9 E907: a part's number the same in all three places", () => {
 });
 
 describe("v0.9 E907: the lists, set out", () => {
-  const line = (i: number, over: Partial<FitRow> = {}): FitRow => ({ id: `${i}`, mark: `${i}`, what: "Relay", words: "", tag: "R1", along: "10 mm", ...over });
-  const wide = { what: () => 40, words: () => 40 };
+  const line = (i: number, over: Partial<FitRow> = {}): FitRow => ({ id: `${i}`, mark: `${i}`, what: "Relay", words: "", tag: "", along: "10 mm", ...over });
+  const wide = () => ({ what: 40, words: 40 });
   test("down one column, then the next, then the next page; each in its column, in order, none on another", () => {
     const cols = [{ top: 30, foot: 60 }, { top: 40, foot: 60 }];
     const rows = Array.from({ length: 25 }, (_, i) => line(i + 1, i % 3 ? {} : { words: "What it's for, in more words than one line of its column has the room to take" }));
@@ -142,11 +177,23 @@ describe("v0.9 E907: the lists, set out", () => {
       expect(q.line.y + q.line.tall).toBeLessThanOrEqual(cols[q.col]!.foot + 1e-6);
     }
   });
-  test("a row's as tall as its words take, and touching the last is a line of its own under its tag", () => {
+  test("a row's as tall as its words take, its tag and touching the last each on its second", () => {
     const tall = (r: Partial<FitRow>) => (({ line: l }) => [fitLines(l), l.tall])(fitColumns([line(1, r)], [{ top: 0, foot: 100 }], wide)[0]!);
     expect(tall({})).toEqual([1, FIT_ROW.one]);
     expect(tall({ along: "touching the last" })).toEqual([2, FIT_ROW.two]);
     expect(tall({ words: "Fire alarm activated" })).toEqual([2, FIT_ROW.two]);
+    expect(tall({ tag: "R1-1", along: "touching the last" })).toEqual([2, FIT_ROW.two]);
+  });
+  test("under what it is, its tag and then what it's for; no figure parted from its unit at a line's end", () => {
+    const of = (r: Partial<FitRow>, w: number) => fitColumns([line(1, r)], [{ top: 0, foot: 100 }], () => ({ what: w, words: w }))[0]!.line;
+    expect(of({ tag: "R1-1", words: "Fire alarm activated" }, 60).words).toEqual(["R1-1 · Fire alarm activated"]);
+    expect(of({ tag: "R1-1" }, 60).words).toEqual(["R1-1"]);
+    const said = "Push button 22 mm, illuminated green, 24 V AC, 2 pole, 400 mm";
+    for (let w = 14; w < 70; w++) {
+      const { what } = of({ what: said }, w);
+      expect(what.join(" ")).toBe(said);
+      for (const l of what.slice(0, -1)) expect([w, l, /(\d|V)$/.test(l)]).toEqual([w, l, false]);
+    }
   });
   const part = (i: number, over: Partial<PackRow> = {}): PackRow => ({ no: i, what: "Isolator, 4 pole, 32 A", size: "72 × 90", tag: `Q${i}-1`, fixed: "fixings, through its own holes", down: "1060 to 1150", across: "140 to 212", ...over });
   test("a table's page is cut by how tall its lines are, and none of a line is cut short", () => {
@@ -156,10 +203,9 @@ describe("v0.9 E907: the lists, set out", () => {
     expect([n > 5, sum(n) <= FIT_TABLE.room, sum(n + 1) > FIT_TABLE.room]).toEqual([true, true, true]);
     const t = fitTable(rows.slice(0, n));
     for (const [i, r] of rows.slice(0, n).entries()) {
-      expect(t.cells[i]!.map((c) => c.join(" "))).toEqual([String(r.no), r.what, r.down!, r.across!]);
-      // Its tag first, under what it is: what's screwed down mostly has none (ruled 19:33).
-      expect([t.tags[i], t.notes[i]!.join(" ")]).toEqual([r.tag!, [r.tag, r.note].filter(Boolean).join(" · ")]);
-      expect(t.notes[i]![0]!.startsWith(r.tag!)).toBe(true);
+      expect(t.cells[i]!.map((c) => c.join(" "))).toEqual([String(r.no), r.what, r.across!, r.down!]);
+      // Its tag first, under what it is (ruled 19:33).
+      expect(t.notes[i]!.join(" ")).toBe([r.tag, r.note].filter(Boolean).join(" · "));
       t.cells[i]!.forEach((c, j) => c.forEach((w) => expect(textWidth(w, PACK_T)).toBeLessThanOrEqual(t.cols[j]!.w)));
     }
   });
@@ -169,15 +215,15 @@ describe("v0.9 E907: the lists, set out", () => {
     expect([t.held, heldBy([pan]), heldBy([])]).toEqual(["fixings, through its own holes", "fixings to suit, through its own holes", ""]);
     expect(t.notes.map((n) => n.join(" "))).toEqual(["Q1-1", "Q2-1", "Q3-1 · MAIN PAN · fixings to suit, through its own holes"]);
   });
-  test("its columns are what its rows have: where each part's corners are only on what's screwed down, a tag's where any line has one", () => {
+  // Across then down: "not sure if standard, but I would usually work across then down" (19:49).
+  test("its columns are what its rows have: where each part's corners are, across then down, only on what's screwed down; a tag's nowhere", () => {
     const bare = ({ down: _, across: __, ...r }: PackRow): PackRow => r;
     const titles = (r: PackRow[]) => fitTable(r).cols.map((c) => c.title);
-    expect(titles([part(1)])).toEqual(["No.", "What, and what it's for", "Down", "Across"]);
-    expect(titles([bare(part(1))])).toEqual(["No.", "What, and what it's for", "Tag", "Size, mm"]);
-    expect(titles([bare(part(1, { tag: undefined }))])).toEqual(["No.", "What, and what it's for", "Size, mm"]);
+    expect(titles([part(1)])).toEqual(["No.", "What, and what it's for", "Across", "Down"]);
+    expect(titles([bare(part(1))])).toEqual(["No.", "What, and what it's for", "Size, mm"]);
     for (const r of [[part(1)], [bare(part(1))]]) expect(fitTable(r).w).toBe(fitTable(r).cols.at(-1)!.x + fitTable(r).cols.at(-1)!.w);
-    // Narrower with its corners than with its size, so a wide plate beside it is drawn no smaller for them (ruled 19:29).
-    expect(fitTable([part(1)]).w).toBeLessThan(fitTable([bare(part(1))]).w);
+    // No wider with its corners than with its size, so a wide plate beside it is drawn no smaller for them (ruled 19:29).
+    expect(fitTable([part(1)]).w).toBeLessThanOrEqual(fitTable([bare(part(1))]).w);
     // A plate near 2 m each way: its figures on one line.
     expect(fitTable([part(1, { down: "1700 to 1936", across: "1700 to 1936" })]).cells[0]!.slice(-2)).toEqual([["1700 to 1936"], ["1700 to 1936"]]);
   });
