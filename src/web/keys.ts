@@ -171,6 +171,8 @@ export const KEYS = [
   { id: "strip-jumper-off", on: ["strip-table"], key: "Del, a jumper picked", does: "take the jumper off" },
   // The grid (v0.9 E419, 18:45): its keys along its foot, brief; then how cells are picked, as a spreadsheet's (E424).
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
+  // A list whose rows open what they're of, the Terminals window's strips (v0.9 E919): in place of *edits*.
+  { id: "grid-open", on: ["grid"], key: "Enter", does: "opens it" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, X, V", does: "copy, cut, paste" },
   // Delete empties what's picked (v0.9 E674), as the right-click's *Clear*.
   { id: "grid-clear", on: ["grid"], key: "Delete", does: "clears" },
@@ -226,10 +228,10 @@ export type KeyId = (typeof KEYS)[number]["id"];
  * editable grid's: Enter edits, copy and paste, undo, and Duplicate ×n where it duplicates; a read-only one's: copy with
  * the column heads.
  */
-export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean; ticks?: boolean } = {}): KeyRow[] {
+export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean; ticks?: boolean; opens?: boolean } = {}): KeyRow[] {
   // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512);
   // Space where it has tick boxes (v0.9 E537).
-  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", ...(o.ticks ? ["grid-tick"] : []), "grid-copy", "grid-clear", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
+  const ids: string[] = o.readonly ? [...(o.opens ? ["grid-open"] : []), "grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", ...(o.ticks ? ["grid-tick"] : []), "grid-copy", "grid-clear", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
   return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
 }
 

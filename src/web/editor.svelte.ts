@@ -9,11 +9,12 @@ import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
 import { type PanelView, inView } from "../core/panelview";
-import { OpError, ensurePanel, titleModuleViews } from "../core/ops";
+import { OpError, ensurePanel, lengthAsLaid, titleModuleViews } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { syncDetailFrames, syncDoorDevices } from "../core/ga";
-import { syncStripNumbers } from "../core/strips";
+import { newStripStart, syncStripNumbers } from "../core/strips";
+import { railToLayOn, stripLines } from "../core/termtable";
 import { takeKept } from "../core/plantgrid";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
@@ -231,12 +232,19 @@ export class Editor {
   }
   /**
    * The *Terminals* window's rail and strip (v0.9 E400): opened from Panel's *Terminals…* or a rail's in Properties, on
-   * one of its strips (by name; "" for the first). Not saved.
+   * one of its strips (by name; "" for the first); with `lay`, that strip's to be laid there. None, it's on the list of
+   * every strip (v0.9 E919). Not saved.
    */
-  stripsOn: { page: string; rail: string; strip: string } | null = $state(null);
-  /** Open the Terminals window (v0.9 E400) on a rail, at one of its strips. */
+  stripsOn: { page: string; rail: string; strip: string; lay?: boolean } | null = $state(null);
+  /**
+   * Open the Terminals window (v0.9 E400) on a rail, at one of its strips. By a strip's name alone (a terminal's, in Draft
+   * or Schedules) it's on the rail the strip's on, and one on none has *Lay a strip here…* open for it on a rail with room
+   * (v0.9 E919; a rail to be picked first before, for a strip on one too).
+   */
   openStrips(page: string, rail: string, strip = ""): void {
-    this.stripsOn = { page, rail, strip };
+    const line = !rail && strip ? stripLines(this.project).find((x) => x.strip === strip) : undefined;
+    const on = line?.at ?? (line ? railToLayOn(this.project, lengthAsLaid(this.project, strip, newStripStart(this.project, strip))) : null);
+    this.stripsOn = on ? { ...on, strip, ...(line!.at ? {} : { lay: true }) } : { page, rail, strip };
     this.open.strips = true;
   }
   /**

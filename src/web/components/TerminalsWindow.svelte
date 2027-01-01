@@ -4,10 +4,11 @@
    * on its rail as a table, the one place it's edited (16:33, 16:48); the whole rail under it, in 2D and 3D (E403); and
    * at its right a block's page, or the strip's, as the property grid (E404, E405). Every piece on the rail a row, in
    * rail order; seconds a block, for strips of 100 and more: rows added without going back to the top, dragged into a
-   * new order, keys alongside clicks (10:28). No validation and no Check in it (10:55, V32): nothing judges the
+   * new order, keys alongside clicks (10:28). With no rail picked it's on the list of every strip (E919). No validation and no Check in it (10:55, V32): nothing judges the
    * arrangement. Numbers are dropped onto blocks from the numbers list down its left, or typed in a cell (E401);
    * jumpers made as lanes (E402).
    */
+  import { untrack } from "svelte";
   import type { Project } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { ctrlHeld, held } from "../keys";
@@ -15,12 +16,14 @@
   import Modal from "./Modal.svelte";
   import { dismiss } from "../dismiss";
   import PropGrid from "./PropGrid.svelte";
+  import ShortGrid from "./ShortGrid.svelte";
   import TermTable from "./TermTable.svelte";
+  import type { GRow } from "../gridtypes";
   import type { MenuItem } from "./ContextMenu.svelte";
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { railTakes, railView, stripClear, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { railTakes, railView, stripClear, stripLines, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
   import { railNumber, surfaceName } from "../../core/ga";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
   import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, layStripHere, lengthAsLaid, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, toggleJumperTooth } from "../../core/ops";
@@ -69,6 +72,51 @@
   }
   /** *Lay a strip here…*: its name, where along the rail, and for one not laid before its setup (v0.9 E918). */
   let laying: { name: string; at: number; connection: "push" | "screw"; size: number } | null = $state(null);
+
+  /**
+   * Every strip, where it is and what's left to do on it (v0.9 E919, ruled 1 Jan 2027, 09:54, on a picture of it): what the
+   * window opens on with no rail picked. One pressed opens; one on no rail opens *Lay a strip here…* for it.
+   */
+  const list = $derived<GRow[]>(
+    view
+      ? []
+      : stripLines(project).map((l) => {
+          const left = l.drawn - l.placed;
+          return {
+            id: l.strip,
+            cells: {
+              strip: { text: l.strip, strong: true },
+              where: l.where.length ? { text: l.where.join("; ") } : { text: l.kept ? "Off its rail, its blocks kept" : "Not on a rail yet", faint: true },
+              blocks: { text: l.blocks ? String(l.blocks) : "" },
+              on: l.drawn ? { text: `${l.placed} of ${l.drawn}` } : { text: "None drawn", faint: true, title: "Draft has no terminal of this strip's" },
+              left: left ? { text: `${left} to place`, dot: { level: "todo" as const, title: `${left} of its terminals ${left === 1 ? "is" : "are"} on no block yet` } } : { text: "" },
+            },
+          };
+        }),
+  );
+  const LIST_COLS = [
+    { key: "strip", label: "Strip", w: 80 },
+    { key: "where", label: "Where", w: 260 },
+    { key: "blocks", label: "Blocks", w: 80 },
+    { key: "on", label: "Terminals on them", w: 150 },
+    { key: "left", label: "Still to do", w: 120 },
+  ];
+  // Opened for a strip on no rail (v0.9 E919): its form open, on a rail with room for it.
+  $effect(() => {
+    if (!on?.lay) return;
+    untrack(() => {
+      editor.stripsOn = { page: on.page, rail: on.rail, strip: on.strip };
+      layOf(on.strip);
+    });
+  });
+  /** To another rail from the head's list: a strip being laid is laid there instead. */
+  function toRail(id: string) {
+    const r = rails.find((x) => x.rail === id);
+    if (!r || r.rail === rail?.id) return;
+    const was = laying;
+    editor.openStrips(r.page, r.rail);
+    if (was) layOf(toLay.some((t) => t.name === was.name) ? was.name : (toLay[0]?.name ?? ""), { connection: was.connection, size: was.size });
+  }
 
   // A strip or rail changed: what was picked on the last one isn't on this one.
   $effect(() => {
@@ -516,21 +564,37 @@
 <Modal title="Terminals" store="strips" width={1480} pad="10px 10px 0 10px" {onclose}>
   <div class="tw" bind:this={twEl}>
     {#if !view}
-      <div class="empty">
-        <!-- Opened from a terminal in Draft (v0.9 E411) whose strip isn't on a rail yet: a rail picked here, it's laid there. -->
-        {#if on?.strip}<p>{on.strip} isn't laid on a rail yet: pick a rail, then <strong>Lay a strip here…</strong>.</p>
-        {:else}<p>Pick a DIN rail on the panel, then <strong>Terminals…</strong>: its strips open here.</p>{/if}
+      <!-- Every strip, where it is and what's left on it (v0.9 E919): a blank page and a list of rails before. -->
+      <div class="list">
+        {#if list.length}
+          <ShortGrid
+            readonly
+            groups={[{ key: "strips", rows: list }]}
+            cols={LIST_COLS}
+            label="The project's strips"
+            store="strips.list"
+            most={4000}
+            onopen={(r) => editor.openStrips("", "", r.id)}
+            flash={(m) => editor.flash(m)}
+          />
+        {:else}
+          <p>No strip yet: a strip is named by its terminals in Draft.</p>
+        {/if}
         {#if rails.length}
           <label
-            >Or a rail: <select value="" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail, on?.strip ?? ""); }}>
+            >Or a rail: <select value="" onchange={(e) => toRail(e.currentTarget.value)}>
               <option value="" disabled>Another rail…</option>
               {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}</optgroup>{/each}
             </select></label
           >
+        {:else}
+          <p class="hint">{on?.strip ? `${on.strip} isn't on a rail yet, and the panel has none` : "The panel has no DIN rail yet"}: draw one on a surface in Panel, and a strip is laid on it here.</p>
         {/if}
       </div>
     {:else}
       <header class="head">
+        <!-- Back to the list (v0.9 E919). -->
+        <button class="all" onclick={() => ((laying = null), (gen = null), (editor.stripsOn = null))} title="Every strip, where it is and what's left to place on it">‹ All strips</button>
         <span class="ico"><Icon name="terminals" /></span>
         <div class="title">
           <strong>{view.name}{strip ? ` · ${strip}` : ""}</strong>
@@ -538,7 +602,7 @@
         </div>
         <!-- The rail first, then the strip on it (v0.9 E544, as drafted: they're picked in that order); the rail's select says
              where it is and the room left on it (ruled with v0.9 E550, 23:33: *Backplate C1, Rail 1 • 20 mm free*). -->
-        <select class="rails" value={rail?.id ?? ""} aria-label="The rail" title="The rail the window's on: its surface, its number and the room left on it. Another picked, the window goes to it" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r && r.rail !== rail?.id) editor.openStrips(r.page, r.rail); }}>
+        <select class="rails" value={rail?.id ?? ""} aria-label="The rail" title="The rail the window's on: its surface, its number and the room left on it. Another picked, the window goes to it" onchange={(e) => toRail(e.currentTarget.value)}>
           {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail}>{r.long}</option>{/each}</optgroup>{/each}
         </select>
         {#if view.strips.length}
@@ -644,11 +708,11 @@
         <section class="table">
           <div class="thead">
             <strong>{strip ? `${strip} · on rail ${railNo}` : "No strip on this rail yet"}</strong>
-            <span class="sub">pick rows by their numbers, and drag them to reorder</span>
+            {#if ps}<span class="sub">pick rows by their numbers, and drag them to reorder</span>{/if}
             {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>Strip Settings</button>{/if}
           </div>
           {#if !ps}
-            <p class="hint">Lay a strip on this rail to start: <button onclick={startLaying}>Lay a strip here…</button></p>
+            {#if !laying}<p class="hint">Lay a strip on this rail to start: <button onclick={startLaying}>Lay a strip here…</button></p>{/if}
           {:else}
             <!-- Another strip is another table: its columns start as wide as what's in them. -->
             {#key `${rail!.id} ${strip}`}
@@ -855,8 +919,21 @@
     grid-column: -2 / -1;
     grid-row: 1 / span 2;
   }
-  .empty {
-    padding: 16px;
+  .tw > .list {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    min-height: 0;
+    padding: 6px 6px 16px;
+  }
+  /* As tall as its strips, and no taller than the window: it scrolls in itself. */
+  .list > :global(.embed) {
+    flex-shrink: 1;
+  }
+  .list p {
+    margin: 0;
   }
   .head {
     display: flex;

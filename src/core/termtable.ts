@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermLevel } from "./model";
-import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelName, levelPlace, levelsLowerFirst, numberBand, numberSeats, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs, markerEnds } from "./termrules";
 import { displayTag } from "./tags";
 import { isBar } from "./symbols";
@@ -356,6 +356,64 @@ export function railView(project: Project, page: Page, rail: GaItem): RailView {
   }
   if (length > x + 0.05) free.push({ from: x, to: length });
   return { rail, page, name: railTitle(project, page, rail), length, upright, strips, others, free, used: Math.round(used * 10) / 10 };
+}
+
+/** A line of *Terminals…*' list (v0.9 E919): a strip, where it is, its blocks, and how many of its terminals are on them. */
+export interface StripLine {
+  strip: string;
+  /** *Backplate C2, Rail 3*, each rail it's on; none where it's on none. */
+  where: string[];
+  /** Off its rail, its blocks kept with it (v0.9 E461). */
+  kept: boolean;
+  /** Its first rail, to open on. */
+  at?: { page: string; rail: string };
+  blocks: number;
+  /** Its terminals in Draft, and those of them on a block on a rail. */
+  drawn: number;
+  placed: number;
+}
+/**
+ * Every strip the project has, in order, for the list *Terminals…* opens on (v0.9 E919, ruled 1 Jan 2027, 09:54: with no
+ * rail picked it was blank but for a list of rails, none saying which strips are on it).
+ */
+export function stripLines(project: Project): StripLine[] {
+  const seats = numberSeats(project);
+  const placed = placedStrips(project);
+  return stripNames(project).map((strip) => {
+    const its = placed.filter((x) => x.rs.strip === strip);
+    const drawn = stripTerminals(project, strip);
+    return {
+      strip,
+      where: its.map((x) => `${surfaceName(project, x.page) || x.page.title}, Rail ${railNumber(x.page, x.rail)}`),
+      kept: !its.length && !!project.strips?.[strip]?.off,
+      ...(its[0] ? { at: { page: its[0].page.id, rail: its[0].rail.id } } : {}),
+      blocks: its.reduce((n, x) => n + stripBlocks(x.rs).length, 0),
+      drawn: drawn.length,
+      placed: drawn.filter((t) => seats.has(t.id)).length,
+    };
+  });
+}
+
+/**
+ * The rail a strip on none is offered to be laid on (v0.9 E919), `length` mm long: one with strips on it and a stretch free
+ * that it fits, else an empty one it fits, else any it fits, a backplate's before a wall's or a door's, in the panel's
+ * order; where none has the room, the one with the longest stretch. None where the panel has no rail.
+ */
+export function railToLayOn(project: Project, length: number): { page: string; rail: string } | null {
+  const all = project.pages
+    .filter((pg) => pg.ga && pg.surface)
+    .flatMap((pg) =>
+      (pg.gaItems ?? [])
+        .filter((it) => it.kind === "rail")
+        .sort((a, b) => railNumber(pg, a) - railNumber(pg, b))
+        .map((rail) => {
+          const v = railView(project, pg, rail);
+          const room = Math.max(0, ...v.free.map((x) => x.to - x.from));
+          return { page: pg.id, rail: rail.id, room, rank: room < length ? 3 : v.strips.length ? 0 : room >= v.length - 0.05 ? 1 : 2, plate: pg.ga!.view === "backplate" ? 0 : 1 };
+        }),
+    )
+    .sort((a, b) => a.rank - b.rank || (a.rank === 3 ? b.room - a.room : 0) || a.plate - b.plate);
+  return all[0] ? { page: all[0].page, rail: all[0].rail } : null;
 }
 
 /**

@@ -84,6 +84,7 @@
     flash,
     onpick,
     ongo,
+    onopen,
     copied,
     markHead = "",
     undo,
@@ -187,6 +188,8 @@
     onpick?: (pick: GPick) => void;
     /** A cell's ↗ pressed (v0.9 E477): its row's thing gone to. Picking a row goes nowhere. */
     ongo?: (row: GRow, col: string) => void;
+    /** A row opens what it's of (v0.9 E919), in a grid that's read: by a press on any cell of it, or Enter. */
+    onopen?: (row: GRow) => void;
     /** What a copy says it copied, where the owner says it (the Table's, v0.9 E477); else a spreadsheet's lines. */
     copied?: (rows: number, cells: number) => string;
     /** Its mark's column named (Parts' *Check*, v0.9 E473); else unnamed. */
@@ -246,7 +249,7 @@
     });
     if (!mine.length && !lines.length && !same) flash?.(`Nothing pasted: ${given.find((c) => c.key === at.col)?.label || "that column"} isn't set here`);
   }
-  const footKeys = $derived(footOwn ?? (fitted ? [] : gridFootKeys({ readonly, duplicate: !!onduplicate, ticks: groups.some((g) => Object.values(g.rows[0]?.cells ?? {}).some((c) => c.tick !== undefined)) })));
+  const footKeys = $derived(footOwn ?? (fitted ? [] : gridFootKeys({ readonly, opens: !!onopen, duplicate: !!onduplicate, ticks: groups.some((g) => Object.values(g.rows[0]?.cells ?? {}).some((c) => c.tick !== undefined)) })));
 
   /** Its columns as they've been put: dragged into another order, and wider or narrower. */
   /** `2`: widths kept from when a fit was kept as one set by hand are let go (30 Dec 2026, 12:53). */
@@ -1714,6 +1717,7 @@
     const v = cellText(r, c.key);
     const way = whole || readonly ? undefined : choices?.(r, c.key)?.extra;
     const out: MenuItem[] = [
+      ...(onopen ? [{ label: "Open", key: "Enter", run: () => opens(l), sep: true }] : []),
       ...(ondetails ? [{ label: "Details", key: "F4", run: ondetails, title: "Its panel at the right, opened or shut" }] : []),
       ...(way?.also ? [{ label: way.also.text, run: way.also.run, title: way.also.says ?? "" }] : []),
       ...(way ? [{ label: way.text, run: way.run, title: way.says ?? "" }] : []),
@@ -1929,6 +1933,7 @@
         e.preventDefault();
         if (!at) return pick(0, 0);
         toRows();
+        if (onopen && nav[at.i]?.kind === "row") return opens(nav[at.i]!);
         return void startEdit();
       case "Escape":
         cutOf = null;
@@ -1986,6 +1991,10 @@
     dragging = true;
     box?.focus({ preventScroll: true });
   }
+  /** A row's own thing opened (v0.9 E919). */
+  function opens(l: (typeof nav)[number]) {
+    if (l.kind === "row") onopen?.(l.r);
+  }
   function enter(i: number, c: number) {
     if (filling) return void (filling = { ...filling, to: i });
     if (lineDrag) return lineTo(i);
@@ -2021,7 +2030,7 @@
 {/snippet}
 
 <!-- A row, its column first: the grid and its foot, then its owner's panel. -->
-<div class="dgrid">
+<div class="dgrid" class:opens={!!onopen}>
   <div class="gcol">
     {#if finding}
       <!-- Find and replace (v0.9 E509, E510), as a spreadsheet's: a window of its own (v0.9 E587, a bar over the grid's top
@@ -2142,6 +2151,7 @@
                     onpointerdown={(e) => down(e, l.i, ci)}
                     onpointerenter={() => enter(l.i, ci)}
                     ondblclick={() => void startEdit()}
+                    onclick={onopen ? (e) => held(e, "grid-range") || held(e, "grid-add") || opens(l) : undefined}
                     oncontextmenu={(e) => onMenu(e, l.i, ci)}
                   >
                     {#if range && !more.length && !edit && !readonly && onsetmany && l.i === range.i1 && ci === range.c1}<span class="fillh" role="presentation" title="Drag down or up to fill. Twice: to the end" onpointerdown={startFill} ondblclick={fillAll}></span>{/if}
@@ -2256,6 +2266,13 @@
     min-height: 0;
     /* Its box's width, never its table's (v0.9 E477): a kind's columns wider than the window scroll in the grid alone. */
     min-width: 0;
+  }
+  /* A list whose rows open what they're of (v0.9 E919): the one under the pointer lit, as a button is. */
+  .opens tr.row td.cell {
+    cursor: pointer;
+  }
+  .opens tr.row:hover td {
+    background: var(--hover);
   }
   .gcol {
     position: relative;
