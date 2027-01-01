@@ -282,6 +282,12 @@
   {/if}
 {/snippet}
 
+<!-- The datum (v0.9 E10): its square corner on it and its edges in line with the piece's, as the corner they'd make (v0.9
+     E912: it touched the datum with a point); to its right inside the door, where the datum is the top right. -->
+{#snippet datumAt(x: number, y: number, right = false, size = 3)}
+  <polygon class="datum" points="{x},{y} {right ? x + size : x - size},{y} {x},{y - size}" />
+{/snippet}
+
 <!-- A mark as the pages draw it, small, for a key (v0.9 E173): its middle at (x, y). -->
 {#snippet glyph(g: PackGlyph, x: number, y: number)}
   {#if g === "hole"}
@@ -305,7 +311,7 @@
   {:else if g === "light"}
     <g class="mark light"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
   {:else if g === "datum" || g === "edges"}
-    <polygon class="datum" points="{x + 1.2},{y + 1.2} {x - 1.2},{y - 1.2} {x - 1.2},{y + 1.2}" />
+    {@render datumAt(x + 1.2, y + 1.2, false, 2.4)}
   {:else if g === "front"}
     <line class="frontline" x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} />
   {:else if g === "now"}
@@ -661,7 +667,7 @@
         {@const right = pg.datum === "right"}
         {@const dx = right ? wf.x + pg.area.w * wf.k : wf.x}
         {@const d = right ? 1 : -1}
-        <polygon class="datum" points="{dx},{wf.y} {dx + d * 3},{wf.y - 3} {dx + d * 3},{wf.y}" />
+        {@render datumAt(dx, wf.y, right)}
         <text class="cell" x={right ? dx - 1 : dx + d * 3.6} y={right ? wf.y - 3.6 : wf.y - 1} text-anchor="end">DATUM</text>
         {#if pg.area.cut}<text class="note" x={WIDE.r} y={wf.y + pg.area.h * wf.k + 3.4} text-anchor="end">Measured from its top and left edges, not from its cut corner</text>{/if}
       {:else}
@@ -708,7 +714,7 @@
       {#if v.y < 0.5 && (right ? v.x + v.w > pg.area.w - 0.5 : v.x < 0.5)}
         {@const dx = right ? X(pg.area.w) : mf.x}
         {@const s = right ? 1 : -1}
-        <polygon class="datum" points="{dx},{mf.y} {dx + s * 3},{mf.y - 3} {dx + s * 3},{mf.y}" />
+        {@render datumAt(dx, mf.y, right)}
         <text class="cell" x={dx + s * 3.8} y={mf.y - 0.6} text-anchor={right ? "start" : "end"}>DATUM</text>
       {/if}
       {#each mf.across as a, i (i)}
@@ -1128,7 +1134,7 @@
         {@const right = pg.datum === "right"}
         {@const dx = right ? f.x + pg.area.w * f.k : f.x}
         {@const s = right ? 1 : -1}
-        <polygon class="datum" points="{dx},{f.y} {dx + s * 3},{f.y - 3} {dx + s * 3},{f.y}" />
+        {@render datumAt(dx, f.y, right)}
         <text class="cell" x={right ? Math.min(dx + 4, PLATES_PAGE.w - 18) : dx - 4} y={f.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
       {/if}
 
