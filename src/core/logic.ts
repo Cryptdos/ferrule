@@ -152,8 +152,11 @@ export function any(list: Logic[], positions: (ref: string) => number = () => 99
     else out[i] = merged(q, x);
   }
   // One that's another with more to it adds nothing.
-  const parts = (x: Logic) => new Set((x.op === "and" ? x.of : [x]).map((q) => (isTerm(q) ? says(q) : JSON.stringify(q))));
-  out = out.filter((x, i) => !out.some((y, j) => j !== i && [...parts(y)].every((k) => parts(x).has(k)) && (parts(y).size < parts(x).size || j < i)));
+  if (out.length > 1) {
+    const parts = out.map((x) => new Set((x.op === "and" ? x.of : [x]).map((q) => (isTerm(q) ? says(q) : JSON.stringify(q)))));
+    const within = (y: Set<string>, x: Set<string>) => { for (const k of y) if (!x.has(k)) return false; return true; };
+    out = out.filter((_, i) => !parts.some((y, j) => j !== i && y.size <= parts[i]!.size && (y.size < parts[i]!.size || j < i) && within(y, parts[i]!)));
+  }
   const back = round ? out.indexOf(round) : -1;
   return out.length ? (out.length === 1 ? out[0]! : { op: "or", of: out, ...(back >= 0 ? { back } : {}) }) : NEVER;
 }
@@ -383,16 +386,17 @@ function read(project: Project): DrawnLogic {
   const bare = new UnionFind();
   const guards: Link[] = [];
   const switched: { l: Link; is: Logic }[] = [];
-  /** Whether a link's closed with one thing changed from everything at rest. */
-  const closedWith = (l: Link, k: "energised" | "timed" | "inputs", id: string, v: boolean | number): boolean => {
+  /** What's said of everything at rest, but for one thing. */
+  const withOne = (k: "energised" | "timed" | "inputs", id: string, v: boolean | number, says: (s: SimState) => boolean): boolean => {
     const of = rest[k] as Record<string, boolean | number>;
     const had = of[id];
     of[id] = v;
-    const is = l.closed(rest);
+    const is = says(rest);
     if (had === undefined) delete of[id];
     else of[id] = had;
     return is;
   };
+  const closedWith = (l: Link, k: "energised" | "timed" | "inputs", id: string, v: boolean | number): boolean => withOne(k, id, v, l.closed);
   const termOf = (l: Link): Logic => {
     const was = l.closed(rest);
     if (c.flaggable.has(l.src)) {
@@ -408,7 +412,7 @@ function read(project: Project): DrawnLogic {
       const [no, yes] = [closedWith(l, "inputs", it.el, 0), closedWith(l, "inputs", it.el, 1)];
       // Said as the thing's own words have it: a normally closed contact drawn by itself is closed, not *not operated*.
       const word = c.states.get(it.el);
-      if (no !== yes) return { op: "is", kind: els.has(it.el) ? "input" : "point", ref: it.el, on: word ? word({ ...rest, inputs: { ...rest.inputs, [it.el]: yes ? 1 : 0 } }) : yes, by: [l.el] };
+      if (no !== yes) return { op: "is", kind: els.has(it.el) ? "input" : "point", ref: it.el, on: word ? withOne("inputs", it.el, yes ? 1 : 0, word) : yes, by: [l.el] };
     }
     if (closedWith(l, "timed", `${l.src}:f`, true) !== was) return { op: "is", kind: "point", ref: l.src, on: !was, by: [l.el] };
     return was ? ALWAYS : NEVER;
