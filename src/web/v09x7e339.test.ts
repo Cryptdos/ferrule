@@ -6,11 +6,11 @@ const v = readFileSync(new URL("components/NetworkView.svelte", import.meta.url)
 
 describe("E339, E799: the network's concept and draft zoom alike", () => {
   test("the wheel zooms about the pointer, out to a tenth: the concept to twice its size, the draft to eight times what it prints at", () => {
-    expect(v).toContain("use:wheelZoom use:dragPan bind:this={picEl} bind:clientWidth={picW}>");
+    expect(v).toMatch(/use:wheelZoom=\{\{[^}]*\}\} use:dragPan=\{\{[^}]*\}\} bind:this=\{picEl\} bind:clientWidth=\{picW\}>/);
     expect(v).toContain("const ZMIN = 0.1;");
     expect(v).toContain("const ZMAX = $derived(topoOn ? 2 : 8);");
-    expect(v).toContain("zoomAbout(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);");
-    expect(v).toContain('node.addEventListener("wheel", on, { passive: false });');
+    // The wheel and the drag are `panzoom.ts`'s since v0.9 E903.
+    expect(v).toContain("by: (k, x, y) => zoomAbout(zoom * k, x, y)");
     expect(v).toMatch(/\.picture \{[^}]*overflow: auto;/);
   });
   test("the zoom bar at the foot of both, and not of the grid: how far, 100% (as it prints) and Fit", () => {

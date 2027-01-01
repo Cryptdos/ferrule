@@ -54,7 +54,12 @@
   let pageOf = $state<"block" | "strip">("block");
   let overlays = $state({ markers: true, jumpers: true, potentials: true });
   let tab = $state<"2d" | "3d">("2d");
+  /** The 2D picture's zoom, pixels a mm: 0, the whole rail in view (v0.9 E903). Another rail opens in view. */
   let zoom = $state(0);
+  $effect(() => {
+    void rail?.id;
+    untrack(() => (zoom = 0));
+  });
   /** The rail pane's height, px: dragged taller by its top edge to see the blocks larger (*fit* fills it). */
   let railH = $state(230);
   function startSplit(e: PointerEvent) {
@@ -781,14 +786,12 @@
                   </div>
                 {/if}
               </span>
-              <!-- The picture's scales at the end of its row of view buttons (v0.9 E549, as drafted: at the window's foot before). -->
-              <span class="zoom" role="group" aria-label="The rail's scale">
-                {#each [[2, "2:1"], [4, "4:1"], [0, "Fit"]] as [z, l] (l)}<button class:on={zoom === z} onclick={() => (zoom = z as number)}>{l}</button>{/each}
-              </span>
+              <!-- *Fit* at the end of the row of view buttons (v0.9 E549); the wheel and a drag do the rest (v0.9 E903: *2:1* and *4:1* before). -->
+              {#if tab === "2d"}<span class="zoom"><button class:on={zoom === 0} aria-pressed={zoom === 0} onclick={() => (zoom = 0)} title="The whole rail in view. The wheel zooms in and out about the pointer, and a drag moves it">Fit</button></span>{/if}
             </div>
             <div class="rv" style:height="{railH}px">
               {#if tab === "2d"}
-                <TermRail {project} {view} {strip} picked={new Set(picked)} {overlays} {zoom} height={railH} onpick={pickKey} ongap={(key, x, y) => { const g = ps?.rs.pieces.find((p) => p.id === key); gapEdit = { key, x, y, text: g?.kind === "gap" ? String(g.len) : "" }; }} />
+                <TermRail {project} {view} {strip} picked={new Set(picked)} {overlays} bind:zoom height={railH} onpick={pickKey} ongap={(key, x, y) => { const g = ps?.rs.pieces.find((p) => p.id === key); gapEdit = { key, x, y, text: g?.kind === "gap" ? String(g.len) : "" }; }} />
               {:else}
                 <TermRail3d {project} {view} {strip} picked={picked[0] ?? ""} onpick={pickKey} />
               {/if}

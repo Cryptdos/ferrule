@@ -7,9 +7,11 @@
    * strips on the rail faint where they stand, and the space left dimensioned. *Markers*, *Jumpers* and *Potentials* are
    * overlays, potentials as bands in their colours under the blocks (17:01). A small arrow at the rail's start says which
    * side is which, *field* ↑ and *panel* ↓ (17:08): every strip is drawn field side up, an upright rail laid flat (V6).
-   * Paper white in both themes (R47). *Fit* fills the pane's height, scrolling along a rail longer than the pane; text
-   * only where it fits, the rest on hover.
+   * Paper white in both themes (R47); text only where it fits, the rest on hover. It opens with the whole rail in view
+   * (*Fit*), and is zoomed with the wheel and moved with a drag as the Network's picture is (v0.9 E903, ruled 1 Jan 2027,
+   * 07:24; *2:1* and *4:1* before), in as far as a block's as wide as the pane is high.
    */
+  import { dragPan, keepAbout, spaceHeld, wheelZoom } from "../panzoom";
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
   import { jumperLabel } from "../../core/jumpers";
@@ -26,7 +28,7 @@
     strip,
     picked,
     overlays,
-    zoom = 0,
+    zoom = $bindable(0),
     height = 200,
     onpick,
     ongap,
@@ -38,7 +40,7 @@
     /** The rows picked, by block or gap id. */
     picked: ReadonlySet<string>;
     overlays: { markers: boolean; jumpers: boolean; potentials: boolean };
-    /** Pixels a mm, or 0 to fit the pane's height. */
+    /** Pixels a mm, or 0 with the whole rail in view. */
     zoom?: number;
     /** The pane's height, px. */
     height?: number;
@@ -60,7 +62,28 @@
   const bandY = $derived(TOP + tall + 1.5);
   const H = $derived(TOP + tall + (overlays.potentials ? 9 : 3));
   const W = $derived(LEFT + view.length + RIGHT);
-  const scale = $derived(zoom > 0 ? zoom : Math.max(0.6, (height - 6) / H));
+  let wrap = $state<HTMLElement | null>(null);
+  let pane = $state(0);
+  /** The whole rail in view, along and across; and in till a block 6 mm wide is as wide as the pane is high (v0.9 E903). */
+  const fit = $derived(Math.max(0.2, Math.min((height - 6) / H, pane ? (pane - 6) / W : Infinity)));
+  const most = $derived(Math.max(fit, height / 6));
+  const scale = $derived(zoom > 0 ? Math.min(most, Math.max(fit, zoom)) : fit);
+  /** Room round it once it's zoomed, as round a sheet: any of it can be anywhere in the pane, so what's under the pointer stays there. */
+  const room = $derived(zoom > 0 ? `${Math.max(0, height - 20)}px ${Math.max(0, pane - 20)}px` : "0");
+  function zoomBy(times: number, x: number, y: number) {
+    const to = Math.min(most, scale * times);
+    const all = to <= fit * 1.001;
+    keepAbout(wrap, wrap?.querySelector("svg"), scale, all ? fit : to, () => void (zoom = all ? 0 : to), x, y);
+  }
+  /** Space with the left button moves it too, as the sheet's does; over the picture it's the picture's, never the table's (it ticks a box there). */
+  let over = false;
+  let space = $state(false);
+  function spaceDown(e: KeyboardEvent) {
+    if (!over || !spaceHeld(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    space = true;
+  }
   const X = (along: number) => LEFT + along;
 
   const tagOf = (id: string | undefined) => {
@@ -99,7 +122,20 @@
   {/if}
 {/snippet}
 
-<div class="wrap" style:height="{height}px">
+<svelte:window onkeydowncapture={spaceDown} onkeyup={(e) => spaceHeld(e) && (space = false)} onblur={() => (space = false)} />
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="wrap"
+  class:spacing={space}
+  style:height="{height}px"
+  bind:this={wrap}
+  bind:clientWidth={pane}
+  use:wheelZoom={{ by: zoomBy }}
+  use:dragPan={{ space: () => space }}
+  onpointerenter={() => (over = true)}
+  onpointerleave={() => ((over = false), (space = false))}
+>
+  <div class="room" style:padding={room}>
   <svg class="rail" viewBox="0 0 {W} {H}" width={W * scale} height={H * scale} role="img" aria-label="{view.name}: the whole length, to scale">
     <defs>
       <pattern id="gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -216,14 +252,36 @@
       </g>
     {/each}
   </svg>
+  </div>
 </div>
 
 <style>
   .wrap {
+    /* In the pane's middle, top to bottom, where it's less high than it. */
+    display: grid;
+    align-content: safe center;
+    justify-content: safe start;
     background: #fff;
     border-radius: 3px;
     overflow: auto;
+    /* Moved by a drag and the wheel, as a sheet is, with no bars. */
+    scrollbar-width: none;
     color: #111;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .wrap:global(.canmove) {
+    cursor: grab;
+  }
+  .wrap:global(.panning),
+  .wrap:global(.panning) :is(.block, .pick, .gapdim),
+  .wrap.spacing,
+  .wrap.spacing :is(.block, .pick, .gapdim) {
+    cursor: grabbing;
+  }
+  .room {
+    display: inline-block;
+    vertical-align: top;
   }
   .rail {
     display: block;

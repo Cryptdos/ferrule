@@ -9,6 +9,7 @@
    */
   import { networkDrawn } from "../../core/nettopo";
   import { tick as settled, untrack } from "svelte";
+  import { dragPan, keepAbout, spaceHeld, wheelZoom } from "../panzoom";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
   import { deleteNetwork, interfaceName, netName, protocolWords } from "../../core/network";
@@ -193,18 +194,7 @@
   /** To a zoom, what's at `x`, `y` on screen kept there (measured on what's drawn, the room round it being the same at any zoom). */
   function zoomAbout(z: number, x: number, y: number) {
     const next = Math.min(ZMAX, Math.max(ZMIN, z));
-    const old = zoom;
-    const el = picEl;
-    const body = drawn(el);
-    const set = () => (topoOn ? (tzoom = next) : (dzoom = next));
-    if (!el || !body || Math.abs(next - old) < 1e-9) return void set();
-    const was = body.getBoundingClientRect();
-    set();
-    void settled().then(() => {
-      const q = body.getBoundingClientRect();
-      el.scrollLeft += q.left + ((x - was.left) * next) / old - x;
-      el.scrollTop += q.top + ((y - was.top) * next) / old - y;
-    });
+    keepAbout(picEl, drawn(picEl), zoom, next, () => void (topoOn ? (tzoom = next) : (dzoom = next)), x, y);
   }
   /** To a zoom about the view's middle: what's in the middle stays there. */
   function zoomTo(z: number) {
@@ -229,91 +219,14 @@
       picEl.scrollTop += q.top + q.height / 2 - (p.top + picEl.clientHeight / 2);
     });
   }
-  /** The wheel zooms about the pointer (v0.9 E624, E648): what's under it kept there; over an open menu, the menu's. */
-  function wheelZoom(node: HTMLElement) {
-    const on = (e: WheelEvent) => {
-      if ((e.target as HTMLElement).closest(".menu, [role=menu], [role=listbox], .tapanel")) return;
-      if (!e.deltaY || !drawn(node)) return;
-      e.preventDefault();
-      zoomAbout(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);
-    };
-    node.addEventListener("wheel", on, { passive: false });
-    return { destroy: () => node.removeEventListener("wheel", on) };
-  }
   /**
-   * The picture moved with a drag (v0.9 E624, as a sheet is): the left button held and moved, or the middle, or Space
-   * with the left over a card too, its scroll following the pointer. A press that moves under 4 px still picks; a drag
-   * picks nothing as it's let go. Its words are never picked as text.
+   * The wheel zooms about the pointer (v0.9 E648; over an open menu, the menu's), and a drag moves the picture (v0.9 E624):
+   * both `panzoom.ts`'s, the Terminals window's rail the same (v0.9 E903). A card's its own to drag till Space is held.
    */
+  const MENUS = ".menu, [role=menu], [role=listbox], .tapanel";
+  const TOOLS = ".tapanel, .tatab, .dtools, .viewsw, .zoombar, input, select, textarea, [contenteditable='plaintext-only']";
+  const CARDS = ".menu, .plus, .ulq, .ulwhy, [draggable='true']";
   let space = $state(false);
-  function dragPan(node: HTMLElement) {
-    let start: { x: number; y: number; l: number; t: number; id: number } | null = null;
-    let moved = false;
-    const down = (e: PointerEvent) => {
-      if (e.button !== 0 && e.button !== 1) return;
-      const t = e.target as HTMLElement;
-      if (t.closest(".tapanel, .tatab, .dtools, .viewsw, .zoombar, input, select, textarea, [contenteditable='plaintext-only']")) return;
-      if (!space && e.button === 0 && t.closest(".menu, .plus, .ulq, .ulwhy, [draggable='true']")) return;
-      if (e.button === 1 || space) e.preventDefault();
-      start = { x: e.clientX, y: e.clientY, l: node.scrollLeft, t: node.scrollTop, id: e.pointerId };
-      moved = false;
-    };
-    const move = (e: PointerEvent) => {
-      // A grab cursor only where there's somewhere to move it to (v0.9 E624): at its fit, shown whole, none.
-      if (!start) return void node.classList.toggle("canmove", node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1);
-      if (e.pointerId !== start.id) return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      if (!moved && Math.hypot(dx, dy) < 4) return;
-      if (!moved) {
-        moved = true;
-        node.setPointerCapture(e.pointerId);
-        node.classList.add("panning");
-      }
-      node.scrollLeft = start.l - dx;
-      node.scrollTop = start.t - dy;
-    };
-    const up = (e: PointerEvent) => {
-      if (!start || e.pointerId !== start.id) return;
-      if (moved) {
-        node.classList.remove("panning");
-        try {
-          node.releasePointerCapture(e.pointerId);
-        } catch {
-          /* already let go */
-        }
-        // A drag picks nothing as it's let go.
-        const stop = (c: Event) => (c.stopPropagation(), c.preventDefault());
-        node.addEventListener("click", stop, { capture: true, once: true });
-        setTimeout(() => node.removeEventListener("click", stop, { capture: true }), 0);
-      }
-      start = null;
-    };
-    // With Space held a card isn't dragged: the concept is.
-    const noDrag = (e: DragEvent) => {
-      if (space) e.preventDefault();
-    };
-    node.addEventListener("pointerdown", down);
-    node.addEventListener("pointermove", move);
-    node.addEventListener("pointerup", up);
-    node.addEventListener("pointercancel", up);
-    node.addEventListener("dragstart", noDrag, { capture: true });
-    return {
-      destroy() {
-        node.removeEventListener("pointerdown", down);
-        node.removeEventListener("pointermove", move);
-        node.removeEventListener("pointerup", up);
-        node.removeEventListener("pointercancel", up);
-        node.removeEventListener("dragstart", noDrag, { capture: true });
-      },
-    };
-  }
-  function spaceKey(e: KeyboardEvent, on: boolean) {
-    if (e.key !== " " && e.code !== "Space") return;
-    const t = e.target as HTMLElement | null;
-    if (t && (t.closest("input, textarea, select, [contenteditable='plaintext-only'], button") || t.isContentEditable)) return;
-    space = on;
-  }
 
   /** A box's interfaces, in a window from its card (v0.9 E653). */
   let ifWin = $state<string | null>(null);
@@ -325,7 +238,7 @@
   };
 </script>
 
-<svelte:window onkeydown={(e) => spaceKey(e, true)} onkeyup={(e) => spaceKey(e, false)} onblur={() => (space = false)} />
+<svelte:window onkeydown={(e) => spaceHeld(e) && (space = true)} onkeyup={(e) => spaceHeld(e) && (space = false)} onblur={() => (space = false)} />
 
 {#snippet netCount()}<span class="netcount">{nets.length} {nets.length === 1 ? "network" : "networks"}</span> <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent: click a card to see it in Properties. A drag moves it (the middle button, or Space with the left, over a card too); the wheel over it zooms in and out round the pointer. Place as sheet and Export PDF are on Design's bar">?</span>{/snippet}
 
@@ -368,7 +281,7 @@
       {#if view === "grid"}
         <div class="tablebox"><NetSheet {editor} pick={pickRow?.id ?? ""} onpick={pickFromTable} oninterfaces={(id) => (ifWin = id)} /></div>
       {:else}
-      <div class="picture" class:topo={topoOn} class:spacing={space} use:wheelZoom use:dragPan bind:this={picEl} bind:clientWidth={picW}>
+      <div class="picture" class:topo={topoOn} class:spacing={space} use:wheelZoom={{ leave: MENUS, by: (k, x, y) => zoomAbout(zoom * k, x, y) }} use:dragPan={{ space: () => space, leave: TOOLS, own: CARDS }} bind:this={picEl} bind:clientWidth={picW}>
         {#if topoOn}
           <NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""} zoom={tzoom} onpick={pickOn} onadded={added} {find} flagged={cardFlag} oninterfaces={(id) => (ifWin = id)} ondeletenet={deleteNet} compare={comparing} />
         {:else}
