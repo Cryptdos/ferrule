@@ -901,6 +901,12 @@ export class Editor {
     if (this.mode === "design" || this.mode === "ga") this.mode = page.ga ? "annotate" : "draft";
     this.setPage(id);
   }
+  /** Every sheet as a picture (v0.9 E869) opened to say where a new one goes, by the sheet list's +. */
+  sheetAsked = $state(false);
+  showSheets(ask: boolean): void {
+    this.sheetAsked = ask;
+    this.openWindow("sheets");
+  }
   /** A schedule asked for by name (v0.9 E824: the sheet list's *Sheets schedule…*), shown by the window's owner. */
   scheduleAsked = $state("");
   showSchedule(tab: string): void {
