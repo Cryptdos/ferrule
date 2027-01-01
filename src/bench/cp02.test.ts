@@ -162,8 +162,8 @@ describe("CP-02 fixture", () => {
       "EMERGENCY STOP (ES-2-47) is drawn in the field but isn't plant in Design's table",
       // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along
       // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.
-      // A number with no room on its wire's left nor along it (E238): each still sits on a wire.
-      "wire 8-46A's number sits on a wire: slide it clear along its wire",
+      // A number with no room on its wire's left nor along it (E238) still sits on a wire. Heat pump 2's did too, its wire
+      // back through both contacts' tags beside it, till they were drawn clear of it (v0.9 E898).
       "wire 12-29's number sits on a wire: slide it clear along its wire",
       // The earth points the job needs, always said (v0.8 E230).
       "5 earth connections on the drawing; the layout's bars have 10 ways",

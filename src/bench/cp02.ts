@@ -721,15 +721,20 @@ function build(avoid: Avoid | null): Cp02 {
   const dp3 = view(HP_DP[2]!, 120, F);
   const kDP3 = relayFrom(dp3, "1", "2", 128, "HP-02\nFLOW");
   {
-    // Each pair a chain 7 apart (v0.8 E95), the second clear of the cooling lamp's label.
-    const ch = [contact(xOf(hp2, "1") - 3, 20, kHeat), contact(xOf(hp2, "1") - 3, 27, kDP3)];
-    w([ch[0]!, ends(ch[0]!)[1]], [ch[1]!, ends(ch[1]!)[0]]);
-    out([ch[0]!, ends(ch[0]!)[0]], hp2, "1", "disconnect");
-    out([ch[1]!, ends(ch[1]!)[1]], hp2, "2", "disconnect");
-    const cc = [contact(xOf(hp2, "3") + 3, 20, kCool), contact(xOf(hp2, "3") + 3, 27, kDP3)];
-    w([cc[0]!, ends(cc[0]!)[1]], [cc[1]!, ends(cc[1]!)[0]]);
-    out([cc[0]!, ends(cc[0]!)[0]], hp2, "3", "disconnect");
-    out([cc[1]!, ends(cc[1]!)[1]], hp2, "4", "disconnect");
+    // Each pair a chain 7 apart (v0.8 E95), fed back up the side its tags aren't on, by hand, clear of the colour beside it.
+    const pair = (k: Element, x: number, top: string, foot: string) => {
+      const c = [contact(x, 20, k), contact(x, 27, kDP3)];
+      w([c[0]!, ends(c[0]!)[1]], [c[1]!, ends(c[1]!)[0]]);
+      const t = out([c[0]!, ends(c[0]!)[0]], hp2, top, "disconnect");
+      const back = page.segments.find((q) => [q.from[0], q.to[0]].includes(c[0]!.id) && [q.from[0], q.to[0]].includes(t.id))!;
+      const [a, b] = [terminalPoint(c[0]!, ends(c[0]!)[0])!, terminalPoint(t, "1")!];
+      back.points = [a, [a[0], a[1] - 2], [a[0] + 2, a[1] - 2], [a[0] + 2, 43], [b[0], 43], b];
+      if (back.from[0] !== c[0]!.id) back.points.reverse();
+      back.route = "manual";
+      out([c[1]!, ends(c[1]!)[1]], hp2, foot, "disconnect");
+    };
+    pair(kHeat, xOf(hp2, "1") - 3, "1", "2");
+    pair(kCool, xOf(hp2, "3"), "4", "3");
   }
   Object.assign(allRelays, { kHeat, kCool, hpFault2, kDP3 });
 

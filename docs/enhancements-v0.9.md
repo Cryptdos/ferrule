@@ -3126,6 +3126,8 @@
 
 - [x] **E897. In *Design*, a window that's in a tile beside the sheet comes out floating from its button.** *Built: PR 627.* *Fix, found building E863, 1 Jan 2027. `editor.svelte.ts`, `EditorView.svelte`, `DesignView.svelte`; WN-10.* *Design* shows no tiles, so *Check*, *Schedules*, *Logic*, *Devices* or any other window put beside the sheet wasn't there to be seen in it: its button was lit all the same, its first press shut the tile you couldn't see, and it took a second to open it. Its button's lit there only while it's in sight, and a press floats it over *Design* and puts it away again, its tile as it was back at the sheet. Whatever opens one from *Design* (a part's device, a finding's *Show*, a schedule) does the same. *To look at once built:* *Check* and *Logic* in tiles, then *Design* and back; a device gone to from *Parts* with *Devices* in a tile.
 
+- [x] **E898. On CP-02's heat pump 2, no wire goes through a tag.** *Built: PR 627.* *Fix, found looking at E862's prints, 1 Jan 2027. `cp02.ts`.* On sheet 8 the wire back from *Cooling*'s two contacts went down through *R8-23/1*, *8-46A* and *R8-65/2*, and Check had said so of the number since the sheet was first drawn. The pair's over its own terminal now and its wire back is up its other side, as *Heating*'s is; both turn above the 0 V rail, where they turned on it and read as a join. *To look at once built:* sheet 8.
+
 ## To rule on
 
 *Logged 27 Dec 2026, 11:26, on your word in chat. Each entry here waits for your ruling, one at a time, and is in no build until it's ruled and a plan names it: the fifteenth build (`design-v0.9.x14.md`) doesn't take it.*
