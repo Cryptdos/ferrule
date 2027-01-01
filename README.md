@@ -40,9 +40,15 @@ Pick parts from the browser and click to place them; wires route themselves at r
 
 Everything above the block is in the panel; everything below is out on site, with field cables drawn dashed. Terminals on the boundary become cells of the block with their number up the cell. The strip (`X1`) is named at the left end and wherever it changes, so an engineer reading the drawing sees `9-41` and the person building the panel can still find `X1:9-41`. Terminals can be **fused**, **disconnect** (knife) or **switched fuse**, drawn so you can't miss them.
 
+### Logic: read off the wiring
+
+![Logic beside a heat pump's sheet: what brings its heating relay in and its cooling relay in, each as blocks, Hand and Heating, or Auto and the controller's output and not the other relay, through an AND and an OR to the relay, each block saying the contact it's by and the sheet it's on, and under each what it works, goes into and keeps out](docs/images/logic.png)
+
+***Logic…*** says what the drawing does, beside it: what puts each relay, lamp, plant input and controller's channel on, as blocks. It's read off the wires each time, so there's nothing to type and nothing to keep in step. Press a block and its contact lights on the sheet. Mark a line right as you go through them, and it comes back if the wiring's changed to do something else; ask that a thing is *never on while* another is, and it says whether the wiring holds it, or how it comes about.
+
 ### Simulate: try the logic before anyone wires it
 
-![Simulating the kitchen-sink example's first sheet: live wires in their own colours, dashes along those carrying current, lamps lit, a lamp at fault in red, and what can be worked outlined in orange; the floating panel's Operate tab lists the same with a button each, and under each switch's and breaker's name what it feeds or switches, Feeds 24V 3, 0V 4 · 34 wires](docs/images/simulate.png)
+![Simulating the kitchen-sink example's first sheet: live wires in their own colours, dashes along those carrying current, lamps lit, a lamp at fault in red, and what can be worked outlined in orange; the floating panel's Operate tab lists the same with a button each, and under each switch's and breaker's name what it feeds or switches, Feeds 24V 3, 0V 4, JOINED 26 · 35 wires](docs/images/simulate.png)
 
 *Simulate* is on or off over the workbenches: turn it on, and the same simulation runs as you go between Design, Draft and Panel. Work a relay on the drawing, see its lamp on the door, put a fuse's rating right in Design and watch its warning clear, its clock never reset.
 
