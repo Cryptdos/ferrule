@@ -84,7 +84,8 @@ describe("v0.9 E235: its pages", () => {
           expect(l.y).toBeLessThanOrEqual(PLATES_BOTTOM + 0.01);
         }
         const rows = lines.filter((l) => l.t === "got" || l.t === "cut");
-        for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(5 - 1e-9);
+        // A row 4.7 mm since v0.9 E911, its box 3.
+        for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(4.7 - 1e-9);
         expect(lines[0]!.t).toBe("title");
       }
       for (const lines of pages.slice(1)) expect(lines.filter((l) => l.t === "title").length).toBeGreaterThan(0);

@@ -1,6 +1,6 @@
 /**
- * The build pack's one list at its front (v0.9 E235): what to cut, the fixings and the parts, how many first and a box to
- * tick by each. What's in it (`inventory`), and where each line goes on its pages (`inventoryPages`): the print only draws
+ * The build pack's one list at its front (v0.9 E235): what to cut, the fixings, the parts and the terminal strips' (v0.9
+ * E911), how many first and a box to tick by each. What's in it (`inventory`), and where each line goes on its pages (`inventoryPages`): the print only draws
  * it. Nothing is on it twice: rail, trunking and earth bars are cut, so they aren't parts; a part on two surfaces, or by
  * two devices that read alike, is one line.
  */
@@ -41,7 +41,11 @@ interface Inventory {
   cut: InvSection[];
   fixings: InvGot[];
   parts: InvGot[];
+  /** The terminal strips' own (v0.9 E911), apart from what's fitted beside them, in the order they're picked up. */
+  strips: InvGot[];
 }
+/** What a strip's built of, in the order it's picked up (v0.9 E911): its blocks first, then what goes with them. */
+const STRIP_ORDER: RegExp[] = [/^(Push-in|Screw),/, /^End plate\b/, /^Partition/, /^End bracket/, /^Group marker/, /^Jumper/, /cover/i, /^Fuse\b/, /^Terminal marker/];
 
 const UNPICKED = " (no device picked)";
 const KINDS = ["Trunking", "DIN rail", "Earth bar"];
@@ -71,7 +75,7 @@ export function inventory(project: Project): Inventory {
   // A label for each device, on the trunking above it (v0.9 E253, one since v0.9 E345), printed from their own list.
   const labels = deviceLabels(project);
   if (labels.length) fixings.push({ n: String(labels.reduce((a, l) => a + l.n, 0)), what: "device label, 1 each", where: "From Schedules, Device labels" });
-  const parts = new Map<string, { n: number; row: InvGot; tags: Set<string> }>();
+  const parts = new Map<string, { n: number; row: InvGot; tags: Set<string>; strip?: true }>();
   for (const b of billOfMaterials(project)) {
     if (b.cut) continue;
     const unpicked = b.item.includes(UNPICKED);
@@ -79,7 +83,7 @@ export function inventory(project: Project): Inventory {
     const what = b.item.replace(UNPICKED, "") + (b.own ? ", fixings to suit" : "");
     const maker = [b.maker, b.part].filter(Boolean).join(" ");
     const key = JSON.stringify([what, maker, unpicked]);
-    const r = parts.get(key) ?? { n: 0, row: { n: "", what, ...(maker ? { maker } : {}), ...(unpicked ? { unpicked: true as const } : {}) }, tags: new Set<string>() };
+    const r = parts.get(key) ?? { n: 0, row: { n: "", what, ...(maker ? { maker } : {}), ...(unpicked ? { unpicked: true as const } : {}) }, tags: new Set<string>(), ...(b.strip ? { strip: true as const } : {}) };
     r.n += b.quantity;
     for (const t of b.names) r.tags.add(t);
     parts.set(key, r);
@@ -107,10 +111,13 @@ export function inventory(project: Project): Inventory {
   // A door loom for each door, or leaf of one, with a wired part on it (v0.9 E269): its type and size the builder's.
   const looms = doorLooms(project);
   if (looms.length) parts.set(JSON.stringify(["Door loom"]), { n: looms.length, row: { n: "", what: "Door loom, type and size to suit" }, tags: new Set(looms) });
+  const said = (strips: boolean) => [...parts.values()].filter((r) => !!r.strip === strips).map((r): InvGot => ({ ...r.row, n: String(Math.round(r.n * 100) / 100), tags: [...r.tags].sort(natural).join("  ") }));
+  const place = (r: InvGot) => STRIP_ORDER.findIndex((re) => re.test(r.what)) + 1 || STRIP_ORDER.length + 1;
   return {
     cut,
     fixings,
-    parts: [...parts.values()].map((r) => ({ ...r.row, n: String(Math.round(r.n * 100) / 100), tags: [...r.tags].sort(natural).join("  ") })).sort((a, b) => natural(a.what, b.what)),
+    parts: said(false).sort((a, b) => natural(a.what, b.what)),
+    strips: said(true).sort((a, b) => place(a) - place(b) || natural(a.what, b.what)),
   };
 }
 
@@ -129,7 +136,7 @@ export type InvLine = { y: number } & (
   | { t: "got"; n: string; what: string[]; b: string[]; c: string[]; quiet?: true }
 );
 const CUT_ROW = 6.2;
-const GOT_ROW = 5;
+const GOT_ROW = 4.7;
 
 /** Laid out down as many pages as it takes: a list carried on has its heading and its columns' names again. */
 export function inventoryPages(inv: Inventory): InvLine[][] {
@@ -186,5 +193,6 @@ export function inventoryPages(inv: Inventory): InvLine[][] {
   };
   got("Fixings", [[INV.x, "Got"], [INV.got.what, "What"], [INV.got.b, "Where"]], inv.fixings, (r) => r.where ?? "", () => "");
   got("Parts to fit", [[INV.x, "Got"], [INV.got.what, "Part"], [INV.got.b, "Maker and part number"], [INV.got.c, "Tags"]], inv.parts, (r) => (r.unpicked ? "no device picked" : (r.maker ?? "")), (r) => r.tags ?? "");
+  got("Terminal strips", [[INV.x, "Got"], [INV.got.what, "Part"], [INV.got.b, "Part number"], [INV.got.c, "Strips, or a fuse's terminals"]], inv.strips, (r) => r.maker ?? "", (r) => r.tags ?? "");
   return pages;
 }

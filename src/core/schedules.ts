@@ -841,6 +841,8 @@ interface BomRow {
   cut?: true;
   /** Screwed down with fixings of its own maker's (a pan assembly), which aren't counted. */
   own?: true;
+  /** One of a terminal strip's (v0.9 E911): a block, a plate, a bracket, a jumper, a cover, a fuse or a marker. */
+  strip?: true;
 }
 
 /**
@@ -924,7 +926,7 @@ export function billOfMaterials(project: Project): BomRow[] {
       // A block by its full name (v0.9 E565, as drafted: *Push-in, feed-through, 4 mm², beige*), its colour said, beige too,
       // with no *Terminal block* words and no code: its code is the terminal blocks schedule's (v0.9 E564; v0.9 E490's
       // code first went).
-      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
+      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each", strip: true }, tag);
       // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
       const fuses = new Map<string, string[]>();
       for (const p of ps.pieces) {
@@ -936,7 +938,7 @@ export function billOfMaterials(project: Project): BomRow[] {
           fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
         });
       }
-      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
+      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each", strip: true }, tags);
     }
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {
