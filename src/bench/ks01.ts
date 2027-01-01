@@ -3620,8 +3620,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "PUMP B is never on while TEST's pressed: nothing in its wiring looks at TEST, so",
       "the contact that's missing is drawn in, dashed. It's changed since it was marked",
       "right, too: it had PUMP A's contact in it then.",
-      "Schedules, Test sheets, Functions: FAN's a row for coming in and one for staying in (E867).",
-      "In Simulate a block is as its contact is, and works it pressed; PUMP B with TEST's a fault (E866).",
+      "Functions, in Test sheets (E867): FAN has a row for coming in, and one for staying in.",
+      "In Simulate (E866) a block follows its contact, and a press on it works it. RUN B",
+      "pressed with TEST held is a fault: PUMP B, never on while TEST is, has come on.",
     ]);
     renumber(p);
     refreshConductors(p);
