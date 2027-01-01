@@ -12,17 +12,17 @@ const ks = pushIn(buildKs01(null).project) as Project;
 const lines = (s: string): StripLine[] => buildPack(ks).filter((pg) => pg.strip?.name === s).flatMap((pg) => pg.strip!.lines);
 
 describe("v0.9 E576: a fitting line split, what to get, then what to do with it", () => {
-  test("a block: its part, then its markers with their side, its fuse, its flash cover and its note, each a line", () => {
+  test("a block: its part, then its fuse, its flash cover and its note, each a line; its markers in their column since v0.9 E910", () => {
     const x22 = lines("X22");
     // Each terminal its own number since v0.9 E804: *4* before, the bar's.
     expect(x22.find((l) => l.marker === "41-25A / 41-25")).toMatchObject({
       part: "Push-in, fused / feed-through, 2.5 mm², beige",
-      do: ["Markers in on the field side: 41-25A on the lower level, 41-25 on the upper", "A 5×20 mm 2 A fuse in"],
+      do: ["on the lower level", "on the upper level", "A 5×20 mm 2 A fuse in"],
     });
-    expect(x22.find((l) => l.marker === "41-16")!.do).toEqual(["Marker in on the field side: 41-16"]);
+    expect(x22.find((l) => l.marker === "41-16")!.do).toEqual([]);
     // X30 marked on both sides (v0.9 E556); its last block's flash cover.
     const x30 = lines("X30");
-    expect(x30.filter((l) => /^Push-in/.test(l.part)).at(-1)!.do).toEqual(["Blank marker in on both sides", "Its flash cover on"]);
+    expect(x30.filter((l) => /^Push-in/.test(l.part)).at(-1)!.do).toEqual(["Blank marker", "Its flash cover on"]);
     // X25's ring blocks, each with its note for the builder (v0.9 E484, E584).
     expect(lines("X25").filter((l) => l.marker).map((l) => l.do.at(-1))).toEqual(["Note: Door ring, both legs", "Note: Panel ring, both legs"]);
   });

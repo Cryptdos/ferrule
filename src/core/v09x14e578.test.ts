@@ -18,10 +18,9 @@ const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.met
 const head = readFileSync(new URL("../web/components/PackHead.svelte", import.meta.url), "utf8");
 
 describe("v0.9 E578: a strip page, its fitting list in two columns over its picture", () => {
-  test("X30 on one page, both columns; X0 over as few as its rows take", () => {
-    const x30 = pages("X30");
-    expect(x30).toHaveLength(1);
-    expect(new Set(x30[0]!.strip!.lines.map((l) => l.col))).toEqual(new Set([0, 1]));
+  test("X30 on one page; X0 over as few as its rows take, in both columns", () => {
+    expect(pages("X30")).toHaveLength(1);
+    expect(new Set(pages("X0")[0]!.strip!.lines.map((l) => l.col))).toEqual(new Set([0, 1]));
     const x0 = pages("X0").map((pg) => pg.strip!);
     const rows = x0.flatMap((s) => s.lines).reduce((a, l) => a + l.rows.length, 0);
     expect(x0.length).toBe(Math.ceil(rows / (2 * stripColRows(x0[0]!.band))));
@@ -54,7 +53,7 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     expect(pp).toContain('<rect class="pill"');
     expect(pp).toMatch(/\.pill \{[^}]*stroke-dasharray/);
     const x5 = pages("X5")[0]!.strip!.lines;
-    expect(x5.find((l) => l.do[0] === "No marker")!.marker).toBe("");
+    expect(x5.filter((l) => l.unmarked).map((l) => l.marker)).toEqual([""]);
   });
   test("Initial when done in the head of every page a builder works through; no tick list at the foot", () => {
     expect(head).toContain(">Initial when done</text>");

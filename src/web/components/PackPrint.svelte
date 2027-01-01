@@ -1007,6 +1007,8 @@
       {#each [0, 1].filter((c) => c === 0 || st.lines.some((l) => l.col === 1)) as c (c)}
         {@const x0 = STRIP_PAGE.cols[c]!}
         {#each [["Done", STRIP_C.box - 1], ["#", STRIP_C.no], ["Marker", STRIP_C.marker], ["Do", STRIP_C.text]] as [w, dx] (w)}<text class="cell b" x={x0 + Number(dx)} y={PLATES_TOP + STRIP_PAGE.head}>{w}</text>{/each}
+        <!-- Which side its markers go on, once for them all (v0.9 E910). -->
+        {#if c === 0}<text class="cell todo" x={x0 + STRIP_C.w} y={PLATES_TOP + STRIP_PAGE.head} text-anchor="end">Each marker in {st.side}</text>{/if}
         <line class="rule" x1={x0} y1={PLATES_TOP + STRIP_PAGE.head + 1.3} x2={x0 + STRIP_C.w} y2={PLATES_TOP + STRIP_PAGE.head + 1.3} />
       {/each}
       {#each st.lines as l, i (i)}
@@ -1014,12 +1016,15 @@
         {@const y = PLATES_TOP + STRIP_PAGE.first + l.at * STRIP_ROW}
         <rect class="tick" x={x0 + STRIP_C.box} y={y - 2.6} width="3" height="3" />
         <text class="cell b" x={x0 + STRIP_C.no} {y}>{l.no}</text>
-        {#if l.marker}
-          <!-- Its marker in a pill, a dashed outline round it (v0.9 E578): a marker to pick up. -->
-          {@const mw = Math.min(STRIP_C.markerW, textWidth(l.marker, MARK_T) + 2)}
-          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={y - 2.55} width={mw} height="3.4" rx="1.7" ry="1.7" />
-          <text class="mark" x={x0 + STRIP_C.marker + 0.4} {y} font-size={MARK_T} style:font-size="{MARK_T}px">{clip(l.marker, STRIP_C.markerW - 1, MARK_T)}</text>
-        {/if}
+        {#if l.unmarked}<text class="cell quiet" x={x0 + STRIP_C.marker + 0.4} {y}>none</text>{/if}
+        <!-- Its marker in a pill, a dashed outline round it (v0.9 E578): a marker to pick up; a block of levels has each
+             level's in full by the row that says which level it goes on (v0.9 E910). -->
+        {#each (l.levels ?? [{ marker: l.marker, row: 0 }]).filter((q) => q.marker) as q (q.row)}
+          {@const my = y + q.row * STRIP_ROW}
+          {@const mw = Math.min(STRIP_C.markerW, textWidth(q.marker, MARK_T) + 2)}
+          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={my - 2.55} width={mw} height="3.4" rx="1.7" ry="1.7" />
+          <text class="mark" x={x0 + STRIP_C.marker + 0.4} y={my} font-size={MARK_T} style:font-size="{MARK_T}px">{clip(q.marker, STRIP_C.markerW - 1, MARK_T)}</text>
+        {/each}
         <!-- Its part in bold black, then what to do with it set in under it, in blue (v0.9 E576), a jumper's red; wrapped by
              the core to its column (v0.9 E478), so nothing's cut short. -->
         {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}

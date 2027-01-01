@@ -49,7 +49,7 @@ describe("v0.9 E408, E476: named generically, counted, fitted", () => {
     // Its part, then what to do under it, since v0.9 E576.
     const l1 = lines.find((l) => l.do.includes("Its flash cover on"))!;
     expect(l1.marker).toMatch(/^\d+-\d+$/);
-    expect(l1.do).toEqual([`Marker in on the field side: ${l1.marker}`, "Its flash cover on"]);
+    expect(l1.do).toEqual(["Its flash cover on"]);
     expect(lines.some((l) => /across blocks|Warning cover/.test(l.what))).toBe(false);
     const x6 = buildPack(ks).filter((pg) => pg.strip?.name === "X6").flatMap((pg) => pg.strip!.lines);
     expect(x6.find((l) => l.do.includes("Its flash cover on"))!.part).toMatch(/^Screw, fused \/ feed-through/);

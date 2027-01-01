@@ -46,7 +46,7 @@ describe("v0.9 E490: shown wherever a block is named", () => {
   test("the pack: every block's line and pick list line its words, no code (v0.9 E491)", () => {
     const st = stripSteps(cp01, strip(cp01, "X1"))[0]!;
     // Its part, then what to do under it, since v0.9 E576.
-    expect(st.lines.find((l) => l.marker === "10-6")!.what).toBe("Screw, fused, 2.5 mm², black: Marker in on the field side: 10-6; A 5×20 mm 500 mA fuse in");
+    expect(st.lines.find((l) => l.marker === "10-6")!.what).toBe("Screw, fused, 2.5 mm², black: A 5×20 mm 500 mA fuse in");
     // Its blocks' lines, their markers and end plates under them since v0.9 E579 and E575.
     expect(st.pick!.filter((r) => !r.sub).slice(0, 2).map((r) => `${r.n} × ${r.what}`)).toEqual(["3 × Screw, fused, 2.5 mm², black", "6 × Screw, feed-through, 2.5 mm², beige"]);
     for (const l of st.lines.filter((x) => x.marker)) expect(l.what).not.toMatch(/[PS]-\dL-\dC-/);
