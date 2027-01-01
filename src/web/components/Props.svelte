@@ -71,7 +71,7 @@
   import PositionsGrid from "./PositionsGrid.svelte";
   import type { Rotation } from "../../core/geometry";
   import { turnsOf } from "../../core/symbols";
-  import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { arrowOnEnd, canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import DeviceBox from "./DeviceBox.svelte";
   import { deviceKeyOf, newDevice } from "../newdevice";
@@ -758,6 +758,11 @@
       const downOk = list.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); });
       const down = list.every((e) => textDown(e));
       out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: chooserFor([opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }]), why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
+    }
+    if (list.every((e) => e.symbol === "link")) {
+      // A link arrow's words, turned as a plant view's are (v0.9 E861): one, or as many as are picked.
+      const ends = list.filter(arrowOnEnd).length;
+      out.push({ id: "ptext", category: c, label: "Text", value: ends === list.length ? "down" : ends ? "" : "level", ...(ends && ends < list.length ? { mixed: true } : {}), editor: chooserFor([opt("level", "Level"), opt("down", "On end")]), why: "Level: beside the arrow. On end: reading up the page past its tip, so a close row of them sits side by side", ...(ends === list.length ? { from: "here" } : {}) });
     }
     if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) {
       // Wired, or from a rail by its conductor (v0.8 E142), as the grid's colour list (v0.9 E436); several set together.

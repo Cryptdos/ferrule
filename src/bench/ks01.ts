@@ -3409,6 +3409,57 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     refreshConductors(p);
     routePage(avoid, cableSheet);
   }
+  // v0.9 E861: link arrows with their words on end, both ends of each pair here.
+  const arrowSheet = sheet("Link arrows");
+  page = arrowSheet;
+  {
+    setBoundary(p, page.id, 62);
+    const [r24a, r0a] = [rail(V24!.id, 6, 8, 134), rail(V0!.id, 6, 54, 134)];
+    const top = (x: number): [Element, string] => [r24a, String(x - 6)];
+    /** A lamp over 0 V. */
+    const lampAt = (x: number, label: string) => {
+      const h = add("lamp", x, 42, { label });
+      w([h, "-V"], [r0a, String(x - 6)]);
+      return h;
+    };
+    /** A pair of arrows: one leaving its wire, one arriving on the other's. */
+    const pair = (from: [Element, string], a: Vec, b: Vec, to: [Element, string], label = "", into: Partial<Element> = {}): [Element, Element] => {
+      const [src, dst] = [add("link", a[0], a[1], { label }), add("link", b[0], b[1], { ...into, params: { source: false, ...into.params } })];
+      w(from, [src, "1"]);
+      w([dst, "1"], to);
+      pairLinkEnds(p, src.id, dst.id);
+      return [src, dst];
+    };
+    const onEnd: Partial<Element> = { params: { ptext: "down" } };
+    // Words on end (v0.9 E861): three over a fan's terminals, 3 apart. Its run's two wires and its earth's.
+    const fan = addPlant(p, "", "Store extract fan", ["1", "2", "E"], { prefix: "EF", points: [{ name: "Run", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" }, goesTo: "panel" }] });
+    plant.arrowed = fan;
+    const fv = placePlantView(p, page.id, fan.id, [70, 74]);
+    const over = (["1", "2", "E"] as const).map((pin) => {
+      const t = add("terminal", terminalPoint(fv, pin)![0], 62, { params: { strip: "X36", function: pin === "E" ? "earth" : "plain" } });
+      w([t, "2"], [fv, pin]);
+      return t;
+    });
+    const end = (i: number): Vec => [over[i]!.pos[0], 46];
+    const running = lampAt(88, "RUNNING");
+    parts.arrowRun = pair(top(66), [66, 14], end(0), [over[0]!, "1"], "", onEnd)[0];
+    parts.arrowLamp = pair([over[1]!, "1"], end(1), [88, 30], [running, "+V"])[1];
+    const earth = add("earth", 82, 24, { params: { type: "protective" } });
+    parts.arrowEarth = pair([over[2]!, "1"], end(2), [82, 16], [earth, "E"])[1];
+    for (const e of page.elements.filter((x) => x.symbol === "link" && x.pos[1] === 46)) e.params.ptext = "down";
+    // One on a level wire, and one dragged clear, then turned.
+    parts.arrowLevel = pair(top(114), [114, 14], [110, 36], [lampAt(122, "LEVEL"), "+V"], "", onEnd)[1];
+    parts.arrowDragged = pair(top(128), [128, 14], [134, 30], [lampAt(134, "DRAGGED"), "+V"], "", onEnd)[1];
+    updateElement(p, page.id, parts.arrowDragged.id, { labelAt: [2.5, 2] });
+    note(4, 66, [
+      "ON END (v0.9 E861): the three over the fan's terminals read up the page past their tips:",
+      "Properties, Look, Text, for one or as many as are picked. LEVEL's hangs from its wire;",
+      "DRAGGED's keeps the place it was dragged to.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, arrowSheet);
+  }
   // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
   // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
   // AC) with +V and 0V drawn, either (AC/DC), as such kit is; the rest as fed.

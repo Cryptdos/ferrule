@@ -171,10 +171,10 @@ describe("E149: an earth bar on the layout", () => {
 
 describe("E149: Check counts the earth connections against the bars' points (CK-84)", () => {
   const msgs = (q: Project) => checkProject(q).filter((m) => /earth connection/.test(m.message)).map((m) => `${m.level}: ${m.message}`);
-  test("KS-01: 16 earth connections, bars of 3, 2 and 2 points (the last M4, v0.9 E343) and its pan's 24 holes: said, as info (E230)", () => {
-    expect(earthConnections(ks)).toBe(16); // With sheet 46's earth terminal (v0.9 E680), sheet 35's screen drained onto the earth rail (v0.8 E342), the pan's four circuits (v0.9 E153), the light on the top (v0.9 E222), the earth terminal of sheet 40's supply (v0.9 E244), sheet 45's bonded secondary's two earth wires (v0.9 E609) and its exhaust fan's E to the earth symbol (v0.9 E611; the two fans' loop, E to E, is on no earth by name).
+  test("KS-01: 17 earth connections, bars of 3, 2 and 2 points (the last M4, v0.9 E343) and its pan's 24 holes: said, as info (E230)", () => {
+    expect(earthConnections(ks)).toBe(17); // With sheet 47's earth across a pair of link ends (v0.9 E861), sheet 46's earth terminal (v0.9 E680), sheet 35's screen drained onto the earth rail (v0.8 E342), the pan's four circuits (v0.9 E153), the light on the top (v0.9 E222), the earth terminal of sheet 40's supply (v0.9 E244), sheet 45's bonded secondary's two earth wires (v0.9 E609) and its exhaust fan's E to the earth symbol (v0.9 E611; the two fans' loop, E to E, is on no earth by name).
     const pg = ks.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
-    expect(msgs(ks)).toEqual([`info: ${sheetName(pg)}: 16 earth connections on the drawing; the layout's bars have 31 ways`]);
+    expect(msgs(ks)).toEqual([`info: ${sheetName(pg)}: 17 earth connections on the drawing; the layout's bars have 31 ways`]);
   });
   test("either bar alone is short; neither: no earth bar", () => {
     const q = copy(ks);
@@ -183,9 +183,9 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
     const pg = q.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
     // The M4 bar (v0.9 E343) and the M5 taken off, the M6 alone.
     deleteGaItems(q, pg.id, [ga.earthBar2!.id, ga.earthBar3!.id]);
-    expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 16 earth connections on the drawing; the layout's bars have 3 ways: 13 short`]);
+    expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 17 earth connections on the drawing; the layout's bars have 3 ways: 14 short`]);
     deleteGaItems(q, pg.id, [ga.earthBar1!.id]);
-    expect(msgs(q)).toEqual(["warning: Backplate C1: 16 earth connections and no earth bar on the layout"]); // the first backplate
+    expect(msgs(q)).toEqual(["warning: Backplate C1: 17 earth connections and no earth bar on the layout"]); // the first backplate
   });
   test("with no backplate laid out, the count still said (E230)", () => {
     const q = copy(ks);
@@ -193,7 +193,7 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
       pg.gaItems = (pg.gaItems ?? []).filter((it) => it.kind !== "earthbar" && it.kind !== "assembly");
       if (pg.ga?.view === "backplate") pg.ga.view = "door-back";
     }
-    expect(msgs(q)).toEqual(["info: 16 earth connections on the drawing; no backplate laid out yet for its earth bars"]);
+    expect(msgs(q)).toEqual(["info: 17 earth connections on the drawing; no backplate laid out yet for its earth bars"]);
   });
   test("a wire counts once, though both its ends are on earth", () => {
     const q = newProject("x");

@@ -2124,8 +2124,17 @@ const SYMBOLS: SymbolDef[] = [
         const lines = width && textWidth(words, DETAIL) > width ? wrapText(words, DETAIL, width) : [words];
         const lh = DETAIL * 1.25;
         const n = lines.length;
+        // Its *Text* (v0.9 E861), as a plant view's *Down* is: each line on end, reading up the page. On an upright end, in
+        // line with its wire past its tip, its wire's own label left of them where the end carries it; on a level one past its
+        // tip too, hanging from the wire's level.
+        const onEnd = arrowOnEnd(el);
+        const first = t?.wireLabel ? 0 : (n - 1) / 2;
         lines.forEach((line, i) => {
-          if (rot === 0 || rot === 180) {
+          if (onEnd) {
+            const wide = textWidth(line, DETAIL);
+            const x = rot === 0 || rot === 180 ? cap / 2 + (i - first) * lh : rot === 270 ? h + 0.4 + cap + i * lh : -h - 0.4 - (n - 1 - i) * lh;
+            texts.push({ ...placed([x, rot === 0 ? h + 0.5 + wide : rot === 180 ? -h - 0.5 : wide - cap / 2], line, DETAIL, "start", role), vertical: true, block: true });
+          } else if (rot === 0 || rot === 180) {
             // Beside the arrowhead, its foot level with the tip of a downward end (wrapped lines above it), its head
             // with an upward one's (wrapped lines under it).
             const y = rot === 0 ? h - (n - 1 - i) * lh : -h + cap + i * lh;
@@ -4727,6 +4736,9 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   const l = lay ?? viewLayout(el);
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
+
+/** A link arrow's *Text* is *On end* (v0.9 E861): reading up the page past its tip, not level beside it. */
+export const arrowOnEnd = (el: Element): boolean => el.symbol === "link" && el.params.ptext === "down";
 
 /** A terminal's number's size in a box so wide: 2.5 mm where it fits, else 1.8 mm. */
 const numberSize = (s: string, w: number): number => (textWidth(s, TAG) + NUMBERED.pad <= w + 1e-9 ? TAG : DETAIL);
