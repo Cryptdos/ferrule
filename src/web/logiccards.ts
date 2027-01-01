@@ -52,8 +52,8 @@ const sheetSaid = (v: Listed, id: string | undefined): string => { const p = id 
 const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 const drawn = (v: Listed, ref: string, open: string) => sheetSaid(v, nearest(v, viewsFor(v.project, ref).map((x) => x.id), open));
 
-/** A block's card: `so`, whether it's so now, while Simulate runs. */
-export function cardOf(v: Listed, t: Term, open: string, in_?: { l: Line; path: string }, so?: boolean): LogicCard {
+/** A block's card: `in_`, where it is in a line's picture; `so`, whether it's so now, while Simulate runs. */
+export function cardOf(v: Listed, t: Term, open: string, in_?: { l: Line; path: string; full?: boolean; plain?: boolean }, so?: boolean): LogicCard {
   const k = v.speak.chip(t);
   const th = v.speak.thing(t.ref);
   const what =
@@ -61,7 +61,7 @@ export function cardOf(v: Listed, t: Term, open: string, in_?: { l: Line; path: 
     : th?.desc && !k.main.toLowerCase().includes(th.desc.toLowerCase()) ? th.desc
     : t.kind === "point" && !k.sub.startsWith("BMS") ? ""
     : k.sub;
-  const where = t.kind === "rail" ? (in_ ? sheetSaid(v, siteOf(v, in_.l, in_.path, open)) : "") : drawn(v, t.ref, open);
+  const where = t.kind === "rail" ? (in_ ? sheetSaid(v, siteOf(v, in_.l, in_.path, open, in_.full, in_.plain)) : "") : drawn(v, t.ref, open);
   const tag = t.kind === "rail" || t.kind === "switch" || k.main.startsWith(th?.tag ?? "\u0000") ? "" : th?.tag;
   const lines = [t.missing ? "Asked for, and not wired: a contact of it goes here" : "", what === th?.tag ? "" : what, v.speak.timing(t.ref), joined(tag, ownContact(v, t.ref), where)];
   return {
@@ -89,8 +89,8 @@ export function nodeContact(v: Listed, id: string): { name: string; nc: boolean 
   const tag = e ? partTag(e, v.project) : "";
   return { name: /\/\d+$/.exec(tag)?.[0] ?? tag, nc: !!e && contactType(e) === "NC" };
 }
-export function cardOfNode(v: Listed, cause: Term, n: ChainNode, open: string): LogicCard {
-  if (!n.out) return cardOf(v, { ...cause, on: n.on }, open);
+export function cardOfNode(v: Listed, cause: Term, n: ChainNode, open: string, is?: (t: Term) => boolean): LogicCard {
+  if (!n.out) return cardOf(v, { ...cause, on: n.on }, open, undefined, is?.({ ...cause, on: n.on }));
   const o = v.speak.out(n.out);
   const c = n.contact ? nodeContact(v, n.contact) : undefined;
   return {

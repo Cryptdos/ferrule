@@ -1155,7 +1155,7 @@
       <ToDrawView {editor} />
     </Modal>
   {:else if name === "logic"}
-    <LogicWindow {editor} onclose={() => toggle("logic")} />
+    <LogicWindow {editor} {sim} onclose={() => toggle("logic")} />
   {:else if name === "table"}
     <!-- Opened wider where the screen has room (v0.9 E500): 90% of its width, never under 1100 px; once dragged, as dragged (E71). -->
     <Modal title="Table" store="table" vw={90} width={1100} onclose={() => toggle("table")}>

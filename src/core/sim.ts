@@ -1230,7 +1230,7 @@ export type Action = { do: "toggle"; el: string; back?: true } | { do: "press"; 
  * stops). "Should be … when …" is only judged at rest, so an input that
  * follows a few seconds behind isn't red while it catches up.
  */
-function atRest(c: Circuit, s: SimState, only?: Set<string>): boolean {
+export function atRest(c: Circuit, s: SimState, only?: Set<string>): boolean {
   for (const [id, t] of c.timers) {
     if (t.mode === "flash-on" || t.mode === "flash-off") continue;
     if (only && !only.has(id)) continue;

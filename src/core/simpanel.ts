@@ -5,7 +5,6 @@
  *   outputs, and coils and timers to flag.
  * - **Watch**: what responds: coils, timers, lamps, plant inputs, and points not set up (E98).
  * - **Power**: each supply with what it feeds under it (`supplyLoads`'s tree), worked out off the drawing's thread.
- * - **Expectations**: as they are.
  *
  * Every row knows its sheet, for *This sheet / All sheets*, and its place on it, for *As drawn*. Plant and
  * modules are read by one piece of code: a point lives on its device's first view that shows one of its pins.
@@ -16,17 +15,17 @@ import { TURNS, plantLabel } from "./model";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { masterOf, isMaster } from "./xref";
-import { deadPins, describeExpectation, formLabel, isInputForm, parsePointRef, pointRef, things } from "./points";
+import { deadPins, formLabel, isInputForm, parsePointRef, pointRef } from "./points";
 import type { FeedNode } from "./supplyload";
 
-export type PanelTab = "pinned" | "operate" | "watch" | "power" | "expect";
+export type PanelTab = "pinned" | "operate" | "watch" | "power";
 
 /** One row of a tab: what it is, where it's drawn, and the part a click goes to. */
 export interface PanelRow {
   /** Unique across the panel: the tab and its ref, so a coil is a row in Operate (to flag) and in Watch. */
   key: string;
   tab: Exclude<PanelTab, "pinned">;
-  /** What it is in the simulator: an element's id, a point's ref (`plant:<id>:<point>`), an expectation's id. */
+  /** What it is in the simulator: an element's id, a point's ref (`plant:<id>:<point>`). */
   ref: string;
   /** What a click shows on the drawing: an element's id (a point's view). */
   at?: string;
@@ -37,7 +36,7 @@ export interface PanelRow {
   tag: string;
   label: string;
   /** What kind of row: how its control or its state reads. */
-  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "input" | "backup" | "unset" | "expect";
+  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "input" | "backup" | "unset";
   /** A motor's, fan's or pump's power input (v0.9 E216): it reads *Running* or *Off*, not *Sees on*. */
   runs?: true;
   /** A line under it: *Coil: click to flag*, *Plant output*, what a point not set up is missing. */
@@ -70,7 +69,7 @@ export function pointView(project: Project, ref: string): { el: Element; page: n
   return first;
 }
 
-/** Every row of Operate, Watch and Expectations, as drawn (Power is the feed tree's, `powerRows`). */
+/** Every row of Operate and Watch, as drawn (Power is the feed tree's, `powerRows`). */
 export function panelRows(project: Project, c: Circuit): PanelRow[] {
   const els = new Map<string, { el: Element; page: number; index: number }>();
   for (const [index, pg] of project.pages.entries()) for (const el of pg.elements) els.set(el.id, { el, page: pg.number, index });
@@ -126,15 +125,6 @@ export function panelRows(project: Project, c: Circuit): PanelRow[] {
       if (!isInputForm(pt.form) || !c.points.has(ref)) continue;
       out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "input", ...(pt.form === "supply-in" && item.mark && TURNS.includes(item.mark) ? { runs: true as const } : {}), sub: formLabel(pt.form) });
     }
-  }
-  // Expectations, each where its point (or its first condition) is.
-  const list = things(project);
-  for (const x of project.expectations) {
-    const ref = x.point ?? x.when[0]?.ref ?? "";
-    const e = els.get(ref);
-    const where = e ? { at: ref, sheet: e.page, order: placeOf(e.index, e.el) } : parsePointRef(ref) ? (({ at, sheet, order }) => ({ at, sheet, order }))(pointRow(ref)) : { order: 9e9 };
-    const tag = e ? tagAndLabel(project, e.el).tag : parsePointRef(ref) ? pointRow(ref).tag : "";
-    out.push({ key: `expect:${x.id}`, tab: "expect", ref: x.id, ...where, tag, label: describeExpectation(project, x, list), kind: "expect" });
   }
   return out;
 }

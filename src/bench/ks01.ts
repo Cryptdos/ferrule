@@ -3625,6 +3625,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "the contact that's missing is drawn in, dashed. It's changed since it was marked",
       "right, too: it had PUMP A's contact in it then.",
       "Schedules, Test sheets, Functions: FAN's a row for coming in and one for staying in (E867).",
+      "In Simulate a block is as its contact is, and works it pressed; PUMP B with TEST's a fault (E866).",
     ]);
     renumber(p);
     refreshConductors(p);

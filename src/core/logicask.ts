@@ -5,12 +5,12 @@
  * just update it in the draft and watch it change"). All of it is about what the wiring does, on or off, never how it's
  * drawn: a contact moved to another pole changes nothing here.
  */
-import { all, any, asks, backOf, deadLines, keyOf, logicOf, shared, termFor, throughLines, tidy, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
+import { all, any, asks, backOf, deadLines, keyOf, logicOf, outNow, shared, soNow, termFor, throughLines, tidy, type DrawnLogic, type Line, type Logic, type Out, type Term } from "./logic";
 import { speakerOf, type Speaker } from "./logicsaid";
 import { reasonIn, termKey, TooLong, wayWith, type State, type Wired } from "./logicsteady";
 import type { LogicWas, Never, Project, ProjectLogic, While } from "./model";
 import { parsePointRef } from "./points";
-import { circuitOf } from "./sim";
+import { atRest, circuitOf, type Circuit, type SimState } from "./sim";
 
 export type Positions = (ref: string) => number;
 /** How many positions each switch has. */
@@ -246,6 +246,30 @@ export function lineFor(logic: DrawnLogic, ref: string): Line | undefined {
 
 /** What a line works by the name it's asked about: itself, or what goes with it. */
 export const outIn = (l: Line, ref: string): Out => (l.out.ref === ref ? l.out : (l.works.find((w) => w.out.ref === ref)?.out ?? l.out));
+/**
+ * Each that's come true in Simulate as it stands (v0.9 E866): what's never to be on, on with all it's asked against so; what's
+ * always to be on, off with that so, once nothing's part-way through timing.
+ */
+export function happened(project: Project, c: Circuit, s: SimState): Never[] {
+  const said = logicSaid(project).never;
+  if (!said.length) return [];
+  const logic = logicOf(project);
+  const now = soNow(logic, c, s);
+  return said.filter((n) => {
+    const l = lineFor(logic, n.ref);
+    const during = l && whileOf(project, n);
+    if (!during || !during.every(now)) return false;
+    const on = outNow(logic, s, outIn(l, n.ref));
+    return n.always ? !on && atRest(c, s) : on;
+  });
+}
+/** One in words: *R8-23 never on while R8-16 is in*. */
+export function neverSaid(project: Project, n: Never): string {
+  const s = speakerOf(project);
+  const l = lineFor(logicOf(project), n.ref);
+  const during = whileOf(project, n);
+  return `${s.out(l ? outIn(l, n.ref) : { ref: n.ref, kind: "plant" }).main} ${n.always ? "always" : "never"} on while ${during ? s.whole(during) : "something that's gone"}`;
+}
 
 /**
  * What stops a back-feed, by the way it comes round (ruled 31 Dec 2026, 19:39): an NC contact of the relay whose coil it comes

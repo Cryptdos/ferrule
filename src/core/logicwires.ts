@@ -5,9 +5,10 @@
  * on another sheet is lit here by the arrows it goes out and comes back by.
  */
 import { plantById, projectMemo } from "./elementindex";
-import type { DrawnLogic, Line, Logic, Term } from "./logic";
-import type { Project } from "./model";
+import { asks, type DrawnLogic, type Line, type Logic, type Term } from "./logic";
+import type { Page, Project } from "./model";
 import { viewsOf } from "./modules";
+import { isBar } from "./symbols";
 import { partnerOf } from "./xref";
 
 export interface Lit {
@@ -124,6 +125,10 @@ export function viewsFor(project: Project, ref: string): { id: string; pins?: Se
   return (has.length ? has : views).map((e) => ({ id: e.id, ...(pins ? { pins: new Set(pins) } : {}) }));
 }
 
+/** Every part that shows a thing, wherever it's drawn: its views, or a conductor's rails. */
+export const partsFor = (project: Project, ref: string): string[] =>
+  project.distributions.some((d) => d.id === ref) ? project.pages.flatMap((pg) => pg.elements.filter((e) => isBar(e) && e.params.dist === ref).map((e) => e.id)) : viewsFor(project, ref).map((v) => v.id);
+
 /** What's lit for some of a line's blocks, by their places; none said, for what it works alone. */
 export function litFor(project: Project, logic: DrawnLogic, l: Line, paths: readonly string[], seen: Logic = l.when): Lit {
   const w = wiringOf(project);
@@ -185,4 +190,12 @@ export function litFor(project: Project, logic: DrawnLogic, l: Line, paths: read
     }
   }
   return { parts: [...new Set(lit.parts)], arrows: [...new Set(lit.arrows)], segs: [...new Set(lit.segs)] };
+}
+
+/** The sheet a rail's made on, through a contact, or by the wire or the fuse that joins it; else the first it's drawn on. 0, none. */
+export function madeOn(project: Project, logic: DrawnLogic, l: Line): number {
+  const by = new Set(asks(l.when).flatMap((t) => t.by));
+  const segs = new Set(by.size ? [] : litFor(project, logic, l, []).segs);
+  const on = (f: (p: Page) => boolean) => project.pages.find(f)?.number;
+  return on((p) => p.elements.some((e) => by.has(e.id))) ?? on((p) => p.segments.some((s) => segs.has(s.id))) ?? on((p) => p.elements.some((e) => e.symbol === "rail" && e.params.dist === l.out.ref)) ?? 0;
 }

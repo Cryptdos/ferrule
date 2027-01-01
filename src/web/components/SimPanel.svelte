@@ -2,13 +2,15 @@
   /**
    * Simulate's panel (v0.8 E113, docs/design-simulate-panel.md). Always in view at the top: the clock bar
    * (time, Run/Pause, speed, Next timer, Reset) with *Amps / VA* at its end, then faults in red and warnings
-   * in amber. Under them the tabs: Operate (what's clicked), Watch (what responds), Power (each supply and
-   * what it feeds, as a tree) and Expectations. On every tab: *This sheet / All sheets*, a search, and a
-   * sort. Where it was left is the editor's while the project is open (`editor.simPanel`).
+   * in amber, a *never on while* that's come true among them (v0.9 E866). Under them the tabs: Operate (what's
+   * clicked), Watch (what responds) and Power (each supply and what it feeds, as a tree), with *Logic ↗* at their
+   * end. On every tab: *This sheet / All sheets*, a search, and a sort. Where it was left is the editor's while
+   * the project is open (`editor.simPanel`).
    */
   import { held } from "../keys";
   import { LIVE_NO_COLOUR, SIM_LOOK } from "../livecolours";
-  import { describeExpectation, things } from "../../core/points";
+  import { happened, neverSaid } from "../../core/logicask";
+  import { partsFor } from "../../core/logicwires";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
   import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawLoads, noDrawText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
@@ -21,11 +23,6 @@
 
   const place = $derived(editor.simPanel);
   const s = $derived(sim.state);
-  const exps = $derived(editor.project.expectations);
-  const judged = $derived.by(() => {
-    void s;
-    return sim.judged(exps);
-  });
   const rows = $derived(panelRows(editor.project, sim.circuit));
   const loadsOn = $derived(sim.loads);
   const power = $derived(loadsOn ? powerRows(editor.project, sim.circuit, loadsOn.tree) : []);
@@ -36,7 +33,7 @@
   };
 
   // --- What each row says now --------------------------------------------------------------------------
-  type Tone = "on" | "lit" | "idle" | "timing" | "none" | "ok" | "bad" | "wait";
+  type Tone = "on" | "lit" | "idle" | "timing" | "none";
   function stateOf(r: PanelRow): { text: string; tone: Tone } {
     void s;
     switch (r.kind) {
@@ -63,22 +60,14 @@
       case "lamp":
         return s.lamps[r.ref] ? { text: "Lit", tone: "lit" } : { text: "Off", tone: "idle" };
       case "input": {
-        const c = sim.inputColour(r.ref, exps, judged);
         const on = sim.isOn(r.ref);
-        return { text: r.runs ? (on ? "Running" : "Off") : on ? "Sees on" : "Sees off", tone: c === "ok" ? "ok" : c === "bad" ? "bad" : c === "wait" ? "wait" : on ? "on" : "idle" };
+        return { text: r.runs ? (on ? "Running" : "Off") : on ? "Sees on" : "Sees off", tone: on ? "on" : "idle" };
       }
       case "backup":
         // A power in/out (v0.8 E174): giving while it backs its wires up, taking while something else feeds them.
         return s.energised[`${r.ref}:backup`] ? { text: "Giving", tone: "on" } : s.energised[r.ref] ? { text: "Taking", tone: "idle" } : { text: "Off", tone: "idle" };
       case "unset":
         return { text: "Not set up", tone: "none" };
-      case "expect": {
-        const j = judged.get(r.ref);
-        // Waiting on a delay the drawing sets (v0.8 E203), amber, with the seconds left: Held or Broken once it's up.
-        const e = j === "wait" ? exps.find((x) => x.id === r.ref) : undefined;
-        const left = e ? sim.waitLeft(e) : null;
-        return j === "ok" ? { text: "Held", tone: "ok" } : j === "bad" ? { text: "Broken", tone: "bad" } : { text: left !== null ? `Waiting, ${Math.ceil(left)} s` : "Waiting", tone: "wait" };
-      }
     }
   }
   /** Operate rows are clicked: a push button held while the mouse is down, Shift+click holding it. */
@@ -98,7 +87,7 @@
     void s;
     const t = performance.now();
     const now: Record<string, string> = {};
-    for (const r of rows) if (r.tab !== "expect") now[r.key] = stateOf(r).text;
+    for (const r of rows) now[r.key] = stateOf(r).text;
     // Reset forgets what changed.
     if (!sim.log.length && Object.keys(changed).length) changed = {};
     const next = { ...changed };
@@ -147,7 +136,6 @@
     ["operate", "Operate"],
     ["watch", "Watch"],
     ["power", "Power"],
-    ["expect", "Expectations"],
   ] as const;
   // --- Pins (v0.8 E113): kept in the file, in the order pinned; a pin saves and isn't an undo step ------
   const pins = $derived(editor.project.simPins ?? []);
@@ -213,17 +201,12 @@
   }
 
   // --- Faults and warnings, above the tabs -------------------------------------------------------------
-  const list = $derived(things(editor.project));
   const alerts = $derived.by(() => {
     const out: { key: string; red: boolean; text: string; at?: string; ids?: string[]; devices?: string[] }[] = [];
     if (unsupplied(sim.circuit)) out.push({ key: "unsupplied", red: true, text: "Nothing supplies this project: draw an Incoming supply." });
     if (s.short) out.push({ key: "short", red: true, text: "Short circuit: the supply is shorted to 0V through closed contacts." });
     if (s.unstable) out.push({ key: "chatter", red: true, text: "The circuit doesn't settle: relays chatter." });
-    for (const e of exps) {
-      if (e.kind !== "never" || judged.get(e.id) !== "bad") continue;
-      const ref = e.when[0]?.ref ?? "";
-      out.push({ key: `never:${e.id}`, red: true, text: `${describeExpectation(editor.project, e, list)}: it's happened.`, at: ref.startsWith("plant:") ? pointView(editor.project, ref)?.el.id : ref });
-    }
+    for (const n of happened(editor.project, sim.circuit, s)) out.push({ key: `never:${n.id}`, red: true, text: `${neverSaid(editor.project, n)}: it's happened.`, at: partsFor(editor.project, n.ref)[0] });
     // Over a rating (v0.8 E107): a warning, amber; red is kept for faults.
     if (loadsOn) {
       for (const x of loadsOn.supplies) {
@@ -380,6 +363,9 @@
       {#each TABS as [id, label] (id)}
         <button role="tab" aria-selected={place.tab === id} class:on={place.tab === id} onclick={() => (place.tab = id)}>{label} <span class="n">{count(id)}</span></button>
       {/each}
+      <span class="grow"></span>
+      <!-- Where *Expectations* was (ruled 31 Dec 2026, 19:59: "an arrow out in the header to 'view logic'"). -->
+      {#if onlogic}<button class="out" onclick={onlogic} title="The drawing's logic beside the sheet, following Simulate: what's on, and what the rest is waiting for">Logic ↗</button>{/if}
     </div>
     <div class="find">
       <span class="seg" role="group" aria-label="This sheet or all sheets">
@@ -411,7 +397,7 @@
       {/each}
     {:else}
       {#if !listed.some((g) => g.rows.length)}
-        <p class="hint">{place.q ? "Nothing matches." : place.scope === "this" ? `Nothing to ${place.tab === "operate" ? "operate" : place.tab === "watch" ? "watch" : "judge"} on this sheet: try All sheets.` : place.tab === "expect" ? "No expectations yet." : "Nothing here."}</p>
+        <p class="hint">{place.q ? "Nothing matches." : place.scope === "this" ? `Nothing to ${place.tab === "operate" ? "operate" : "watch"} on this sheet: try All sheets.` : "Nothing here."}</p>
       {/if}
       {#each listed as g (g.key)}
         {#if g.name && place.scope === "all"}
@@ -421,7 +407,6 @@
           {#each g.rows as r (r.key)}{@render row(r)}{/each}
         {/if}
       {/each}
-      {#if place.tab === "expect" && onlogic}<button class="small" onclick={onlogic}>Logic…</button>{/if}
     {/if}
   </div>
   <!-- How wires draw (v0.8 E202): what thin grey, thick, the glow and the dashes mean. Red is a fault's. Each swatch
@@ -434,7 +419,7 @@
     <span><svg width="26" height="8"><rect x="1" y="1" width="24" height="6" rx="1" fill="none" stroke="#d42020" stroke-width="1.2" /></svg>Red: a fault</span>
   </div>
   <p class="hint">
-    Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Alt+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Alt+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
+    Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Alt+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Alt+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
   </p>
 </div>
 
@@ -573,6 +558,9 @@
     padding: 4px 6px;
     font-size: 12px;
     color: var(--text-2);
+  }
+  .tabs .out {
+    color: var(--accent);
   }
   .tabs button.on {
     border-bottom-color: var(--accent);
@@ -718,20 +706,6 @@
     background: var(--violet-bg);
     color: var(--violet);
   }
-  .pill.ok {
-    background: var(--good-bg);
-    color: var(--good);
-    border-color: var(--good);
-  }
-  .pill.bad {
-    background: var(--error-bg);
-    color: var(--error);
-    border-color: var(--error);
-  }
-  .pill.wait {
-    background: var(--warn-bg);
-    color: var(--warn);
-  }
   .pill.warn {
     background: var(--warn-bg);
     color: var(--warn);
@@ -747,10 +721,5 @@
     color: var(--text-3);
     padding: 6px 10px;
     margin: 0;
-  }
-  .small {
-    align-self: flex-start;
-    margin-top: 6px;
-    font-size: 12px;
   }
 </style>
