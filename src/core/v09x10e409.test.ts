@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { placedStrips } from "./strips";
 import { railTakes, railView } from "./termtable";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E409: What this rail takes (ruled 13:25, V16): a read-only fold at the Terminals window's foot. */
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const viewOf = (name: string) => {
   const ps = placedStrips(ks).find((q) => q.rs.strip === name)!;
   return railView(ks, ps.page, ps.rail);

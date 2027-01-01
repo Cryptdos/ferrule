@@ -52,10 +52,10 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id));
     const ps = placedStrips(p)[0]!;
     expect(ps.pieces.map((q) => q.kind)).toEqual(["bracket", "block", "block", "plate", "block", "plate", "block", "plate", "bracket"]);
-    // Its length: brackets, plates, and each block's width and the 0.2 mm tolerance (its fused block's wider, 6.1 at
-    // 2.5 mm² push-in since v0.9 E485).
+    // Its length: brackets, plates, and each block's width and the 0.2 mm tolerance (its fused block's wider, 8 at
+    // 2.5 mm² screw, the start since v0.9 E918).
     const [w, wf] = [blocksOf(p, "X1")[0]!, blocksOf(p, "X1")[2]!].map((b) => blockWidth(p, "X1", b)) as [number, number];
-    expect(wf).toBe(6.1);
+    expect(wf).toBe(8);
     expect(ps.w).toBeCloseTo(8 * 2 + 1.5 * 3 + 3 * (w + 0.2) + (wf + 0.2), 6);
     expect([ps.x, ps.upright]).toEqual([50, false]);
   });
@@ -97,7 +97,7 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     const m = panel3d(p)!;
     expect(m.blocks.some((b) => b.id === stripItem(ps).id)).toBe(true);
     // Its full name, its colour said, since v0.9 E565 (its short code first from v0.9 E490).
-    expect(billOfMaterials(p).find((r) => r.item === "Push-in, feed-through, 2.5 mm², beige")).toMatchObject({ quantity: 3 });
+    expect(billOfMaterials(p).find((r) => r.item === "Screw, feed-through, 2.5 mm², beige")).toMatchObject({ quantity: 3 });
     expect(billOfMaterials(p).find((r) => r.item === "End bracket, 8 mm")).toMatchObject({ quantity: 2 });
     expect(builtExtent(stripBuilt(p, ps.rs)).w).toBeCloseTo(ps.w, 6);
   });

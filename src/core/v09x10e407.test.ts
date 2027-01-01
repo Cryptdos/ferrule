@@ -4,9 +4,10 @@ import { clone, type Project } from "./model";
 import { generateFromNumbers, setStripSettings } from "./ops";
 import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { generatedBlocks, stripNumbers } from "./termnums";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E407: Generate from numbers…, common blocks only (ruled 11:24, 13:33, 14:16, 15:36 to 15:54). */
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 

@@ -9,10 +9,12 @@ import { panel3d } from "./panel3d";
 import type { Solid } from "./solids";
 import { placedStrips, stripItem } from "./strips";
 import { EARTH_GREEN } from "./termmodels3d";
+import { pushIn } from "./pushin.testkit";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 const flat = (ss: Solid[]): Solid[] => ss.flatMap((s) => (s.t === "group" ? [s, ...flat(s.parts)] : [s]));
 const { project: ks } = buildKs01(null);
+pushIn(ks);
 
 describe("v0.9 E273: a terminal's colour, its block's since v0.9 E397", () => {
   test("from its own list, beige to start; an earth block green and yellow by its function", () => {

@@ -5,10 +5,11 @@ import { placedStrips, stripBlocks, blockSetup, stripSettingsOf, type PlacedStri
 import { applyStripRow, stripRows } from "./termpage";
 import { termMarks } from "./termrules";
 import { setStripSettings } from "./ops";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E446: a strip's connection reaches its blocks, as its size does. Found on 0.9.145: a strip's connection changed
 // and its blocks set on their own kept theirs, a standard screw block in a push-in strip marked *discouraged*.
-const ks = (): Project => buildKs01(null).project;
+const ks = (): Project => pushIn(buildKs01(null).project);
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 const marks = (p: Project, n: string) =>
   stripBlocks(strip(p, n).rs).flatMap((b) => {

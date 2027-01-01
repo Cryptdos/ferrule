@@ -8,7 +8,7 @@ import { buildKs01 } from "../bench/ks01";
 import { gaFrame } from "./ga";
 import type { Page, Project } from "./model";
 import { layStripHere, takeStripOff } from "./ops";
-import { placedStrips, stripNames } from "./strips";
+import { placedStrips, stripNames, stripTerminals } from "./strips";
 
 const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
 const surface = (p: Project, title: string) => p.pages.find((x) => x.surface && x.title === title)!;
@@ -29,14 +29,15 @@ describe("v0.9 E545: Lay a strip here, only a strip that exists", () => {
     expect(placedStrips(p).filter((q) => q.rs.strip === "X33").map((q) => [q.page.id, q.rail.id])).toEqual([[c2.id, to.id]]);
     expect(to.strips!.find((s) => s.strip === "X33")!.pieces.map((x) => x.id)).toEqual(pieces);
   });
-  test("one not laid yet begins here, empty; one kept off its rail is laid with its blocks back", () => {
+  // One not laid yet comes with its blocks since v0.9 E918 (v09x19e918.test.ts; empty before).
+  test("one not laid yet begins here; one kept off its rail is laid with its blocks back", () => {
     const { project: p } = buildKs01(null);
     const c2 = surface(p, "Backplate C2");
     const unlaid = stripNames(p).find((n) => !placedStrips(p).some((q) => q.rs.strip === n) && !p.strips?.[n]?.off);
     const to = roomy(p, c2, 30);
     if (unlaid) {
       layStripHere(p, c2.id, to.id, unlaid, 0);
-      expect(to.strips!.find((s) => s.strip === unlaid)!.pieces).toEqual([]);
+      expect(to.strips!.find((s) => s.strip === unlaid)!.pieces.length).toBe(stripTerminals(p, unlaid).length);
     }
     const x5 = placedStrips(p, c2).find((q) => q.rs.strip === "X5")!;
     const pieces = x5.rs.pieces.map((x) => x.id);
@@ -53,9 +54,9 @@ describe("v0.9 E545: Lay a strip here, only a strip that exists", () => {
   });
   test("the window offers only the project's strips not on this rail, each saying what laying it does; no name typed", () => {
     expect(win).not.toContain('<input list="strip-names"');
-    expect(win).toContain('<label>Strip <select bind:value={laying.name} aria-label="The strip to lay here">{#each toLay as t (t.name)}<option value={t.name}>{t.name} · {t.says}</option>{/each}</select></label>');
+    expect(win).toContain('<label>Strip <select value={laying.name} onchange={(e) => layOf(e.currentTarget.value)} aria-label="The strip to lay here">{#each toLay as t (t.name)}<option value={t.name}>{t.name} · {t.says}</option>{/each}</select></label>');
     expect(win).toContain("Rail ${railNumber(there.page, there.rail)}: moves here`");
-    expect(win).toContain('"not laid yet: begins here"');
+    expect(win).toContain('`not laid yet: ${n} terminal${n === 1 ? "" : "s"}, a block each`');
     expect(win).toContain('{toLay.find((t) => t.name === laying?.name)?.moves ? "Move it here" : "Lay it"}');
   });
 });

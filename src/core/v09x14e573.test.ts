@@ -5,10 +5,11 @@ import { billOfMaterials, terminalBlockSchedule } from "./schedules";
 import { blockWords } from "./termnames";
 import { placedStrips } from "./strips";
 import { stripSteps } from "./buildpack";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E573 (ruled 27 Dec 2026, 08:43, as drafted): a block's words with a comma after its family, *Push-in,
 // feed-through, 2.5 mm², beige*, wherever they are. Found on a print of the pack: *Push-in feed-through*.
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 
 describe("v0.9 E573: a block's words with a comma after its family", () => {
   test("its family, a comma, then what it is", () => {

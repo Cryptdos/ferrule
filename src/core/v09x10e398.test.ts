@@ -10,10 +10,11 @@ import { addElement, addGaItem, addGaPage, addStripJumper, layStrip } from "./op
 import { compile, initialState, settle } from "./sim";
 import { jumperName, jumperSpan, placedStrips } from "./strips";
 import { parseProject } from "./validate";
+import { pushIn } from "./pushin.testkit";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-/** Strip X1 of `n` terminals, each on a conductor of its own, laid on a rail; its blocks. */
+/** Strip X1 of `n` terminals, each on a conductor of its own, laid on a rail; its blocks, push-in. */
 function rig(n: number, opts: { levels?: number[]; fns?: string[] } = {}) {
   const p = newProject("t");
   const pg = p.pages[0]!.id;
@@ -21,6 +22,7 @@ function rig(n: number, opts: { levels?: number[]; fns?: string[] } = {}) {
   const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
   const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 400, h: 35 });
   const blocks = layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), opts.levels ? { levels: opts.levels } : {});
+  pushIn(p);
   return { p, pg, ts, plate, rail, blocks };
 }
 

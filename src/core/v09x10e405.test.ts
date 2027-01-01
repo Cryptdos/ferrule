@@ -55,7 +55,8 @@ describe("v0.9 E405: its default block, the + menu's D (17:26)", () => {
   });
 });
 
-describe("v0.9 E405: a new strip copies the project's last strip's settings; the first asks (R9)", () => {
+// Every new strip asks since v0.9 E918, starting as the last was.
+describe("v0.9 E405: a new strip copies the project's last strip's settings; what it's asked is its own", () => {
   test("a new strip on a rail takes the last strip's settings; one known already keeps its own", () => {
     const p = clone(ks);
     const ps = strip(p, "X0");

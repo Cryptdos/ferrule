@@ -87,11 +87,24 @@ export function syncStripNumbers(project: Project): boolean {
   return changed;
 }
 
-/** A strip's settings, each as it starts where the strip doesn't say (v0.9 E405): push-in, 2.5 mm², beige, markers field side. */
+/**
+ * What a strip is where it has none of its own (v0.9 E918, ruled 1 Jan 2027, 09:47; push-in before): a screw strip at 2.5
+ * mm², the standard block and the cheapest. R9's fifth exception.
+ */
+export const STRIP_START: { connection: TermConnection; size: number } = { connection: "screw", size: 2.5 };
+
+/** A strip's settings, each as it starts where the strip doesn't say (v0.9 E405): `STRIP_START`, beige, markers field side. */
 export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers"> & { layoutRules?: Project["layoutRules"] }, strip: string): Required<Pick<StripSettings, "connection" | "size" | "colour" | "markers">> & StripSettings & { group: boolean } {
   const s = project.strips?.[strip] ?? {};
   // Its markers' side its own, else the project's (v0.9 E556: the project's start, *Terminal blocks*' *Markers*, wasn't read).
-  return { ...s, connection: s.connection ?? "push", size: s.size ?? 2.5, colour: s.colour ?? "Be", markers: s.markers ?? termFigures(project).markers, group: s.group ?? project.groupMarkers === true };
+  return { ...s, connection: s.connection ?? STRIP_START.connection, size: s.size ?? STRIP_START.size, colour: s.colour ?? "Be", markers: s.markers ?? termFigures(project).markers, group: s.group ?? project.groupMarkers === true };
+}
+
+/** What a strip not laid yet is asked with (v0.9 E918): its own *Connection* and *Size*, else as the project's last strip was, else as any starts. */
+export function newStripStart(project: Pick<Project, "strips" | "groupMarkers">, strip: string): { connection: TermConnection; size: number } {
+  const from = project.strips?.[strip] ? strip : (Object.keys(project.strips ?? {}).at(-1) ?? strip);
+  const { connection, size } = stripSettingsOf(project, from);
+  return { connection, size: termSize(size) };
 }
 
 /**

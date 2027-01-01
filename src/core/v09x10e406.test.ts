@@ -6,9 +6,10 @@ import { addStripPiece, setStripGap } from "./ops";
 import { blockBand, numberBand, placedStrips, stripBlocks, stripBom, stripBuilt, PARTITION_PROUD, type PlacedStrip } from "./strips";
 import { tableRows } from "./termtable";
 import { TERM_FIGURES } from "./termrules";
+import { pushIn } from "./pushin.testkit";
 
 /** v0.9 E406: runs completed by themselves; a partition plate where a run changes between mains and extra-low voltage. */
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 

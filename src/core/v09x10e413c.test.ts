@@ -4,8 +4,9 @@ import { buildKs01 } from "../bench/ks01";
 import type { Project } from "./model";
 import { placedStrips, type PlacedStrip } from "./strips";
 import { buildPack, stripSteps } from "./buildpack";
+import { pushIn } from "./pushin.testkit";
 
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 
 describe("v0.9 E413: the build pack", () => {

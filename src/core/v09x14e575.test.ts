@@ -3,13 +3,14 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import type { Project } from "./model";
 import { billOfMaterials, terminalBlockSchedule } from "./schedules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E575 (ruled 27 Dec 2026, 08:43, as last drafted): an end plate named by the block it closes, the one before it, in
 // that block's words, its width not said: its fitting line *End plate for screw, feed-through / feed-through, 2.5 mm²,
 // beige*; in the pick list a sub-item under its block's line, *1 × End plate, for it*; on the bill and the terminal blocks
 // schedule a line a kind of block it closes. Found on a print of the pack: *1 × End plate, 1.5 mm*, saying nothing of
 // which plate to get.
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const step = (s: string) => buildPack(ks).find((pg) => pg.strip?.name === s)!.strip!;
 
 describe("v0.9 E575: an end plate named by the block it closes", () => {

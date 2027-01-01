@@ -99,8 +99,8 @@ describe("v0.9 E404, E405: the page at its right is the property grid", () => {
     expect(win).toContain("{#if splittable}");
   });
   // Through `layStripHere` since v0.9 E545, which moves one laid elsewhere or begins one not laid yet.
-  test("a project's first strip asks its connection and size (R9)", () => {
-    expect(win).toContain("{#if firstStrip && toLay.length}");
-    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
+  test("every strip not laid before asks its connection and size (v0.9 E918; the project's first alone before)", () => {
+    expect(win).toContain("{#if toLay.find((t) => t.name === laying?.name)?.fresh}");
+    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, { connection: l.connection, size: l.size })");
   });
 });

@@ -7,8 +7,10 @@ import type { Project } from "./model";
 import { wrapWords } from "./packpages";
 import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { blockWords } from "./termnames";
+import { pushIn } from "./pushin.testkit";
 
 const ks = buildKs01(null);
+pushIn(ks.project);
 const cp01 = buildCp01(null).project;
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 

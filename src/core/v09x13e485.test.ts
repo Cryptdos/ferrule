@@ -5,11 +5,12 @@ import { clone, type Project, type TermBlock } from "./model";
 import { panel3d } from "./panel3d";
 import { blockHeight, blockWidth, placedStrips, stripBlocks, stripBuilt, stripItem, type PlacedStrip } from "./strips";
 import { stackOf, termFigures } from "./termrules";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E485: each block drawn at its catalogued size (as drafted, 21:00). Found refitting the models (19:19 to 20:59):
 // a 4 mm² two-level screw block was drawn 69.5 long, the compact one's length, where its body is 95.5; a fused block and
 // a block of three or four wires likewise came out short.
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 const blk = (levels: TermBlock["levels"], o: Partial<TermBlock> = {}): TermBlock => ({ id: "b", kind: "block", levels, ...o });
 const H = (b: TermBlock, p: Project = ks, s = "X22") => blockHeight(p, s, b);

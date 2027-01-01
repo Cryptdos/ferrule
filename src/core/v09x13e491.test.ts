@@ -8,8 +8,9 @@ import { billOfMaterials } from "./schedules";
 import { placedStrips, type PlacedStrip } from "./strips";
 import { blockWords } from "./termnames";
 import { tableRows } from "./termtable";
+import { pushIn } from "./pushin.testkit";
 
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const cp01 = buildCp01(null).project;
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 const CODE = /[PS]-\dL-\dC-/;

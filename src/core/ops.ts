@@ -6137,11 +6137,11 @@ export function setBlocks(
   const was = blocksOf(rs, ids);
   // Changed on copies, checked, then put in: a refused change leaves every block as it was (09:14).
   const bs: TermBlock[] = was.map((b) => JSON.parse(JSON.stringify(b)));
-  const st = project.strips?.[strip] ?? {};
+  const st = stripSettingsOf(project, strip);
   const cut: { id: string; n: number }[] = [];
   for (const b of bs) {
-    if (patch.size !== undefined) patch.size === null || patch.size === (st.size ?? 2.5) ? delete b.size : (b.size = patch.size);
-    if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
+    if (patch.size !== undefined) patch.size === null || patch.size === st.size ? delete b.size : (b.size = patch.size);
+    if (patch.connection !== undefined) patch.connection === null || patch.connection === st.connection ? delete b.connection : (b.connection = patch.connection);
     // A value that's the block's start goes back to it: its strip's, or black on a fused block (v0.9 E481).
     if (patch.colour !== undefined) patch.colour === null || patch.colour === blockColourStart(project, strip, b) ? delete b.colour : (b.colour = patch.colour);
     // Its flash cover, fitted or not (v0.9 E476).
@@ -6156,7 +6156,7 @@ export function setBlocks(
     if (patch.levels !== undefined) {
       const n = Math.min(3, Math.max(1, Math.round(patch.levels)));
       // A level added takes the function that makes a real stack, where one does (09:14).
-      const fns = grownLevels(b.levels.map((l) => l.fn), n, b.connection ?? st.connection ?? "push", b.size ?? st.size ?? 2.5);
+      const fns = grownLevels(b.levels.map((l) => l.fn), n, b.connection ?? st.connection, b.size ?? st.size);
       while (b.levels.length < n) b.levels.push({ fn: fns[b.levels.length] ?? "feed" });
       if (b.levels.length > n) {
         b.levels = b.levels.slice(0, n);
@@ -6328,37 +6328,50 @@ export function setStripDefault(project: Project, strip: string, b: Omit<TermBlo
 
 /**
  * A strip laid on a rail (v0.9 E405): one already somewhere keeps its settings; a new one copies the project's last
- * strip's; the project's first takes what it was given (R9: it asks, as nothing's built in).
+ * strip's, with the connection and size it was asked for (v0.9 E918: every new strip's, the project's first's alone before).
  */
-export function newStripOnRail(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): RailStrip {
+export function newStripOnRail(project: Project, pageId: string, railId: string, strip: string, at: number, asked?: Pick<StripSettings, "connection" | "size">): RailStrip {
   const name = strip.trim();
   if (!name) throw new OpError("Give the strip a name");
   if ((railOf(project, pageId, railId).strips ?? []).some((s) => s.strip === name)) throw new OpError(`${name} is on that rail already`);
   const known = new Set(Object.keys(project.strips ?? {}));
   if (!known.has(name)) {
     const last = Object.keys(project.strips ?? {}).at(-1);
-    const from = last ? project.strips![last]! : first;
-    if (from) {
-      // Its settings, never another strip's blocks kept off its rail (v0.9 E461).
-      const { dflt, off: _off, ...rest } = from as StripSettings;
-      setStripSettings(project, name, { ...rest, ...(dflt ? { dflt: blockPattern(dflt) } : {}) });
-    }
+    // Its settings, never another strip's blocks kept off its rail (v0.9 E461).
+    const { dflt, off: _off, ...rest }: StripSettings = last ? project.strips![last]! : {};
+    setStripSettings(project, name, { ...rest, ...(dflt ? { dflt: blockPattern(dflt) } : {}) });
   }
+  if (asked) setStripSettings(project, name, asked);
   return railStrip(project, pageId, railId, name, at);
 }
 
 /**
  * *Lay a strip here…* (v0.9 E545, ruled 26 Dec 2026, 23:19: only a strip that exists, no new names): one laid on another
  * rail moves here with its blocks and jumpers, as one dragged there does (`moveStripToRail`, kept on the rail, refused
- * where it's longer than the rail); one not laid yet begins here (`newStripOnRail`), one kept off its rail with its
- * blocks back. A name the project hasn't is refused: a strip is named by its terminals in Draft. Returns where it went.
+ * where it's longer than the rail); one kept off its rail comes with its blocks back; **one not laid before comes with a
+ * block for each of its terminals** (v0.9 E918, ruled 1 Jan 2027, 09:47: empty before), as *Generate from numbers…* makes
+ * them, in number order, at the connection and size asked. Kept on the rail where it fits; one longer starts at the rail's
+ * start and runs off its end, which Check says. A name the project hasn't is refused: a strip is named by its terminals in
+ * Draft. Returns where it went.
  */
-export function layStripHere(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): number {
+export function layStripHere(project: Project, pageId: string, railId: string, strip: string, at: number, asked?: Pick<StripSettings, "connection" | "size">): number {
   const name = strip.trim();
   if (!stripNames(project).includes(name)) throw new OpError(`There's no strip ${name || "of that name"}: a strip is named by its terminals in Draft`);
   const there = placedStrips(project).find((ps) => ps.rs.strip === name && ps.rail.id !== railId);
   if (there) return moveStripToRail(project, there.page.id, there.rail.id, name, railId, at, pageId);
-  return newStripOnRail(project, pageId, railId, name, at, first).at ?? at;
+  const back = !!project.strips?.[name]?.off;
+  newStripOnRail(project, pageId, railId, name, at, back ? undefined : asked);
+  const ids = back ? [] : generatedBlocks(project, name).map((g) => g.id);
+  if (ids.length) generateFromNumbers(project, pageId, railId, name, ids);
+  return slideStrip(project, pageId, railId, name, at);
+}
+
+/** How long a strip will be as *Lay a strip here…* lays it (v0.9 E918), mm: with the blocks it has, or the ones it'll come with. */
+export function lengthAsLaid(project: Project, strip: string, asked: Pick<StripSettings, "connection" | "size">): number {
+  const has = placedStrips(project).find((ps) => ps.rs.strip === strip)?.rs.pieces ?? project.strips?.[strip]?.off?.pieces;
+  const as: Project = has ? project : { ...project, strips: { ...project.strips, [strip]: { ...project.strips?.[strip], ...asked } } };
+  const pieces = has ?? generatedBlocks(as, strip).map((g): TermBlock => ({ id: g.id, kind: "block", levels: [{ fn: g.fn, on: g.id }], size: g.size }));
+  return pieces.length ? builtExtent(stripBuilt(as, { strip, at: 0, pieces })).w : 0;
 }
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */

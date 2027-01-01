@@ -10,8 +10,9 @@ import { getSymbol } from "./symbols";
 import { blockRows } from "./termpage";
 import { tableRows } from "./termtable";
 import { parseProject } from "./validate";
+import { pushIn } from "./pushin.testkit";
 
-const ks = buildKs01(null).project;
+const ks = pushIn(buildKs01(null).project);
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 // A note a ring since v0.9 E584, on X25's two blocks of three connections (one on all six of X21's terminals before).
 const NOTE = "Door ring, both legs";

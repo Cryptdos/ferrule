@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, type StripLine } from "./buildpack";
 import type { Project } from "./model";
+import { pushIn } from "./pushin.testkit";
 
 // v0.9 E576 (ruled 27 Dec 2026, 08:43, as last drafted): each piece's line its part, in bold black, then what to do with
 // it under it, in blue, a line each: its markers, the side said, its fuse in, its flash cover on, its note for the
 // builder; a jumper's in red. No *click it on*. Where it's clipped on is said only where it matters: the strip's first
 // piece, from the rail's end (E572), and the first piece after a gap, from the piece before it.
-const ks = buildKs01(null).project as Project;
+const ks = pushIn(buildKs01(null).project) as Project;
 const lines = (s: string): StripLine[] => buildPack(ks).filter((pg) => pg.strip?.name === s).flatMap((pg) => pg.strip!.lines);
 
 describe("v0.9 E576: a fitting line split, what to get, then what to do with it", () => {

@@ -9,10 +9,12 @@ import { FORMAT_VERSION, newProject } from "./model";
 import { addGaItem, deletePage, ensurePanel, setPanelSize, setStandoff, updateGaItem, updateProjectDevice } from "./ops";
 import { surfacesOf } from "./panel";
 import { parseProject } from "./validate";
+import { pushIn } from "./pushin.testkit";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const ks = () => {
   const k = buildKs01(null);
+  pushIn(k.project);
   const p = k.project;
   // The depths as E4 measured them, from the enclosure's back; a plate's standoff is v0.9 E203's (its step's tests).
   setStandoff(p, 0);

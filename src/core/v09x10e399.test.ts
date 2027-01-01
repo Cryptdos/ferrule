@@ -23,11 +23,13 @@ describe("v0.9 E399: the figures", () => {
     expect(TERM_FIGURES.height.screw).toEqual({ "1": 60, "2": 69.5, "3": 116, "1s": 60, "2s": 72.5 });
     expect([TERM_FIGURES.bracket, TERM_FIGURES.plate, TERM_FIGURES.partition, TERM_FIGURES.tolerance, TERM_FIGURES.markers]).toEqual([8, 1.5, 2, 0.2, "field"]);
     const p = newProject("t");
-    expect(blockHeight(p, "X1", { levels: [{ fn: "feed" }] })).toBe(55);
+    expect(blockHeight(p, "X1", { connection: "push", levels: [{ fn: "feed" }] })).toBe(55);
     // A fused block at its own body's since v0.9 E485 (two levels push-in 127.5); a disconnect's at the figures'.
-    expect(blockHeight(p, "X1", { levels: [{ fn: "fuse" }, { fn: "feed" }] })).toBe(127.5);
-    expect(blockHeight(p, "X1", { levels: [{ fn: "disconnect" }, { fn: "feed" }] })).toBe(115);
+    expect(blockHeight(p, "X1", { connection: "push", levels: [{ fn: "fuse" }, { fn: "feed" }] })).toBe(127.5);
+    expect(blockHeight(p, "X1", { connection: "push", levels: [{ fn: "disconnect" }, { fn: "feed" }] })).toBe(115);
     expect(blockHeight(p, "X1", { connection: "screw", levels: [{ fn: "feed" }, { fn: "feed" }] })).toBe(69.5);
+    // A strip with none of its own is screw (v0.9 E918).
+    expect(blockHeight(p, "X1", { levels: [{ fn: "feed" }] })).toBe(60);
     expect(blockWidth(p, "X1", { size: 6, connection: "screw", levels: [{ fn: "fuse" }] })).toBe(8);
   });
 });
@@ -59,7 +61,7 @@ describe("v0.9 E399: editable in Rules of thumb (V3)", () => {
     const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 400, h: 35 });
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id));
     const before = placedStrips(p)[0]!.w;
-    setTermFigure(p, "width", 6.1, { connection: "push", col: "2.5" });
+    setTermFigure(p, "width", 6.1, { connection: "screw", col: "2.5" });
     expect(placedStrips(p)[0]!.w).toBeCloseTo(before + 2, 6);
   });
   test("the Panel window's Rules of thumb shows the table and the common stacks, read only", () => {
