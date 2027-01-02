@@ -52,6 +52,8 @@ export interface TCol {
   key: string;
   label: string;
   w: number;
+  /** Its words take short codes (v0.9 E954). */
+  codes?: true;
 }
 
 /** What sets a cell: words, a figure, or a pick from a list (a drop-down's, a tick's *Yes* or *No*); none, read only. */
@@ -144,10 +146,10 @@ function feedChoices(project: Project): GridOption[] {
 }
 
 /** The columns of a kind's parts, in Properties' order: its settings, its device, its label and tag, its look. */
-const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: Element) => boolean }[] = [
+const PART_COLS: (TCol & { has: (p: Project, el: Element) => boolean })[] = [
   { key: "device", label: "Device", w: 190, has: (p, el) => !!deviceKey(p, el) },
-  { key: "label", label: "Label", w: 200, has: (_, el) => takesLabel(el) },
-  { key: "legend", label: "Legend", w: 150, has: takesLegend },
+  { key: "label", label: "Label", w: 200, codes: true, has: (_, el) => takesLabel(el) },
+  { key: "legend", label: "Legend", w: 150, codes: true, has: takesLegend },
   { key: "labelWidth", label: "Label width", w: 90, has: (_, el) => takesLabel(el) },
   { key: "cores", label: "Cores", w: 160, has: (_, el) => el.symbol === "screen" },
   { key: "textWidth", label: "Text width", w: 90, has: (_, el) => isView(el) },
@@ -171,7 +173,7 @@ const WIRE_COLS: TCol[] = [
 /** What every kind shares, for *All* and *By sheet*: its kind, its label and whether its tag is fixed. */
 export const SHARED_COLS: TCol[] = [
   { key: "type", label: "Type", w: 150 },
-  { key: "label", label: "Label", w: 300 },
+  { key: "label", label: "Label", w: 300, codes: true },
 ];
 
 /** The columns of a kind picked in the list (v0.9 E477, ruled 16:43): its parts' settings, any of them has, laid sideways. */
@@ -181,7 +183,7 @@ export function kindCols(project: Project, kind: string, things: TThing[]): TCol
   const def = requireSymbol(kind);
   // Never a rail's or a block's supply or core colour (v0.9 E311): each asks whether its wires follow, a bar at a time.
   const own = def.params.filter((p) => !(isBar({ symbol: kind } as Element) && (p.key === "colour" || p.key === "dist")) && els.some((el) => ownRows(project, el).has(p.key) && ownRows(project, el).get(p.key)!.editor.kind !== "read")).map((p) => ({ key: `p:${p.key}`, label: els.map((el) => ownRows(project, el).get(p.key)?.label).find(Boolean) ?? p.label, w: 130 }));
-  return [...own, ...PART_COLS.filter((c) => els.some((el) => c.has(project, el))).map(({ key, label, w }) => ({ key, label, w }))];
+  return [...own, ...PART_COLS.filter((c) => els.some((el) => c.has(project, el))).map(({ has: _has, ...c }) => c)];
 }
 
 /**

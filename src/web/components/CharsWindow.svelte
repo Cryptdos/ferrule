@@ -3,6 +3,11 @@
   /** Its tab and what was being built, for this session (v0.8 E334, v0.9 E840): not kept between sessions. */
   let lastTab: "chars" | "fields" | "symbols" = "chars";
   let lastBox: CharBox = newBox();
+  /** The kinds of field open, and whether their codes go in in capitals (v0.9 E954). */
+  let lastOpen: string[] = ["project"];
+  let lastCaps = false;
+  /** How many of a kind are listed: past them, a word finds one. */
+  const LISTED = 100;
 </script>
 
 <script lang="ts">
@@ -20,7 +25,8 @@
   import { untrack } from "svelte";
   import { backTo, cleared, putIn, typedIn, usedNow } from "../charbox";
   import { drawPart, findDrawn, isDrawnPart } from "../../core/drawnparts";
-  import { DRAFTING_CHARACTERS, fieldChoices, resolveFields, type FieldChoice } from "../../core/fields";
+  import { DRAFTING_CHARACTERS, codeGroups, inCapitals, resolveFields, type CodeThing } from "../../core/fields";
+  import { codesPicked } from "../codespicked";
   import type { Editor } from "../editor.svelte";
   import { ctrlHeld } from "../keys";
   import Icon from "./Icon.svelte";
@@ -48,21 +54,30 @@
   const hit = (...s: string[]) => !q || s.some((x) => x.toLowerCase().includes(q));
   const chars = $derived(DRAFTING_CHARACTERS.filter((c) => hit(c.char, c.name)));
   const page = $derived(editor.project.pages.find((p) => p.id === editor.pageId));
-  const groups = $derived(
-    fieldChoices(editor.project, page ? { page } : undefined)
-      .map((g) => ({ ...g, fields: g.fields.filter((f) => hit(f.name, f.now, f.field, f.of ?? "", f.ofSays ?? "")) }))
-      .filter((g) => g.fields.length),
-  );
-  /** A group's fields folded by the item they're of (each plant's), else one run. */
-  const folds = (fields: FieldChoice[]) => {
-    const out: { of: string; says: string; fields: FieldChoice[] }[] = [];
-    for (const f of fields) {
-      const last = out[out.length - 1];
-      if (last && last.of === (f.of ?? "")) last.fields.push(f);
-      else out.push({ of: f.of ?? "", says: f.ofSays ?? "", fields: [f] });
-    }
-    return out;
-  };
+  /**
+   * The fields (v0.9 E954): a kind at a time, its things under it and what can be asked of each under that, each opened as
+   * it's wanted. What's picked on the sheet is first. What one gives is worked out as it's shown.
+   */
+  const every = $derived(tab === "fields" ? codeGroups(editor.project) : []);
+  const words = $derived(q.split(/\s+/).filter(Boolean));
+  /** What of a thing a search finds: all of it by its own words, or only what's asked for by name. None, it isn't found. */
+  function found(t: CodeThing, group: string): CodeThing | undefined {
+    const hay = `${group} ${t.name} ${t.says ?? ""}`.toLowerCase();
+    const left = words.filter((w) => !hay.includes(w));
+    if (!left.length) return t;
+    const codes = left.length < words.length || t.codes.length === 1 ? t.codes.filter((c) => left.every((w) => `${c.name} ${c.code}`.toLowerCase().includes(w))) : [];
+    return codes.length ? { ...t, codes } : undefined;
+  }
+  const groups = $derived(words.length ? every.map((g) => ({ ...g, things: g.things.flatMap((t) => found(t, g.group) ?? []) })).filter((g) => g.things.length) : every);
+  const picked = $derived(tab === "fields" && !words.length ? codesPicked(editor.project, editor.selection, every) : []);
+  let opened: string[] = $state(lastOpen);
+  let caps = $state(lastCaps);
+  $effect(() => {
+    lastOpen = opened;
+    lastCaps = caps;
+  });
+  const flip = (kind: string, on: boolean) => (opened = on ? [...new Set([...opened, kind])] : opened.filter((k) => k !== kind));
+  const gives = (code: string) => resolveFields(caps ? inCapitals(code) : code, editor.project, page ? { page } : undefined);
 
   const symbols = $derived(findDrawn(search));
   const inHand = (id: string) => editor.tool === "place" && editor.placeSymbol === id;
@@ -158,7 +173,7 @@
     {:else}
       <!-- What's being built (v0.9 E840): over the search, as it's what's copied. -->
       <div class="built">
-        <input class="words" type="text" placeholder="Click characters into here, and type between them" aria-label="What's copied" title={box.text} bind:this={el} value={box.text} oninput={here} onkeyup={here} onpointerup={here} onkeydown={key} />
+        <input class="words" type="text" placeholder="Click them into here, type between" aria-label="What's copied" title={box.text} data-codes="" bind:this={el} value={box.text} oninput={here} onkeyup={here} onpointerup={here} onkeydown={key} />
         {#if canCopy}<button type="button" disabled={!box.text} title="Copy what's in the box: every click does as well" onclick={() => void copy()}>Copy</button>{/if}
         <button type="button" class="icon" disabled={!box.text} title="Empty it: it stays under here to be had again" aria-label="Empty it" onclick={() => ((box = cleared(box)), show())}><Icon name="close" size={12} /></button>
       </div>
@@ -174,7 +189,10 @@
         <p class="how warn">This browser won't let the page copy for you here (Ferrule opened from another PC). A click picks the whole box, then <kbd>Ctrl+C</kbd>.</p>
       {/if}
     {/if}
-    <input class="search" type="search" placeholder="Search" bind:value={search} aria-label="Search characters, fields and symbols" />
+    <input class="search" type="search" placeholder={tab === "fields" ? "Search: ups colour, 2-14 label" : "Search"} bind:value={search} aria-label="Search characters, fields and symbols" />
+    {#if tab === "fields"}
+      <label class="caps" title={"What a code gives follows how it's written: .colour orange, .Colour Orange, .COLOUR ORANGE"}><input type="checkbox" bind:checked={caps} /> In capitals <span class="says">· or type <kbd>{"{"}</kbd> in any label's box: they're offered there</span></label>
+    {/if}
     <div class="body">
       {#if tab === "chars"}
         <div class="chars">
@@ -194,19 +212,18 @@
         </div>
         {#if !symbols.length}<p class="none">No symbol matches.</p>{/if}
       {:else}
-        {#each groups as g (g.group)}
-          <div class="group">{g.group}</div>
-          {#each folds(g.fields) as f (f.of + f.fields[0]!.field)}
-            {#if f.of}
-              <details open={!!q}>
-                <!-- Its tag, a dot and its description (v0.9 E498), the description faint and whole on hover. -->
-                <summary title={f.says ? `${f.of} • ${f.says}` : f.of}>{f.of}{#if f.says}<span class="dot">{" • "}</span><span class="says">{f.says}</span>{/if}</summary>
-                {#each f.fields as x (x.field)}{@render row(x)}{/each}
-              </details>
-            {:else}
-              {#each f.fields as x (x.field)}{@render row(x)}{/each}
+        {#if picked.length}
+          <div class="group">Picked</div>
+          {#each picked as t (t.kind + t.ref)}{@render thing(t, true)}{/each}
+        {/if}
+        {#each groups as g (g.kind)}
+          <details class="kind" open={!!words.length || opened.includes(g.kind)} ontoggle={(e) => !words.length && flip(g.kind, e.currentTarget.open)}>
+            <summary>{g.group}<span class="says">{" "}{g.things.length}</span></summary>
+            {#if words.length || opened.includes(g.kind)}
+              {#each g.things.slice(0, LISTED) as t (t.kind + t.ref)}{@render thing(t, words.length > 0 && g.things.length <= 3)}{/each}
+              {#if g.things.length > LISTED}<p class="none">{g.things.length - LISTED} more: a word of its tag or its label finds one.</p>{/if}
             {/if}
-          {/each}
+          </details>
         {/each}
         {#if !groups.length}<p class="none">No field matches.</p>{/if}
       {/if}
@@ -214,10 +231,22 @@
   </div>
 </Modal>
 
-{#snippet row(f: FieldChoice)}
-  <button class="field" title={f.field} onclick={() => put(f.field)}>
-    <span class="name">{f.of && f.name.startsWith(`${f.of} `) ? f.name.slice(f.of.length + 1) : f.name}</span>
-    <span class="now">{#if f.colour}<Swatch code={f.colour} /> {/if}{f.now || "–"}</span>
+<!-- One thing: a line where its code's the whole of it, else a fold of what can be asked of it. -->
+{#snippet thing(t: CodeThing, wide: boolean)}
+  {#if t.codes.length === 1}
+    {@render row(t, t.codes[0]!, t.codes[0]!.name === t.name ? t.name : `${t.name} · ${t.codes[0]!.name.toLowerCase()}`)}
+  {:else}
+    <details open={wide}>
+      <!-- Its tag, a dot and its description (v0.9 E498), the description faint and whole on hover. -->
+      <summary title={t.says ? `${t.name} • ${t.says}` : t.name}>{t.name}{#if t.says}<span class="dot">{" • "}</span><span class="says">{t.says}</span>{/if}</summary>
+      {#each t.codes as c (c.code)}{@render row(t, c, c.name)}{/each}
+    </details>
+  {/if}
+{/snippet}
+{#snippet row(t: CodeThing, c: { code: string; name: string }, name: string)}
+  <button class="field" title={c.code} onclick={() => put(caps ? inCapitals(c.code) : c.code)}>
+    <span class="name">{name}</span>
+    <span class="now">{#if t.colour && c.name === "Colour"}<Swatch code={t.colour} />{" "}{/if}{gives(c.code) || "–"}</span>
   </button>
 {/snippet}
 
@@ -343,6 +372,24 @@
   }
   .group:first-child {
     margin-top: 0;
+  }
+  /* A kind of thing (v0.9 E954), closed till it's wanted: its heading as a group's, how many after it. */
+  .kind {
+    border-top: 1px solid var(--line);
+    padding: 4px 0;
+  }
+  .kind > summary {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .caps {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .caps .says {
+    color: var(--text-3);
   }
   details {
     margin: 0 0 2px;

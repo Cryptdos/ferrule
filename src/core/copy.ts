@@ -8,6 +8,7 @@ import { fitBlock, spreadBlock } from "./blocks";
 import { refreshConductors } from "./conductors";
 import type { Vec } from "./geometry";
 import { AREA_UNITS, columnOf } from "./geometry";
+import { remapFields } from "./fields";
 import { syncButtonLamps } from "./ga";
 import { fillColours } from "./legcolours";
 import { clone, newId, plantLabel, type Element, type Page, type PlantItem, type Project, type Segment, type TerminalRef } from "./model";
@@ -142,6 +143,8 @@ export function placeClip(project: Project, page: Page, clip: Clip, opts: PlaceO
       fitToSheet(project, item, el);
     }
   }
+  // Words of a part copied with them are of its copy (v0.9 E954); of one that isn't, they stay of it.
+  for (const { el } of copies) if (el.label) el.label = remapFields(el.label, { part: of });
   for (const { src, el } of copies) {
     for (const l of src.links) {
       const mine = of.get(l);

@@ -510,7 +510,7 @@ export const TOOLS: Tool[] = [
   {
     name: "add_element",
     description:
-      "Place a symbol on a sheet. Leave tag empty: renumber generates it. Returns its id and terminal positions. Labels may contain fields like {plant:SF-01.tag}.",
+      "Place a symbol on a sheet. Leave tag empty: renumber generates it. Returns its id and terminal positions. Labels may contain short codes, each giving what it is now: {plant:SF-01.tag}, {supply:UPS UL.colour} (.COLOUR for capitals), {part:F2-14.label}, {sheet}, {project:title}; a thing by its id or its name.",
     inputSchema: obj(
       {
         project,

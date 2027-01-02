@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
-import { fieldChoices, resolveFields } from "./fields";
+import { codeGroups, inCapitals, resolveFields } from "./fields";
 import { newProject } from "./model";
 import { addElement, addSupply, setWireRow, updateDistribution, updateSupply } from "./ops";
 import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
@@ -56,9 +56,10 @@ describe("v0.9 E953: a supply's colour, and the rest of it, as a short code", ()
   });
   test("offered with what each gives now, folded by its conductor; any other kind's in capitals as well", () => {
     const { p, ul, say } = panel();
-    const its = fieldChoices(p).find((g) => g.group === "Supplies")!.fields.filter((f) => f.of === "UPS UL");
-    expect(its.map((f) => [f.name, f.now])).toEqual([["UPS UL all of it", "UL · 230 V AC (12)"], ["UPS UL colour", "orange"], ["UPS UL size", "2.5mm²"], ["UPS UL voltage", "230 V AC"], ["UPS UL wire number", "12"], ["UPS UL name", "UL"], ["UPS UL supply", "UPS"]]);
-    expect(its.find((f) => f.colour)).toMatchObject({ field: `{supply:${ul.id}.colour}`, colour: "Og" });
+    const its = codeGroups(p).find((g) => g.group === "Supplies")!.things.find((t) => t.name === "UPS UL")!;
+    expect(its.codes.map((c) => [c.name, say(c.code)])).toEqual([["All of it", "UL · 230 V AC (12)"], ["Colour", "orange"], ["Size", "2.5mm²"], ["Voltage", "230 V AC"], ["Wire number", "12"], ["Name", "UL"], ["Supply", "UPS"]]);
+    expect([its.colour, its.codes[1]!.code]).toEqual(["Og", `{supply:${ul.id}.colour}`]);
+    expect([its.codes[1]!.code, its.codes[0]!.code, "{project:title}", "{sheet}", "{rev:date}"].map(inCapitals)).toEqual([`{supply:${ul.id}.COLOUR}`, `{supply:${ul.id}}`, "{project:TITLE}", "{sheet}", "{rev:date}"]);
     p.project.title = "Plant room";
     p.project.drawingNo = "E-101a";
     expect([say("{project:title}"), say("{project:TITLE}"), say("{project:drawingNo}"), say("{project:DRAWINGNO}")]).toEqual(["Plant room", "PLANT ROOM", "E-101a", "E-101A"]);

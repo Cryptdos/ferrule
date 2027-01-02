@@ -300,6 +300,8 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     })),
   );
   const put = placeClip(project, page, { elements, segments: t.segments, cables: t.cables }, { by: offset, coil: (id) => coils.get(id) });
+  // A section's words of a part stamped with it are of that one (v0.9 E954), as the parts' own are.
+  for (const s of page.sections) s.label = remapFields(s.label, { part: put.of });
   // A contact on a coil that isn't in the template stays on it (v0.4.x T6), listed; one whose coil isn't in the project,
   // or a link end with no partner, is to be linked by hand.
   const kept: StampResult["kept"] = [];

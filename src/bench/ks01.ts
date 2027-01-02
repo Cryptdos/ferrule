@@ -1963,15 +1963,35 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     ].join("\n"),
     params: { width: 120 },
   });
+  // v0.9 E954: a part's, any sheet's, the panel's data's, a device's, and a network's name and what it speaks apart; and one
+  // that says itself, which stays as typed.
+  {
+    const own = add("text", 6, 34, { params: { width: 120 } });
+    const fused = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "fuse" && e.label && e.params.rating)!;
+    const dev = p.devices!.find((d) => d.maker && d.part)!;
+    updateElement(p, page.id, own.id, {
+      label: [
+        `A PART: {part:${fused.id}.tag}, {part:${fused.id}.label}, {part:${fused.id}.rating}, AT {part:${fused.id}.place}`,
+        `SEE SHEET {sheet:${doorSheet.id}.number}, {sheet:${doorSheet.id}.TITLE}`,
+        "THE ENCLOSURE: {panel:enclosure}, {panel:mainsEntry} ENTRY",
+        `A DEVICE: {device:${dev.id}.maker} {device:${dev.id}.part}; A BUS: {network:${bus.id}.name}, {network:${bus.id}.PROTOCOL}`,
+        `ITSELF: {part:${own.id}.label}`,
+      ].join("\n"),
+    });
+  }
   note(6, 60, [
-    "Short codes (E335): This sheet 27 of 28; the latest",
-    "revision's number, date, by and description; the",
+    "Short codes (E335): this sheet and the sheet count; the",
+    "latest revision's number, date, by and description; the",
     "gateway's tag and places (renumber: they follow), its",
     "device, its network (no address, v0.9 E678); a bus's",
     "line; a supply's conductor, its colour and size, and an",
     "external voltage's colour in capitals (v0.9 E953). GONE",
     "stays as typed. The characters: Δ and × in the drawing",
     "font, the rest not.",
+    "Under them (v0.9 E954): a part's, the door's sheet's (move",
+    "it: the number follows), the panel's data, a device's. ITSELF",
+    "stays as typed. Type { in any label's box and they're",
+    "offered there.",
   ]);
   const fieldsSheet2 = sheet("Fields, a second sheet");
   page = fieldsSheet2;

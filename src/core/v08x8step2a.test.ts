@@ -6,7 +6,7 @@ import { buildCp02 } from "../bench/cp02";
 import { getSymbol } from "./symbols";
 import { things } from "./points";
 import { filterLines, pickGroups, pickLine } from "./picklist";
-import { PROJECT_FIELDS, fieldChoices, resolveFields } from "./fields";
+import { PROJECT_FIELDS, codeGroups, resolveFields } from "./fields";
 import { groupMarkers, wireMarkers } from "./schedules";
 import { tableRelease } from "../web/labeldrag";
 
@@ -71,21 +71,18 @@ describe("E172: one searchable list for picking a thing in a condition", () => {
 
 describe("E176: the field picker lists every field a text can take", () => {
   test("Project first, every detail the Project window has, the serial among them, with what each gives now", () => {
-    const gs = fieldChoices(ks);
+    const gs = codeGroups(ks);
     expect(gs[0]!.group).toBe("Project");
-    const proj = gs[0]!.fields;
-    for (const f of PROJECT_FIELDS) expect(proj.some((x) => x.field === `{project:${f.key}}` && x.name === f.label)).toBe(true);
-    const serial = proj.find((x) => x.field === "{project:serialNo}")!;
-    expect(serial.now).toBe(ks.project.serialNo);
+    const proj = gs[0]!.things;
+    for (const f of PROJECT_FIELDS) expect(proj.some((x) => x.codes[0]!.code === `{project:${f.key}}` && x.name === f.label)).toBe(true);
+    expect(resolveFields("{project:serialNo}", ks)).toBe(ks.project.serialNo);
     // The sheet count and the revision are groups of their own since v0.8 E335.
-    expect(gs.find((g) => g.group === "Sheet")!.fields.map((x) => x.field)).toContain("{sheets}");
-    expect(gs.find((g) => g.group === "Revision")!.fields.map((x) => x.field)).toContain("{rev}");
-  });
-  test("each field it offers resolves", () => {
-    for (const g of fieldChoices(ks)) for (const f of g.fields) expect(resolveFields(f.field, ks)).toBe(f.now);
+    const codes = (group: string) => gs.find((g) => g.group === group)!.things.flatMap((t) => t.codes.map((c) => c.code));
+    expect(codes("Sheet")).toContain("{sheets}");
+    expect(codes("Revision")).toContain("{rev}");
   });
   test("plant follows, its tag and description", () => {
-    const gs = fieldChoices(ks);
+    const gs = codeGroups(ks);
     if (ks.plant.length) expect(gs.map((g) => g.group)).toContain("Plant");
   });
 });

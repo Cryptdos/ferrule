@@ -16,7 +16,7 @@ import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { withSpoken, byItself, ioWord, isBlankPoint, matchPoints, parseDevicePoints, placeTerminals, pointsStand, samePoint, takePoint, terminalKeys } from "./devicepoints";
 import { earthBarDiffers, partDiffers } from "./drives";
 import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type ProjectDevice, CUTOUT_RE } from "./devices";
-import { resolveFields } from "./fields";
+import { remapFields, resolveFields } from "./fields";
 import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } from "./equipment";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -1370,7 +1370,11 @@ export function duplicatePage(project: Project, pageId: string, left: PlantItem[
   copy.boundaryY = src.boundaryY;
   copy.sections = src.sections.map((sc) => ({ ...sc, id: newId("sec"), rect: [...sc.rect] as Section["rect"] }));
   // Plant and modules drawn already are left out, with their wires (v0.9 E230).
-  left.push(...placeClip(project, copy, clip).left);
+  const put = placeClip(project, copy, clip);
+  left.push(...put.left);
+  // Its words of a part on it are of the copy's (v0.9 E954).
+  for (const at of copy.sections) at.label = remapFields(at.label, { part: put.of });
+  copy.title = remapFields(copy.title, { part: put.of });
   return copy;
 }
 

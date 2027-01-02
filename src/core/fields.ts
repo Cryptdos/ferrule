@@ -10,21 +10,29 @@
  * figure with its unit, and a number, stay as they are.
  */
 import { SUPPLY_SYSTEMS, WIRE_ROWS, plantLabel, sizeText } from "./model";
-import type { Distribution, Network, Page, PlantItem, Project, ProjectInfo, Supply, WireRow } from "./model";
+import type { Distribution, Element, Network, Page, PlantItem, Project, ProjectInfo, Supply, WireRow } from "./model";
 import type { ProjectDevice } from "./devices";
 import { viewsOf } from "./modules";
 import { networkMembers } from "./addresses";
 import { projectMemo, withElementIndex } from "./elementindex";
+import { panelPlaceOf } from "./ga";
+import { panelRows } from "./panelrows";
+import { fusedRating, ratingWords } from "./schedules";
+import { benchOf } from "./symbols";
+import { displayTag } from "./tags";
 import { colourWords } from "./wirecolours";
 import { lineSize } from "./wiresizes";
+import { address, locate, masterOf } from "./xref";
 
 type FieldProject = Pick<Project, "plant"> &
-  Partial<Pick<Project, "project" | "pages" | "revisions" | "networks" | "supplies" | "distributions" | "devices" | "wireRows">>;
+  Partial<Pick<Project, "project" | "pages" | "revisions" | "networks" | "supplies" | "distributions" | "devices" | "wireRows" | "panelData" | "panel">>;
 
 /** Where a text is drawn, for `{sheet}`: its sheet, or the element it's on (its sheet found when it's asked for). */
 interface FieldPlace {
   page?: Pick<Page, "number">;
   el?: string;
+  /** The labels and titles being read already (v0.9 E954): one that comes round to itself stays as typed. */
+  in?: readonly string[];
 }
 
 /** What can be asked of a thing: its word in the code, its name in the list; `asIs`, a figure or a number, in no case of its own. */
@@ -131,7 +139,7 @@ const deviceOf = (project: FieldProject, id: string | undefined): ProjectDevice 
 const PLANT: FieldKind = {
   kind: "plant",
   group: "Plant",
-  of: [{ key: "tag", name: "Tag" }, { key: "description", name: "Description" }, { key: "places", name: "Places" }, { key: "device", name: "Device" }, { key: "network", name: "Network" }],
+  of: [{ key: "tag", name: "Tag" }, { key: "description", name: "Description" }, { key: "system", name: "System" }, { key: "places", name: "Places" }, { key: "device", name: "Device" }, { key: "network", name: "Network" }],
   things: (project) => project.plant.map((p) => ({ ref: p.id, name: plantLabel(p), ...(p.description?.trim() ? { says: p.description.trim() } : {}) })),
   read: (project, ref, key) => {
     const p: PlantItem | undefined = project.plant.find((x) => x.id === ref) ?? project.plant.find((x) => x.tag === ref);
@@ -141,6 +149,8 @@ const PLANT: FieldKind = {
         return plantLabel(p!);
       case "description":
         return p!.description;
+      case "system":
+        return p!.system ?? "";
       // Its tag with its places after it, as a view's tag line prints them (v0.8 E343): *U18-60 (18-60)*.
       case "places": {
         const at = project.pages ? [...new Set(viewsOf(project as Project, p!.id).map((v) => v.address))].join(", ") : "";
@@ -159,11 +169,68 @@ const PLANT: FieldKind = {
 const NETWORK: FieldKind = {
   kind: "network",
   group: "Networks",
-  of: [ALL],
+  of: [ALL, { key: "name", name: "Name" }, { key: "protocol", name: "Protocol" }],
   things: (project) => (project.networks ?? []).map((n) => ({ ref: n.id, name: n.name })),
-  read: (project, ref) => {
+  read: (project, ref, key) => {
     const net = project.networks?.find((n) => n.id === ref) ?? project.networks?.find((n) => same(n.name, ref));
-    return net && networkLine(net);
+    return net && (key === "name" ? net.name : key === "protocol" ? (net.protocol ?? "") : networkLine(net));
+  },
+};
+
+/** A device of the project's (v0.9 E954). */
+const DEVICE: FieldKind = {
+  kind: "device",
+  group: "Devices",
+  of: [{ key: "name", name: "Name" }, { key: "maker", name: "Maker" }, { key: "part", name: "Part number" }],
+  things: (project) => ((project.devices ?? []) as ProjectDevice[]).map((d) => ({ ref: d.id, name: d.name, ...(d.maker || d.part ? { says: [d.maker, d.part].filter(Boolean).join(" ") } : {}) })),
+  read: (project, ref, key) => {
+    const d = deviceOf(project, ref) ?? (project.devices as ProjectDevice[] | undefined)?.find((x) => same(x.name, ref));
+    return d && (key === "name" ? d.name : key === "maker" ? (d.maker ?? "") : (d.part ?? ""));
+  },
+};
+
+// ---------------------------------------------------------------------------
+// The drawing's parts (v0.9 E954)
+
+/**
+ * A part codes are of: one with a tag of its own, drawn in Draft. A contact's is its coil's, plant has codes of its own, and
+ * a terminal's number is the strip's.
+ */
+function isPart(project: FieldProject, el: Element): boolean {
+  return !["junction", "terminal", "plant-view"].includes(el.symbol) && benchOf(el) === "draft" && !masterOf(project as Project, el) && !!displayTag(el, project as Project);
+}
+const oneLine = (t: string): string => t.replace(/\s*\n\s*/g, " ").trim();
+const PART: FieldKind = {
+  kind: "part",
+  group: "Parts",
+  of: [{ key: "tag", name: "Tag" }, { key: "label", name: "Label" }, { key: "rating", name: "Rating", asIs: true }, { key: "device", name: "Device" }, { key: "place", name: "Sheet and column", asIs: true }, { key: "panel", name: "On the panel" }],
+  things: (project) =>
+    (project.pages ?? []).flatMap((pg) => pg.elements.filter((el) => isPart(project, el)).map((el) => {
+      const says = oneLine(resolveFields(el.label ?? "", project, { el: el.id }));
+      return { ref: el.id, name: displayTag(el, project as Project), ...(says ? { says } : {}) };
+    })),
+  read: (project, ref, key, at) => {
+    if (!project.pages) return undefined;
+    const all = project as Project;
+    const q = locate(all, ref) ?? project.pages.flatMap((page) => page.elements.map((el) => ({ page, el }))).find(({ el }) => same(el.tag, ref) && isPart(project, el));
+    if (!q) return undefined;
+    switch (key) {
+      case "tag":
+        return displayTag(q.el, all);
+      case "label":
+        // Its own label in itself, or two that say each other.
+        if (at?.el === q.el.id || at?.in?.includes(q.el.id)) return undefined;
+        return oneLine(resolveFields(q.el.label ?? "", project, { el: q.el.id, in: [...(at?.in ?? []), ...(at?.el ? [at.el] : []), q.el.id] }));
+      case "rating":
+        return ratingWords(fusedRating(all, q.el));
+      case "device":
+        return makerPart(deviceOf(project, q.el.device));
+      case "place":
+        return address(q.page, q.el.pos);
+      case "panel":
+        return panelPlaceOf(all, q.el)?.where ?? "";
+    }
+    return undefined;
   },
 };
 
@@ -197,6 +264,16 @@ const PROJECT: FieldKind = {
     return key ? inCase(ref === key ? "" : ref, info[key]!) : undefined;
   },
 };
+/** A row of the panel's data or its build notes with something in it (v0.9 E954), by its name there. */
+const PANEL: FieldKind = {
+  kind: "panel",
+  group: "Panel data",
+  things: (project) => (project.pages ? panelRows(project as Project).filter((r) => r.value.trim()).map((r) => ({ ref: r.key, name: r.name })) : []),
+  read: (project, ref) => {
+    const rows = project.pages ? panelRows(project as Project) : [];
+    return (rows.find((r) => r.key === ref) ?? rows.find((r) => same(r.name, ref)))?.value;
+  },
+};
 /** The latest revision's other columns (v0.8 E335): `{rev:date}`, `{rev:by}`, `{rev:description}`. */
 const REVISION: FieldKind = {
   kind: "rev",
@@ -214,9 +291,23 @@ const sheetNumber = (project: FieldProject, at?: FieldPlace): string | undefined
   const page = at?.page ?? (at?.el && project.pages ? project.pages.find((pg) => pg.elements.some((e) => e.id === at.el)) : undefined);
   return page && String(page.number);
 };
-const sheetCount = (project: FieldProject): string | undefined => project.pages && String(project.pages.filter((p) => !(p as { surface?: true }).surface).length);
+const sheetsIn = (project: FieldProject): Page[] => (project.pages ?? []).filter((p) => !p.surface);
+const sheetCount = (project: FieldProject): string | undefined => project.pages && String(sheetsIn(project).length);
 
-const KINDS: readonly FieldKind[] = [PROJECT, REVISION, PLANT, NETWORK, SUPPLY];
+/** Any sheet (v0.9 E954), so *see sheet 12* follows it when the sheets move. */
+const SHEET: FieldKind = {
+  kind: "sheet",
+  group: "Sheet",
+  of: [{ key: "number", name: "Number", asIs: true }, { key: "title", name: "Title" }],
+  things: (project) => sheetsIn(project).map((pg) => ({ ref: pg.id, name: `Sheet ${pg.number}`, ...(pg.title ? { says: resolveFields(pg.title, project, { page: pg }) } : {}) })),
+  read: (project, ref, key, at) => {
+    const pg = sheetsIn(project).find((x) => x.id === ref) ?? sheetsIn(project).find((x) => same(x.title, ref));
+    if (!pg || at?.in?.includes(pg.id)) return undefined;
+    return key === "number" ? String(pg.number) : resolveFields(pg.title, project, { page: pg, in: [...(at?.in ?? []), pg.id] });
+  },
+};
+
+const KINDS: readonly FieldKind[] = [PROJECT, SHEET, REVISION, PANEL, PLANT, PART, SUPPLY, NETWORK, DEVICE];
 
 // ---------------------------------------------------------------------------
 // Reading them
@@ -253,43 +344,43 @@ export function resolveFields(text: string, project: FieldProject, at?: FieldPla
   return text.replace(CODE, (whole, word: string, rest: string | undefined) => readCode(project, word, rest, at) ?? whole);
 }
 
-export interface FieldChoice {
-  /** What goes in the text: `{project:serialNo}`. */
-  field: string;
-  /** Its name, as the Project window or the plant list says it. */
+/** A thing codes can be of, as a list shows it (v0.9 E954). */
+export interface CodeThing {
+  kind: string;
+  ref: string;
   name: string;
-  /** What it gives now. */
-  now: string;
-  /** The item it's of, where its group folds by item (a plant's fields, v0.8 E334): its tag. */
-  of?: string;
-  /** What that item is, after its tag on its fold (a plant's description, v0.9 E498: *U1-21 • Supply fan*). */
-  ofSays?: string;
-  /** A conductor's colour code (v0.8 E348): its line shows the colour as a swatch beside its name. */
+  /** More about it, faint after its name: a plant's description, a part's label. */
+  says?: string;
+  /** A conductor's colour code (v0.8 E348), for a swatch. */
   colour?: string;
+  /** Its codes, a name each: one for a thing that's the whole of it, as a project's detail is. */
+  codes: { code: string; name: string }[];
 }
-
+export interface CodeGroup {
+  kind: string;
+  group: string;
+  things: CodeThing[];
+}
+const codeOf = (kind: string, ref: string, what = ""): string => `{${[kind, ref].filter(Boolean).join(":")}${what ? `.${what}` : ""}}`;
 /**
- * Every field a text can take (v0.8 E176, E335), in groups: *Project* (each detail), *Sheet* (this sheet's number
- * and the count), *Revision* (the latest's number, date, by and description), *Plant* and *Supplies* (each, folded by what
- * it's of) and *Networks* (each one's line). Each with what it gives now, `{sheet}` on the sheet `at` says.
+ * Everything a text can say by a code (v0.8 E176, E335; v0.9 E954), kind by kind: the project's details, its sheets, its
+ * latest revision, its panel's data, each plant, part, supply, network and device. Names alone: what one gives is read as
+ * it's shown (`resolveFields`), as a trace of the wiring for each of some hundreds would be waited for.
  */
-export function fieldChoices(project: FieldProject & Pick<Project, "project">, at?: FieldPlace): { group: string; fields: FieldChoice[] }[] {
-  return withElementIndex(project as Project, () => {
-    const choice = (field: string, name: string, more: Partial<FieldChoice> = {}): FieldChoice => ({ field, name, now: resolveFields(field, project, at), ...more });
-    const listed = (k: FieldKind) => ({
+export function codeGroups(project: FieldProject): CodeGroup[] {
+  return withElementIndex(project as Project, () =>
+    KINDS.map((k) => ({
+      kind: k.kind,
       group: k.group,
-      fields: k.things(project).flatMap((t) => {
-        const code = (what: string) => `{${[k.kind, t.ref].filter(Boolean).join(":")}${what ? `.${what}` : ""}}`;
-        if (!k.of) return [choice(code(""), t.name)];
-        const of = k.of.filter((f) => !t.of || t.of.includes(f.key));
-        if (of.length === 1) return [choice(code(of[0]!.key), t.name)];
-        return of.map((f) => choice(code(f.key), `${t.name} ${f.name.toLowerCase()}`, { of: t.name, ...(t.says ? { ofSays: t.says } : {}), ...(t.colour && f.key === "colour" ? { colour: t.colour } : {}) }));
-      }),
-    });
-    const sheet = { group: "Sheet", fields: [choice("{sheet}", "This sheet"), choice("{sheets}", "Sheet count")] };
-    return [listed(PROJECT), sheet, listed(REVISION), listed(PLANT), listed(NETWORK), listed(SUPPLY)].filter((g) => g.fields.length);
-  });
+      things: [
+        ...(k === SHEET && project.pages ? [["sheet", "This sheet"], ["sheets", "Sheet count"]].map(([ref, name]) => ({ kind: "", ref: ref!, name: name!, codes: [{ code: codeOf("", ref!), name: name! }] })) : []),
+        ...k.things(project).map(({ of, ...t }): CodeThing => ({ kind: k.kind, ...t, codes: k.of ? k.of.filter((f) => !of || of.includes(f.key)).map((f) => ({ code: codeOf(k.kind, t.ref, f.key), name: f.name })) : [{ code: codeOf(k.kind, t.ref), name: t.name }] })),
+      ],
+    })).filter((g) => g.things.length),
+  );
 }
+/** A code in capitals, so what it gives is: what's asked of a thing, or a project's detail. Any other stays as it is. */
+export const inCapitals = (code: string): string => code.replace(/^(\{project:|\{[a-z]+:[^{}]*\.)([A-Za-z]+)\}$/, (_, a: string, b: string) => `${a}${b.toUpperCase()}}`);
 
 /** The plant or the supplies a text's codes are of, as each is called in them: what a template takes with it. */
 export function fieldRefs(text: string, word: "plant" | "supply"): string[] {
@@ -299,9 +390,9 @@ export function fieldRefs(text: string, word: "plant" | "supply"): string[] {
 
 /**
  * A text with the things its codes are of swapped for others, by what each is called in a code: a template stamped for
- * another fan, in a project with supplies of its own.
+ * another fan, in a project with supplies of its own; a copy of some parts, whose words are of the copies (v0.9 E954).
  */
-export function remapFields(text: string, maps: Partial<Record<"plant" | "supply", ReadonlyMap<string, string>>>): string {
+export function remapFields(text: string, maps: Partial<Record<"plant" | "supply" | "part", ReadonlyMap<string, string>>>): string {
   if (!text.includes("{")) return text;
   return text.replace(CODE, (whole, word: string, rest: string | undefined) => {
     const map = maps[word as "plant"];

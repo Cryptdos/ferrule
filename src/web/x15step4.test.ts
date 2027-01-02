@@ -27,7 +27,7 @@ describe("E334: Characters and fields", () => {
     expect(w).toContain("editor.flash(`Copied ${text}`");
     expect(w).toContain("window.isSecureContext");
     expect(w).toContain("onclick={() => put(c.char)}");
-    expect(w).toContain("onclick={() => put(f.field)}");
+    expect(w).toContain("onclick={() => put(caps ? inCapitals(c.code) : c.code)}");
     expect(w).toContain("if (!canCopy) return pickAll();");
   });
   test("its button on the top bar: after Fit, Split and Colour check; in Design after Undo and Redo", () => {

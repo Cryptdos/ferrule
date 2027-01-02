@@ -10,8 +10,8 @@ import { benchOf, requireSymbol } from "./symbols";
 import { displayTag } from "./tags";
 
 export type ShCol = "title" | "type" | "boundary" | "holds";
-export const SHEET_COLS: { key: ShCol; label: string; w: number; drop?: true }[] = [
-  { key: "title", label: "Title", w: 380 },
+export const SHEET_COLS: { key: ShCol; label: string; w: number; drop?: true; /** Its words take short codes. */ codes?: true }[] = [
+  { key: "title", label: "Title", w: 380, codes: true },
   { key: "type", label: "Type", w: 110, drop: true },
   { key: "boundary", label: "Panel boundary", w: 116 },
   { key: "holds", label: "What's on it", w: 540 },

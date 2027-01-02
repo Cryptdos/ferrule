@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { fieldChoices, resolveFields } from "./fields";
+import { codeGroups, resolveFields } from "./fields";
 import { newProject } from "./model";
 import { addNetwork } from "./network";
 import { addNetSet, blockListing, blockParts, placeSetBlock, setBlockListing, setGroups } from "./runs";
@@ -26,10 +26,10 @@ describe("E343: one code gives a plant's tag and its places", () => {
   test("Characters and fields shows what it gives beside it", () => {
     const { project: p, plant } = buildKs01(null);
     const gw = plant.mbusGateway!;
-    const all = fieldChoices(p).flatMap((g) => g.fields);
-    const f = all.find((x) => x.field === `{plant:${gw.id}.places}`)!;
-    expect(f.name).toMatch(/ places$/);
-    expect(f.now).toBe(resolveFields(`{plant:${gw.id}.places}`, p));
+    const t = codeGroups(p).find((g) => g.group === "Plant")!.things.find((x) => x.ref === gw.id)!;
+    const c = t.codes.find((x) => x.code === `{plant:${gw.id}.places}`)!;
+    expect(c.name).toBe("Places");
+    expect(resolveFields(c.code, p)).toStartWith(`${t.name} (`);
   });
   test("KS-01's Fields note uses the one code", () => {
     const { project: p, plant } = buildKs01(null);

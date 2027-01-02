@@ -2159,6 +2159,7 @@
                     {#if edit && edit.i === l.i && edit.c === ci}
                       <input
                         class="ed"
+                        data-codes={c.codes ? "" : undefined}
                         bind:this={input}
                         value={edit.value}
                         oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true, hi: strictFirst(nav[edit.i], cols[edit.c]!.key, e.currentTarget.value) ? 0 : -1 })}
