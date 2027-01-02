@@ -1956,6 +1956,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       `ON: {plant:${gwId}.network}`,
       `A BUS: {network:${bus.id}}`,
       `A SUPPLY: {supply:${V24!.id}}`,
+      // v0.9 E953: what of it, and in the case its code's in.
+      `ITS WIRES: {supply:${V24!.id}.Colour}, {supply:${V24!.id}.size}; AN EXTERNAL VOLTAGE'S {supply:external-elv.COLOUR}`,
       "CHARACTERS: Δ ≤ ≥ ≈ → × ½",
       "GONE: {plant:gone.tag} {network:gone} {supply:gone}",
     ].join("\n"),
@@ -1966,8 +1968,10 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "revision's number, date, by and description; the",
     "gateway's tag and places (renumber: they follow), its",
     "device, its network (no address, v0.9 E678); a bus's",
-    "line; a supply's conductor. GONE stays as typed. The",
-    "characters: Δ and × in the drawing font, the rest not.",
+    "line; a supply's conductor, its colour and size, and an",
+    "external voltage's colour in capitals (v0.9 E953). GONE",
+    "stays as typed. The characters: Δ and × in the drawing",
+    "font, the rest not.",
   ]);
   const fieldsSheet2 = sheet("Fields, a second sheet");
   page = fieldsSheet2;

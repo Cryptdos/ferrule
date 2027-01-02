@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "../core/checks";
 import { deviceRows } from "../core/devicerows";
+import { resolveFields } from "../core/fields";
 import { elementDevice } from "../core/ga";
 import type { Project } from "../core/model";
 import { plateChoices, SHOWN_PLATE } from "../core/shownplate";
@@ -43,7 +44,10 @@ describe("v0.9 E913: the four examples, finished", () => {
       const p = of(name);
       const back = plate(p);
       const live = back.gaItems!.find((it) => it.kind === "label" && /STAY LIVE/.test(it.text ?? ""))!;
-      expect(live).toMatchObject({ text: "ORANGE AND VIOLET WIRES\nSTAY LIVE WITH THIS\nISOLATOR OFF", colour: "yellow", fixing: "adhesive" });
+      expect(live).toMatchObject({ colour: "yellow", fixing: "adhesive" });
+      // Its colours by short codes since v0.9 E953, so they're what *Supplies* has.
+      expect([name, resolveFields(live.text!, p)]).toEqual([name, "ORANGE AND VIOLET WIRES\nSTAY LIVE WITH THIS\nISOLATOR OFF"]);
+      expect([name, live.text!.match(/\{supply:[^}]+\.COLOUR\}/g)!.length]).toEqual([name, 2]);
       const q = elements(p).find((e) => e.symbol === "isolator" && e.params.function !== "breaker")!;
       const body = back.gaItems!.find((it) => it.refs?.includes(q.id) && !it.part)!;
       // Over it, in line with it, and on nothing that's on the plate.
