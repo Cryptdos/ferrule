@@ -70,7 +70,7 @@ export const builtRow = (id: string): WireRow | undefined => BUILT_ROWS.find((r)
 export const ROW_SAYS: Record<WireRow, string> = {
   signals: "A wire on a controller's input or its analogue output, whatever feeds it through a contact, and one on any other IO point that no supply feeds, with what it goes on through. Straight on a rail or a block it's the supply's, and a relay output's stays its supply's, switched.",
   "external-elv": "A wire with someone else's voltage, which the panel only switches: a drive's own 24 V out through a contact and back to its enable, or a fire alarm's onto a relay, with what it goes on through. It stays live with the panel's isolator off. One that reaches a controller's input is a signal.",
-  "external-lv": "The same at a low voltage, mains say. It's one where a point it's on says so in its Signal (Relay, 230 V AC; Voltage, 230 V AC), or where it's from a power output of plant outside the panel that gives one.",
+  "external-lv": "The same at a low voltage, somebody else's mains: a wire whose point says so in its Signal (Relay, 230 V AC; Voltage, 230 V AC), or one fed by a power output of plant outside the panel. The panel's own supply, on its way to its isolator, isn't one: those wires are set by hand.",
 };
 /** What a cell of one says. */
 export function builtText(project: Project, row: WireRow, col: SCol): string {
