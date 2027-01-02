@@ -105,12 +105,13 @@ describe("E118: -- A stays, and says why", () => {
       ["Temperature sensor, unscreened Value (B35-11)", NO_VOLTS_GIVES],
       ["Temperature sensor, screened to the strip Value (B35-26)", NO_VOLTS_GIVES],
       ["Temperature sensor, screened to earth Value (B35-41)", NO_VOLTS_GIVES],
+      ["Temperature sensor, in a cable with no screen Value (B35-61)", NO_VOLTS_GIVES],
       // Sheet 40's two drives, with no device (v0.9 E246's cases), say what their motor outs give since v0.9 E611: a power
       // point's voltage, 400 V AC, given them.
     ]);
     // What those analogue outputs feed (the actuator's Control, IO8) says it too; every other load's amps are known.
-    // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same, and sheet 35's IO1 to IO3.
+    // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same, and sheet 35's IO1 to IO4.
     // Sheet 45's lamp on the bonded transformer (v0.9 E609's case), on what that transformer gives.
-    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A35-6:IO1", "A35-6:IO2", "A35-6:IO3", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "P45-16", "Valve actuator Control (M33-43)"]);
+    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A35-6:IO1", "A35-6:IO2", "A35-6:IO3", "A35-6:IO4", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "P45-16", "Valve actuator Control (M33-43)"]);
   });
 });

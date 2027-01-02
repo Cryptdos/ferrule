@@ -92,7 +92,7 @@ describe("v0.9 E216: the part gone, the mark in its place", () => {
 });
 
 describe("v0.9 E216, R51: what's drawn in the field and isn't plant", () => {
-  const said = (p: Project) => checkProject(p).filter((f) => /is drawn in the field but isn't plant/.test(f.message));
+  const said = (p: Project) => checkProject(p).filter((f) => f.level === "warning" && /drawn in the field isn't plant/.test(f.message));
   const field = (symbol: string) => {
     const p = newProject("x");
     p.systems = ["Heating"];

@@ -74,7 +74,7 @@ describe("v0.9 E611: a power point's voltage", () => {
     expect(step()!.set).toBe(true);
   });
   test("fail first: a power point set 24 V DC, fed from 24 V AC, is told so; with no voltage and no device, nothing", () => {
-    const said = (p: Project) => checkProject(p).filter((f) => / takes /.test(f.message)).map((f) => f.message);
+    const said = (p: Project) => checkProject(p).filter((f) => / takes /.test(f.message) && !/no device yet/.test(f.message)).map((f) => f.message);
     expect(said(fanOn({ voltage: 24, system: "ac" }, "24 V DC").p)).toEqual(["Fan Power (EF-1) takes 24 V DC; it's fed from Controls, 24 V AC"]);
     expect(said(fanOn({ voltage: 24, system: "ac" }).p)).toEqual([]);
     // 24 V AC/DC passes either feed; a match is quiet.

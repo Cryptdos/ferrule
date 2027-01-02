@@ -205,18 +205,6 @@
    * where it isn't a thing placed on a panel. A contact's is its coil's.
    */
   const panelPlace = $derived(one ? panelPlaceOf(editor.project, one, master?.el) : undefined);
-  /** *Place parts…* from Draft: Panel opened on its first surface, with the window that places them. */
-  function placeParts() {
-    const surface = editor.project.pages.find((p) => p.surface && p.ga);
-    if (!surface) return editor.flash("There's no panel yet: set one up in Panel");
-    editor.setPage(surface.id);
-    editor.mode = "ga";
-    editor.tool = "select";
-    editor.placeSymbol = null;
-    editor.gaPlace = null;
-    editor.selection = [];
-    editor.open.place = true;
-  }
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
@@ -1335,7 +1323,7 @@
     {#if panelPlace}
       <p class="pplace"><button type="button" class="link" title="Open Panel on it, picked and in view" onclick={() => editor.goTo(panelPlace.item)}>On the panel: {panelPlace.where.replace(/^./, (m) => m.toLowerCase())} ↗</button></p>
     {:else if panelPlace === null}
-      <p class="pplace"><span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={placeParts}>Place parts…</button></p>
+      <p class="pplace"><span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={() => editor.placeParts()}>Place parts…</button></p>
     {/if}
     <div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}

@@ -46,7 +46,7 @@ describe("E338: a controller's digital outputs, relay or transistor, and what ea
   const { project: ks } = buildKs01(null);
   const sheet = ks.pages.find((pg) => pg.title === "Controller outputs")!;
   const ids = new Set(sheet.elements.map((e) => e.id));
-  const here = (p = ks) => checkProject(p).filter((f) => (f.ids ?? []).some((i) => ids.has(i))).map((f) => f.message);
+  const here = (p = ks) => checkProject(p).filter((f) => !f.key && (f.ids ?? []).some((i) => ids.has(i))).map((f) => f.message);
 
   test("KS-01 sheet 34: DO2's heater over 2 A, DO3's transistor on AC, the 24 V out over 0.2 A; DO1's interposing relay quiet", () => {
     const m = here();

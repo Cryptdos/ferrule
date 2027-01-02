@@ -234,7 +234,8 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     // Clean as built: the dampers take either, the controller's PSU 24 V DC.
     const before = checkProject(p);
     expect(before.filter((f) => /takes .*; it's fed from/.test(f.message))).toEqual([]);
-    expect(before.some((f) => /\d+ loads don't say what supply they take/.test(f.message))).toBe(true);
+    // What doesn't say is a device's to, by name; every part of it with none is the one line's (v0.9 E929).
+    expect(before.filter((f) => /what supply/.test(f.message))).toEqual([]);
     // A coil whose device takes 24 V AC, on the 24 V DC rails: the warning names both (v0.5 A38).
     const k = p.pages[1]!.elements.find((e) => e.symbol === "coil")!;
     (p.devices ??= []).push({ id: "rly-ac", name: "Relay 24 V AC", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, serial: "", takes: { v: 24, kind: "ac" } });
@@ -1000,9 +1001,9 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const c = p.conductors.find((x) => x.id === core.conductor)!;
     c.number = "999";
     expect(wireMarkers(p)).toContainEqual(expect.objectContaining({ text: term.tag, what: "core, panel end", wire: "999" }));
-    expect(checkProject(p).map((f) => f.message)).toContain(`${sheetName(di)}: wire 999 lands on terminal ${term.params.strip ?? "X1"}:${term.tag}, so its markers say ${term.tag}: Renumber to match`);
+    expect(checkProject(p).map((f) => f.message)).toContain(`${sheetName(di)}: A wire's number isn't its terminal's (999 on ${term.params.strip ?? "X1"}:${term.tag}): Renumber to match`);
     renumber(p);
-    expect(checkProject(p).some((f) => /so its markers say/.test(f.message))).toBe(false);
+    expect(checkProject(p).some((f) => /isn't its terminal's/.test(f.message))).toBe(false);
     // Grouped: each text once, the counts adding up; a wire to the terminal and the core from it are one line.
     const g = groupMarkers(wireMarkers(p));
     expect(g.reduce((a, x) => a + x.count, 0)).toBe(m.length);

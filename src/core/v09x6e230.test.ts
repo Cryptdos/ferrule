@@ -93,7 +93,7 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
     expect(checkProject(p).filter((f) => /isn't driven by a coil/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["warning", "Sheet 1: contact R? isn't driven by a coil"]]);
     const km = addElement(p, pg.id, "isolator", [110, 30], { params: { function: "contactor" } });
     renumber(p);
-    expect(checkProject(p).filter((f) => /main contacts/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["info", `Sheet 1: ${km.tag}'s main contacts aren't worked by a coil`]]);
+    expect(checkProject(p).filter((f) => /main contacts/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["warning", `Sheet 1: ${km.tag}'s main contacts aren't worked by a coil`]]);
     linkContact(p, km.id, k.id);
     expect(checkProject(p).some((f) => /main contacts/.test(f.message))).toBe(false);
   });

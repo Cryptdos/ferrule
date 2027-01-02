@@ -112,7 +112,9 @@ describe("v0.9 E249: an input's return reaches its channel's common", () => {
     w([x.v, "2"], [k, "A1"]);
     w([k, "A2"], on(b0));
     w([v, pins("DI1")[0]!], [c, "13"]);
-    expect(half(p)).toEqual(["AHU-01 Fault's return doesn't reach A4-8:DI1's common: K1-2's contact is wired on one side"]);
+    // Its contact's other side has nothing on it, which is said of the contact (v0.9 E929).
+    expect(half(p)).toEqual([]);
+    expect(checkProject(p).filter((f) => /K1-2 terminal/.test(f.message)).map((f) => f.message)).toEqual(["Sheet 1: K1-2 terminal 14 not connected"]);
     w([c, "14"], on(b0));
     expect(half(p)).toEqual([]);
     expect(kind(p, x.it)).toBe("via");

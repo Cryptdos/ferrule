@@ -16,8 +16,9 @@
  */
 import { mightTake } from "./design";
 import { projectMemo, settleProject } from "./elementindex";
-import { asks, meantLogicOf, workedLogicOf, type Left, type Logic, type Term, type WorkedLogic } from "./logic";
-import { not, termOf } from "./logicask";
+import { asks, meantLogicOf, workedLogicOf, type Left, type Logic, type Out, type Term, type WorkedLogic } from "./logic";
+import { logicSaid, not, termOf, type LogicFinding } from "./logicask";
+import { speakerOf } from "./logicsaid";
 import { mayBe, termKey } from "./logicsteady";
 import type { IoPoint, PlantItem, Project } from "./model";
 import { asUsed, isUniversal, pointsAsUsed } from "./modules";
@@ -54,16 +55,16 @@ class Opened {
   private readonly lines = new Map<string, Logic | undefined>();
   private readonly starts = new Map<string, boolean>();
   private readonly starting = new Set<string>();
-  /** `keep`: what's being asked about, left as itself whatever it follows. */
+  /** `keep`: what's being asked about, left as itself whatever it follows, or whatever works it. */
   constructor(
     private readonly logic: WorkedLogic,
     private readonly pos: Positions,
     private readonly follows: ReadonlyMap<string, Logic>,
-    private readonly keep?: string,
+    private readonly keep: ReadonlySet<string> = new Set(),
   ) {}
   /** What works a thing, as it's wired or as it follows: a plant's output what that's said to, and its input, where that's what's followed, what's wired to it. */
   private own(t: { kind: Term["kind"]; ref: string }): Logic | undefined {
-    if (t.ref === this.keep) return undefined;
+    if (this.keep.has(t.ref)) return undefined;
     return WORKED.has(t.kind) ? this.logic.own(t.ref) : t.kind === "point" ? (this.follows.get(t.ref) ?? this.logic.own(t.ref)) : undefined;
   }
   private go(q: Logic, had: readonly string[]): Logic {
@@ -190,6 +191,16 @@ interface Reading {
   does: Map<string, { its: Opened; to: Map<Channel, Worked | undefined> }>;
 }
 
+/**
+ * What can never come on, and why: each only through itself, or through the others (`round`); the contacts on its way never all
+ * made at once, and the fewest that aren't (`wants`); nothing feeding them, or nowhere for them to go back to, by the one wire.
+ */
+export interface Dead {
+  refs: string[];
+  why: "round" | "apart" | "feed" | "return";
+  wants?: Term[];
+}
+
 /** What works what on a drawing, worked out once for all its points. */
 export class Works {
   private readonly c: Circuit;
@@ -229,6 +240,10 @@ export class Works {
   loose(plant: string, pin: string): boolean {
     return this.stands.logic.loose(pinNode(plant, pin));
   }
+  /** Whether its wire comes to what's said of itself already: an arrow that goes nowhere, a fuse with nothing on its other side. */
+  cut(plant: string, pin: string): boolean {
+    return this.stands.logic.cut(pinNode(plant, pin));
+  }
   /** Whether there's a relay or a contact that isn't wired up yet, so that it could be in any line. */
   spareParts(): boolean {
     return (this.spare ??= this.stands.logic.spareParts());
@@ -237,6 +252,10 @@ export class Works {
   left(item: PlantItem, q: IoPoint): Left | undefined {
     const { sig, ret } = sidesOf(item, q);
     return this.stands.logic.left(pointRef(item.id, q.name), takes(q) ? undefined : [...sig, ...(gives(q) ? ret : [])].map((t) => pinNode(item.id, t)));
+  }
+  /** Whether something's still to do on the way to a thing, a rail among them, that's said of itself. */
+  waits(ref: string): boolean {
+    return this.stands.logic.left(ref, undefined, true)?.why === "told";
   }
   /** Which side of a point, or of an input channel, gets to nothing it needs, where it can't come on. */
   nowhere(item: PlantItem, q: IoPoint): "sig" | "ret" | undefined {
@@ -288,7 +307,7 @@ export class Works {
   }
   /** What a contact does to one channel, asked once. */
   private does(r: Reading, mine: string, point: IoPoint, { of, rail }: { of: Channel; rail: boolean }): Worked | undefined {
-    const mem = r.does.get(mine) ?? { its: new Opened(r.logic, this.pos, this.follows, mine), to: new Map<Channel, Worked | undefined>() };
+    const mem = r.does.get(mine) ?? { its: new Opened(r.logic, this.pos, this.follows, new Set([mine])), to: new Map<Channel, Worked | undefined>() };
     r.does.set(mine, mem);
     if (mem.to.has(of)) return mem.to.get(of);
     const line = this.lineOf(r, of, point);
@@ -382,6 +401,66 @@ export class Works {
     return undefined;
   }
   /**
+   * The relays, timers and lamps that can never come on as they're wired (v0.9 E929): one that wants itself in first, or two
+   * that each want the other; one whose contacts are never all made at once. Only where all of the wiring on the way is there to
+   * be judged, as what's left to do is said of itself; and only what's the cause: what waits on another that can't is put right with it.
+   */
+  dead(): Dead[] {
+    const { logic, opened } = this.stands;
+    const dead = new Set<string>();
+    for (const l of this.c.loads) {
+      if (l.kind !== "coil" && l.kind !== "timer" && l.kind !== "lamp") continue;
+      const own = logic.own(l.el);
+      if (own && (own.op === "never" || !opened.can(opened.of(l.el)!)) && logic.settled(l.el)) dead.add(l.el);
+    }
+    if (!dead.size) return [];
+    /** The dead ones each has to have in before it, through rails and what follows, and through those in turn. */
+    const waits = new Map([...dead].map((ref) => {
+      const on = new Set<string>();
+      const seen = new Set<string>();
+      const look = (from: string, x: Logic | undefined) => {
+        if (!x || seen.has(from)) return;
+        seen.add(from);
+        for (const t of asks(x)) {
+          if (!t.on) continue;
+          if (dead.has(t.ref)) on.add(t.ref);
+          if (dead.has(t.ref) || !WORKED.has(t.kind) || t.kind === "rail") look(t.ref, this.follows.get(t.ref) ?? logic.own(t.ref));
+        }
+      };
+      look(ref, logic.own(ref));
+      return [ref, on] as const;
+    }));
+    const out: Dead[] = [];
+    /** By the piece of wire that goes nowhere: those it's the same one for are told together. */
+    const cut = new Map<string, Dead>();
+    const told = new Set<string>();
+    for (const ref of dead) {
+      const on = waits.get(ref)!;
+      // Waiting on one that doesn't wait on it: that one's the cause, and is told.
+      if (told.has(ref) || [...on].some((x) => !waits.get(x)!.has(ref) && x !== ref)) continue;
+      const refs = [ref, ...[...on].filter((x) => x !== ref)];
+      for (const x of refs) told.add(x);
+      // Each of them free to come on, could they?
+      const freed = new Opened(logic, this.pos, this.follows, new Set(refs));
+      if (on.has(ref) && refs.every((x) => freed.can(freed.of(x)!))) {
+        out.push({ refs, why: "round" });
+        continue;
+      }
+      const all = logic.wants(ref);
+      if ("no" in all) {
+        const had = cut.get(`${all.no} ${all.at}`);
+        if (had) had.refs.push(ref);
+        else cut.set(`${all.no} ${all.at}`, { refs, why: all.no }), out.push(cut.get(`${all.no} ${all.at}`)!);
+        continue;
+      }
+      // Of the contacts it can't do without, one that's never made, or else two that never are at once.
+      const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]));
+      const wants = [...all.map((x) => [x]), ...pairs].find((x) => !freed.way({ op: "and", of: x }));
+      out.push({ refs, why: "apart", ...(wants ? { wants } : {}) });
+    }
+    return out;
+  }
+  /**
    * Whether an output's rightly another point's: where it brings that one on, or where that one isn't drawn yet to say. An
    * extract fan that runs with the supply fan's output isn't on it, and two that have been put on each other's are both told.
    */
@@ -401,6 +480,19 @@ export class Works {
   }
 }
 export const worksOf = (project: Project): Works => projectMemo(project, project, "works", () => new Works(project));
+/** What can never come on, as Check has it (CK-155): but one that's been marked right, as it stands or as it was, which is said of that where it's changed. */
+export function deadFindings(project: Project): LogicFinding[] {
+  const right = new Set(logicSaid(project).right.map((x) => x.ref));
+  const s = speakerOf(project);
+  const kind = (ref: string): Out["kind"] => { const k = circuitOf(project).loads.find((l) => l.el === ref)?.kind; return k === "timer" || k === "lamp" ? k : "relay"; };
+  const name = (ref: string) => { const o = s.out({ ref, kind: kind(ref) }); return [o.main, o.sub].filter(Boolean).join(" "); };
+  return worksOf(project).dead().filter(({ refs }) => !refs.some((r) => right.has(r))).map(({ refs, why, wants }) => {
+    const names = refs.map(name);
+    const one = names.length === 1;
+    const said = { round: one ? "it wants itself in first" : names.length === 2 ? "each wants the other in first" : "each wants another of them in first", apart: wants ? `${one ? "it wants" : `${names[0]} wants`} ${s.words(wants)}, which ${wants.length > 1 ? "are never so at once" : "is never so"}` : "no way in to it is ever made", feed: `nothing feeds ${one ? "it" : "them"}`, return: one ? "it has no way back to its supply" : "they've no way back to their supply" }[why];
+    return { level: "warning", message: `${one ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`} can never come on as ${one ? "it's" : "they're"} wired: ${said}`, ref: refs[0]!, ...(one ? {} : { also: refs.slice(1) }) };
+  });
+}
 /**
  * The same for a point to ask it of. For one that's worked, a universal channel with nothing on it yet is the output it'd be
  * with this one there, where its device says it can be one (E696, E746): till then it's an input, which works nothing.

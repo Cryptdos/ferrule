@@ -550,7 +550,8 @@ describe("checks: a point wired to its channel (§5)", () => {
       "Pump fault (P1) has no terminals: give it some in its plant's Terminals, or delete it in its set-up",
       "Pump fault (P1) goes to a channel and has none",
     ]);
-    expect(f.find((x) => x.design?.plant === pu.id && !x.design.point)?.message).toMatch(/not drawn yet/);
+    expect(f.find((x) => x.key === "undrawn")).toMatchObject({ level: "warning", message: expect.stringMatching(/plant isn't drawn yet \(P1\)$/), opens: "todraw" });
+    expect(f.some((x) => x.design?.plant === pu.id && !x.design.point)).toBe(false);
     expect(di.module).toBeDefined();
   });
   test("equipment drawn in the field that isn't plant is named; older projects without Design get none of these", () => {

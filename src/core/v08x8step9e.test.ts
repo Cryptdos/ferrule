@@ -36,10 +36,10 @@ describe("E165: as ruled, by what it takes and whether its N is wired", () => {
     expect(rig(HEATER.pins, HEATER.roles, 230, ["L1", "L2", "L3"])).toEqual(["Load Power (U1) takes 230 V AC; with no neutral it's across 400 V"]);
     expect(rig(DRIVE.pins, DRIVE.roles, 230, ["U", "V", "W"])).toEqual(["Load Power (U1) takes 230 V AC; with no neutral it's across 400 V"]);
   });
-  test("taking anything else: the takes finding, once; not set: nothing", () => {
+  test("taking anything else: the takes finding, once; not set: its device is named as not saying (v0.9 E929)", () => {
     expect(rig(HEATER.pins, HEATER.roles, 110, ["L1", "L2", "L3", "N"])).toEqual(["Load Power (U1) takes 110 V AC; it's fed from Mains, 230 V AC"]);
     expect(rig(HEATER.pins, HEATER.roles, 110, ["L1", "L2", "L3"])).toEqual(["Load Power (U1) takes 110 V AC; it's fed from Mains, 400 V AC"]);
-    expect(rig(HEATER.pins, HEATER.roles, undefined, ["L1", "L2", "L3"])).toEqual([]);
+    expect(rig(HEATER.pins, HEATER.roles, undefined, ["L1", "L2", "L3"])).toEqual(["d doesn't say what supply it takes, so what feeds Load Power (U1) can't be checked: say it in Devices…"]);
   });
   test("a motor has no neutral: always between lines", () => {
     const p = newProject("x");

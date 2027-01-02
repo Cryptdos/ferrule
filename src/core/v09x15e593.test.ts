@@ -39,8 +39,9 @@ describe("v0.9 E593: on the panel, from Draft", () => {
     const p = src("Props.svelte");
     expect(p).toContain("On the panel: {panelPlace.where.replace(/^./, (m) => m.toLowerCase())} ↗</button>");
     expect(p).toContain('onclick={() => editor.goTo(panelPlace.item)}');
-    expect(p).toContain('<span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={placeParts}>Place parts…</button>');
-    expect(p).toContain("editor.open.place = true;");
+    expect(p).toContain('<span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={() => editor.placeParts()}>Place parts…</button>');
+    // The editor's own, as Check's Show of what isn't placed opens it too (v0.9 E929).
+    expect(src("../editor.svelte.ts")).toContain('this.openWindow("place");');
   });
 });
 

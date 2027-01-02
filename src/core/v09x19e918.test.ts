@@ -34,8 +34,8 @@ describe("v0.9 E918: a strip not laid before comes with a block for each of its 
     expect(stripNumbers(p, "X12").every((n) => n.at)).toBe(true);
   });
   test("every strip on the five examples taken off and laid again so: no terminal without a block, and its function its terminal's", () => {
-    // KS-01's 138 with those on no rail yet, 45 of them.
-    const all: [Project, number][] = [[buildCp01(null).project, 175], [buildCp02(null).project, 199], [buildDb01(null).project, 10], [buildBms01(null).project, 55], [buildKs01(null).project, 138]];
+    // KS-01's 140 with those on no rail yet, 47 of them.
+    const all: [Project, number][] = [[buildCp01(null).project, 175], [buildCp02(null).project, 199], [buildDb01(null).project, 10], [buildBms01(null).project, 55], [buildKs01(null).project, 140]];
     for (const [p, n] of all) {
       for (const pg of p.pages) for (const it of pg.gaItems ?? []) delete it.strips;
       delete p.strips;

@@ -91,6 +91,7 @@ Settled, and not to creep back.
 ## F. Check
 
 - **R39. Check gets no finding the list doesn't ask for** (E49). An abundance of unnecessary warnings stops people resolving the real ones.
+- **R62. Check's warnings and errors are what's left to define; with none, a draft is fully defined** (v0.9 E929, ruled 1 Jan 2027, 10:26 and 10:28: *nothing is left to interpretation and nothing can change without a parametric value change*). A warning says something's still open, an error that two things can't both be right. Each names what, and goes once it's put right. An info is decided, and worth a look. None is ever false: what Ferrule can't be sure of isn't told as wrong.
 
 ## G. The interface
 

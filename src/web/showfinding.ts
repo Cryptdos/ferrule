@@ -10,6 +10,11 @@ export function showFinding(editor: Editor, f: Finding): void {
     return editor.openLogic(f.logic);
   }
   if (f.devices) return void editor.showDevice(f.devices);
+  if (f.inDevices) return editor.openDevices(f.inDevices);
+  // One that counts what's still open is shown where it's put right (v0.9 E929).
+  if (f.opens === "place") return editor.placeParts();
+  if (f.opens === "controller") return void ((editor.mode = "design"), (editor.designView = "controller"));
+  if (f.opens) return editor.openWindow(f.opens);
   if (f.strip) return void editor.openStrips(f.strip.page, f.strip.rail, f.strip.strip);
   // In Design it's the plant's row, but one that's put right on the drawing is gone to there (30 Dec 2026, 13:47).
   if (f.design && ((design && !f.onSheet) || !f.ids.length)) {

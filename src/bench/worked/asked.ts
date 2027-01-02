@@ -7,7 +7,7 @@ import { withElementIndex } from "../../core/elementindex";
 import type { Segment } from "../../core/model";
 import { connect, deleteElements, deleteSegments } from "../../core/ops";
 import { pointRef } from "../../core/points";
-import { advance, compile, settle, type SimState } from "../../core/sim";
+import { advance, compile, settle, type Circuit, type SimState } from "../../core/sim";
 import { takeChannel, wiredTo, wrongChannel } from "../../core/wiredchannels";
 import { wiringOf, type Wired } from "../../core/wiring";
 import { allOut } from "./judges";
@@ -77,27 +77,52 @@ export function ask(d: Drawn, whole = true): { answers: Answer[]; offered?: stri
   return { answers, ...(offered ? { offered } : {}), ...(offer ? { offer } : {}) };
 }
 
-/** What one of a panel's channels does to its point, or the point to it, as it's drawn, by Simulate, from what its relays were left in. */
-function asDrawn(d: Drawn): (channel: string) => { on: boolean; off: boolean } {
-  const c = compile(d.panel.project);
-  const start = allOut(c);
-  const mine = pointRef(d.plant.id, d.point.name);
-  const hands = c.inputs.filter((i) => !["fuse", "terminal", "isolator"].includes(d.panel.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === i.el)?.symbol ?? ""));
+/** Every way what's worked by hand on a panel can be, as it's drawn, as Simulate has it; as many as there are, or the first four thousand. */
+function* handled(d: Drawn, c: Circuit): Generator<Record<string, number>> {
+  const els = new Map(d.panel.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  // A fuse, a breaker and a terminal stay as they are; an overload's tripped by hand.
+  const hands = c.inputs.filter((i) => { const e = els.get(i.el); return !e || !["fuse", "terminal", "isolator"].includes(e.symbol) || e.params.function === "overload"; });
   const sizes = hands.map((i) => i.positions?.length ?? 2);
   const ways = Math.min(4096, sizes.reduce((x, y) => x * y, 1));
+  for (let i = 0; i < ways; i++) {
+    let r = i;
+    yield Object.fromEntries(hands.map((h, j): [string, number] => { const v = r % sizes[j]!; r = Math.floor(r / sizes[j]!); return [h.el, v]; }));
+  }
+}
+/** The relays that are ever in as a panel's drawn, by Simulate, each way it's worked by hand going on from the last. */
+export function everIn(d: Drawn): Set<string> {
+  const c = compile(d.panel.project);
+  const start = allOut(c);
+  const out = new Set<string>();
+  let was = start;
+  for (const inputs of handled(d, c)) {
+    was = advance(c, settle(c, { ...was, inputs: { ...start.inputs, ...inputs } }), 30);
+    for (const [name, k] of d.panel.coils) if (was.energised[k.id]) out.add(name);
+  }
+  return out;
+}
+/** What one of a panel's channels does to its point, or the point to it, as it's drawn, by Simulate, from what its relays were left in. */
+function asDrawn(d: Drawn): (channel: string) => { on: boolean; off: boolean } {
+  const mine = pointRef(d.plant.id, d.point.name);
   return (name) => {
+    // With its point on it, as a universal one is what the point on it makes it (E746).
+    const its = d.point.channel;
+    d.point.channel = { module: d.module.id, point: name };
+    const c = compile(d.panel.project);
+    if (its) d.point.channel = its;
+    else delete d.point.channel;
+    const start = allOut(c);
     const ref = pointRef(d.module.id, name);
     const [turn, seen] = isWorked(d) ? [ref, mine] : [mine, ref];
     const out = { on: false, off: false };
     let was = start;
-    for (let i = 0; i < ways; i++) {
-      let r = i;
-      const inputs = Object.fromEntries(hands.map((h, j): [string, number] => { const v = r % sizes[j]!; r = Math.floor(r / sizes[j]!); return [h.el, v]; }));
+    let i = 0;
+    for (const inputs of handled(d, c)) {
       const run = (v: number): SimState => advance(c, settle(c, { ...was, inputs: { ...start.inputs, ...inputs, [turn]: v } }), 30);
       const [x, y] = [run(0), run(1)];
       if (!x.energised[seen] && y.energised[seen]) out.on = true;
       if (x.energised[seen] && !y.energised[seen]) out.off = true;
-      if (i % 3 === 0) was = y;
+      if (i++ % 3 === 0) was = y;
     }
     return out;
   };

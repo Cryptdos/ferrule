@@ -273,7 +273,7 @@ describe("v0.7 step 5: E27, Lock numbering", () => {
     expect(fan.tag).not.toBe(was);
   });
 
-  test("Check says where the locks stand, as info", () => {
+  test("Check says where the locks stand, as info; what's been added since is still open (v0.9 E929)", () => {
     const { p, pg, s1, k, wire } = drawn();
     const info = () => checkProject(p).filter((f) => f.level === "info").map((f) => f.message);
     // Off: the ones locked by hand, with Show stepping through them.
@@ -287,7 +287,8 @@ describe("v0.7 step 5: E27, Lock numbering", () => {
     setNumberingLock(p, true);
     updateElement(p, pg, k.id, { params: { released: true } });
     addElement(p, pg, "lamp", [100, 60]);
-    expect(info()).toEqual(expect.arrayContaining(["Numbering is locked (at issue C)", "1 item is released", "1 item added since isn't numbered yet: press Renumber"]));
+    expect(info()).toEqual(expect.arrayContaining(["Numbering is locked (at issue C)", "1 item is released"]));
+    expect(checkProject(p).filter((f) => f.level === "warning").map((f) => f.message)).toContain("Sheet 1: 1 item added since isn't numbered yet: press Renumber");
     expect(info().some((m) => /fixed tag/.test(m))).toBe(false);
     // Either way: a kept tag that no longer says where its part is.
     const tag = s1.tag;

@@ -341,6 +341,8 @@ export interface LogicFinding {
   message: string;
   /** What it's about: a part's id, a point's ref, a conductor's id. */
   ref: string;
+  /** The others it's about too, where two wait on each other. */
+  also?: string[];
   /** A rail's: what it's made through, for the sheet it's made on. */
   by?: string[];
 }
