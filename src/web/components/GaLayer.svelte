@@ -332,12 +332,19 @@
    * badge that was a cut piece's number (v0.8 E382), which is the cut list's and the pack's alone now.
    */
   const railNo = $derived(new Map(project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((r) => r.kind === "rail").map((r) => [r.id, railNumber(pg, r)] as const))));
-  /** Each device's label on this surface (v0.9 E345), and how far in from its device's corner one on it is (v0.9 E950), mm. */
-  const labels = $derived(labelPlaces(project, page));
-  const onFace = $derived.by(() => {
-    const at = new Map((page.gaItems ?? []).map((i) => [i.id, i] as const));
-    return new Map(labels.filter((l) => l.on).map((l) => [l.id, { x: l.x - at.get(l.id)!.x, y: l.y - at.get(l.id)!.y }] as const));
-  });
+  const itemAt = $derived(new Map((page.gaItems ?? []).map((i) => [i.id, i] as const)));
+  /**
+   * Each device's label on this surface (v0.9 E345), and the one on it where the panel has them (v0.9 E950). One on it is left
+   * out where its tag, as small as it prints, hasn't room beside it at this scale: they say the same, and the tag's what's read.
+   */
+  const labels = $derived(labelPlaces(project, page).filter((l) => !l.on || itemAt.get(l.id)?.kind !== "device" || !tagIn(itemAt.get(l.id)!, l).halo));
+  const onFace = $derived(new Map(labels.filter((l) => l.on).map((l) => [l.id, l] as const)));
+  /** A device's tag on its face, in what its own label leaves of it (v0.9 E950), which is near its foot: over it, or left of it where it's turned. */
+  function tagIn(it: GaItem, lab?: { x: number; y: number }): { size: number; vertical: boolean; halo: boolean; w: number; h: number } {
+    const w = lab && it.upright ? u(lab.x - it.x) : u(it.w);
+    const h = lab && !it.upright ? u(lab.y - it.y) : u(it.h);
+    return { ...(it.upright && !seats.get(it.id)?.pole ? fitUp(label(it), w, h) : fitLabel(label(it), w, h)), w, h };
+  }
   /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits; where it's too long to, across it if it's inside it so (v0.9 E245). */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
@@ -983,11 +990,7 @@
         <!-- Turned onto an upright rail (v0.8 E378), its name reads up the rail. -->
         <!-- On a pan assembly's way (v0.9 E153) it reads across, as its devices' fronts do. -->
         {@const seat = seats.get(it.id)}
-        <!-- In what its own label leaves of its face (v0.9 E950), which is near its foot: over it, or left of it where it's turned. -->
-        {@const lab = onFace.get(it.id)}
-        {@const fw = lab && it.upright ? u(lab.x) : w}
-        {@const fh = lab && !it.upright ? u(lab.y) : h}
-        {@const fit = it.upright && !seat?.pole ? fitUp(text, fw, fh) : fitLabel(text, fw, fh)}
+        {@const fit = tagIn(it, onFace.get(it.id))}
         {@const ps = placedStripOf(it)}
         {@const sp = ps ? stripPieces(ps) : null}
         <!-- A distribution block in the colour of what it carries (v0.9 E273), as in 3D: it has one to set. -->
@@ -1134,13 +1137,13 @@
         <text
           class="tag"
           class:halo={fit.halo}
-          x={x + fw / 2}
-          y={onCaps(y + fh / 2, fit.size)}
+          x={x + fit.w / 2}
+          y={onCaps(y + fit.h / 2, fit.size)}
           font-size={fit.size}
           text-anchor="middle"
           style:fill={bc ? inkFor(bc) : undefined}
           style:stroke={bc}
-          transform={fit.vertical ? `rotate(-90 ${x + fw / 2} ${y + fh / 2})` : undefined}>{text}</text
+          transform={fit.vertical ? `rotate(-90 ${x + fit.w / 2} ${y + fit.h / 2})` : undefined}>{text}</text
         >
         {/if}
       {/if}

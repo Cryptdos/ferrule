@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { buildBms01 } from "../bench/bms01";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
@@ -73,6 +74,11 @@ describe("v0.9 E950: a second label, on the equipment", () => {
       for (const o of parts) expect([q.part.tag, o.part.no, Math.abs(o.no.x - q.own.x) >= PACK_NO_R + q.own.w / 2 || q.own.y >= o.no.y + PACK_NO_R || q.own.y + q.own.h <= o.no.y - PACK_NO_R]).toEqual([q.part.tag, o.part.no, true]);
     }
     expect(buildPack(say(buildCp02(null).project, 0)).flatMap((q) => (q.rail ? railDrawn(q.rail).parts : [])).some((q) => q.own)).toBe(false);
+  });
+  test("on a layout its tag goes in what it leaves of the face; no room for both at the scale, and the tag's there alone (KS-01's sheets 22 and 24)", () => {
+    const layer = readFileSync(new URL("../web/components/GaLayer.svelte", import.meta.url), "utf8");
+    expect(layer).toContain("{@const fit = tagIn(it, onFace.get(it.id))}");
+    expect(layer).toContain('.filter((l) => !l.on || itemAt.get(l.id)?.kind !== "device" || !tagIn(itemAt.get(l.id)!, l).halo)');
   });
   test("and it's on the face of its device in 3D", () => {
     const p = two(buildCp02(null).project);
