@@ -114,16 +114,36 @@ class Opened {
     for (const t of asks(x)) if (this.own(t)) then(t);
     return { lines, positions: (r) => this.pos(r.replace(/~$/, "")) };
   }
+  /**
+   * Two that lock each other out, both out and both asked for at once: each one's line is made but for the other. Which comes in
+   * is down to which is the quicker, so nothing's made of it; and neither stays out, as each has it by its own line.
+   */
+  private races(x: Logic): Logic[] {
+    const round = [...new Map(asks(x).filter((t) => this.own(t)).map((t) => [t.ref, t])).values()];
+    return round.flatMap((a, i) => round.slice(i + 1).flatMap((b): Logic[] => {
+      const [la, lb] = [[a, b], [b, a]].map(([p, q]) => this.go(this.own(p!)!, [p!.ref, q!.ref]));
+      if (!has(la!, b.ref) || !has(lb!, a.ref)) return [];
+      const made = (l: Logic, ref: string): Logic[] => [given(l, ref, false), not(given(l, ref, true), this.pos)];
+      return [{ op: "and", of: [{ ...a, on: false }, { ...b, on: false }, ...made(la!, b.ref), ...made(lb!, a.ref)] }];
+    }));
+  }
+  /** What has to be so for one thing's turning to be what brings another on, or off: no race among it, with it or without. */
+  private turning(x: Logic, src: string, on: boolean, races: readonly Logic[], pos: Positions): Logic[] | undefined {
+    const want = turned(x, src, on, pos);
+    return want && [...want, ...races.flatMap((r) => [true, false].map((so) => not(given(r, src, so), pos)))];
+  }
   /** What each of some things' coming on can do to another, everything else as it may be: bring it on, or only take it off, or nothing. */
   odds(x: Logic, srcs: readonly string[]): ("on" | "off" | undefined)[] {
-    const by = this.before(x);
-    const can = (src: string, on: boolean) => { const want = turned(x, src, on, by.positions); return !!want && mayBe(want, by); };
+    const races = this.races(x);
+    const by = this.before({ op: "and", of: [x, ...races] });
+    const can = (src: string, on: boolean) => { const want = this.turning(x, src, on, races, by.positions); return !!want && mayBe(want, by); };
     return srcs.map((src) => (can(src, true) ? "on" : can(src, false) ? "off" : undefined));
   }
   /** Whether one brings it on by itself, with others that do off. */
   alone(x: Logic, src: string, others: readonly string[]): boolean {
-    const by = this.before(x);
-    const want = turned(x, src, true, by.positions);
+    const races = this.races(x);
+    const by = this.before({ op: "and", of: [x, ...races] });
+    const want = this.turning(x, src, true, races, by.positions);
     return !!want && mayBe([...want, ...others.map((ref): Logic => ({ op: "is", kind: "point", ref, on: false, by: [] }))], by);
   }
   /** Whether it can ever be so. */

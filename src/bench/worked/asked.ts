@@ -36,8 +36,10 @@ function wholeWrong(d: Drawn, channel: string, said: Wired): string | undefined 
   if (said.by ? !d.own.has(said.by.channel) : d.own.size > 0) return said.by ? "it names a wrong one" : "it names none, where there's one";
   // Held off by one that only ever does that, where another brings it on.
   const holds = d.off.has(channel) && !d.on.has(channel) && [...d.own].some((c) => d.on.has(c));
-  if (holds !== (said.kind === "held")) return holds ? "it isn't said to be held off by it" : "it's said to be held off, and isn't";
-  return undefined;
+  if (holds === (said.kind === "held")) return undefined;
+  if (holds) return "it isn't said to be held off by it";
+  // Of two that lock each other out, asked for at once, which is in is down to which is the quicker: held off by it's true where it can be.
+  return d.quicker?.(channel) ? undefined : "it's said to be held off, and isn't";
 }
 /** And of one that's part done, its own channels being those it has once it's all there. */
 function partWrong(d: Drawn, channel: string, said: Wired): string | undefined {

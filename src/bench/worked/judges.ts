@@ -65,11 +65,15 @@ export class ByHand {
   readonly left: Relays[] = [];
   buzzes = 0;
 
-  /** `race`: K1 and K5 lock each other out, so both asked for at once, with both out, is down to which relay's the quicker: nothing's made of that. */
+  /**
+   * `race`: K1 and K5 lock each other out, so both asked for at once, with both out, is down to which relay's the quicker: nothing's
+   * made of that. Or `quicker`, the one that always is.
+   */
   constructor(
     private readonly panel: Panel,
     watched: readonly Watched[],
     private readonly race = false,
+    private readonly quicker?: string,
   ) {
     // A contact that follows something is as a relay on that is.
     this.nets = new Map([...panel.nets, ...[...panel.follows].map(([name, net]): [string, Net] => [`~${name}`, net])]);
@@ -144,9 +148,12 @@ export class ByHand {
   }
   /** The relays let settle from how they were: none where they never do. */
   settle(v: Hands, was: Relays): Relays | undefined {
+    const asked = (name: string, k: Relays): boolean => this.made(this.nets.get(name)!, !this.panel.offRail.has(name) || !!k.get("RAIL"), v, k);
     let k = was;
     for (let i = 0; i < 60; i++) {
-      const now = new Map([...this.nets].map(([name, net]): [string, boolean] => [name, this.made(net, !this.panel.offRail.has(name) || !!k.get("RAIL"), v, k)]));
+      // The quicker's there before the rest have moved.
+      const then = this.quicker ? new Map(k).set(this.quicker, asked(this.quicker, k)) : k;
+      const now = new Map([...this.nets.keys()].map((name): [string, boolean] => [name, name === this.quicker ? then.get(name)! : asked(name, then)]));
       if ([...now].every(([name, x]) => k.get(name) === x)) return now;
       k = now;
     }

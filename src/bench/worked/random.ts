@@ -23,6 +23,8 @@ export interface Drawn {
   off: Set<string>;
   /** Outputs whose own contact is in its line, whether they make any odds or not. */
   inIt?: Set<string>;
+  /** Of two that lock each other out, whether the other one's takes it off where its relay's the quicker. */
+  quicker?: (channel: string) => boolean;
   did: string[];
   /** Its relays never settle one way or the other, so there's nothing to ask; or the two judges differ, which is the bench's own fault. */
   buzzes: boolean;
@@ -259,7 +261,9 @@ export function outputs(seed: number): Drawn {
     }
   }
   const turn = CHANNELS.map((n) => `DO:${n}`);
-  const judged = judge(m, turn, [{ net: inLine(line, back), offRail: powered && !mains && panel.railed, ref: pointRef(fan.id, "Enable") }], [line, back], style === "locked out");
+  const watched: Watched[] = [{ net: inLine(line, back), offRail: powered && !mains && panel.railed, ref: pointRef(fan.id, "Enable") }];
+  const judged = judge(m, turn, watched, [line, back], style === "locked out");
+  const quicker = style !== "locked out" ? undefined : (c: string) => c === "DO3" && new ByHand(panel, watched, false, "K5").ways(["DO:3"], watched).off.size > 0;
   const names = (w: Set<string>) => new Set([...w].map((k) => k.slice(0, k.indexOf(">")).replace(":", "")));
   const [on, off] = [names(judged.ways.on), names(judged.ways.off)];
   // Put on another's by mistake, it may be brought on by that one after all: through the rail they both come off, or a wire they
@@ -269,7 +273,7 @@ export function outputs(seed: number): Drawn {
   const mine = (w: Set<string>) => [...w].filter((c) => !theirs.has(c));
   const inIt = new Set(leavesOf(line).concat(leavesOf(back)).filter((x) => /^D[ON]:/.test(x)).map((x) => `DO${x.slice(3)}`));
   const own = new Set(mine(on).length ? [...mine(on), ...mine(off).filter((c) => inIt.has(c))] : mine(off));
-  return { panel, plant: fan, point, module: panel.outputs, channels: CHANNELS.map(channel).filter((c) => !taken.has(c)), own, on, off, inIt, did: m.did, ...judged };
+  return { panel, plant: fan, point, module: panel.outputs, channels: CHANNELS.map(channel).filter((c) => !taken.has(c)), own, on, off, inIt, did: m.did, ...(quicker ? { quicker } : {}), ...judged };
 }
 
 /** A plant's contact, or a voltage it gives, to an input. */
