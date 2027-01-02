@@ -3467,7 +3467,7 @@
         add(d.id, deviceFigureLines(d, unit), o.live || o.max, false, d.why);
       }
     // A load shows its draw once (v0.8 E118); one with no draw, *no draw set*, grey.
-    if (show === "all" || show === "loads") for (const l of L.loads) add(l.id, loadFigureLines(l, unit, true), false, true, l.why, !l.drawn);
+    if (show === "all" || show === "loads") for (const l of L.loads) add(l.id, loadFigureLines(l, unit, true), false, true, l.why, !!l.unset);
     return out;
   });
   /** Where each block of figures goes: under its part, or where it's free of other parts and figures (v0.8 E113). */

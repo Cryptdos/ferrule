@@ -16,7 +16,8 @@
  * set). Sums are in VA; shown in amps or VA as Simulate's switch says, amps
  * at the voltage its device gives or else its supply's (v0.8 E103). A
  * three-phase supply also gives what each phase carries (v0.8 E101). Parts
- * with no draw count as nothing, and are counted.
+ * with no draw count as nothing, and those that could be given one are
+ * counted (v0.9 E959).
  */
 import { socketVa } from "./sockets";
 import type { Element, IoPoint, OutputType, PlantItem, Project } from "./model";
@@ -26,6 +27,8 @@ import { DEFAULT_EFFICIENCY, ampsRating, givesPower, givingEfficiency, type Give
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
+import { hasOf } from "./devicefrom";
+import { isPowerForm } from "./points";
 import { ratingDevice, typedAmps } from "./symbols";
 import { UnionFind } from "./unionfind";
 import { waysThrough } from "./waysthrough";
@@ -102,8 +105,13 @@ export interface LoadFigure {
   liveVa?: number;
   worstVa: number;
   amps: { live?: number; worst: number };
-  /** Has a draw of its own, or feeds a supply: otherwise it counts as nothing (*no draw set*, v0.8 E118). */
+  /** Has a draw of its own, or passes on what a supply of power it feeds does: otherwise it counts as nothing. */
   drawn: boolean;
+  /**
+   * Counts as nothing, and could be given a draw: *no draw set* (v0.8 E118). Not what can't be (v0.9 E959): a plant's second
+   * input, an analogue input, a controller's channel; nor what's passive, or by others.
+   */
+  unset?: true;
   /** Feeds a supply (a power supply's input): it carries other loads, so it keeps live and max (v0.8 E118). */
   feeds: boolean;
   /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
@@ -145,8 +153,21 @@ function plantVa(project: Project, m: PlantItem): number | undefined {
 }
 
 /**
+ * Whether a thing's draw is counted at this point of it, each thing's at one alone: a module's at its power in, for its
+ * controller; a plant's at its power from the panel (v0.8 E112: its first ticked Power input, so its load counts through its
+ * Power section), else its power in/out (v0.8 E174: a UPS across its bus draws on what feeds the bus), else the first of its
+ * power in and powered-in points.
+ */
+function drawnAt(item: PlantItem, pt: IoPoint): boolean {
+  if (item.module) return pt.form === "supply-in";
+  const points = item.points ?? [];
+  const ticked = item.power === "panel" ? points.find((q) => q.form === "supply-in" && item.powerPoints?.includes(q.name)) : undefined;
+  return (ticked ?? points.find((q) => q.form === "supply-io") ?? points.find((q) => q.form === "supply-in" || q.form === "powered-in"))?.name === pt.name;
+}
+
+/**
  * Every supply's load. With `state`, the live figure too. `undrawn` counts
- * the loads a supply reaches that have no draw set.
+ * the loads a supply reaches that have no draw set, and could have.
  */
 export function supplyLoads(project: Project, c: Circuit, state?: SimState): { supplies: SupplyLoad[]; devices: DeviceLoad[]; loads: LoadFigure[]; tree: FeedNode[]; undrawn: number } {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
@@ -162,12 +183,11 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const el = els.get(loadId);
     if (el) return elementVa(project, el);
     const p = pointOf(loadId);
-    if (!p) return undefined;
+    if (!p || !drawnAt(p.item, p.pt)) return undefined;
     // A controller's power supply module carries the whole controller's draw. One whose device gives power (v0.9 E516)
     // gives what its modules draw, ÷ its efficiency (85% unless set), with no draw of its own; one that doesn't, as before,
     // its modules' draws, its own among them.
     if (p.item.module) {
-      if (p.pt.form !== "supply-in") return undefined;
       const ctrl = (project.controllers ?? []).find((x) => x.slots.some((s) => s.module === p.item.id));
       const mods = ctrl ? project.plant.filter((x) => x.module && ctrl.slots.some((s) => s.module === x.id)) : [p.item];
       const sum = mods.reduce((a, m) => a + (plantVa(project, m) ?? 0), 0);
@@ -175,13 +195,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       const passed = givesPower(psu) ? sum / givingEfficiency(psu!, psu!.kind ?? "") : sum;
       return passed || undefined;
     }
-    // A plant item draws through its first supply in or powered in: with its power from the panel (v0.8 E112),
-    // its first ticked Power input, so its load counts through its Power section.
-    // An item with a power in/out (v0.8 E174), a UPS across its bus, draws through it: on what feeds the bus.
-    const ticked = p.item.power === "panel" ? (p.item.points ?? []).find((q) => q.form === "supply-in" && p.item.powerPoints?.includes(q.name)) : undefined;
-    const io = (p.item.points ?? []).find((q) => q.form === "supply-io");
-    const first = ticked ?? io ?? (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
-    return first?.name === p.pt.name ? plantVa(project, p.item) : undefined;
+    return plantVa(project, p.item);
   };
 
   // The supplies each load feeds, and how efficiently.
@@ -219,6 +233,25 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     return out;
   };
   const feeds = feedsBy();
+
+  // A supply's input draws what its supply feeds: a power supply's, a UPS's, a transformer's. A sensor's signal is a source in
+  // the circuit too, but not of power, so the sensor has a draw of its own, as any load has (v0.9 E959).
+  const passes = (load: string): boolean => (feeds.get(load) ?? []).some((f) => ((p) => !p || p.pt.form === "supply-out" || p.pt.form === "supply-io")(pointOf(f.supply)));
+  const powers = new Map<string, ReturnType<typeof hasOf>["power"]>();
+  /** Counts as nothing, and could be given a draw (v0.9 E959): so what the amber line counts goes as each is typed. */
+  const unset = (load: string): boolean => {
+    if (own(load) || passes(load)) return false;
+    const p = pointOf(load);
+    // A part on a sheet, or a controller's power in.
+    if (!p || (p.item.module && drawnAt(p.item, p.pt))) return true;
+    if (!drawnAt(p.item, p.pt)) return false;
+    const d = deviceOf(project, p.item.device);
+    if (!d) return p.item.power !== "others" || !!p.item.points?.some((q) => isPowerForm(q.form));
+    // What it gives ÷ its efficiency, where it gives power (v0.9 E516); nothing, where it's passive; not asked, where every
+    // plant that's it is by others (v0.9 E718).
+    if (!powers.has(d.id)) powers.set(d.id, givesPower(d) ? "gives" : hasOf(project, d).power);
+    return powers.get(d.id) === "takes";
+  };
 
   // What each supply gives, and the voltage its amps are worked at: its device's, or else the supply its
   // phase belongs to (v0.8 E103).
@@ -416,7 +449,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
 
   const worst = solve("worst");
   const live = state ? solve("live") : undefined;
-  const undrawn = worst.reached.filter((l) => !own(l) && !feeds.has(l)).length;
+  const undrawn = worst.reached.filter(unset).length;
   const seen = new Set<string>();
   const out: SupplyLoad[] = [];
   for (const s of c.supplies) {
@@ -490,7 +523,8 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
         ...(live ? { liveVa: live.draws.get(l) ?? 0 } : {}),
         worstVa: worst.draws.get(l) ?? 0,
         amps: { worst: hi(worst.ampsOf.get(l)), ...(live ? { live: hi(live.ampsOf.get(l)) } : {}) },
-        drawn: !!own(l) || feeds.has(l),
+        drawn: !!own(l) || passes(l),
+        ...(unset(l) ? { unset: true as const } : {}),
         feeds: feeds.has(l),
         ...(whyOf(sup) ? { why: whyOf(sup)! } : {}),
       };
@@ -602,7 +636,7 @@ export const NO_VOLTS_SUPPLY = "No voltage is known here: set the supply's volta
 export function noDrawLoads(project: Project, loads: LoadFigure[]): { devices: string[]; bare: LoadFigure[] } {
   const deviceOf = (id: string) =>
     id.startsWith("plant:") ? project.plant.find((x) => x.id === id.split(":")[1])?.device : project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id)?.device;
-  const none = loads.filter((l) => !l.drawn);
+  const none = loads.filter((l) => l.unset);
   const devices = [...new Set(none.map((l) => deviceOf(l.id)).filter((x): x is string => !!x && !!project.devices?.some((d) => d.id === x)))];
   return { devices, bare: none.filter((l) => !deviceOf(l.id)) };
 }
@@ -615,12 +649,12 @@ export function noDrawText(n: number): string {
  * A load's own figures as the sheet and the panel write them (v0.8 E113, E118). A load that's on or off draws
  * the same whenever it's on, so it shows its draw once: *5 VA*, *0.21 A*, three phase a line's. One that feeds a
  * supply (a power supply's input) carries what that feeds, so it keeps *0.21 A · max 0.30 A*. One with no
- * draw reads *no draw set*.
+ * draw reads *no draw set*, and one that can't be given one nothing (v0.9 E959).
  */
 export function loadFigureLines(l: LoadFigure, unit: LoadUnit, stacked = false): string[] {
   const fig = (va: number, a: number | undefined) => (unit === "VA" ? vaText(va) : a === undefined || Number.isNaN(a) ? "-- A" : ampsText(a));
   const tail = l.three && unit === "A" ? " a phase" : "";
-  if (!l.drawn) return [NO_DRAW];
+  if (!l.drawn) return l.unset ? [NO_DRAW] : [];
   if (!l.feeds) return [`${fig(l.worstVa, l.amps.worst)}${tail}`];
   // On the sheet a load's figure stands under it on two short lines, as loads sit close together.
   if (stacked) return [`${fig(l.liveVa ?? 0, l.amps.live)}`, `max ${fig(l.worstVa, l.amps.worst)}${tail}`];

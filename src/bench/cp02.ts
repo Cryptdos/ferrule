@@ -349,7 +349,7 @@ function build(avoid: Avoid | null): Cp02 {
   }
   const device = (it: PlantItem, part: string, extra: Partial<ProjectDevice> = {}) =>
     setDevices(p, [`plant:${it.id}`], addProjectDevice(p, { name: `Generic ${part}`, maker: "Generic", part, d: 0, ...newDeviceFor(p, `plant:${it.id}`), ...extra }).id);
-  device(psuM, "PS-24AC", { takes: { v: 24, kind: "ac" } });
+  device(psuM, "PS-24AC", { takes: { v: 24, kind: "ac" }, va: 20 }); // the whole controller's (v0.9 E959)
   device(host, "HC-300");
   for (const m of UIO) device(m, "UIO-16X");
   for (const m of DI) device(m, "DI-16X");
@@ -851,7 +851,8 @@ function build(avoid: Avoid | null): Cp02 {
   const fSock = add("isolator", 10, 52, { params: { function: "breaker", poles: 2, operator: "none", rating: "6 A type D" } });
   w(tap(ul, 10), [fSock, "1"]);
   w(tap(un, 13), [fSock, "3"]);
-  const sock = add("socket", 10, 66, { label: "13A SOCKET\nFOR LAPTOP USE" });
+  // It allows for a laptop, not for all a socket can give, as its breaker's 6 A (v0.9 E959).
+  const sock = add("socket", 10, 66, { label: "13A SOCKET\nFOR LAPTOP USE", params: { allow: 3 } });
   w([fSock, "2"], [sock, "L"]);
   w([fSock, "4"], [sock, "N"]);
   w([sock, "E"], [add("earth", 24, 59, { params: { type: "protective" } }), "E"]);
@@ -1168,23 +1169,24 @@ function build(avoid: Avoid | null): Cp02 {
     pairLinkEnds(p, e.from.id, e.to.id);
   }
 
-  // --- Devices: what the loads take, then a generic one for each kind of part -------------
+  // --- Devices: what the loads take and draw, then a generic one for each kind of part ----
+  // Typical draws (v0.9 E959), a figure a device: so each supply's total in Simulate is the panel's, and nothing's left amber.
   const plantDevice = (items: PlantItem[], name: string, extra: Partial<ProjectDevice>) =>
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
   plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
   plantDevice([PSU], "Power supply 24 V DC 2.5 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
-  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
-  plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" }, w: 260, h: 180, cutout: "190 x 130" }); // its size (v0.9 E92) and its cut-out on its device (v0.9 E34)
-  plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
-  plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });
-  plantDevice(MV, "Isolation valve actuator 24 V AC, open-close, end switch", { takes: { v: 24, kind: "ac" } });
+  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" }, va: 5 });
+  plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" }, va: 10, w: 260, h: 180, cutout: "190 x 130" }); // its size (v0.9 E92) and its cut-out on its device (v0.9 E34)
+  plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" }, va: 1 });
+  plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" }, va: 1 });
+  plantDevice(MV, "Isolation valve actuator 24 V AC, open-close, end switch", { takes: { v: 24, kind: "ac" }, va: 5 });
   giveDevices(p, (kind, el) =>
     kind === "relay"
-      ? ["Relay 24 V AC, two changeover", { takes: { v: 24, kind: "ac" } }]
+      ? ["Relay 24 V AC, two changeover", { takes: { v: 24, kind: "ac" }, va: 1.2 }]
       : kind === "lamp"
         ? el?.label === "PANEL LIVE"
-          ? ["Indicator lamp 22 mm, 230 V AC", { takes: { v: 230, kind: "ac" } }]
-          : ["Indicator lamp 22 mm, 24 V AC", { takes: { v: 24, kind: "ac" } }]
+          ? ["Indicator lamp 22 mm, 230 V AC", { takes: { v: 230, kind: "ac" }, va: 3 }]
+          : ["Indicator lamp 22 mm, 24 V AC", { takes: { v: 24, kind: "ac" }, va: 0.5 }]
         : // The isolator's handle goes through the door.
           el?.params.operator === "door"
           ? ["", { cutout: "22.5" }]

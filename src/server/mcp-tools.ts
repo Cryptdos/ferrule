@@ -1148,7 +1148,7 @@ export const TOOLS: Tool[] = [
             return overText(d.name, deviceOver(d), a(highestPole(d.poles.live)), a(highestPole(d.poles.worst)), `${d.ratedA ?? 0} A`);
           }),
           // Loads with no draw count as 0 (v0.8 E118): one line counting them.
-          ...(r.loads.some((l) => !l.drawn) ? [noDrawText(r.loads.filter((l) => !l.drawn).length)] : []),
+          ...(r.loads.some((l) => l.unset) ? [noDrawText(r.loads.filter((l) => l.unset).length)] : []),
         ].filter((x): x is string => !!x);
         // Why a figure is *-- A* (v0.8 E118), beside it.
         const why = (lines: string[], w?: string) => (w && lines.some((l) => l.includes("-- A")) ? { why: w } : {});
@@ -1156,8 +1156,8 @@ export const TOOLS: Tool[] = [
           loads: {
             supplies: r.supplies.map((x) => ({ name: x.name, figures: supplyFigureLines(x, "A"), ...why(supplyFigureLines(x, "A"), x.why) })),
             devices: r.devices.map((d) => ({ name: d.name, figures: deviceFigureLines(d, "A"), ...(d.fusedTerminal ? { fusedTerminal: true } : {}), ...why(deviceFigureLines(d, "A"), d.why) })),
-            // Each load's own figure: its draw once, or *no draw set* (v0.8 E118).
-            loads: r.loads.map((l) => ({ name: l.name, figure: loadFigureLines(l, "A")[0]!, ...why(loadFigureLines(l, "A"), l.why) })),
+            // Each load's own figure: its draw once, or *no draw set* (v0.8 E118); none of what can't have a draw (v0.9 E959).
+            loads: r.loads.filter((l) => l.drawn || l.unset).map((l) => ({ name: l.name, figure: loadFigureLines(l, "A")[0]!, ...why(loadFigureLines(l, "A"), l.why) })),
             ...(warnings.length ? { warnings } : {}),
           },
         };
