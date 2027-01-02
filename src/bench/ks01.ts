@@ -3870,11 +3870,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "U18-11": "24 V DC",
     "U20-9": "24 V DC",
   });
-  // *Supplies*' built-in rows (v0.9 E921, E952): signals pink, external ELV violet and external LV yellow, 0.75 mm². Last,
+  // *Supplies*' built-in rows (v0.9 E921, E952): signals pink and external ELV violet, 0.75 mm²; external LV yellow, 1.0. Last,
   // as what's on each is read from the whole drawing.
   setWireRow(p, "signals", { colour: "Pk", size: "0.75" });
   setWireRow(p, "external-elv", { colour: "Vt", size: "0.75" });
-  setWireRow(p, "external-lv", { colour: "Ye", size: "0.75" });
+  setWireRow(p, "external-lv", { colour: "Ye", size: "1.0" });
   // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
   syncSetBlocks(p);
   arrangeAsNet(p);

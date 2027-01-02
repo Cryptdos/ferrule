@@ -71,7 +71,7 @@ describe("v0.9 E921: copied and pasted with the supplies", () => {
     const lines = copyOf(cp02).slice(-3);
     expect(anyHere(p, lines)).toBe(false);
     const got = pasteSupplies(p, lines);
-    expect([got.rows, p.wireRows]).toEqual([["signals", "external-elv", "external-lv"], { signals: { colour: "Pk", size: "0.75" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "0.75" } }]);
+    expect([got.rows, p.wireRows]).toEqual([["signals", "external-elv", "external-lv"], { signals: { colour: "Pk", size: "0.75" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "1.0" } }]);
     expect(suppliesPastedSaid(p, got)).toContain("Signals, External ELV and External LV set");
     expect(p.supplies.map((s) => s.name)).toEqual(["Mains"]);
     expect(anyHere(p, lines)).toBe(true);
@@ -87,7 +87,7 @@ describe("v0.9 E921: copied and pasted with the supplies", () => {
     expect([a!.kind, a!.what, a!.was]).toEqual(["change", "Colour Pink → White · Size 0.75 → 0.5", { colour: "Pink", size: "0.75" }]);
     expect([b!.kind, b!.cells.colour]).toEqual(["problem", "purplish"]);
     takeSupplies(p, rows, (r) => r.id === a!.id);
-    expect(p.wireRows).toEqual({ signals: { colour: "Wh", size: "0.5" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "0.75" } });
+    expect(p.wireRows).toEqual({ signals: { colour: "Wh", size: "0.5" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "1.0" } });
   });
   test("a supply that's called Signals is a supply: it has a voltage, a role or a system", () => {
     const { p } = sizesPanel();
@@ -162,12 +162,12 @@ describe("v0.9 E921, E928: the file", () => {
 
 describe("v0.9 E921: the examples", () => {
   const examples: [string, Project][] = [["CP-01", cp01], ["CP-02", cp02], ["BMS-01", buildBms01(null).project], ["KS-01", ks01]];
-  test("signals pink, external ELV violet and external LV yellow (v0.9 E952), 0.75 mm², by the rows alone: none of them coloured by hand", () => {
+  test("signals pink and external ELV violet, 0.75 mm², external LV yellow, 1.0 mm² (v0.9 E952), by the rows alone: none of them coloured by hand", () => {
     for (const [name, p] of examples) {
-      expect([name, p.wireRows]).toEqual([name, { signals: { colour: "Pk", size: "0.75" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "0.75" } }]);
+      expect([name, p.wireRows]).toEqual([name, { signals: { colour: "Pk", size: "0.75" }, "external-elv": { colour: "Vt", size: "0.75" }, "external-lv": { colour: "Ye", size: "1.0" } }]);
       const on = wireRowsOf(p);
       const legs = p.pages.flatMap((pg) => pg.segments).filter((s) => on.has(s.id));
-      expect([name, legs.length > 0, [...new Set(legs.map((s) => `${on.get(s.id)} ${s.colour} ${!!s.colourSet} ${sizeOfLeg(p, s).size}`))].sort()]).toEqual([name, true, [...new Set(legs.map((s) => on.get(s.id)))].sort().map((k) => `${k} ${p.wireRows![k!]!.colour} false 0.75`)]);
+      expect([name, legs.length > 0, [...new Set(legs.map((s) => `${on.get(s.id)} ${s.colour} ${!!s.colourSet} ${sizeOfLeg(p, s).size}`))].sort()]).toEqual([name, true, [...new Set(legs.map((s) => on.get(s.id)))].sort().map((k) => `${k} ${p.wireRows![k!]!.colour} false ${p.wireRows![k!]!.size}`)]);
     }
   });
   test("CP-02's panel wires with no size are the three of its RS-485, which is on no supply; every digital input's is its signal's", () => {

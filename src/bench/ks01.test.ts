@@ -473,7 +473,7 @@ describe("KS-01 sheet 7: text on the sheet", () => {
   });
   test("the Wire sizes table: the supplies', *Supplies*' built-in rows (v0.9 E921, E952), then rows of its own (E38)", () => {
     const rows = elementTexts(parts.sizes!, p).rows!;
-    expect(rows.slice(-4)).toEqual([["Signals", "Pk", "0.75mm²"], ["External ELV", "Vt", "0.75mm²"], ["External LV", "Ye", "0.75mm²"], ["Earth", "Gn/Ye", "2.5mm²"]]);
+    expect(rows.slice(-4)).toEqual([["Signals", "Pk", "0.75mm²"], ["External ELV", "Vt", "0.75mm²"], ["External LV", "Ye", "1.0mm²"], ["Earth", "Gn/Ye", "2.5mm²"]]);
     // A switched line given none has its feed's.
     expect(rows.filter(([n]) => /TWO|JOINED/.test(n!)).map((r) => r[2])).toEqual(["2.5mm²", "1.0mm²"]);
   });
