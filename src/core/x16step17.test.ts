@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_RUNS_MAX } from "./buildpack";
+import { buildPack } from "./buildpack";
 import { inventory } from "./inventory";
 import { cutPieces } from "./schedules";
 
@@ -24,7 +24,7 @@ describe("E383: a build pack", () => {
     let n = 0;
     expect(steps.map((x) => x.step)).toEqual(steps.map((x) => (x.title.endsWith(" (continued)") ? n : ++n)));
     // The door: its label plates, then what goes through them, on one step (v0.9 E905).
-    const door = pack.filter((p) => p.fit && p.of === "Door").flatMap((p) => p.fit!.lines.map((l) => /^LP\d/.test(l.line.row.mark)));
+    const door = pack.filter((p) => p.title.startsWith("Fit") && p.of === "Door").flatMap((p) => p.rows.map((r) => /^LP\d/.test(r.mark!)));
     expect(door.lastIndexOf(true)).toBe(door.indexOf(false) - 1);
   });
 
@@ -49,7 +49,7 @@ describe("E383: a build pack", () => {
     const later = runs.at(-1)!;
     const heavy = later.items.filter((i) => i.heavy);
     expect(heavy.every((i) => i.no === nos.get(i.id))).toBe(true);
-    expect(later.rows.map((r) => r.no)).toEqual(heavy.map((i) => i.no!));
+    expect(later.rows.map((r) => r.no!)).toEqual(heavy.map((i) => i.no!));
     expect(later.rows[0]!.size).toMatch(/^\d+ mm$/);
   });
 
@@ -60,22 +60,20 @@ describe("E383: a build pack", () => {
   });
 
   test("the door's round holes on its drill page, a size at a time, by their diameter (v0.9 E10, E906)", () => {
-    const [drill, ...more] = pack.filter((p) => p.drill && p.of === "Door");
-    expect([more.length, drill!.drill!.some((g) => g.what.startsWith("Ø22.3: "))]).toEqual([0, true]);
+    const [drill, ...more] = pack.filter((p) => p.holes && p.of === "Door");
+    expect([more.length, drill!.holes!.some((g) => g.what.startsWith("Ø22.3: "))]).toEqual([0, true]);
   });
 
-  test("a surface's rail and trunking carries on, on the next page, where it's long; a legend's plant tag is filled in", { timeout: 60000 }, () => {
+  test("a legend's plant tag is filled in", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
-    const p = buildPack(cp);
-    expect(p.every((x) => !x.title.startsWith("Rail and trunking") || x.rows.length <= PACK_RUNS_MAX)).toBe(true);
     // E386: it had read {plant:…}.
-    expect(p.flatMap((x) => x.fit?.lines ?? []).find((l) => l.line.row.tag === "P13-17")!.line.words).toEqual(["P13-17 · TH-01 FAULT"]);
+    expect(buildPack(cp).filter((x) => x.title.startsWith("Fit")).flatMap((x) => x.rows).find((r) => r.tag === "P13-17")).toMatchObject({ note: "TH-01 FAULT" });
   });
 
   test("a plate's words as they print, its fields filled in", () => {
-    const plates = pack.flatMap((p) => p.fit?.lines ?? []).map((l) => l.line.row).filter((r) => r.mark.startsWith("LP"));
-    expect(plates.find((r) => r.mark === "LP4")!.words).toStartWith("S/N ");
-    expect(plates.every((r) => !r.words.includes("{"))).toBe(true);
+    const plates = pack.filter((p) => p.title.startsWith("Fit")).flatMap((p) => p.rows).filter((r) => r.mark!.startsWith("LP"));
+    expect(plates.find((r) => r.mark === "LP4")!.note).toStartWith("S/N ");
+    expect(plates.every((r) => !r.note!.includes("{"))).toBe(true);
   });
 
   test("it reads the layouts and changes none of them", () => {

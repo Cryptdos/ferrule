@@ -9,6 +9,7 @@ import { buildPack, piecesOf } from "./buildpack";
 import type { Project } from "./model";
 import { EDGE_WORD, markBox, topPlace, writeFirst } from "./packpages";
 import { pieceFrame } from "./packplace";
+import { layTable } from "./packtable";
 
 /**
  * v0.9 E930 (ruled 1 Jan 2027, 20:02: "do we demonstrate panel orientation anywhere? could be confusing for a square
@@ -17,7 +18,8 @@ import { pieceFrame } from "./packplace";
  */
 const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["BMS-01", buildBms01]] as const).map(([n, b]) => [n, b(null).project]);
 const packs = new Map(all.map(([n, p]) => [n, buildPack(p)] as const));
-const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+const web = (f: string) => readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8");
+const piecePage = web("PackPiece");
 /** The piece a page is of, whatever part or pass of it. */
 const piece = (of: string) => of.replace(/ \((part|pass)[^)]*\)$/, "");
 
@@ -35,11 +37,12 @@ describe("v0.9 E930: which way up a piece is", () => {
     }
     expect([writeFirst("TOP"), writeFirst("FRONT")]).toEqual(["First, write TOP along its top edge", "First, write FRONT along its front edge"]);
   });
-  test("it's the list's first line, its box to tick like any other's, and the marks' letters start after it", () => {
-    for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.title === "Mark out" && !x.drawn)) {
-      const firsts = q.list!.map((r) => !!r.first);
+  test("it's the table's first line, its box to tick like any other's, and the marks' letters start after it", () => {
+    for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.title === "Mark out")) {
+      const firsts = layTable(q).lines.map((l) => l.t === "first");
       expect([name, q.of, firsts.indexOf(true), firsts.filter(Boolean).length]).toEqual([name, q.of, q.first ? 0 : -1, q.first ? 1 : 0]);
-      if (q.first) expect(q.list![0]!.lines).toEqual([{ what: writeFirst(q.first) }]);
+      const l = layTable(q).lines[0]!;
+      if (l.t === "first") expect(l.lines.map((w) => w.map((x) => x.text).join("")).join(" ")).toBe(writeFirst(q.first!));
     }
   });
   test("every page that draws a piece says its top, or its front where it has none", () => {
@@ -47,8 +50,8 @@ describe("v0.9 E930: which way up a piece is", () => {
       const level = q.front === "top" || q.front === "bottom";
       expect([name, q.title, q.of, !!q.top]).toEqual([name, q.title, q.of, !level]);
     }
-    // Marked out; drilled and cut; rail and trunking; screwed down and the rest; and fitted.
-    expect(print.match(/\{@render topAt\(/g)!.length).toBe(5);
+    // In the one place for every page that draws one (v0.9 E935).
+    expect(piecePage.match(/topPlace\(W/g)!.length).toBe(1);
   });
   test("TOP is inside the top edge, at its middle or as near it as it's clear of what's drawn there", () => {
     const mid = topPlace(100);
@@ -68,11 +71,10 @@ describe("v0.9 E930: which way up a piece is", () => {
     }
   });
   test("which way its figures go: an arrow by each heading, to the left inside the door, and one along each edge from the datum", () => {
-    expect(print).toContain('{@render wayAt(x + textWidth(words, T) + 0.8, y, right ? "left" : "right")}');
-    // Every list's Across and Down by the one heading.
-    expect(print.match(/\{@render wayAt\(/g)!.length).toBe(2);
-    expect(print.match(/>(Across|Down), mm</g)).toBeNull();
-    expect(print.match(/class="waythick"/g)!.length).toBe(2);
+    // Every table's Across and Down by the one heading (v0.9 E935), by its words.
+    expect(web("PackTable").match(/\{@render way\(/g)!.length).toBe(1);
+    expect(web("PackTable")).toContain('c.way === "down" ? "down" : c.way === "across" && right ? "left" : "right"');
+    expect(piecePage.match(/class="waythick"/g)!.length).toBe(2);
     for (const [name] of all) for (const q of packs.get(name)!.filter((x) => x.datum)) expect([name, q.of, q.datum]).toEqual([name, q.of, /inside$/.test(piece(q.of)) ? "right" : "left"]);
   });
 });

@@ -49,7 +49,8 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
       expect(cutList(q)).toEqual(cutList(p));
       expect(billOfMaterials(q)).toEqual(billOfMaterials(p));
       // Named by the surface it's laid out on, never a hidden number.
-      expect(billOfMaterials(p).every((r) => surfacesOf(p).some((s) => s.title === r.sheet))).toBe(true);
+      // Its spare fuses are on none (v0.9 E943).
+      expect(billOfMaterials(p).every((r) => surfacesOf(p).some((s) => s.title === r.sheet) || (r.item.endsWith(", spare") && r.sheet === ""))).toBe(true);
     }
   }, 120_000);
 

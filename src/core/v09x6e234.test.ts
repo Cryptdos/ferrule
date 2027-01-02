@@ -13,8 +13,8 @@ describe("v0.9 E234: the build pack's legend", () => {
     expect(buildPack(project)[0]).toMatchObject({ title: "Legend", legend: true });
     expect(buildPack(project)[0]!.step).toBeUndefined();
     expect(svelte).not.toContain(">Key<");
-    // A piece's page has the one (v0.9 E932), a rail's its own down its side.
-    expect(svelte.split(">Legend</text>")).toHaveLength(3);
+    // Every page that draws a piece has the one (v0.9 E932, E935).
+    expect(svelte.split(">Legend</text>")).toHaveLength(2);
     for (const t of [">Marks</text>", ">Abbreviations</text>"]) expect(svelte).toContain(t);
     expect(svelte).not.toContain("Short forms");
   });

@@ -20,13 +20,14 @@ describe("v0.9 E20: marking out in passes, the figures the mark-out spacing apar
     const pages = buildPack(p).filter((pg) => pg.title === "Mark out");
     expect(pages.some((pg) => /pass 2 of/.test(pg.of))).toBe(true);
     for (const pg of pages) {
-      for (const dir of ["h", "v"] as const) {
+      // A page of centre lines and outlines has all its figures (v0.9 E935), one under another; nothing's drilled by them.
+      for (const dir of pg.drawn ? [] : (["h", "v"] as const)) {
         const at = (pg.runs ?? []).filter((r) => r.dir === dir).map((r) => r.at).sort((a, b) => a - b);
         for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(10);
       }
       if (/pass [2-9]/.test(pg.of)) expect(pg.marks!.some((m) => m.done)).toBe(true);
     }
-    const s = readFileSync(join(import.meta.dir, "../web/components/PackPrint.svelte"), "utf8");
-    expect(s).toContain("class:light={m.done} class:done={m.done}");
+    const s = readFileSync(join(import.meta.dir, "../web/components/PackPiece.svelte"), "utf8");
+    expect(s).toContain("class:light={drills ? !m.heavy : m.done}");
   });
 });

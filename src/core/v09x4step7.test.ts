@@ -27,7 +27,7 @@ describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass",
     const q = structuredClone(p);
     setLayoutRules(q, { markSpacing: 25 });
     expect(layoutRules(parseProject(JSON.parse(JSON.stringify(q)))).markSpacing).toBe(25);
-    for (const pg of buildPack(q).filter((x) => x.title === "Mark out" && x.runs)) {
+    for (const pg of buildPack(q).filter((x) => x.title === "Mark out" && x.runs && !x.drawn)) {
       const at = pg.runs!.filter((r) => r.dir === "h").map((r) => r.at).sort((a, b) => a - b);
       for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(25);
     }
@@ -37,8 +37,12 @@ describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass",
 test("v0.9 E110: a row at set centres is joined, its words said in the list (v0.9 E171; at its end before)", () => {
   expect(centresOf([hole(100, 50), hole(180, 50), hole(260, 50), hole(10, 90), hole(50, 90)])).toEqual([{ y: 50, x1: 100, x2: 260 }]);
   expect(centresOf([hole(100, 50), hole(180, 50), hole(290, 50)])).toEqual([]);
-  // Every row joined is one the figures say *n at m mm centres* of, and the other way about.
-  for (const pg of pack.filter((x) => x.centres)) expect(pg.centres!.map((c) => c.y).sort()).toEqual(pg.runs!.filter((r) => r.dir === "v" && /mm centres/.test(r.note ?? "")).map((r) => r.at).sort());
+  // Every row joined is one its table says *n at m mm centres* of, by its letters, and the other way about.
+  for (const pg of pack.filter((x) => x.centres)) {
+    const at = new Map(pg.marks!.filter((m) => m.letter).map((m) => [m.letter!, m.y] as const));
+    const said = (pg.notes ?? []).filter((n) => / mm centres$/.test(n)).flatMap((n) => n.split(":")[0]!.split("; ").map((s) => at.get(s.split(/ to |, /)[0]!)!));
+    expect([pg.of, pg.centres!.map((c) => c.y).sort()]).toEqual([pg.of, said.sort()]);
+  }
   expect(pack.some((x) => x.centres?.length)).toBe(true);
 });
 
@@ -46,7 +50,7 @@ describe("v0.9 E111: drill and screw-down steps have their dimensions from the d
   // A drill step's figures were its holes', again, till v0.9 E906 put a piece's drilling on one page: each by its letter.
   test("every hole marked out is drilled once", () => {
     const marked = pack.filter((x) => x.title === "Mark out").flatMap((x) => x.marks!.filter((m) => !m.done && m.kind === "hole")).length;
-    expect(pack.filter((x) => x.drill).flatMap((x) => x.marks!.filter((m) => m.heavy && m.kind === "hole")).length).toBe(marked);
+    expect(pack.filter((x) => x.holes).flatMap((x) => x.marks!.filter((m) => m.heavy && m.kind === "hole")).length).toBe(marked);
   });
   test("a screw-down step has each thing's corners, as its mark-out had", () => {
     const pg = pack.find((x) => x.title === "Screwed down")!;
@@ -59,13 +63,13 @@ describe("v0.9 E111: drill and screw-down steps have their dimensions from the d
 
 describe("v0.9 E112: more done in one step", () => {
   test("KS-01: its door's label plates and what goes through it are one step (v0.9 E905; four a step before), every one fitted once", () => {
-    const door = pack.filter((x) => x.fit && x.of === "Door");
+    const door = pack.filter((x) => x.title.startsWith("Fit") && x.of === "Door");
     expect(new Set(door.map((x) => x.step)).size).toBe(1);
     const fitted = door.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
     expect(fitted.length).toBeGreaterThan(40);
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Mark out" && !x.drill).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Mark out" && !x.holes).length).toBeLessThan(68); // X25's and its rail's since v0.9 E584; X34's step since v0.9 E552 (a jumper over an earth, on the wall's left face's rail); the wall's left face's rail and X24's step since v0.9 E478 (the sensor row); the build inventory's second page since v0.9 E453 (C1's four strips); the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
   });
 });
 

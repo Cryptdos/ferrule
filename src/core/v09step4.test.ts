@@ -158,7 +158,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     // Marked out by itself, cut out (a rectangle isn't drilled: v0.9 E163), then fitted (v0.9 E10's routine).
     // The fan, then KS-01's louvre under it (v0.9 E358), on one step (v0.9 E905).
     expect(pages.map((x) => x.title)).toEqual(["Mark out", "Drill and cut", "Fit"]);
-    expect(pages[2]!.fit!.lines.map((l) => [l.line.row.what, l.line.row.tag])).toEqual([["Filter fan 120 mm", "M29-33"], ["Louvre, 150 × 150 × 20", ""]]);
+    expect(pages[2]!.rows.map((r) => [r.what, r.tag])).toEqual([["Filter fan 120 mm", "M29-33"], ["Louvre, 150 × 150 × 20", undefined]]);
   });
 
   test("the interface: the panel's depth in the Panel window (v0.9 E85), a side's settings say how it's seen", () => {

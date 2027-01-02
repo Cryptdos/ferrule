@@ -27,7 +27,7 @@ const marksOn = (p: Project, of: string) =>
     .flatMap((x) => x.marks ?? [])
     .filter((m) => !m.done);
 /** What a surface's marking-out lists say each mark is for (the checklist's holes until v0.9 E235). */
-const listed = (p: Project, of: string) => buildPack(p).filter((x) => x.title === "Mark out" && x.of.startsWith(of)).flatMap((x) => (x.list ?? []).map((r) => r.lines[0]!.what));
+const listed = (p: Project, of: string) => buildPack(p).filter((x) => x.title === "Mark out" && x.of.startsWith(of)).flatMap((x) => x.rows.map((r) => r.what));
 
 describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
   test("KS-01's handle with its device's cut-out taken off: no 65 × 65 hole, Check warns naming it, the pack says so", () => {
@@ -37,7 +37,7 @@ describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
     expect(unset(p)).toEqual(["Door: Q10-16's handle has no cut-out set: give its device a cut-out"]);
     // Marked out as *cut-out not set* at its centre, and so in its list; no hole drilled.
     expect(marksOn(p, "Door").find((m) => m.of === "Q10-16")).toMatchObject({ kind: "unset" });
-    expect(listed(p, "Door").some((w) => w.startsWith("cut-out not set"))).toBe(true);
+    expect(listed(p, "Door").some((w) => w === "No size set")).toBe(true);
   });
 
   test("with its device's cut-out, 22.5 round: its hole, and Check quiet", () => {
@@ -94,7 +94,8 @@ describe("v0.9 E5: anything through a door or a side, its face and its cut-out f
     const layer = src("web/components/GaLayer.svelte");
     expect(layer).toContain("{#if goesThrough(it) && !d.back}");
     expect(src("web/components/GaProps.svelte")).toContain("No cut-out set: give its device one");
-    expect(src("web/components/PackPrint.svelte")).toContain(">cut-out not set</text>");
+    // In the pack a cross by its letter, its line saying so (v0.9 E935; its words on the picture before).
+    expect(src("web/components/PackPiece.svelte")).toContain('{:else if m.kind === "unset"}');
     // Any device's page has *Cut-out*, a meter's or an isolator's as a lamp's has *Door cut-out*, set in its Values
     // window since v0.9 E570.
     expect(src("web/components/DeviceProps.svelte")).toContain('label: "Cut-out",');

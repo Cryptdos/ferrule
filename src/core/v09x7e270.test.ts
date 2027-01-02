@@ -30,7 +30,7 @@ describe("v0.9 E270: colour for what has a colour to set, on a layout", () => {
   });
   test("the schematic stays black and white: nothing drawing a sheet's parts reads the layout's colours", () => {
     // The build pack draws the panel, and a lamp on it in its colour (v0.9 E905).
-    for (const f of readdirSync("src/web/components").filter((x) => x.endsWith(".svelte") && x !== "GaLayer.svelte" && x !== "PackPrint.svelte")) expect([f, readFileSync(`src/web/components/${f}`, "utf8").includes("LAYOUT_COLOURS")]).toEqual([f, false]);
+    for (const f of readdirSync("src/web/components").filter((x) => x.endsWith(".svelte") && !["GaLayer.svelte", "PackPrint.svelte", "PackPiece.svelte", "PackTable.svelte"].includes(x))) expect([f, readFileSync(`src/web/components/${f}`, "utf8").includes("LAYOUT_COLOURS")]).toEqual([f, false]);
   });
   test("R22 reworded: the schematic's black and white, colour for what's made with one", () => {
     const rules = readFileSync("docs/rules.md", "utf8");

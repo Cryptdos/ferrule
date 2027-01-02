@@ -47,7 +47,7 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     expect(STRIP_PAGE.pic.x).toBe(STRIP_PAGE.cols[0]);
     expect(pp).toContain("const STRIP_PIC = { x: STRIP_PAGE.pic.x, w: STRIP_PAGE.pic.w };");
     // Where it goes down to the page's foot.
-    expect(pp).toContain("{@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, footOf(pg))}");
+    expect(pp).toContain("{@const ov = overFrame(pg.area, pick ? pick.foot + UNDER_PICK.gap : PLATES_TOP, footOf(pg))}");
   });
   test("each line's marker in a dashed pill; a block with its markers off has none", () => {
     expect(pp).toContain('<rect class="pill"');
