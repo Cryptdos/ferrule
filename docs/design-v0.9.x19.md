@@ -1,11 +1,13 @@
-# v0.9's twentieth build: the build pack's review and the sweep before v0.10 (E584, E902 to E929, six PRs)
+# v0.9's twentieth build: the build pack's review and the sweep before v0.10 (E584, E902 to E954, eight PRs)
 
 *Written 1 Jan 2027, 13:56 on, on the user's word then: "Great work. All looks good. Happy for it to go in". It takes in what he ruled that day, from 06:49: what the last build left (E584, E902), the review of the build pack, and the sweep before v0.10. **It was started at 14:53 the same day** ("you can do everything here please").*
+
+*Two PRs were added on 2 Jan 2027, from the packs he'd printed and read: what he ruled on them that morning (05:56 to 07:15), most of it in PR 7, and the last six, which were to be a small build of their own, in PR 8. His words (07:13): "Build first, get everything wrapped that we've got on the docket -- sweep very last thing".*
 
 ## 1. What to read
 
 1. `CLAUDE.md` and `docs/rules.md`.
-2. **The list's sections** *From the build pack's review, 1 Jan 2027* (E903 to E914) and *From the sweep before v0.10, 1 Jan 2027* (E915 to E929), with E584 and E902, each where it was logged. **Ruled** is the user's word, by its time; **as drafted** he's seen it, in words or a picture, and left it. Where the list and this plan disagree, the list wins and the plan is corrected.
+2. **The list's sections** *From the build pack's review, 1 Jan 2027* (E903 to E914) and *From the sweep before v0.10, 1 Jan 2027* (E915 to E929), with E584 and E902, each where it was logged; and, for PRs 7 and 8, *From the build pack on paper, 2 Jan 2027* (E935 to E954). **Ruled** is the user's word, by its time; **as drafted** he's seen it, in words or a picture, and left it. Where the list and this plan disagree, the list wins and the plan is corrected.
 3. **The draft's code,** in the notes folder as `pack-draft\`: a patch against `ec6d69a4` (0.9.188), the same as commits, the bench (E927), and a README saying which file holds what and what's only there for a picture. Ported entry by entry into Ferrule's own files with their tests; never applied or copied in.
 4. **The pictures he ruled on,** in `mockups\qa188\`, named by their entries: seventeen, brought in at step 0 as `docs/mockups/qa188-<name>.png`. CP-02's whole pack and KS-01's door as drafted are beside them as PDFs, and stay in the folder.
 5. `docs/functional-specification.md`: the statements each entry changes, named in it.
@@ -15,8 +17,8 @@
 
 ### How the PRs go
 
-- **Six PRs,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
-- **The version** goes on from `0.9.188`: PR 1 is `0.9.189`, the build `v0.9.194`.
+- **Six PRs, then two more,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
+- **The version** goes on from `0.9.188`: PR 1 is `0.9.189`, the build `v0.9.196`.
 
 ### Rules, and entries turned round
 
@@ -30,7 +32,7 @@
 
 ### The file
 
-**The format moves twice:** 141 in PR 1, a block's level holding one number (E904, E917); 142 in PR 3, a size held by each length of wire, and *Supplies*' *Signals* and *External voltages* (E928, E921). **So a project saved in 0.9.188 won't open in v0.9.194** (R42); the examples are rebuilt.
+**The format moves four times:** 141 in PR 1, a block's level holding one number (E904, E917); 142 in PR 3, a size held by each length of wire, and *Supplies*' *Signals* and *External voltages* (E928, E921); 143 in PR 4, a shelf (E931); 144 in PR 8, *External ELV* and *External LV* (E952). **So a project saved in 0.9.188 won't open in v0.9.196** (R42); the examples are rebuilt.
 
 **No library is added.**
 
@@ -55,6 +57,8 @@
 | 4. The build pack | 0.9.192 | E914, E911, E907, E905, E906, E909, E910, E912; with E930 to E934, ruled while it was being built | **KS-01:** the notes of 41 and 43, where they say how the pack reads; 13, its tray a shelf (E931); 32, its cut list (E934), and 38, a line of its note (§6) |
 | 5. A point's channel | 0.9.193 | E923, E927 | **CP-01:** 36 (its two fans' *Enable* named on their channels). **KS-01:** 6 (its note, on the door switch), 49 (its case; §6) |
 | 6. A finished draft | 0.9.194 | R62 with E929, E924, E913 | What E913 puts right. **CP-01:** 5, 8, 9, 13, 15 and 36. **CP-02:** 1, 2, 8, 11, 14 to 20, 23, 29, 33 and 34. **DB-01:** 3, 4 and 10 to 14. **BMS-01:** 1, 3, 4, 6, 8 to 10, 12 and 13. **KS-01:** 35 (§6) |
+| 7. The pack, on paper | 0.9.195 | E935 to E946, E948, E951 | No drawing of any example but what reads the cut list's order (E936): **KS-01:** 32, and the note on 38. The packs, all of them |
+| 8. The last of it | 0.9.196 | E947, E949, E950, E952 to E954 | **CP-01** and **CP-02:** their *Wire sizes*, two rows for one (E952). **KS-01:** its cases |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -114,6 +118,22 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 4. The build's last look round, and the README's pictures.
 
 *Held to:* the bench's finished panels with nothing said, and each with one wire left off told, once.
+
+### PR 7: the pack, on paper
+
+What he found reading the packs printed, page by page, as he'd build from them. Ruled on two test sheets with every way it was done side by side: the drawing with figures round its edge and nothing by them, the table with every figure.
+
+1. **E936 and E943,** the order rail and trunking go on, and spare fuses: each by itself.
+2. **E935,** the one table and the one drawing, and what's a line or a place on them: E937 to E942, E944 to E946, E948 and E951. One commit a layer: the core, the inventory and the last pages, the print.
+
+*Held to:* every figure in a table being so, and its check; every thing on a panel marked out, cut, fitted and labelled by one number, once; nothing under 1:12 on the largest panel; and every page looked at.
+
+### PR 8: the last of it
+
+1. **E949,** rail and trunking with what's screwed down, on one page.
+2. **E950,** a second label, on the equipment, if it's wanted; **E947,** which way a strip's levels are numbered. Both in *Panel data*.
+3. **E952,** *External ELV* and *External LV*.
+4. **E953 and E954,** the short codes, a supply's colour first.
 
 ## 4a. What was checked before the build
 
@@ -181,6 +201,14 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 - **PR 6, sheets that moved that §3 hadn't** as it was drafted, each a reference or a word that follows one that had: BMS-01's 6 (two wires' numbers) and 10 (a name under DO1); CP-01's 9 (its ring's size, 1.0 mm²) and 36 (cross-references); CP-02's 8 and 20 (*ES-01 HEALTHY*), 23 (relays' tags) and 34 (six rails); DB-01's 11 (*20 A type C*) and 14 (*SPARE 16 A type C*). §3 has them now, and not the few it had that didn't move.
 - **PR 6, what it costs:** Check on one CP-02, 0.25 s to 0.27; on six in one project, 3.5 s to 3.9, in the background as ever. Nothing an edit waits for reads any of it.
 - **Found in PR 6 and not built, for the user:** the Supplies window's *Fed through* and its picture name a part by its label and not its rating. Check says nothing of a transformer whose device doesn't say what it gives; of a breaker's pole, or a terminal on a strip, wired on one side; of a plant's input that can never come on, but through its channel; of a channel that's wired with no point on it; or of a panel wire on no supply with no size (a bus's cores). A module that isn't drawn (CK-28) and a wire with no colour are a line each, not one that counts.
+- **PR 7, how it was committed:** E935 and the eleven with it are one page, drawn once, in files that are new with it, so none can come out by itself; they're three commits by layer, and E936 and E943 one each.
+- **PR 7, E935, calls as built:** the drawing has figures wherever its table has *Across* and *Down*; a drilled piece has its cut-outs' alone, as he'd asked (1 Jan, 20:52). On a pan, a frame or a shelf things are numbered from 1, as on a rail. *No size set* is said in the table, the drawing a cross. A strip's rows stay 3.9 mm apart, closer than the table's 4.8, as its list is the longest; what to do with each stays blue and its jumpers red (E576). The last two pages' boxes are the table's.
+- **PR 7, E937, calls as built:** what's screwed down is numbered on from the last cut piece over the whole panel, a plate at a time, so nothing on the panel has another's number.
+- **PR 7, E943, calls as built:** the spares are on the bill as well, each with no sheet; a fuse with no rating has *NO RATING* spares, as it has in its strip's list; *Spare fuses in* is a line where the panel's put together.
+- **PR 7, E944, calls as built:** a long pick list closes up, so *Where it goes* keeps its room under it: KS-01's X31, nine kinds of block, ran its pictures off the page. Past that its numbers are left to the list beside it.
+- **PR 7, E948, calls as built:** a row's split only where keeping it whole would take a page more, or where two of its marks are nearer than *Mark-out spacing*: KS-01's *Door* at 286. **Pages, with the front one:** CP-02 35 (32 in PR 4, before its sensors' cables and its sixth rail), CP-01 27, DB-01 14, BMS-01 16, KS-01 73, and the largest panel 62 (54 in PR 4), as its doors' lists are one column wide like every other's now.
+- **PR 7, put right while it was looked at:** DIN rail's slots were drawn half a slot to the right, and a rail shorter than it's wide was taken as upright; a number's ring could go over the figures; a length of rail left for the next page wasn't drawn at all; a part with no label had one drawn on its rail; a door leaf's name was behind its handle in *Where you are*; the largest panel's trunking ran 10 mm past its plate.
+- **PR 7, for the user to see:** *Mark-out spacing*, 15 mm as ruled (E171), gives CP-01's leaf 1 a second page for one plate's two holes, and BMS-01's door one for two lamps, each 5 mm or less from another. In *Rules of thumb* it can be less.
 
 ## 7. What follows
 
