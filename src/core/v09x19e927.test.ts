@@ -6,6 +6,7 @@ import { logicOf } from "./logic";
 import type { Element, PlantItem, PointForm, PinRole } from "./model";
 import { addPlant, connect, deleteSegments, linkContact } from "./ops";
 import { pointsSchedule } from "./schedules";
+import { pointRef } from "./points";
 import { topToFoot } from "./testing";
 import { putSays, takeChannel, wiredTo, wiringSaid } from "./wiredchannels";
 import { confirmWiring, wiringOf } from "./wiring";
@@ -232,6 +233,46 @@ describe("v0.9 E927: part done, nothing's said that isn't so", () => {
     expect(said(p)).toEqual(["EF1 Enable can't be followed to its channel A1:DO1: JB1's terminals don't say what each does [by hand]"]);
     confirmWiring(p.project, ef.id, "Enable");
     expect(findings(p).map((f) => f.level)).toEqual(["info"]);
+  });
+});
+
+describe("v0.9 E927: inputs off a rail of their own, switched by the relay of the contact that's asked about", () => {
+  /** A contact that gives a voltage, so a second supply that comes back to the same 0 V; its relay, K1; the rail K1 switches; and each input off it. */
+  function fed(nets: Record<number, Net>): { p: Panel; src: PlantItem; di: PlantItem; feeds: Element } {
+    const p = panel();
+    const di = p.addSignals("di", { ids: "I C", group: "DI#", form: "powered-in", shared: "C", shareBy: 4, roles: { I: "signal", C: "return" } });
+    di.tag = "A2";
+    p.relay("K1", "P:src");
+    p.wireRelays();
+    p.join(p.signalAt(1, "back"), p.back());
+    p.switchRail("K:K1");
+    const feeds = p.project.pages[0]!.elements.find((e) => e.symbol === "contact" && e.links.includes(p.coils.get("K1")!.id))!;
+    for (const [n, net] of Object.entries(nets)) p.join(p.run(net, p.live()), p.signalAt(Number(n), "sig"));
+    return { p, di, src: p.plant.get("src")!, feeds };
+  }
+
+  test("one straight on the rail is on by that rail alone, whatever hangs off it", () => {
+    const { p, src, di } = fed({ 4: inLine() });
+    p.beside("a relay that works nothing");
+    p.beside("a plant wired on one side");
+    const { lines } = logicOf(p.project);
+    expect(lines.filter((l) => l.out.ref === pointRef(di.id, "DI4"))).toEqual([]);
+    expect(lines.find((l) => l.out.kind === "rail")!.works.map((w) => w.out.ref)).toContain(pointRef(di.id, "DI4"));
+    on(p, src, "State", "DI4", di);
+    expect(kind(p, src).kind).toBe("via");
+  });
+
+  test("nothing's said of which it's on while what feeds the rail is a contact on no relay; once that's on one, it's told", () => {
+    const { p, src, di, feeds } = fed({ 1: "N:K1", 3: "K:K1" });
+    on(p, src, "State", "DI2", di);
+    const relay = p.coils.get("K1")!;
+    linkContact(p.project, feeds.id, null);
+    expect(kind(p, src).kind).toBe("part");
+    expect(said(p)).toEqual([]);
+    // K1 broken off a rail that K1 makes never comes on, so it's DI3 that's its own.
+    linkContact(p.project, feeds.id, relay.id);
+    expect(kind(p, src)).toMatchObject({ kind: "not", by: { channel: "DI3" } });
+    expect(said(p)).toHaveLength(1);
   });
 });
 

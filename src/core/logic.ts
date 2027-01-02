@@ -657,7 +657,9 @@ function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
   for (const l of c.loads) if (l.kind === "coil" && !l.lines && !railOf.has(at(l.a)) && !isPhase.has(at(l.a)) && isRet.has(at(l.b)) && !coilAt.has(at(l.a))) coilAt.set(at(l.a), l.el);
   /** What's between a point and any of some others, looking no further than a rail, a supply or its return; `coils`, nor than where a relay's fed; `lands`, by the switches on it that do alone, whatever it's on. */
   const reach = (foot: string, to: Map<string, Logic>, coils = false, lands?: (e: Edge) => boolean): { is: Logic; back: boolean } => {
-    const relay = (n: string): Term | undefined => (coils && coilAt.has(n) ? { op: "is", kind: "relay", ref: coilAt.get(n)!, on: true, by: [coilAt.get(n)!] } : undefined);
+    // On a rail that's another supply's, all it could be is fed through a contact: a relay on that rail, and one with nothing on its other side yet, hang off it.
+    const hung = railOf.has(foot) && !to.has(foot);
+    const relay = (n: string): Term | undefined => (coils && !hung && coilAt.has(n) ? { op: "is", kind: "relay", ref: coilAt.get(n)!, on: true, by: [coilAt.get(n)!] } : undefined);
     const own = to.get(foot) ?? relay(foot);
     if (own) return { is: own, back: false };
     // On another supply, or on a return: nothing comes to it through a contact but a short.
@@ -670,7 +672,7 @@ function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
       for (const e of next.get(n) ?? []) {
         if (got.has(e) || (lands && n === foot && !lands(e))) continue;
         const m = other(e, n);
-        const live = to.get(m) ?? relay(m);
+        const live = (hung && mayYet.has(m) ? undefined : to.get(m)) ?? relay(m);
         if (!live && (isPhase.has(m) || isRet.has(m) || railOf.has(m)) && m !== foot) continue;
         got.add(e);
         if (live) ends.push({ a: "\u0000top", b: n, is: all([live, from(e, m)]) });
@@ -892,6 +894,8 @@ function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
     else look(ref);
     /** Where it gives a voltage of its own, that wire's its line, as a rail's isn't. */
     const given = new Set(c.supplies.filter((s) => s.el === ref).flatMap((s) => s.phases.map(at)));
+    /** A contact on no relay yet: whose it is isn't said (one worked by hand, or by a quantity, is). */
+    const ofNoRelay = (id: string): boolean => { const e = els.get(id); return e?.symbol === "contact" && !contactOperator(e); };
     const find = (): Left | undefined => {
       for (;;) {
         const r = things.pop();
@@ -901,7 +905,10 @@ function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
           if (r === ref && railAt.has(r)) { along(railAt.get(r)!, false); continue; }
           const rail = l ? undefined : railOwn.get(r);
           // A rail that nothing gets to yet, but a supply's own, which is taken as fed; and what works one that's fed.
-          if (rail) { if (rail.is.op === "never" && (sure || !unfed.some((b) => b.n === railAt.get(r)))) return TOLD; for (const t of asks(rail.is)) look(t.ref); }
+          if (rail) {
+            if (rail.is.op === "never" && (sure || !unfed.some((b) => b.n === railAt.get(r)))) return TOLD;
+            for (const t of asks(rail.is)) { if (ofNoRelay(t.ref)) return TOLD; look(t.ref); }
+          }
           else if (sure && railAt.has(r)) return TOLD;
           for (const w of follows.get(r) ?? []) look(w);
           if (!l) continue;
@@ -930,9 +937,7 @@ function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
         if (stops.has(x.n)) untold ??= { why: "stops", at: stops.get(x.n)! };
         for (const { l, is } of contacts.get(x.n) ?? []) {
           if (openSide(l) && bareEnd(l)) return TOLD;
-          const e = els.get(l.el);
-          // A contact on no relay yet: whose it is isn't said (one worked by hand, or by a quantity, is).
-          if (e?.symbol === "contact" && l.src === l.el && !contactOperator(e)) return TOLD;
+          if (l.src === l.el && ofNoRelay(l.el)) return TOLD;
           if (isTerm(is) && l.src !== ref) look(is.ref);
           along(at(l.a), x.on), along(at(l.b), x.on);
         }

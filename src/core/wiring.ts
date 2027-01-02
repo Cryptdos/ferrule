@@ -210,6 +210,11 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
     const by = sure() ?? works().first(plant, point);
     // One that only holds it off is its own where nothing's to bring it on, and a rail's input where it has none nearer: neither can be told while there's a contact still to wire.
     if (by && (by.rail || (!by.on && !gives(point))) && works().spareParts()) return byHand({ kind: "part" });
+    // Nor what an input's on by, while there's something on its own way in that's said of itself: a contact on no relay yet that feeds its rail.
+    if (by && gives(point)) {
+      const its = project.plant.find((p) => p.id === by.module)!;
+      if (works().left(its, pointsAsUsed(project, its).find((q) => q.name === by.channel)!)?.why === "told") return byHand({ kind: "part" });
+    }
     const x = its();
     if (x && !x.w.on && by?.on) return byHand({ kind: "held", by });
     return byHand({ kind: "not", ...(by && (by.module !== here.module || by.channel !== here.channel) ? { by } : {}), ...(used ? {} : { bare: true }) });
