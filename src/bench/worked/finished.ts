@@ -75,7 +75,8 @@ export function finishedWrong(d: Drawn): string[] {
   return [
     ...all.filter((f) => !never(d, f).length).map((f) => `it says ${f.message}`),
     ...[...said].filter((k) => !out.includes(k)).map((k) => `${k} can come in, and it says it never can`),
-    ...out.filter((k) => !said.has(k) && !out.some((x) => said.has(x) && panel.has(panel.nets.get(k)!, new RegExp(`^[KN]:${x}$`)))).map((k) => `${k} never comes in, and it isn't said`),
+    // By a contact of the other's, or a plant's that follows it.
+    ...out.filter((k) => !said.has(k) && !out.some((x) => said.has(x) && panel.has(panel.nets.get(k)!, new RegExp(`^(IS:)?[KN]:${x}$`)))).map((k) => `${k} never comes in, and it isn't said`),
   ];
 }
 

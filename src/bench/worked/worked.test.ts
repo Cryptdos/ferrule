@@ -31,7 +31,7 @@ test("every wiring of one output: one in four hundred of them, and each way its 
  */
 test("a finished panel has nothing left to warn of; one with a wire off has, and it's told of itself", () => {
   // Those the runs of the whole found wrong, and a slice none of them has had.
-  const found: [Kind, number][] = [["outputs", 51_020], ["outputs", 53_200], ["inputs", 51_774], ["inputs", 60_531], ["inputs", 60_624]];
+  const found: [Kind, number][] = [["outputs", 51_020], ["outputs", 53_200], ["inputs", 51_774], ["inputs", 60_531], ["inputs", 60_624], ["outputs", 62_055]];
   const slice = (Object.keys(KINDS) as Kind[]).flatMap((k) => Array.from({ length: 30 }, (_, i): [Kind, number] => [k, 2_000 + i]));
   const wrong: string[] = [];
   const seen = { finished: 0, clear: 0, off: 0 };
@@ -49,7 +49,7 @@ test("a finished panel has nothing left to warn of; one with a wire off has, and
     if (off.wrong) wrong.push(`${kind} ${seed}: with no wire from ${off.off}, ${off.wrong} (${d.did.join("; ")})`);
   }
   expect(wrong).toEqual([]);
-  expect(seen).toEqual({ finished: 53, clear: 53, off: 53 });
+  expect(seen).toEqual({ finished: 54, clear: 53, off: 53 });
 }, 60_000);
 
 // Seeds no run of the whole has had: what's found wrong by one is a seed here as well.
