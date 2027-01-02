@@ -4,7 +4,7 @@
  * leaves, a backplate in each. CP-02's drawing and its door and plate are the first section's; the second's are filled from
  * corner to corner, so a page that draws it too small, or runs a list into it, shows.
  */
-import { panelPlates } from "../core/ga";
+import { panelPlates, plateRect } from "../core/ga";
 import type { Project } from "../core/model";
 import { addGaItem, setPanelSize, splitDoor, splitPlate } from "../core/ops";
 import { buildCp02 } from "./cp02";
@@ -30,7 +30,8 @@ export function buildLargest(): Project {
     addGaItem(p, front.id, { kind: "label", x: x0 + 560, y: 2080, w: 200, h: 80, text: "MADE BY", fixing: "adhesive" } as never);
   }
   const plate = panelPlates(p)[1]!;
-  const { w: W, h: H } = plate.ga!.enclosure;
+  // The plate itself, short of its section all round.
+  const { w: W, h: H } = plateRect(plate.ga!, p.panel);
   const put = (item: Record<string, unknown>) => addGaItem(p, plate.id, item as never);
   for (const x of [40, W / 2 - 30, W - 100]) put({ kind: "trunking", x, y: 40, w: 60, h: H - 80, depth: 80 });
   for (let r = 0; r < 6; r++) for (const [x, w] of [[100, W / 2 - 130], [W / 2 + 30, W / 2 - 130]] as const) put({ kind: "trunking", x, y: 40 + r * 320, w, h: 60, depth: 80 });

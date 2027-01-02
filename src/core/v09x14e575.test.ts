@@ -26,9 +26,9 @@ describe("v0.9 E575: an end plate named by the block it closes", () => {
     const at = pick.findIndex((r) => r.what === "Push-in, fused / feed-through, 2.5 mm², beige");
     // Under its markers (v0.9 E579), the last of its sub-items.
     const subs = (i: number) => pick.slice(i + 1, i + 1 + pick.slice(i + 1).findIndex((r) => !r.sub));
-    expect(subs(at).at(-1)).toMatchObject({ n: 1, what: "End plate, for it", sub: true });
+    expect(subs(at).at(-1)).toEqual({ n: 1, what: "End plate", sub: true });
     // Its N blocks are closed by the partition plate, not an end plate: none under them.
-    expect(subs(0).some((r) => r.what === "End plate, for it")).toBe(false);
+    expect(subs(0).some((r) => r.what === "End plate")).toBe(false);
     for (const s of ["X22", "X33", "X5"]) expect(step(s).pick!.some((r) => /^End plate,? \d|End plate, 1\.5/.test(r.what))).toBe(false);
   });
   test("on the bill and the terminal blocks schedule, a line a kind of block it closes", () => {

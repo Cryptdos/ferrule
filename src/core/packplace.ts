@@ -1,139 +1,126 @@
 /**
- * A page that draws a piece (v0.9 E932, ruled 1 Jan 2027, 20:33 to 20:48): **the step's title and its lists at the left, as
- * wide as they are, and the piece at the right, the page's whole height**, so the largest panel the pack's held to, 2200
- * high, is drawn whole at 1:12 or larger on every page of it ("a non-readable or messy layout is worse that a large layout
- * needing an additional page"). Where a list would take its piece below that it gives way: *Where you are* and the key go
- * under it, or it carries on to another page.
+ * A page that draws a piece (v0.9 E932, ruled 1 Jan 2027, 20:33 to 20:48; E935, 2 Jan 2027, 06:08 to 06:20): **its title and
+ * its table at the left, *Where you are* and the key at the table's foot, and the piece at the right, the page's whole
+ * height**, each in the one place on every page. So the largest panel the pack's held to, 2200 high, is drawn whole at 1:12
+ * or larger on every page of it ("anything that doesn't fit within the one to 12 scale or larger is essentially an invalid
+ * option"); what a table has no room for is on the next page.
  *
  * Every page that marks a piece out, drills it, or fits something to it is placed here, in page millimetres, so what goes
  * where can be tested without a page. A rail's page and a terminal strip's have their picture along the foot and aren't.
  */
-import type { PackPage, PackRun } from "./buildpack";
-import { DATUM_SIDE, EDGE, edgeFigures, LETTER_T, listColumns, pageKey, PACK_BOTTOM, PACK_MIN_K, PACK_ROW, PACK_TOP, PACK_WHERE, WIDE, wrapWords, type EdgeFigure } from "./packpages";
+import { placeNumbers, type PackItem, type PackPage } from "./buildpack";
+import { DATUM_SIDE, EDGE, edgeFigures, pageKey, PACK_BOTTOM, PACK_MIN_K, PACK_WHERE, runNumbers, sideKey, whereAtFoot, type EdgeFigure } from "./packpages";
+import { layTable, TABLE } from "./packtable";
 import { textWidth } from "./textwidth";
 
-/** The piece's part of its page: how far down it starts and ends, how far across it goes, and the gap after the line beside its lists. */
+/** The piece's part of its page: how far down it starts and ends, how far across it goes, and the gap after the line beside its table. */
 export const PIECE_PAGE = { top: 8, foot: 203, right: 289, gap: 3 } as const;
-/**
- * Where its lists end, across, by what's in them: a table (what's screwed down), what's drilled, one column of a list with
- * *Where you are* beside it, two columns, and a wide list with *Where you are* under it or beside it.
- */
-export const PACK_SPLIT = { table: 111, drill: 136, one: 134, two: 179, under: 142, beside: 176 } as const;
-/** How far down a list may go with *Where you are* and the key under it. */
-export const OVER_WHERE = PACK_BOTTOM - PACK_WHERE.h - PACK_WHERE.head - 2;
+/** Where a page's table ends and its piece starts, across (v0.9 E935): the one place on every page that draws one. */
+export const PIECE_SPLIT = TABLE.x + TABLE.w + 3;
+/** Whether a page draws a piece beside its table: not a page of words, nor one with its picture along the foot. */
+export const isPiece = (pg: PackPage): boolean => !!pg.area && !pg.rail && !pg.strip;
+export const pageSplit = (pg: PackPage): number | undefined => (isPiece(pg) ? PIECE_SPLIT : undefined);
 
-export type PieceKind = "wide" | "fit" | "drill" | "marks" | "table";
-/** What a page with a piece on it is; none for one that isn't of a piece, or has its picture along the foot. */
-export function pieceKind(pg: PackPage): PieceKind | undefined {
-  if (!pg.area || pg.rail || pg.strip) return undefined;
-  return pg.drawn || pg.fitRuns ? "wide" : pg.fit ? "fit" : pg.drill ? "drill" : pg.marks ? "marks" : "table";
-}
-
-/** How far down the page a wide list goes (v0.9 E242), under its tables' headings. */
-export function wideFoot(pg: PackPage): number {
-  const R = PACK_ROW;
-  const over = pg.first ? 1 : 0;
-  const table = (rows: number, more = 0) => (rows || more ? R.head + rows * R.row + more + R.gap : 0);
-  const lines = pg.lines?.length ? table(pg.lines.length + over) : 0;
-  const outlines = pg.outlines?.length ? table(pg.outlines.length + (lines ? 0 : over)) : 0;
-  const marks = pg.list?.length ? table(0, pg.list.reduce((n, r) => n + R.row + (r.lines.length - 1) * R.line, 0)) : 0;
-  const rows = pg.rows.length ? table(pg.rows.length, wrapWords(pg.foot ?? "", WIDE.w, 2.2).length * 3) : 0;
-  return PACK_TOP + lines + outlines + marks + rows - R.gap;
-}
-/** Whether a wide list has *Where you are* and its key under it, which leaves its piece more of the page: wherever they go there. */
-export const whereUnder = (pg: PackPage): boolean => wideFoot(pg) <= OVER_WHERE;
-
-/** Where along the page its lists end and its piece starts; none for a page that isn't of a piece. */
-export function pageSplit(pg: PackPage): number | undefined {
-  switch (pieceKind(pg)) {
-    case "wide":
-      return whereUnder(pg) ? PACK_SPLIT.under : PACK_SPLIT.beside;
-    case "fit":
-      return pg.fit!.lines.some((l) => l.col === 1) ? PACK_SPLIT.two : PACK_SPLIT.one;
-    case "marks": {
-      const key = pageKey(pg);
-      return listColumns(pg.list ?? [], key.marks.length + key.forms.length).cols[1].length ? PACK_SPLIT.two : PACK_SPLIT.one;
-    }
-    case "drill":
-    case "table":
-      return PACK_SPLIT[pieceKind(pg) as "drill" | "table"];
-  }
-  return undefined;
+/** The key at a table's foot, beside *Where you are*: where it is across, and how wide, mm. */
+export const KEY_AT = { x: TABLE.x + PACK_WHERE.w + 6, w: TABLE.w - PACK_WHERE.w - 6 } as const;
+/** How far down its page a table may go: over *Where you are* and the key, whichever stands the higher. */
+export function tableFoot(pg: PackPage): number {
+  const key = pageKey(pg);
+  // A line between, for where it carries on (v0.9 E945).
+  return Math.min(pg.where ? whereAtFoot(pg.where) - 4.4 : PACK_BOTTOM, PACK_BOTTOM - sideKey(key, KEY_AT.w).tall - 4.4);
 }
 
 // ---------------------------------------------------------------------------
-// The figures round it, and whose each is (v0.9 E907)
+// The figures round it
 
-/** A figure's part's number in its ring: how large the ring and the number are, and how far from one to the next. */
-export const WHOSE = { r: 1.55, t: 2.2, step: 3.3 } as const;
-/** A figure as it's written, with its check from the opposite edge or without. */
-export const runText = (r: PackRun, checks = true): string => `${r.text}${checks && r.check ? ` (${r.check})` : ""}`;
-/** Half what's by a figure takes across (a ring, or a label plate's tag or a cut-out's letter), and how far it is from one to the next, out from the edge and along it. */
-export function whoseOf(runs: readonly PackRun[]): Record<"h" | "v", { half: number; out: number; along: number }> {
-  const half = Math.max(WHOSE.r, ...runs.flatMap((r) => r.nos ?? []).map((n) => (typeof n === "string" ? textWidth(n, LETTER_T) / 2 : 0)));
-  const across = 2 * half + WHOSE.step - 2 * WHOSE.r;
-  return { h: { half: WHOSE.r, out: WHOSE.step, along: across }, v: { half, out: across, along: WHOSE.step } };
-}
-/** How far out from the edge the first ring's middle is, past the longest of its figures; or (`all`) how far out the last one's edge is. */
-export function figureFar(runs: readonly PackRun[], dir: "h" | "v", all = false, checks = true): number {
-  const mine = runs.filter((r) => r.dir === dir);
-  const o = whoseOf(runs)[dir];
-  return EDGE.text + Math.max(0, ...mine.map((r) => textWidth(runText(r, checks), EDGE.t))) + o.half + 0.9 + (all ? o.half + 0.4 + (Math.max(1, ...mine.map((r) => r.nos?.length ?? 1)) - 1) * o.out : 0);
-}
-
-/** What's round a piece on its page, mm: its datum's word and corner, its figures, and what stands clear beside it. */
-function roundOf(pg: PackPage, checks: boolean): { left: number; top: number; right: number } {
-  const kind = pieceKind(pg)!;
+/** What's round a piece on its page, mm: its datum's word and corner, its figures, and the numbers that stand clear beside it. */
+function roundOf(pg: PackPage): { left: number; top: number; right: number } {
   const right = pg.datum === "right";
   const runs = pg.runs ?? [];
-  // A marking-out page's figures have no one part each, so none by them, and their checks are in the list.
-  const long = (dir: "h" | "v") => (!runs.length ? 0 : kind === "marks" ? EDGE.text + 0.6 + Math.max(0, ...runs.filter((r) => r.dir === dir).map((r) => textWidth(r.text, EDGE.t))) : figureFar(runs, dir, true, checks));
+  const long = (dir: "h" | "v") => (runs.length ? EDGE.text + 0.6 + Math.max(0, ...runs.filter((r) => r.dir === dir).map((r) => textWidth(r.text, EDGE.t))) : 0);
   // A part's number standing clear of it at its right, or round it where the page has no figures.
-  const numbers = kind === "table" ? (runs.length ? 7 : 12) : kind === "wide" ? 5 : 1;
+  const numbered = pg.items.some((it) => it.no !== undefined) || !!pg.drawn?.outlines.length;
+  const numbers = numbered ? (runs.length ? 7 : 12) : pg.drawn ? 5 : 1;
   return {
     left: Math.max(pg.datum && !right ? DATUM_SIDE : 0, long("v"), runs.length ? 0 : numbers),
-    top: Math.max(pg.datum ? 6 : 0, long("h"), kind === "table" && !runs.length ? 8 : 0),
+    top: Math.max(pg.datum ? 6 : 0, long("h"), numbered && !runs.length ? 8 : 0),
     right: Math.max(pg.datum && right ? DATUM_SIDE : 0, numbers),
   };
 }
 
-/** A piece on its page: where its corner is, its scale (page mm a mm), the part of it that's drawn, and the figures along its edges, with their checks or without. */
+/** A piece on its page: where its corner is, its scale (page mm a mm), the part of it that's drawn, and the figures along its edges. */
 export interface PieceFrame {
   x: number;
   y: number;
   k: number;
   view: { x: number; y: number; w: number; h: number };
-  checks: boolean;
   across: EdgeFigure[];
   down: EdgeFigure[];
 }
-export function pieceFrame(pg: PackPage, split = pageSplit(pg)!): PieceFrame {
+export function pieceFrame(pg: PackPage): PieceFrame {
   const view = pg.view ?? { x: 0, y: 0, w: pg.area!.w, h: pg.area!.h };
   const runs = pg.runs ?? [];
-  const at = (checks: boolean) => {
-    const round = roundOf(pg, checks);
-    const [l, r, t] = [split + PIECE_PAGE.gap + round.left, PIECE_PAGE.right - round.right, PIECE_PAGE.top + round.top];
-    const k = Math.min((r - l) / view.w, (PIECE_PAGE.foot - t) / view.h);
-    return { x: (l + r - view.w * k) / 2, y: t, k, checks };
-  };
-  // The figures leave out their checks before they take the piece below its least scale.
-  const full = at(true);
-  const f = full.k >= PACK_MIN_K || pieceKind(pg) === "marks" || !runs.length ? full : at(false);
-  const step = pieceKind(pg) === "marks" ? undefined : whoseOf(runs);
+  const round = roundOf(pg);
+  const [l, r, y] = [PIECE_SPLIT + PIECE_PAGE.gap + round.left, PIECE_PAGE.right - round.right, PIECE_PAGE.top + round.top];
+  const k = Math.min((r - l) / view.w, (PIECE_PAGE.foot - y) / view.h);
   return {
-    ...f,
+    x: (l + r - view.w * k) / 2,
+    y,
+    k,
     view,
-    across: edgeFigures(runs, f.k, "h", view.x, { ...(step ? { step: step.h.along } : {}), lo: 1.6, hi: view.w * f.k + 1 }),
-    down: edgeFigures(runs, f.k, "v", view.y, { ...(step ? { step: step.v.along } : {}), lo: 0.8, hi: view.h * f.k + 1 }),
+    across: edgeFigures(runs, k, "h", view.x, { lo: 1.6, hi: view.w * k + 1 }),
+    down: edgeFigures(runs, k, "v", view.y, { lo: 0.8, hi: view.h * k + 1 }),
   };
-}
-/** The key of a page that draws a piece: what's on it, and the figures' checks only where it has them. */
-export function pieceKey(pg: PackPage): ReturnType<typeof pageKey> {
-  const key = pageKey(pg);
-  return pieceKind(pg) === "marks" || pieceFrame(pg).checks ? key : { ...key, forms: key.forms.filter((f) => f.short !== "(127)") };
 }
 /** Whether a page's piece is drawn large enough to read. */
 export const readable = (pg: PackPage): boolean => pieceFrame(pg).k >= PACK_MIN_K - 1e-9;
+/** Whether the figures round a piece have room along its edges (v0.9 E935), each at its line or a jog from it that's still read as its own. */
+export function figuresFit(pg: PackPage): boolean {
+  const f = pieceFrame(pg);
+  return ([["across", 1.6, f.view.w], ["down", 0.8, f.view.h]] as const).every(([k, lo, long]) => (f[k].length - 1) * EDGE.step <= long * f.k + 1 - lo && f[k].every((a) => Math.abs(a.label - a.at) <= EDGE.reach));
+}
+/** Whether what's on a page goes on it: its table over what's at its foot, and its figures round its piece. */
+export const goes = (pg: PackPage): boolean => layTable(pg).foot <= tableFoot(pg) + 1e-6 && (!pg.runs?.length || figuresFit(pg));
+
+/** A number on its piece (v0.9 E170, E242), page mm from the piece's corner: in its ring, off its thing with an arrow or a line to it where that's too small. */
+export interface PieceNumber {
+  no: number;
+  at: [number, number];
+  /** It's another page's: light. */
+  light?: true;
+  line?: [number, number];
+  arrow?: { from: [number, number]; to: [number, number] };
+}
+/** Every number on a page's piece: its rail's and trunking's along them, then the rest's, clear of those. */
+export function pieceNumbers(pg: PackPage, k: number): PieceNumber[] {
+  const mm = ([x, y]: readonly [number, number]): [number, number] => [x * k, y * k];
+  const run = (it: { kind: string }) => it.kind === "rail" || it.kind === "trunking";
+  const lines = [...(pg.drawn?.lines ?? []).map((l) => ({ ...l, light: !pg.lines!.includes(l) })), ...pg.items.filter((it) => it.heavy && it.no !== undefined && run(it)).map((it) => ({ no: it.no!, up: !!it.up, box: it, light: false }))];
+  // The figures are round its top and its left, so none of them goes off those.
+  const on = runNumbers(lines, k, !!pg.runs?.length);
+  const out = lines.map(({ no, light }): PieceNumber => ((q) => ({ no, at: mm(q.at), ...(light ? { light: true as const } : {}), ...(q.to ? { line: mm(q.to) } : {}) }))(on.get(no)!));
+  // What's screwed down is marked by its corners, its number on it as it has it when it's fitted.
+  const marked = (pg.drawn?.outlines ?? []).map((o): PackItem => ({ id: o.id, kind: "device", ...o.box, heavy: true, no: o.no, ...(o.fixings ? { fixings: o.fixings } : {}) }));
+  const items = marked.length ? [...marked, ...(pg.drawn?.lines ?? []).map((l): PackItem => ({ id: l.id, kind: l.kind, ...l.box, heavy: false }))] : pg.items.filter((it) => !run(it) || !it.heavy);
+  const places = placeNumbers(items, k, pg.area!, pg.runs?.length ? { left: 0, top: 0, right: 6, bottom: 3 } : undefined, out.map((q) => q.at));
+  const mine = new Set((pg.outlines ?? []).map((o) => o.id));
+  for (const it of items) {
+    const q = places.get(it.id);
+    if (q) out.push({ no: it.no!, at: mm(q.at), ...(marked.length && !mine.has(it.id) ? { light: true as const } : {}), ...(q.arrow ? { arrow: { from: mm(q.arrow.from), to: mm(q.arrow.to) } } : {}) });
+  }
+  return out;
+}
+
+/**
+ * Whether the page after one carries it on (v0.9 E945): the same step's next page, or the next of a piece's marking out, whose
+ * passes are steps of their own.
+ */
+export function carriesOn(pages: readonly PackPage[], n: number): boolean {
+  const [a, b] = [pages[n], pages[n + 1]];
+  if (!a || !b) return false;
+  const piece = (pg: PackPage) => pg.of.replace(/ \((?:part|pass) .*\)$/, "");
+  return b.title.endsWith(" (continued)") || (a.title === "Mark out" && b.title === "Mark out" && piece(a) === piece(b));
+}
 
 // ---------------------------------------------------------------------------
 // The head of every page (v0.9 E932)
@@ -141,11 +128,11 @@ export const readable = (pg: PackPage): boolean => pieceFrame(pg).k >= PACK_MIN_
 /**
  * The head of every page of the pack, a piece's, a rail's and a terminal strip's alike (ruled 1 Jan 2027, 20:50): its title
  * and under it the page, then *Initial when done*, at the one place whatever's on the page (its top right corner before,
- * v0.9 E578), and along its foot, under them, the set's details on one small line (22:22, in the head as v0.8 E385 had
- * them: "tucked out of the way rather than being muddled with the drawing details"). `room` is how wide the title may be,
- * `box` where the initials go, and `details` that line, mm.
+ * v0.9 E578), and along its foot, under them, the set's details, small (22:22, in the head as v0.8 E385 had them: "tucked
+ * out of the way rather than being muddled with the drawing details"), on one line or two (v0.9 E942), the head as tall
+ * either way. `room` is how wide the title may be, `box` where the initials go, `details` their line, or their two, mm.
  */
-export const PACK_HEAD = { x: 10, room: 65, h: 24.8, box: { x: 79, y: 10, w: 28, h: 7.4 }, details: 23 } as const;
+export const PACK_HEAD = { x: 10, room: 65, h: 26, box: { x: 79, y: 10, w: 28, h: 7.4 }, details: { one: 23.4, two: [22, 24.7], size: 2.2, least: 1.8 } } as const;
 /** A page's title: on one line as large as 5 mm, or on two where it's long, broken where they're nearest the one length. */
 export function packTitle(title: string): { lines: string[]; size: number } {
   const wide = (t: string) => Math.max(0.1, textWidth(t, 1));
@@ -160,20 +147,29 @@ export function packTitle(title: string): { lines: string[]; size: number } {
   return { lines, size: Math.max(3.2, Math.min(4.4, PACK_HEAD.room / longer(lines))) };
 }
 /**
- * The set's details on one line along a page's head, `room` mm wide: the project, its panel and its client by name, then
- * its revision, its serial number and when it was exported. Smaller where they're long, 2.2 mm down to 1.8; past that the
- * longest name's cut short, and never what says which panel's and which issue's it is.
+ * The set's details along a page's head, `room` mm wide: the project, its panel and its client by name, then its revision,
+ * its serial number and when it was exported. On one line where they fit, or wrapped onto two between one and the next
+ * (v0.9 E942, ruled 2 Jan 2027, 05:56: "wrap this project details in the header … rather than expanding the left column");
+ * smaller where they're long, 2.2 mm down to 1.8, and past that the longest name's cut short, never what says which panel's
+ * and which issue's it is.
  */
-export function packDetails(details: readonly { label: string; value: string }[], room: number): { text: string; size: number } {
+export function packDetails(details: readonly { label: string; value: string }[], room: number): { lines: string[]; size: number } {
   const last = (l: string) => Number(l === "Date exported");
   const parts = [...details]
     .sort((a, b) => last(a.label) - last(b.label))
     .map(({ label, value }) => (label === "Date exported" ? { text: `Exported ${value}`, name: false } : label === "Revision" || label === "Serial no." ? { text: `${label} ${value}`, name: false } : { text: value, name: label !== "Panel" }));
-  const line = () => parts.map((p) => p.text).join(" · ");
-  for (let long = parts; textWidth(line(), 1.8) > room && (long = parts.filter((p) => p.name && p.text.length > 9)).length; ) {
+  const wide = (ls: readonly string[]) => Math.max(0.1, ...ls.map((l) => textWidth(l, 1)));
+  const said = (ps: typeof parts) => ps.map((p) => p.text).join(" · ");
+  const { size, least } = PACK_HEAD.details;
+  const wrapped = (): string[] => {
+    const one = [said(parts)];
+    if (wide(one) * size <= room || parts.length < 2) return one;
+    return parts.slice(1).map((_, i) => [said(parts.slice(0, i + 1)), said(parts.slice(i + 1))]).reduce((a, b) => (wide(b) < wide(a) ? b : a));
+  };
+  for (let long = parts; wide(wrapped()) * least > room && (long = parts.filter((p) => p.name && p.text.length > 9)).length; ) {
     const q = long.reduce((a, b) => (b.text.length > a.text.length ? b : a));
     q.text = `${q.text.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
   }
-  const text = line();
-  return { text, size: Math.max(1.5, Math.min(2.2, room / Math.max(1, textWidth(text, 1)))) };
+  const lines = wrapped();
+  return { lines, size: Math.max(1.5, Math.min(size, room / wide(lines))) };
 }

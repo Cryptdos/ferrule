@@ -1,7 +1,8 @@
 import { expect, test, describe } from "bun:test";
 import { newProject, type Project } from "./model";
 import { addAssembly, addGaItem, addProjectDevice, ensurePanel, setPanelSize } from "./ops";
-import { buildPack, PACK_ROW } from "./buildpack";
+import { buildPack } from "./buildpack";
+import { goes } from "./packplace";
 import { buttsUp, buttsWords, fitOrder, type Run } from "./fitorder";
 import { cutPieces } from "./schedules";
 import { panelPlates } from "./ga";
@@ -60,17 +61,31 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     const p = small();
     const [mark] = step(p, "Mark out");
     expect(mark!.head).toBe("Mark out the backplate");
-    expect(mark!.lines!.map((l) => [l.no, l.what, l.at, l.check, l.up, l.from, l.to])).toEqual([
-      [1, "Trunking 40 wide, depth not set", 40, 910, false, 20, 730],
-      [2, "Trunking 40 wide, depth not set, upright", 40, 710, true, 60, 590],
-      [3, "Trunking 40 wide, depth not set", 590, 360, false, 60, 450],
-      [4, "Trunking 40 wide, depth not set, upright", 470, 280, true, 60, 590],
-      [5, "Trunking 40 wide, depth not set", 590, 360, false, 500, 730],
-      [6, "Trunking 40 wide, depth not set", 770, 180, false, 20, 730],
-      [7, "DIN rail", 162, 788, false, 505, 735],
-      [8, "DIN rail", 352, 598, false, 505, 735],
-      [9, "DIN rail", 682, 268, false, 30, 720],
-      [10, "DIN rail", 862, 88, false, 30, 720],
+    expect(mark!.lines!.map((l) => [l.no, l.what, l.at, l.up, l.from, l.to])).toEqual([
+      [1, "Trunking 40 wide, depth not set", 40, false, 20, 730],
+      [2, "Trunking 40 wide, depth not set, upright", 40, true, 60, 590],
+      [3, "Trunking 40 wide, depth not set", 590, false, 60, 450],
+      [4, "Trunking 40 wide, depth not set, upright", 470, true, 60, 590],
+      [5, "Trunking 40 wide, depth not set", 590, false, 500, 730],
+      [6, "Trunking 40 wide, depth not set", 770, false, 20, 730],
+      [7, "DIN rail", 162, false, 505, 735],
+      [8, "DIN rail", 352, false, 505, 735],
+      [9, "DIN rail", 682, false, 30, 720],
+      [10, "DIN rail", 862, false, 30, 720],
+    ]);
+    // In the table a line by its centre, its ends edge to edge, and each from the opposite edge to check by (v0.9 E935).
+    const ten = mark!.rows.filter((r) => /^(Trunking|DIN rail)/.test(r.group!));
+    expect(ten.map((r) => [r.no, r.across, r.down])).toEqual([
+      [1, "20 to 730 (20)", "40 (910)"],
+      [2, "40 (710)", "60 to 590 (360)"],
+      [3, "60 to 450 (300)", "590 (360)"],
+      [4, "470 (280)", "60 to 590 (360)"],
+      [5, "500 to 730 (20)", "590 (360)"],
+      [6, "20 to 730 (20)", "770 (180)"],
+      [7, "505 to 735 (15)", "162 (788)"],
+      [8, "505 to 735 (15)", "352 (598)"],
+      [9, "30 to 720 (30)", "682 (268)"],
+      [10, "30 to 720 (30)", "862 (88)"],
     ]);
     // What's screwed down: an outline in one row, no hole of its own to drill.
     expect(mark!.outlines!.map((o) => [o.what, o.size, o.down, o.across])).toEqual([["PAN1 · Pan assembly, 8 way TP", "350 × 475", [80, 555], [80, 430]]]);
@@ -96,14 +111,14 @@ describe("v0.9 E242: marked out by a centre line each", () => {
       [10, "690 mm", ""],
     ]);
     // The cut list's numbers are the same ones.
-    expect(cutPieces(p).map((c) => [c.no, c.length])).toEqual(steps[0]!.rows.map((r) => [r.no, Number(r.size.split(" ")[0])]));
+    expect(cutPieces(p).map((c) => [c.no, c.length])).toEqual(steps[0]!.rows.map((r) => [r.no!, Number(r.size!.split(" ")[0])]));
   });
   test("its key: only what's on the page", () => {
     const p = small();
     expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner", "edges"]);
     expect(pageKey(step(p, "Rail and trunking")[0]!).marks).toContain("trunking");
   });
-  test("past 20 pieces it goes on over the page, trunking before rail, the numbers running on", () => {
+  test("more than a page takes, it goes on over the page, trunking before rail, the numbers running on", () => {
     const p = newProject("Long");
     ensurePanel(p);
     setPanelSize(p, { w: 1000, h: 2000, d: 300 });
@@ -111,12 +126,12 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     for (let i = 0; i < 15; i++) addGaItem(p, c.id, { kind: "trunking", x: 20, y: 20 + i * 125, w: 800, h: 40 });
     for (let i = 0; i < 14; i++) addGaItem(p, c.id, { kind: "rail", x: 20, y: 85 + i * 125, w: 800, h: 35 });
     const steps = buildPack(p).filter((q) => q.title.startsWith("Rail and trunking"));
-    expect(steps.map((q) => q.rows.length)).toEqual([20, 9]);
-    expect(steps.flatMap((q) => q.rows.map((r) => r.no))).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
-    expect(steps[0]!.rows.slice(0, 15).every((r) => r.what.startsWith("Trunking"))).toBe(true);
+    expect(steps.map((q) => q.rows.length)).toEqual([23, 6]);
+    expect(steps.flatMap((q) => q.rows.map((r) => r.no!))).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
+    expect(steps[0]!.rows.slice(0, 15).every((r) => r.group === "Trunking")).toBe(true);
     const marks = buildPack(p).filter((q) => q.title.startsWith("Mark out"));
     expect(marks.flatMap((q) => q.lines!)).toHaveLength(29);
-    for (const q of marks) expect(PACK_ROW.head + q.lines!.length * PACK_ROW.row).toBeLessThanOrEqual(PACK_ROW.room);
+    for (const q of [...steps, ...marks]) expect([q.title, goes(q)]).toEqual([q.title, true]);
   });
   test("no pilot holes in the rules of thumb", () => {
     const p = small();
@@ -144,6 +159,6 @@ describe("v0.9 E242: KS-01", () => {
   });
   test("a piece butts up only to one numbered before it, or to one of a ring with it", () => {
     for (const q of pack.filter((q) => q.rows.some((r) => r.butts)))
-      for (const r of q.rows) for (const n of (r.butts ?? "").match(/\d+/g) ?? []) expect(Number(n)).toBeLessThan(r.no);
+      for (const r of q.rows) for (const n of (r.butts ?? "").match(/\d+/g) ?? []) expect(Number(n)).toBeLessThan(r.no!);
   });
 });

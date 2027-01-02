@@ -17,18 +17,18 @@ describe("v0.9 E579: a block's markers a sub-item of it in the pick list", () =>
   test("X22: under each block kind its markers, their numbers said, the lower level's first; none by width", () => {
     const p = pick("X22");
     const at = p.findIndex((r) => r.what === "Push-in, fused / feed-through, 2.5 mm², beige");
-    expect(p[at + 1]).toEqual({ n: 4, what: "Marker, for it: 41-25A, 41-25, 41-28A, 41-28", sub: true, rows: expect.any(Array) });
-    expect(p[1]).toMatchObject({ n: 3, what: "Marker, for it: 41-10, 41-13, 41-16", sub: true });
+    expect(p[at + 1]).toEqual({ n: 4, what: "Marker", details: "41-25A, 41-25, 41-28A, 41-28", sub: true });
+    expect(p[1]).toEqual({ n: 3, what: "Marker", details: "41-10, 41-13, 41-16", sub: true });
     expect(p.some((r) => /^(Blank marker|Marker, \d)/.test(r.what))).toBe(false);
   });
   test("X30: blank ones by count, two of each where its markers are on both sides; its brackets' group markers under them", () => {
     const p = pick("X30");
     const first = p.findIndex((r) => !r.sub);
-    expect(p[first + 1]).toMatchObject({ what: "Marker, for it: blank", sub: true });
+    expect(p[first + 1]).toMatchObject({ what: "Marker", details: "blank", sub: true });
     // X30 marked at both ends (v0.9 E556): a block of one level takes two.
     expect(p[first + 1]!.n % 2).toBe(0);
     const br = p.findIndex((r) => r.what === "End bracket, 8 mm");
-    expect(p[br + 1]).toMatchObject({ n: 2, what: "Group marker, for it: X30", sub: true });
+    expect(p[br + 1]).toEqual({ n: 2, what: "Group marker", details: "X30", sub: true });
     expect(p.some((r) => /^Group marker, 8 mm/.test(r.what))).toBe(false);
   });
   test("the bill and the terminal markers schedule count them by width, as before", () => {

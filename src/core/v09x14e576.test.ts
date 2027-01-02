@@ -17,7 +17,8 @@ describe("v0.9 E576: a fitting line split, what to get, then what to do with it"
     // Each terminal its own number since v0.9 E804: *4* before, the bar's.
     expect(x22.find((l) => l.marker === "41-25A / 41-25")).toMatchObject({
       part: "Push-in, fused / feed-through, 2.5 mm², beige",
-      do: ["on the lower level", "on the upper level", "A 5×20 mm 2 A fuse in"],
+      // What each level is since v0.9 E946.
+      do: ["on the lower, feed-through", "on the upper, fused", "A 5×20 mm 2 A fuse in"],
     });
     expect(x22.find((l) => l.marker === "41-16")!.do).toEqual([]);
     // X30 marked on both sides (v0.9 E556); its last block's flash cover.
