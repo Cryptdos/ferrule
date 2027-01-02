@@ -1,10 +1,12 @@
-# v0.9's twentieth build: the build pack's review and the sweep before v0.10 (E584, E902 to E954 and E957, nine PRs)
+# v0.9's twentieth build: the build pack's review and the sweep before v0.10 (E584, E902 to E954, E957 to E959 and E964, ten PRs)
 
 *Written 1 Jan 2027, 13:56 on, on the user's word then: "Great work. All looks good. Happy for it to go in". It takes in what he ruled that day, from 06:49: what the last build left (E584, E902), the review of the build pack, and the sweep before v0.10. **It was started at 14:53 the same day** ("you can do everything here please").*
 
 *Two PRs were added on 2 Jan 2027, from the packs he'd printed and read: what he ruled on them that morning (05:56 to 07:15), most of it in PR 7, and the last six, which were to be a small build of their own, in PR 8. His words (07:13): "Build first, get everything wrapped that we've got on the docket -- sweep very last thing".*
 
 *PR 9 is the one plain fault that sweep found in the packs (E957), put right before the release, on his standing word for a plain fault (31 Dec 2026, 11:38). What else it found is in its note, for him.*
+
+*PR 10 is a little update after v0.9.197 was published, on his word of 2 Jan 2027, 11:40: "build that in a little update now? then we start the week fresh with just the build pack check out". Two things found checking the published build (E958, E959), and one of the calls in the note, which he ruled at 11:42 (E964).*
 
 ## 1. What to read
 
@@ -19,8 +21,8 @@
 
 ### How the PRs go
 
-- **Six PRs, then two more, and one for the sweep's fix,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
-- **The version** goes on from `0.9.188`: PR 1 is `0.9.189`, the build `v0.9.197`.
+- **Six PRs, then two more, one for the sweep's fix, and a little update after the release,** in §3's order, each entry a commit of its own with its test, its specification and its KS-01 case; merged with a merge commit. The whole test run is done once before each goes up.
+- **The version** goes on from `0.9.188`: PR 1 is `0.9.189`, the build `v0.9.197`, and with the little update `v0.9.198`.
 
 ### Rules, and entries turned round
 
@@ -63,6 +65,7 @@
 | 7. The pack, on paper | 0.9.195 | E935 to E946, E948, E951 | No drawing of any example but what reads the cut list's order (E936): **KS-01:** 32, and the note on 38. The packs, all of them |
 | 8. The last of it | 0.9.196 | E947, E949, E950, E952 to E954 | **CP-02:** 1 (its *Wire sizes*, two rows for one, E952; its note by codes, E953). **KS-01:** 7 (its *Wire sizes*), 12, 13, 22, 24 and 38 (a label on each device, E950; on 13 its build notes too), 27 (the codes, E953, E954), 48 (a wire of each, E952) |
 | 9. The sweep's fix | 0.9.197 | E957 | None |
+| 10. A little update | 0.9.198 | E958, E959, E964 | None |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -144,6 +147,14 @@ What he found reading the packs printed, page by page, as he'd build from them. 
 1. **E957,** a distribution block's ways counted with its line's rails.
 
 *Held to:* CP-01's and BMS-01's blocks, with every wire drawn onto them, asked for as they were; no sheet moved.
+
+### PR 10: a little update
+
+1. **E959,** what Simulate counts as having no draw set, and CP-02's own draws.
+2. **E958,** the pack's front page, its head and its title.
+3. **E964,** a backplate's label plates with its equipment.
+
+*Held to:* on every example, whatever's counted going once it's given a draw; every plate in the six packs fitted once; no sheet moved.
 
 ## 4a. What was checked before the build
 
@@ -229,6 +240,10 @@ What he found reading the packs printed, page by page, as he'd build from them. 
 - **PR 8, for the user to see:** *Terminal levels* and *Device labels* are printed with the rest of the panel's data once they're ticked there. CP-02's UPS conductors, *UL* and *UN*, still go by name, v0.8 E232's case, where he leaves *Mark with name* off himself (1 Jan 2027). A voltage from elsewhere is violet till its point's *Signal* says it is 230 V.
 - **Found in PR 8 and not built, for the user** (each on the list, under *To rule on*): a shroud over what stays live, for v0.10's wiring pack (E955, raised 2 Jan 2027, 09:22); Check saying where somebody else's mains is brought into the panel (E956, offered 09:05).
 - **PR 9, E957, as built:** counted wherever a block's picked from: the bill, the inventory, the pack, its Properties and its 3D model. Check's CK-54 isn't changed: a rail's places may be looped on from one to the next, so that a device has fewer ways than its line has places isn't certain (R62).
+- **PR 10, E959, calls as built:** the count leaves out, with what the entry names, what a device says draws nothing, and what every plant that's the device has by others, as *Draw* isn't asked of either (E718). Those loads stay on the *Power* tab, with no figure and nothing said. A powered sensor still reads *live · max* there once it has a draw, as what it feeds is on it.
+- **PR 10, E958, calls as built:** the name has the page's width, clear of the logo, so it's on one line where the picture he ruled on had it on two; any page of the pack with no initials on it has the same. The line of details under it still names the panel, as on every page.
+- **PR 10, E964, calls as built:** the door's inside and the walls as a backplate. The page keeps its title, *Rail, trunking and what's screwed down*. **Pages, with the front one:** CP-02 33, CP-01 25, DB-01 13, BMS-01 15, KS-01 68, the largest 60.
+- **Found after the release and not built, for the user** (each on the list, under *To rule on*): Check saying a network's cable is still to wire (E960), an earth wire's size (E961), a bus's cores (E962), and the ticks that belong after the wiring (E963).
 
 ## 7. What follows
 
