@@ -20,7 +20,7 @@ import { isShelf } from "./stands";
 import { fedWith, formatSupply } from "./supplies";
 import { isProtective, isTimerCoil, isolatorAux, LAMP_COLOURS, selectorPositions, timerFunction } from "./symbols";
 import { givesText } from "./voltage";
-import { blockWays } from "./wires";
+import { waysNeeded } from "./wires";
 import { polesTaken, slavesOf } from "./xref";
 
 export interface Pick {
@@ -127,7 +127,7 @@ function drawnSaid(project: Project, el: Element, dev: ProjectDevice | undefined
       if (!saysVolts(base) && !/\d\/\d+\s*V/i.test(base)) unsaid.push("voltages");
       break;
     case "busbar":
-      if (!/\bways?\b/i.test(base)) say(dev?.ways ? `${dev.ways} ways` : atLeast(blockWays(project, el), "way"));
+      if (!/\bways?\b/i.test(base)) say(dev?.ways ? `${dev.ways} ways` : atLeast(waysNeeded(project, el), "way"));
       break;
     default:
       if (!isProtective(el) && el.symbol !== "fuse" && el.symbol !== "isolator") break;
