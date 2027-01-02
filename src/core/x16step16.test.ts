@@ -48,7 +48,7 @@ describe("E382: a cut list", () => {
     const sheet = sheetsOf(cp).at(-1)!;
     expect(sheet.title).toBe("Cut list");
     const el = sheet.elements.find((e) => e.symbol === "cutlist")!;
-    expect(texts(localGeometry(el, elementTexts(el, cp)).prims)).toEqual(expect.arrayContaining(["830", "5", "1–5"]));
+    expect(texts(localGeometry(el, elementTexts(el, cp)).prims)).toEqual(expect.arrayContaining(["830", "6", "1–6"]));
   });
   test("Schedules has *Cut list*, downloaded as CSV; each piece's number on the layout, on screen", () => {
     const sch = src("components/SchedulesDialog.svelte");

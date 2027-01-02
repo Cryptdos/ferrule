@@ -12,7 +12,7 @@ import { SUPPLY_COLS, fedThrough, supplyRows } from "./supplygrid";
 import { supplyMap, supplyPictures, type PicPart, type SupplyPic } from "./supplypicture";
 
 const said = (p: PicPart) => [p.tag, p.what].filter(Boolean).join(" ");
-/** One as it reads: *Mains → F2-14 6A TYPE D → TX-2-14 TX1*. */
+/** One as it reads: *Mains → F2-14 → TX-2-14 TX1*. */
 const from = (x: SupplyPic) => (x.source ? [...(x.source.of ? [x.source.of.name, ...x.source.parts.map(said)] : []), said(x.source.part)].join(" → ") : "");
 const named = (p: Project) => new Map([...supplyPictures(p).values()].map((x) => [x.supply.name, x]));
 
@@ -20,12 +20,12 @@ describe("v0.9 E868: a supply drawn", () => {
   const p = buildCp02(null).project;
   const pics = named(p);
   test("what it's made at, and what feeds that and through what", () => {
-    expect([...pics.values()].map(from)).toEqual(["Incoming supply", "Mains → F2-14 6A TYPE D → TX-2-14 TX1", "UPS → F14-19 6A TYPE D → TX-14-19 TX2", "UPS → F14-56 2A TYPE D → PSU-01 24 V DC power supply, 20 W", "Mains → UPS-01 Uninterruptible power supply, 230 V, 1 kVA"]);
+    expect([...pics.values()].map(from)).toEqual(["Incoming supply", "Mains → F2-14 → TX-2-14 TX1", "UPS → F14-19 → TX-14-19 TX2", "UPS → F14-56 → PSU-01 24 V DC 60 W power supply", "Mains → UPS-01 Uninterruptible power supply, 230 V, 1 kVA"]);
   });
   test("its conductors as its rows have them, a switched one under what it's switched from, each with what it comes through", () => {
     const c = pics.get("Controls")!;
     expect(c.lines.map((l) => [l.depth, l.number, l.name, l.parts.map(said).join(" then ")])).toEqual([
-      [0, "3", "CCT", "F2-14A 10A TYPE D"],
+      [0, "3", "CCT", "F2-14A"],
       [1, "9", "FCCT", "R2-37 then R2-50"],
       [2, "10", "PCCT", "R3-11 then R3-28"],
       [1, "11", "LT", "B2-71 LAMP TEST"],
@@ -33,7 +33,7 @@ describe("v0.9 E868: a supply drawn", () => {
     ]);
     expect(c.lines.map((l) => l.id)).toEqual(supplyRows(p).filter((r) => r.supply.name === "Controls").map((r) => r.id));
     expect(c.lines[0]).toMatchObject({ colour: "Rd", size: "1.0", marked: false });
-    expect(pics.get("UPS")!.lines.map((l) => [l.marked, l.size])).toEqual([[true, ""], [true, ""]]);
+    expect(pics.get("UPS")!.lines.map((l) => [l.marked, l.size])).toEqual([[true, "2.5"], [true, "2.5"]]);
   });
   test("what's made from it, each with what it's made at", () => {
     expect(pics.get("Mains")!.feeds.map((f) => `${f.by.tag} → ${f.name}`)).toEqual(["TX-2-14 → Controls", "UPS-01 → UPS"]);

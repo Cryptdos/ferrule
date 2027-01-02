@@ -3,6 +3,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject, type Finding } from "./checks";
 import type { Project } from "./model";
+import { deleteElements } from "./ops";
 
 /**
  * v0.9 E923: a finding is in its own group, whatever it's about is called. *Air handling unit 1 **supply** temperature's
@@ -19,8 +20,10 @@ const named = (p: Project, words: string): Project => {
 const found = (fs: Finding[]) => fs.filter((f) => !/ overlaps | sits on |too big for/.test(f.message)).map((f) => `${f.group} | ${f.level} | ${[...f.ids].sort().join(" ")} | ${f.design?.plant ?? ""} ${f.design?.point ?? ""}`).sort();
 
 describe("v0.9 E923: a finding says its group as it's made", () => {
-  test("CP-02's signals with no screen are all in Wiring, the supply temperatures' too", () => {
-    const fs = checkProject(buildCp02(null).project).filter((f) => f.message.endsWith("with no screen"));
+  test("signals with no screen are all in Wiring, the supply temperatures' too: CP-02's, with its screens taken off", () => {
+    const { project: p } = buildCp02(null);
+    for (const pg of p.pages) deleteElements(p, pg.id, pg.elements.filter((e) => e.symbol === "screen").map((e) => e.id));
+    const fs = checkProject(p).filter((f) => f.message.endsWith("with no screen"));
     expect(fs.length).toBeGreaterThan(20);
     expect(fs.filter((f) => /supply/i.test(f.message)).length).toBe(2);
     expect([...new Set(fs.map((f) => f.group))]).toEqual(["Wiring"]);

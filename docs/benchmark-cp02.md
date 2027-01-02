@@ -6,7 +6,7 @@ A 33-sheet BMS control panel (the original's 31, a module drawn over two sheets 
 
 Drawn entirely through the core operations: tags, terminal and wire numbers come from Renumber.
 
-On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along the rail, past the first drop into the terminals below, whose wire ran through it (v0.8 E155). On sheets 2 to 14 the top rail starts under the section's title, so its colour, and those of the rails under it, are slid past the title together (v0.9 E854).
+On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along the rail, past the first drop into the terminals below, whose wire ran through it (v0.8 E155). On sheets 2 to 13 the top rail starts under the section's title, so its colour, and those of the rails under it, are slid past the title together (v0.9 E854); sheet 14's start below its title, clear of it (v0.9 E913).
 
 ## Rails
 
@@ -19,7 +19,9 @@ On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along th
 | LT | Lamp test: CCT while the lamp test button is held, onto every lamp's test terminal |
 | UL, UN | The UPS's output: a supply of its own, each conductor ticked *Mark with name* (v0.8 E232), so the rails read `UL` and `UN` at each end and every wire on them is marked UL or UN, its number not printed |
 | G, G0 | 24 V AC from TX2: the controller, the network switch, the pressure sensors |
-| +24V, 0VDC | From the 24 V DC power supply: the display and the flow meters |
+| +24V, 0VDC | From the 24 V DC power supply: the display and the flow meters, and the 0 V every analogue signal returns to. G0 joins it at one place, on sheet 15 (v0.9 E913) |
+
+**What's off the UPS stays live with the panel's isolator off, so it's orange** (v0.9 E913): UL and UN, and G and +24V, which are made from them; their 0 Vs keep their colours. A plate on the backplate over the isolator says so, with violet, which is a voltage from outside the panel (v0.9 E921), and so does a note on the cover.
 
 ## Plant
 
@@ -27,6 +29,7 @@ On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along th
 |---|---|
 | UPS-01 | UPS in the panel: mains in, and an output of its own that follows "mains in on, or not faulted", so it carries on from its battery; its fault to a digital input |
 | PSU-01, NSW-01, DSP-01 | 24 V DC power supply, network switch, touchscreen display (on the door) |
+| ES-01 | Emergency stop at the plant room's door, healthy till it's pressed (v0.9 E913: a push button on the sheet before, and not plant) |
 | FAI-01, SEF-01 | Fire alarm interface and firefighters smoke extract (by others) |
 | PU-01, PU-02 | Pressurisation units (by others), their healthy contacts |
 | LIFT-1 to LIFT-7 | Lifts (by others), each a non-critical and a critical fault |
@@ -45,24 +48,24 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | Sheet | What |
 |---|---|
 | 1 | Cover: the wire sizes table, the set's contents (v0.9 E858), what each rail is, notes, the title |
-| 2 | The door-interlocked isolator, the panel live lamp, TX1 with a breaker on each side onto CCT and 0 V, control circuit healthy; the fire alarm and emergency stop relays (the stop in the field, E24's head) and their lamps; FCCT, PCCT; the lamp test |
+| 2 | The door-interlocked isolator, the panel live lamp, TX1 with a breaker on each side onto CCT and 0 V, control circuit healthy; the fire alarm and emergency stop relays (the stop in the field) and their lamps; FCCT, PCCT; the lamp test |
 | 3 | The pressurisation units' healthy relays and lamps; the smoke extract's running relay |
 | 4–6 | Seven lifts' faults, a relay and a lamp each |
 | 7, 8 | The heat pumps: hand-off-auto on PCCT, Auto through a digital output; enabled through the flow switches; HP-02's heating or cooling selector. Each hand-off-auto two poles, *I* to Hand and *II* to Auto, both fed (v0.8.x16, E363, in place of a changeover; its positions table left off); the heating or cooling selector a closed pole in 0 to heating and an open one in I to cooling. HP-02's two relays are interlocked (v0.9 E859): each one's closed contact, on its fourth pole, in the wire back from the other's output, so no switch or output brings in the two together, and by hand it's always as the switch is (E862); KS-01's sheet 48 has the circuit as it was |
 | 9, 10 | The air handling units: hand-off-auto on FCCT, enable, fault, three filter switches |
 | 11, 12 | The extract fans and the door curtain: hand-off-auto on FCCT through the smoke extract's relay (stopped while it runs), enable, fault, flow failed |
 | 13 | Trace heating faults |
-| 14 | The UPS, the laptop socket, TX2 onto G and G0, the 24 V DC power supply and the display |
-| 15 | The controller: its power supply module, the host, its RS-485 out, the network switch |
-| 16–19 | The two universal modules, eight channels a sheet |
+| 14 | The UPS, the laptop socket, TX2 onto G and G0, the 24 V DC power supply and the display, both on their DC rails from their feet (v0.9 E913) |
+| 15 | The controller: its power supply module, the host, its RS-485 out, the network switch; G0 and the DC's 0 V joined, with a note saying it's the only place (v0.9 E913) |
+| 16–19 | The two universal modules, eight channels a sheet. Each sensor's cable is screened, its screen on an earth terminal after its cores (v0.9 E913); extract fan 1's speed, on sheet 11, the same |
 | 20–27 | The four digital input modules: relays' contacts, and a few field contacts; the second module's 12 to 15 the valves' open relays |
 | 28 | The first digital output module, channels 1 to 4: each contact is a selector's Auto path, out and back |
 | 29 | Its channels 5 to 8: heat pump 2's four isolation valves, driven through its heating or cooling relay, their end switches through relays to the inputs |
 | 30 | The second digital output module |
 | 31 | The door: the display, every lamp, push button and selector at its device's size with its legend above it (v0.8 E184, E189), the name and danger plates, the panel data |
 | 32 | Detail A: the legends at 1:5 (the original's label sheet) |
-| 33 | The backplate: the controller on the top rail, the rest below, the earth bar under the last rail (v0.8 E149) |
-| 34 | The cut list (v0.8.x16, E382): the backplate's five 830 mm DIN rails as one row, pieces 1–5, and its earth bar; each section's total |
+| 33 | The backplate: the controller on the top rail, the rest below on five more, the earth bar under the fifth (v0.8 E149); over the isolator, the plate that says what stays live with it off (v0.9 E913) |
+| 34 | The cut list (v0.8.x16, E382): the backplate's six 830 mm DIN rails as one row, pieces 1–6 (five till v0.9 E913, whose earth terminals made the strips longer), and its earth bar; each section's total |
 
 ## Where it differs from the original
 
@@ -74,17 +77,18 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - **PCCT** is FCCT through both pressurisation units' healthy relays, drawn on sheet 2 beside FCCT; the original makes it from one.
 - **The network switch** is on the controller's sheet, on the 24 V AC it runs on; the original draws it with the small power.
 - **The door's legends** are each its part's schematic label (v0.8 E184), above it, in a box sized to its text. On the 1:13.7 door they're drawn at their engraved size without words, and read on detail A at 1:5 (sheet 32). The legend plates under each lamp, before E184, said the same words: they went with it, so the door has two plates, its name and its danger label
-- **The emergency stop** is in the field, drawn as a push button with the emergency stop head: Check notes it isn't plant.
-- **Every part has a device** (a generic one for each kind), so the backplate and bill of materials have sizes.
+- **The emergency stop** is plant, as all that's in the field is, drawn as its contact (v0.9 E913: a push button with the emergency stop head before, which Check said wasn't plant).
+- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Breaker, 2 pole, 6 A type D*; v0.9 E913), so the backplate and bill of materials have sizes. Every fused terminal is 1 A.
 
 ## What's checked
 
 `src/bench/cp02.test.ts`:
 
 - everything inside the drawing area, no text under 1.8 mm; the 31 sheets in order; every number the tool's own;
-- FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's output following mains in or no fault;
+- FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop healthy till it's pressed, the UPS's output following mains in or no fault;
 - the valves wired through the mode relays; the legends on the door and detail A at 1:5;
 - the controller's modules, every point on the channel it's drawn to, straight or through its relays, heat pump 2's two enables each behind the other's interlock, and nothing confirmed by hand (v0.9 E890, E927); the revisions' statuses;
-- Check: no errors; six warnings: *Door: Q2-7's handle has no cut-out set: give its device a cut-out* (v0.9 E6: its isolator's device gives none, left as found), and five, the analogue signals with no reference (v0.8 E341, CK-106): the universal modules' commons are on the 24 V DC 0 V rail, and the toilet fan's speed returns to the controls' 0 V and the 24 V AC pressure transmitters' signals to G0, which nothing joins to it on the drawing; and 25, every analogue signal out to the field through X3 and X6, with no cable screen (v0.8 E342, CK-110); its notes listed, the modules' spare channels one of them, *Spare: 17 controller channels* (v0.8 E49); one wire number that sits on a wire (CK-85), 12-29's, with no room on its wire's left nor along it (v0.8 E238; heat pump 2's went with v0.9 E898); no colour sits on anything, as a wire fed red that's red prints no colour (v0.8 E268); every panel wire has a colour (E273), those the drawing left without coloured as their supply, else pink as a signal; the earth points, *5 earth connections on the drawing; the layout's bars have 10 ways* (v0.8 E230); Since v0.9 E9 an info line more: a rail with *19% spare, less than 20%*.
+- Check: no errors and no warnings (v0.9 E913, R62); its notes listed: the numbers locked, the modules' spare channels, *Spare: 17 controller channels* (v0.8 E49), one wire number that sits on a wire (CK-85), 12-29's, with no room on its wire's left nor along it (v0.8 E238), the earth points, *5 earth connections on the drawing; the layout's bars have 10 ways* (v0.8 E230), each rail's fill, and a rail with *18% spare, less than 20%* (v0.9 E9);
+- every analogue signal out to the field in a screened cable, its screen on an earth terminal, and the two 0 Vs joined at the one place (v0.9 E913); every panel wire has a colour (v0.8 E273), those the drawing left without coloured as their supply, else pink as a signal;
 - saving and opening again;
 - Simulate: at rest the fire alarm isn't healthy and FCCT is dead; the UPS carries on with the isolator off until its fault is clicked; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.

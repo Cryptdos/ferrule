@@ -13,7 +13,7 @@ describe("v0.9 E867: CP-02's functions", () => {
   const p = buildCp02(null).project;
   const rows = functionRows(p);
   test("as the logic's written: true takes all of it at once, false any one, a box for each test", () => {
-    expect(row(rows, "FCCT live")).toEqual(["2 | FCCT live | ☐ FAI-01 healthy AND ES-2-47 Emergency stop not pressed | ☐ FAI-01 not healthy OR ☐ ES-2-47 Emergency stop pressed"]);
+    expect(row(rows, "FCCT live")).toEqual(["2 | FCCT live | ☐ FAI-01 healthy AND ES-01 healthy | ☐ FAI-01 not healthy OR ☐ ES-01 not healthy"]);
     expect(row(rows, "R4-13 in")).toEqual(["4 | R4-13 in, P4-19 lit, BMS A20-7:DI9 on | ☐ LIFT-1 non-critical fault | ☐ LIFT-1 non-critical fault cleared"]);
   });
   test("a thing with two ways on has a row for each, a switch put where it's drawn or the next that stops it, and never *neither*", () => {
@@ -33,11 +33,11 @@ describe("v0.9 E867: CP-02's functions", () => {
     const sheet = testSheets(p).find((s) => s.key === "functions")!;
     expect(sheet.columns).toEqual(["No.", "Sheet", "Check", "True when", "False when"]);
     expect(sheet.about).toContain("One that changes nothing is linked out or wired round");
-    expect(testSheetCsv(p, sheet)).toContain('1,2,FCCT live,☐ FAI-01 healthy AND ES-2-47 Emergency stop not pressed,');
+    expect(testSheetCsv(p, sheet)).toContain('1,2,FCCT live,☐ FAI-01 healthy AND ES-01 healthy,');
   });
   test("printed, a box never parts from its words", () => {
     const html = testSheetsHtml(p);
-    expect(html.includes('<span class="one">☐ FAI-01 not healthy</span> <span class="one">OR ☐ ES-2-47 Emergency stop pressed</span>')).toBe(true);
+    expect(html.includes('<span class="one">☐ FAI-01 not healthy</span> <span class="one">OR ☐ ES-01 not healthy</span>')).toBe(true);
     expect(html.includes('<span class="one">R4-13 in,</span> <span class="one">P4-19 lit,</span>')).toBe(true);
   });
 });

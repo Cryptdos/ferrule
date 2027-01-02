@@ -28,7 +28,7 @@ describe("v0.9 E870: the logic read", () => {
     const r = readLogic(cp, { ref: refNamed(cp, "R8-16") });
     expect(r.lines.map((l) => l.thing)).toEqual(["R8-16, for HP-02 Heating"]);
     expect(r.lines[0]!.goesInto).toEqual(expect.arrayContaining(["R8-23, for HP-02 Cooling"]));
-    expect(readLogic(cp, { ref: refNamed(cp, "fcct") }).lines[0]!.on).toBe("FAI-01 healthy and Emergency stop not pressed");
+    expect(readLogic(cp, { ref: refNamed(cp, "fcct") }).lines[0]!.on).toBe("FAI-01 healthy and ES-01 healthy");
     expect(readLogic(cp).lines.length).toBe(162);
   });
   test("a thing's found by its tag, a point by its plant's and its name, a rail by its own", () => {

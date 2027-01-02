@@ -170,11 +170,11 @@ describe("v0.9 E921: the examples", () => {
       expect([name, legs.length > 0, [...new Set(legs.map((s) => `${on.get(s.id)} ${s.colour} ${!!s.colourSet} ${sizeOfLeg(p, s).size}`))].sort()]).toEqual([name, true, [...new Set(legs.map((s) => on.get(s.id)))].sort().map((k) => `${k} ${k === "signals" ? "Pk" : "Vt"} false 0.75`)]);
     }
   });
-  test("CP-02's panel wires with no size are 17, of 301; every digital input's is its signal's", () => {
+  test("CP-02's panel wires with no size are the three of its RS-485, which is on no supply; every digital input's is its signal's", () => {
     const sizes = wireSizes(cp02);
     const on = wireRowsOf(cp02);
     const none = new Set(cp02.pages.flatMap((pg) => pg.segments.filter((s) => sizes.has(s.id) && !sizes.get(s.id)!.size && !on.has(s.id)).map((s) => s.conductor)));
-    expect(none.size).toBe(17);
+    expect(none.size).toBe(3);
   });
   test("no size prints by itself: each that does was set by hand on that wire", () => {
     for (const p of [...examples.map(([, p]) => p), buildDb01(null).project])

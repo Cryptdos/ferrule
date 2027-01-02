@@ -45,7 +45,7 @@ describe("a rail's colour under a section's title (v0.9 E854)", () => {
     for (const p of [buildCp02(lib).project, buildDb01(lib).project]) {
       expect(codeOverlaps(p)).toEqual([]);
       const slid = p.pages.filter((pg) => pg.elements.some((e) => e.codesAt && e.pos[1] < 20));
-      expect(slid.length).toBe(p.pages.some((x) => x.title === "Heat pump 2") ? 13 : 5);
+      expect(slid.length).toBe(p.pages.some((x) => x.title === "Heat pump 2") ? 12 : 5);
       for (const pg of slid) {
         const codes = pg.elements.filter((e) => isBar(e) && e.codesAt && e.pos[1] < 20).map((e) => codeRects(e, localGeometry(e, elementTexts(e, p))).find((c) => c.end === "left")!.r.x);
         expect(new Set(codes.map((x) => x.toFixed(2))).size).toBe(1);

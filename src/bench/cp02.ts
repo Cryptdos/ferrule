@@ -23,7 +23,7 @@
  * - The door with its lamps, selectors and legend plates, a detail of the
  *   plates at 1:5, and the backplate.
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts, giveDevices } from "./devicefill";
 import { isStripCand, layStripAt, withStrips } from "./strips";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
@@ -81,6 +81,7 @@ import { giveVoltages } from "./voltages";
 import { once } from "./once";
 import { putOnChannel } from "../core/wiredchannels";
 import { onDrawnChannels } from "./drawnchannels";
+import { staysLivePlate } from "./liveplate";
 
 type End = [Element, string];
 
@@ -108,7 +109,7 @@ const LAMP_CONTACT_Y = 23;
  * Parts set a unit or two off their row (v0.8 E95), by sheet, part and x: with the parts at 4 units, these
  * keep their wires as clear of other parts' text as they were at 6.
  */
-const NUDGE: Record<string, number> = { "3:coil:20": -2, "11:coil:30": -1, "11:coil:62": 1, "12:coil:62": 1, "29:coil:66": -1 };
+const NUDGE: Record<string, number> = { "3:coil:20": -2, "11:coil:30": -1, "11:coil:62": 1, "12:coil:62": 1 };
 // A relay's lamp is this far right of its coil, clear of the coil's contact list.
 const LAMP_DX = 12;
 // Module sheets: the boundary, and their field devices under it.
@@ -178,7 +179,7 @@ function build(avoid: Avoid | null): Cp02 {
   ];
   UPS.points![1]!.join = "or";
   const PSU = marked(
-    addPlant(p, "PSU-01", "24 V DC power supply, 20 W", ["L", "N", "E", "+", "-"], {
+    addPlant(p, "PSU-01", "24 V DC 60 W power supply", ["L", "N", "E", "+", "-"], {
       points: [pt("Mains", "supply-in", ["L", "N", "E"], ["line", "neutral", "earth"]), pt("24V out", "supply-out", ["+", "-"], ["+v", "0v"])],
     }),
     "power-supply",
@@ -198,6 +199,8 @@ function build(avoid: Avoid | null): Cp02 {
   PSU.points![1]!.follows = [{ ref: `plant:${PSU.id}:Mains`, on: true }];
 
   // In the field.
+  // A remote stop, healthy till it's pressed (v0.9 E913: plant, as all that's drawn in the field is).
+  const ES = panelOnly(sys(addPlant(p, "ES-01", "Emergency stop, plant room door", ["1", "2"], { points: [contactPt("Healthy", "1", "2")] }), SYS.life), "Healthy");
   const FAI = panelOnly(sys(addPlant(p, "FAI-01", "Fire alarm interface (by others)", ["1", "2"], { points: [contactPt("Healthy", "1", "2")] }), SYS.life), "Healthy");
   const SEF = panelOnly(sys(addPlant(p, "SEF-01", "Firefighters smoke extract (by others)", ["1", "2"], { power: "others", points: [contactPt("Running", "1", "2")] }), SYS.life), "Running");
   const pu = (tag: string, desc: string) => panelOnly(sys(addPlant(p, tag, desc, ["1", "2"], { power: "others", points: [contactPt("Healthy", "1", "2")] }), SYS.heat), "Healthy");
@@ -355,7 +358,9 @@ function build(avoid: Avoid | null): Cp02 {
   // --- Supplies ---------------------------------------------------------------------------
   const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
   const controls = addSupply(p, { name: "Controls", voltage: 24, system: "1ph", conductors: [{ name: "CCT", colour: "Rd" }, { name: "0V", colour: "Bk" }] });
-  const network = addSupply(p, { name: "Network", voltage: 24, system: "1ph", conductors: [{ name: "G", colour: "Rd" }, { name: "G0", colour: "Bk" }] });
+  // All that's off the UPS is orange, as it stays live with the isolator off (v0.9 E913, ruled 1 Jan 2027): UL and UN, and
+  // what's made from them, G and the 24 V DC; a plate over the isolator says so.
+  const network = addSupply(p, { name: "Network", voltage: 24, system: "1ph", conductors: [{ name: "G", colour: "Og" }, { name: "G0", colour: "Bk" }] });
   const dc = addSupply(p, { name: "24V DC", voltage: 24, system: "dc", conductors: [{ name: "+24V", colour: "Og" }, { name: "0VDC", colour: "Wh" }] });
   const [mL, mN] = conductorsOf(p, mains.id);
   const [cCCT, c0] = conductorsOf(p, controls.id);
@@ -366,7 +371,7 @@ function build(avoid: Avoid | null): Cp02 {
   const LT = addSwitchedLine(p, cCCT!.id, { name: "LT", colour: "Rd" });
   // The UPS's output (v0.8 E232): a supply of its own, UL and UN each ticked *Mark with name*, so every wire on them
   // reads UL or UN, the drops on sheet 14 too, and their numbers aren't printed.
-  const upsOut = addSupply(p, { name: "UPS", voltage: 230, system: "1ph", conductors: [{ name: "UL", colour: "Bn" }, { name: "UN", colour: "Bu" }] });
+  const upsOut = addSupply(p, { name: "UPS", voltage: 230, system: "1ph", conductors: [{ name: "UL", colour: "Og" }, { name: "UN", colour: "Og" }] });
   const [uL, uN] = conductorsOf(p, upsOut.id);
   for (const d of [uL!, uN!]) updateDistribution(p, d.id, { markWithName: true });
   const D = { L: mL!, N: mN!, CCT: cCCT!, V0: c0!, FCCT, PCCT, LT, G: nG!, G0: nG0!, V24: d24!, VDC0: d0!, UL: uL!, UN: uN! };
@@ -379,6 +384,8 @@ function build(avoid: Avoid | null): Cp02 {
     [D.G0, "1.0"],
     [D.V24, "0.75"],
     [D.VDC0, "0.75"],
+    [D.UL, "2.5"],
+    [D.UN, "2.5"],
   ] as const)
     updateDistribution(p, d.id, { size });
 
@@ -408,7 +415,8 @@ function build(avoid: Avoid | null): Cp02 {
     return add("text", x, y, { label: s.split("\n").map((l) => (l && mark ? mark + l : l)).join("\n"), params: { align, ...(width ? { width } : {}) } });
   };
   let strip = "X1";
-  const term = (x: number, y = B, fn = "plain") => add("terminal", x, y, { params: { function: fn, strip } });
+  // Every fused one 1 A, in the field's sensors' and valves' supplies.
+  const term = (x: number, y = B, fn = "plain") => add("terminal", x, y, { params: { function: fn, strip, ...(fn === "fuse" ? { rating: "1A" } : {}) } });
   /** A pin of a field device, out through a boundary terminal straight above it to a panel end. */
   const out = (from: End, v: Element, pin: string, fn = "plain", y = B) => {
     const t = term(xOf(v, pin), y, fn);
@@ -416,6 +424,8 @@ function build(avoid: Avoid | null): Cp02 {
     w([t, "2"], [v, pin]);
     return t;
   };
+  /** A screened cable's screen across its cores under the boundary, drained to an earth terminal after the last (v0.9 E913). */
+  const drained = (x: number, span: number, y = MB) => w([add("screen", x, y + 3, { params: { span, screened: true } }), "E"], [term(x + span + 3, y, "earth"), "2"]);
   /** A contact's two terminals, top then bottom, whatever its pole numbers. */
   const ends = (c: Element): [string, string] => {
     const ts = [...localGeometry(c, "").terminals].sort((a, b) => a.at[1] - b.at[1]);
@@ -549,6 +559,7 @@ function build(avoid: Avoid | null): Cp02 {
       "## Construction notes",
       "Mains in and cables out at the top. All cables low smoke zero halogen.",
       "Every control core marked at both ends with its wire number.",
+      "Orange wires are off the UPS, and violet ones from outside the panel: both stay live with its isolator off.",
     ].join("\n"),
   });
   text(110, 30, "{project:title}", "title", "middle");
@@ -570,7 +581,7 @@ function build(avoid: Avoid | null): Cp02 {
     lt: rail(D.LT, 48, Y.lt, 94),
     v0: rail(D.V0, 48, Y.v0, 94),
   };
-  const qInc = add("isolator", 12, 26, { label: "40A DOOR\nINTERLOCKED\nISOLATOR", params: { poles: 2, aux: 0, operator: "door" } });
+  const qInc = add("isolator", 12, 26, { label: "DOOR\nINTERLOCKED\nISOLATOR", params: { poles: 2, aux: 0, operator: "door", rating: "40 A", labelWidth: 7 } });
   const inc = add("supply", 12, 42, { params: { supply: mains.id } });
   setFlip(p, page.id, [inc.id], true);
   text(4, 48, "230V 1PH+N 50Hz SUPPLY\n(BY OTHERS), IN AT THE TOP");
@@ -580,17 +591,17 @@ function build(avoid: Avoid | null): Cp02 {
   w([qInc, "1"], tap(bL, 12));
   w([qInc, "3"], tap(bN, 15));
   // The control transformer, a breaker on each side, and the panel live lamp.
-  const fPri = add("isolator", 26, 16, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
+  const fPri = add("isolator", 26, 16, { params: { function: "breaker", poles: 2, operator: "none", rating: "6 A type D" } });
   w(tap(bL, 26), [fPri, "1"]);
   w(tap(bN, 29), [fPri, "3"]);
   const hLive = add("lamp", 40, 22, { label: "PANEL LIVE", params: { colour: "Ye" } });
   w([fPri, "2"], [hLive, "+V"]);
   w([hLive, "-V"], [fPri, "4"]);
-  const tx1 = add("transformer", 26, 30, { label: "TX1", params: { rating: "230/24V 300VA" } });
+  const tx1 = add("transformer", 26, 30, { label: "TX1", params: { rating: "230/24 V 300 VA" } });
   w([fPri, "2"], [tx1, "P1"]);
   w([fPri, "4"], [tx1, "P2"]);
   w([tx1, "E"], [add("earth", 34, 35, { params: { type: "protective" } }), "E"]);
-  const fSec = add("isolator", 26, 42, { label: "10A TYPE D", params: { function: "breaker", poles: 1, operator: "none" } });
+  const fSec = add("isolator", 26, 42, { params: { function: "breaker", poles: 1, operator: "none", rating: "10 A type D" } });
   w([tx1, "S1"], [fSec, "1"]);
   w([fSec, "2"], tap(R.cct, 50));
   w([tx1, "S2"], tap(R.v0, 50));
@@ -601,15 +612,8 @@ function build(avoid: Avoid | null): Cp02 {
   const fai = view(FAI, 64, F);
   const kFR = relayFrom(fai, "1", "2", 72, "FIRE ALARM\nHEALTHY");
   lampOn(72 + LAMP_DX, kFR, "nc", "FIRE ALARM\nACTIVATED");
-  // The emergency stop relay, through the stop in the field (E24's head).
-  const tS1 = term(92);
-  w(tap(R.cct, 92), [tS1, "1"]);
-  const estop = add("pushbutton", 92, 70, { label: "EMERGENCY\nSTOP", params: { head: "estop", pole1: "nc" } });
-  w([tS1, "2"], [estop, ends(estop)[0]]);
-  const tS2 = term(95);
-  w([estop, ends(estop)[1]], [tS2, "2"]);
-  const kES = coil(98, "EMERGENCY STOP\nHEALTHY");
-  w([tS2, "1"], [kES, "A1"]);
+  // The emergency stop relay, through the stop in the field.
+  const kES = relayFrom(view(ES, 90, F), "1", "2", 98, "EMERGENCY STOP\nHEALTHY");
   lampOn(98 + LAMP_DX, kES, "nc", "EMERGENCY STOP\nACTIVATED");
   // FCCT: CCT through both healthy relays. PCCT: FCCT through both pressurisation units' healthy relays (sheet 3).
   const cFR = contact(120, 18, kFR);
@@ -792,7 +796,15 @@ function build(avoid: Avoid | null): Cp02 {
     // Straight over its terminal, its words on end between the wires either side (v0.9 E861).
     onEnd(linkIn("speed-EF1", xOf(ef1, "5"), 48, [t, "1"]));
     w([t, "2"], [ef1, "5"]);
-    out(tap(R.v0, xOf(ef1, "6")), ef1, "6");
+    // Its return on the 0 V the module's common is on (v0.9 E913), and its cable's screen on an earth terminal after it.
+    const x = xOf(ef1, "6");
+    out([add("rail", x, 54, { params: { dist: D.VDC0.id, length: 2, drawsAs: "feed" } }), "0"], ef1, "6");
+    drained(xOf(ef1, "5"), x - xOf(ef1, "5"), B);
+    // Its fault's way back to its relay under the 0 V rail, as it went before that return was there, clear of the relays' contact lists.
+    const { fault } = fanRelays[0]!;
+    const [from, to] = [xOf(ef1, "4"), fault!.pos[0]];
+    const back = page.segments.find((s) => s.to[0] === fault!.id && s.to[1] === "A1")!;
+    setManualRoute(p, page.id, back.id, [[from, B - 2], [from, B - 3], [to - 4, B - 3], [to - 4, COIL_Y - 3], [to, COIL_Y - 3], [to, terminalPoint(fault!, "A1")![1]]]);
   }
   fan(1, 78);
   controlSheet("Extract fan 3 and door curtain");
@@ -816,9 +828,10 @@ function build(avoid: Avoid | null): Cp02 {
   // transformer and its 24 V AC; the 24 V DC power supply; the network switch and the display.
   page = addPage(p, "UPS, small power and comms");
   addSection(p, page.id, "UPS, SMALL POWER AND COMMS", [2, 2, 146, 84]);
-  const l14 = rail(D.L, 6, 4, 30);
-  const n14 = rail(D.N, 6, 6, 30);
-  const ups = view(UPS, 10, 16);
+  // Under the sheet's title, clear of it (v0.9 E913).
+  const l14 = rail(D.L, 6, 7, 30);
+  const n14 = rail(D.N, 6, 9, 30);
+  const ups = view(UPS, 10, 18);
   // Mains in and its fault contact on the top, the output on the bottom: a view's groups face one side or
   // two opposite sides (v0.8 E25).
   setGroupSide(p, page.id, ups.id, "OUT", "bottom");
@@ -831,10 +844,10 @@ function build(avoid: Avoid | null): Cp02 {
   updateElement(p, page.id, ups.id, { labelAt: [11, 0] });
   w([ups, "2"], tap(ul, xOf(ups, "2")));
   w([ups, "4"], tap(un, xOf(ups, "4")));
-  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11);
+  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 13);
   // Its common on 0 V, as the controller's DI common is on its sheet (v0.9 E249: it was drawn to nothing, so DI4 never came on).
-  w([add("rail", xOf(ups, "5"), 12, { params: { dist: D.V0.id, length: 2, drawsAs: "feed" } }), "0"], [ups, "5"]);
-  const fSock = add("isolator", 10, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
+  w([add("rail", xOf(ups, "5"), 14, { params: { dist: D.V0.id, length: 2, drawsAs: "feed" } }), "0"], [ups, "5"]);
+  const fSock = add("isolator", 10, 52, { params: { function: "breaker", poles: 2, operator: "none", rating: "6 A type D" } });
   w(tap(ul, 10), [fSock, "1"]);
   w(tap(un, 13), [fSock, "3"]);
   const sock = add("socket", 10, 66, { label: "13A SOCKET\nFOR LAPTOP USE" });
@@ -842,14 +855,14 @@ function build(avoid: Avoid | null): Cp02 {
   w([fSock, "4"], [sock, "N"]);
   w([sock, "E"], [add("earth", 24, 59, { params: { type: "protective" } }), "E"]);
   // The network transformer, a breaker on each side, onto G and G0.
-  const fTx2 = add("isolator", 36, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
+  const fTx2 = add("isolator", 36, 52, { params: { function: "breaker", poles: 2, operator: "none", rating: "6 A type D" } });
   w(tap(ul, 36), [fTx2, "1"]);
   w(tap(un, 39), [fTx2, "3"]);
-  const tx2 = add("transformer", 36, 64, { label: "TX2", params: { rating: "230/24V 300VA" } });
+  const tx2 = add("transformer", 36, 64, { label: "TX2", params: { rating: "230/24 V 300 VA" } });
   w([fTx2, "2"], [tx2, "P1"]);
   w([fTx2, "4"], [tx2, "P2"]);
   w([tx2, "E"], [add("earth", 44, 69, { params: { type: "protective" } }), "E"]);
-  const fG = add("isolator", 50, 74, { label: "10A TYPE D", params: { function: "breaker", poles: 1, operator: "none" } });
+  const fG = add("isolator", 50, 74, { params: { function: "breaker", poles: 1, operator: "none", rating: "10 A type D" } });
   w([tx2, "S1"], [fG, "1"]);
   // G and G0 on to the controller and the network switch (sheet 15).
   const rG = rail(D.G, 30, 82, 56);
@@ -857,10 +870,12 @@ function build(avoid: Avoid | null): Cp02 {
   w([fG, "2"], tap(rG, 50));
   w([tx2, "S2"], tap(rG0, 39));
   // The 24 V DC power supply, and the display on it.
-  const fPsu = add("isolator", 110, 52, { label: "2A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
+  const fPsu = add("isolator", 110, 52, { params: { function: "breaker", poles: 2, operator: "none", rating: "2 A type D" } });
   w(tap(ul, 110), [fPsu, "1"]);
   w(tap(un, 113), [fPsu, "3"]);
   const psu = view(PSU, 110, 62);
+  // Its output under it, straight down to its rails (v0.9 E913: on top with the mains, its wires went back along the rails).
+  setGroupSide(p, page.id, psu.id, "24V out", "bottom");
   w([fPsu, "2"], [psu, "L"]);
   w([fPsu, "4"], [psu, "N"]);
   w([psu, "E"], [add("earth", 102, 57, { params: { type: "protective" } }), "E"]);
@@ -868,7 +883,8 @@ function build(avoid: Avoid | null): Cp02 {
   const r0dc = rail(D.VDC0, 100, 84, 42);
   w([psu, "+"], tap(r24, xOf(psu, "+")));
   w([psu, "-"], tap(r0dc, xOf(psu, "-")));
-  const dsp = view(DSP, 128, 62, ["+", "-", "~ETH"]);
+  const dsp = view(DSP, 134, 62, ["+", "-", "~ETH"]);
+  setGroupSide(p, page.id, dsp.id, "Power", "bottom");
   w(tap(r24, xOf(dsp, "+")), [dsp, "+"]);
   w(tap(r0dc, xOf(dsp, "-")), [dsp, "-"]);
   const smallSheet = page;
@@ -900,6 +916,9 @@ function build(avoid: Avoid | null): Cp02 {
   setGroupSide(p, page.id, nsw.id, "Power", "bottom");
   w(tap(cG, xOf(nsw, "G")), [nsw, "G"]);
   w(tap(cG0, xOf(nsw, "G0")), [nsw, "G0"]);
+  // The one place the two 0 Vs are joined (v0.9 E913): the sensors off G give their signals to G0, and the inputs' commons are on the DC's.
+  w(tap(cG0, 84), [add("rail", 82, 48, { params: { dist: D.VDC0.id, length: 4, bothEnds: true } }), "2"]);
+  text(94, 46, "0VDC AND G0 ARE JOINED HERE ONLY, SO THE\nSENSORS ON 24 V AC SHARE THE INPUTS' COMMON");
   text(104, B + 4, "SWITCH PORTS: 1 SITE NETWORK (BY OTHERS),\n2 HEAT PUMPS, 3 LEAK DETECTION,\n4 CONTROLLER, 5 DISPLAY");
   const ctrlSheet = page;
 
@@ -985,6 +1004,7 @@ function build(avoid: Avoid | null): Cp02 {
     w([b, "1"], tap(s.v0, xOf(v, "C")));
     ret0(s, m, ch);
     past(v, it.terminals);
+    drained(xOf(v, "S"), xOf(v, "C") - xOf(v, "S"));
     allocate(p, it.id, "Value", { module: m.id, point: ch });
   };
   /** A powered transmitter: its supply through a fused terminal, its signal to the channel. */
@@ -998,6 +1018,8 @@ function build(avoid: Avoid | null): Cp02 {
     w([s.mv, chPins(m, ch)[0]!], [t, "1"]);
     ret0(s, m, ch);
     past(v, it.terminals);
+    const cores = it.terminals.map((t) => xOf(v, t));
+    drained(Math.min(...cores), Math.max(...cores) - Math.min(...cores));
     allocate(p, it.id, "Value", { module: m.id, point: ch });
   };
   const eight = (prefix: string, from: number) => Array.from({ length: 8 }, (_, i) => `${prefix}${from + i}`);
@@ -1102,7 +1124,7 @@ function build(avoid: Avoid | null): Cp02 {
         const ch = `DO${i + 1}`;
         const [, com, no] = chPins(m, ch);
         const x = cur + 3;
-        const cMode = contact(x, 36, v < 2 ? kHeat : kCool);
+        const cMode = contact(x, 37, v < 2 ? kHeat : kCool);
         w(tap(sh.g!, x), [cMode, ends(cMode)[0]]);
         w([cMode, ends(cMode)[1]], [sh.mv, com!]);
         const vv = view(it, x + 4, MF);
@@ -1118,7 +1140,8 @@ function build(avoid: Avoid | null): Cp02 {
         w([k, "A2"], tap(sh.g0!, xOf(vv, "S2") + 3));
         linkContact(p, valveInputs[v]!.id, k.id);
         allocate(p, it.id, "Drive open", { module: m.id, point: ch });
-        cur = x + 27;
+        // Room for its relay's contacts beside it, before the next one's feed (v0.9 E913).
+        cur = x + 28;
         v++;
         return;
       }
@@ -1148,38 +1171,24 @@ function build(avoid: Avoid | null): Cp02 {
   const plantDevice = (items: PlantItem[], name: string, extra: Partial<ProjectDevice>) =>
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
   plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
-  plantDevice([PSU], "Power supply 24 V DC 1 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
+  plantDevice([PSU], "Power supply 24 V DC 2.5 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
   plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
   plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" }, w: 260, h: 180, cutout: "190 x 130" }); // its size (v0.9 E92) and its cut-out on its device (v0.9 E34)
   plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });
   plantDevice(MV, "Isolation valve actuator 24 V AC, open-close, end switch", { takes: { v: 24, kind: "ac" } });
-  {
-    const made = new Map<string, string>();
-    for (const r of deviceRows(p)) {
-      if (r.device) continue;
-      const kind = r.suits[0] ?? "";
-      const plant = r.key.startsWith("plant:") ? p.plant.find((x) => `plant:${x.id}` === r.key) : undefined;
-      const el = r.key.startsWith("el:") ? p.pages.flatMap((pg) => pg.elements).find((e) => `el:${e.id}` === r.key) : undefined;
-      const poles = el?.symbol === "isolator" ? `, ${el.params.poles} pole` : "";
-      const [name, extra]: [string, Partial<ProjectDevice>] =
-        kind === "relay"
-          ? ["Relay 24 V AC, two changeover", { takes: { v: 24, kind: "ac" } }]
-          : kind === "lamp"
-            ? el?.label === "PANEL LIVE"
-              ? ["Indicator lamp 22 mm, 230 V AC", { takes: { v: 230, kind: "ac" } }]
-              : ["Indicator lamp 22 mm, 24 V AC", { takes: { v: 24, kind: "ac" } }]
-            : plant
-              ? [plant.description, {}]
-              : [r.what.replace(/ · /g, ", ") + poles, {}];
-      let id = made.get(`${kind}:${name}`);
-      if (!id) {
-        id = addProjectDevice(p, { name, maker: "Generic", part: "", d: 0, ...newDeviceFor(p, r.key), ...extra }).id;
-        made.set(`${kind}:${name}`, id);
-      }
-      setDevices(p, [r.key], id);
-    }
-  }
+  giveDevices(p, (kind, el) =>
+    kind === "relay"
+      ? ["Relay 24 V AC, two changeover", { takes: { v: 24, kind: "ac" } }]
+      : kind === "lamp"
+        ? el?.label === "PANEL LIVE"
+          ? ["Indicator lamp 22 mm, 230 V AC", { takes: { v: 230, kind: "ac" } }]
+          : ["Indicator lamp 22 mm, 24 V AC", { takes: { v: 24, kind: "ac" } }]
+        : // The isolator's handle goes through the door.
+          el?.params.operator === "door"
+          ? ["", { cutout: "22.5" }]
+          : undefined,
+  );
 
   // ===========================================================================
   // Sheet 31: the door, front: the display, the panel's name, the danger label, the panel data.
@@ -1244,13 +1253,15 @@ function build(avoid: Avoid | null): Cp02 {
   const backSheet = addLayoutSheet(p, "General arrangement: backplate", det.id);
   placeView(p, backSheet.id, back.id);
   {
-    const railsY = [140, 380, 620, 860, 1100];
+    // The last for what the sensors' screens made the strips longer by (v0.9 E913).
+    const railsY = [140, 380, 620, 860, 1100, 1400];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 830, h: 35 });
-    placeModulesOnGa(p, back.id, modules.map((m) => m.id), [70, railsY[0]!]);
-    // The earth bar under the last rail (v0.8 E149), as one commonly found in a panel.
+    // Its corner, so the modules snap onto the rail's middle, as CP-01's do (v0.9 E913: given the rail's line, they hung under it).
+    placeModulesOnGa(p, back.id, modules.map((m) => m.id), [70, railsY[0]! - 50]);
+    // The earth bar under the fifth rail (v0.8 E149), as one commonly found in a panel.
     addEarthBar(p, back.id, [285, 1200]);
     const all = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
-    // The service socket is screwed to the plate under the rails (v0.9 E219).
+    // The service socket is screwed to the plate beside it (v0.9 E219).
     for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 700, y: 1240, w: c.w, h: c.h, refs: c.refs });
     // Its room on the rail, as it was, is left spare. The strips (v0.9 E397) are laid on their rails as blocks, in the
     // order they were listed, at their length as built: screw blocks, as its generic terminal devices had it at 0.9.132
@@ -1271,6 +1282,7 @@ function build(avoid: Avoid | null): Cp02 {
       x += c.w + 6;
     }
   }
+  staysLivePlate(p, back.id, qInc, 14);
   void ENCL;
 
   // Sheets 2 and 11's lamps take their test feed from the LT rail by name (v0.8 E142): no wires to it there; the
@@ -1309,7 +1321,7 @@ function build(avoid: Avoid | null): Cp02 {
   slideCodesClear(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
-  // The cut list on a sheet of its own (v0.8 E382): the backplate's five rails of one length, its trunking and earth bar.
+  // The cut list on a sheet of its own (v0.8 E382): the backplate's six rails of one length, its trunking and earth bar.
   const cutSheet = addPage(p, "Cut list");
   addElement(p, cutSheet.id, "cutlist", [10, 14]);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
@@ -1322,13 +1334,12 @@ function build(avoid: Avoid | null): Cp02 {
   arrangeAsNet(p);
   return {
     project: p,
-    plant: { UPS, PSU, NSW, DSP, FAI, SEF, PU1: PU[0]!, PU2: PU[1]!, HP1, HP2, AHU1: AHU[0]!, AHU2: AHU[1]!, EF1, EF2: EF[1]!, EF3: EF[2]!, DC, ATS, ...Object.fromEntries(LIFT.map((l, i) => [`LIFT${i + 1}`, l])) },
+    plant: { UPS, PSU, NSW, DSP, FAI, ES, SEF, PU1: PU[0]!, PU2: PU[1]!, HP1, HP2, AHU1: AHU[0]!, AHU2: AHU[1]!, EF1, EF2: EF[1]!, EF3: EF[2]!, DC, ATS, ...Object.fromEntries(LIFT.map((l, i) => [`LIFT${i + 1}`, l])) },
     modules,
     parts: {
       qInc,
       tx1,
       tx2,
-      estop,
       pbLT,
       hLive,
       hHealthy,

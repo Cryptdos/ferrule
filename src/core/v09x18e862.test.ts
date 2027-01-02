@@ -42,7 +42,7 @@ function lines(p: Project) {
 describe("v0.9 E862: CP-02's, as it reads", () => {
   const { logic, s, line, says } = lines(of("CP-02"));
   test("a rail made from another is a line of its own, and what's on it asks only for it live", () => {
-    expect(says("FCCT")).toBe("FAI-01 healthy and Emergency stop not pressed");
+    expect(says("FCCT")).toBe("FAI-01 healthy and ES-01 healthy");
     expect(says("PCCT")).toBe("FCCT live and PU-01 healthy and PU-02 healthy");
     expect(says("LT")).toBe("Lamp test pressed");
     expect(says("R7-18")).toBe("PCCT live and (HP-01 in Hand or (HP-01 in Auto and HP-01 Enable on))");

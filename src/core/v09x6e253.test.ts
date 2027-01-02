@@ -44,7 +44,7 @@ describe("v0.9 E253: device labels", () => {
     const rail2 = labels.filter((l) => l.where.split(";")[0] === "Backplate, rail 2").map((l) => l.tag);
     const page = buildPack(p).find((q) => q.title === "On rail 2")!;
     expect(rail2).toEqual(page.rail!.parts.filter((q) => !q.strip).map((q) => q.tag));
-    expect(labels.find((l) => l.tag === "Q2-7")).toMatchObject({ label: "40A DOOR INTERLOCKED ISOLATOR", where: "Backplate, rail 2; no trunking above it: on the backplate above it", n: 1 });
+    expect(labels.find((l) => l.tag === "Q2-7")).toMatchObject({ label: "DOOR INTERLOCKED ISOLATOR", where: "Backplate, rail 2; no trunking above it: on the backplate above it", n: 1 });
   });
   test("on a pan assembly: its incomer by its place, and a breaker on its ways none (v0.9 E286), the pan's cover naming its way", () => {
     const labels = deviceLabels(all[0]![1]);

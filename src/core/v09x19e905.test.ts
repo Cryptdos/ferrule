@@ -110,7 +110,13 @@ describe("v0.9 E905: a piece fitted on one step", () => {
       const [h, v] = ["h", "v"].map((d) => q.runs!.find((r) => r.dir === d && r.nos!.includes(tag))!.text);
       expect(rows([q]).find((r) => r.mark === tag)!.at).toEqual({ across: h!, down: v! });
     }
-    for (const name of ["CP-01", "CP-02", "DB-01", "BMS-01"]) expect(fits(name).filter((q) => q.runs)).toEqual([]);
+    // CP-01's and CP-02's, the plate over the isolator (v0.9 E913).
+    expect(["CP-01", "CP-02", "DB-01", "BMS-01"].map((name) => fits(name).filter((q) => q.runs).map((q) => [q.of, q.runs!.map((r) => [r.dir, r.text, r.check, r.nos])]))).toEqual([
+      [["Backplate", [["h", "267", "683", ["LP6"]], ["v", "252", "898", ["LP6"]]]]],
+      [["Backplate", [["h", "76", "874", ["LP3"]], ["v", "290", "1460", ["LP3"]]]]],
+      [],
+      [],
+    ]);
   });
   test("what fixes the most of its plates is said once over them, and by the line of any other", () => {
     const said = (n: string, of: string) => fits(n).filter((q) => q.of === of).map((q) => q.fit!.held);

@@ -229,8 +229,8 @@ describe("v0.9 E863: what a block says", () => {
     expect(contactSaid(v, cool)).toBe("R8-23/4 NC");
     const fault = v.chains.find((c) => v.speak.chip(c.t.cause).main === "HP-02" || v.speak.out(c.rs[0]!.l.out).main.startsWith("R8-51"))!;
     expect(contactSaid(v, fault.t.cause)).toMatch(/^NO|NC$/);
-    const stop = asks(byTag(v, "FCCT").l.when).find((t) => t.kind === "input")!;
-    expect(contactSaid(v, stop)).toMatch(/^R2-\d+\/\d+ NO$/);
+    // FCCT's by two relays, each by a contact in the field: the fire alarm's and the emergency stop's (plant since v0.9 E913).
+    for (const t of asks(byTag(v, "FCCT").l.when)) expect(contactSaid(v, t)).toMatch(/^R2-\d+\/\d+ NO$/);
   });
   test("its card: what it is, where, the contact it's in by, a timer's function and time; never the same twice", () => {
     const heat = byTag(v, "R8-16").l;
