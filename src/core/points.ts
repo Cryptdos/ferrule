@@ -3,7 +3,7 @@
  * each with a form. Shared by the plant editor, the plant view, the
  * simulator, checks and the MCP tools.
  */
-import { OTHER_WAY, isCommand } from "./iotype";
+import { OTHER_WAY, isCommand, lowVoltageOf } from "./iotype";
 import { isBlankKey, isPortKey, isWholeNumber, terminalLabel } from "./terminals";
 import { ANALOGUE_FORMS, INPUT_FORMS, OUTPUT_FORMS, POINT_FORMS, POINT_ROLES, DRAWN_ONLY, VOLTAGE_FORMS, type Condition, type Element, type IoPoint, type PinInfo, type PinRole, type PlantItem, type PointForm, type Project, plantLabel, type PortKind } from "./model";
 import { displayTag } from "./tags";
@@ -243,7 +243,8 @@ export const COMMON_ROLES: ReadonlySet<PinRole> = new Set<PinRole>(["common", "r
  * What a point is, as a common's sharing reads it (v0.9 E611, ruled 15:16, from what it already says, nothing new to set):
  * *mains*, a power point's voltage over 50 V AC or 120 V DC; *elv*, one under them, and an active or driven analogue
  * signal; *measurement*, a reading that goes back to the controller as its own pair (a resistance's, a loop-powered
- * transmitter's); none where it hasn't said yet, or a digital point (E797: its voltage isn't asked).
+ * transmitter's); none where it hasn't said yet, or a digital point (E797: its voltage isn't asked), but one whose own is a
+ * low one, which it says (v0.9 E952): that's *mains*.
  */
 export function shareClass(project: Project, item: PlantItem, q: IoPoint): "mains" | "elv" | "measurement" | undefined {
   if (VOLTAGE_FORMS.has(q.form)) {
@@ -255,7 +256,7 @@ export function shareClass(project: Project, item: PlantItem, q: IoPoint): "main
     return q.signal ? "elv" : undefined;
   }
   if (q.form === "analogue-in") return q.signal ? "elv" : undefined;
-  return undefined;
+  return lowVoltageOf(q) ? "mains" : undefined;
 }
 
 /**

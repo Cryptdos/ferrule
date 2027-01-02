@@ -200,8 +200,10 @@ export const FORMAT = "ferrule";
  *     wire's was its conductor's (`size`), and so a template's; the colour and size of *Supplies*' *Signals* and *External
  *     voltages* (`wireRows`, v0.9 E921).
  * 143: v0.9.x19 PR 4, a shelf among a generic part's shapes (`shape`, v0.9 E931).
+ * 144: v0.9.x19 PR 8, *External ELV* and *External LV* in place of *External voltages* (`wireRows`, v0.9 E952), and a low
+ *     voltage held as a digital point's `signal`, where the plant's own is one (v0.9 E952).
  */
-export const FORMAT_VERSION = 143;
+export const FORMAT_VERSION = 144;
 
 export type ParamValue = string | number | boolean;
 
@@ -1765,9 +1767,13 @@ export interface Distribution {
   from?: string;
 }
 
-/** The built-in rows of *Supplies* that are wires and no supply (v0.9 E921): a signal's, and another's voltage the panel switches. */
-export type WireRow = "signals" | "external";
-export const WIRE_ROWS: Record<WireRow, string> = { signals: "Signals", external: "External voltages" };
+/**
+ * The built-in rows of *Supplies* that are wires and no supply (v0.9 E921): a signal's, and someone else's voltage the panel
+ * only switches, an extra-low one or a low one (v0.9 E952, ruled 2 Jan 2027, 07:12: "So we'll have a distinction, external
+ * ELV, and external LV?").
+ */
+export type WireRow = "signals" | "external-elv" | "external-lv";
+export const WIRE_ROWS: Record<WireRow, string> = { signals: "Signals", "external-elv": "External ELV", "external-lv": "External LV" };
 
 /**
  * A three-phase supply's voltage to neutral (v0.8 E123), from its voltage between lines: the nominal one, not
@@ -1837,7 +1843,7 @@ export interface Project {
   supplies: Supply[];
   /** The supplies' conductors, which distribution blocks and power rails pick. */
   distributions: Distribution[];
-  /** The colour and size of every signal wire, and of every one with an external voltage (v0.9 E921): *Supplies*' two built-in rows. */
+  /** The colour and size of every signal wire, and of every one with an external voltage (v0.9 E921, E952): *Supplies*' built-in rows. */
   wireRows?: Partial<Record<WireRow, { colour?: string; size?: string }>>;
   pages: Page[];
   conductors: Conductor[];

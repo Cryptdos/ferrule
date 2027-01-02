@@ -67,7 +67,7 @@ interface ColourGraph {
    */
   earth: Set<string>;
   /**
-   * The legs on one of *Supplies*' built-in rows that has a colour (v0.9 E921), a signal's or an external voltage's: each
+   * The legs on one of *Supplies*' built-in rows that has a colour (v0.9 E921, E952), a signal's or an external voltage's: each
    * one's *Auto* is that, by itself, in place of a common's carried through a contact, and none passes its colour on. Given
    * where it's known: an edit's own fills leave it to `followRows`, run once it's all done.
    */
@@ -77,7 +77,7 @@ interface ColourGraph {
 /** What each leg on a built-in row takes, where that row has a colour. `on`, each leg's row, where it's been read. */
 function rowColours(project: Project, on?: Map<string, WireRow>): Map<string, string> {
   const rows = project.wireRows;
-  if (!rows?.signals?.colour && !rows?.external?.colour) return new Map();
+  if (!rows || !Object.values(rows).some((r) => r.colour)) return new Map();
   return new Map([...(on ?? wireRowsOf(project))].flatMap(([leg, k]) => (rows[k]?.colour ? [[leg, colourCode(rows[k]!.colour!)] as const] : [])));
 }
 
@@ -352,7 +352,7 @@ export function refollow(project: Project, seed: ColourSeed, from: string): stri
  * `on`, each leg's row, where it's been read.
  */
 export function followRows(project: Project, was = "", on?: Map<string, WireRow>): void {
-  const rows = [project.wireRows?.signals?.colour, project.wireRows?.external?.colour, was].flatMap((c) => (c ? [colourCode(c)] : []));
+  const rows = [...Object.values(project.wireRows ?? {}).map((r) => r.colour), was].flatMap((c) => (c ? [colourCode(c)] : []));
   if (!rows.length) return;
   const row = rowColours(project, on);
   const off: Segment[] = [];

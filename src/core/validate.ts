@@ -427,7 +427,7 @@ function parseSupplies(sv: unknown, dv: unknown, project = false): { supplies: P
   return { supplies, distributions };
 }
 
-/** *Supplies*' two built-in rows (v0.9 E921), each with what's set of it. */
+/** *Supplies*' built-in rows (v0.9 E921, E952), each with what's set of it. */
 function parseWireRows(v: unknown): Pick<Project, "wireRows"> {
   const out: NonNullable<Project["wireRows"]> = {};
   for (const k of Object.keys(WIRE_ROWS) as WireRow[]) {

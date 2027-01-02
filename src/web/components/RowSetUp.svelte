@@ -215,9 +215,10 @@
           const v = VOLTAGE_FORMS.has(q.form) ? pointVoltage(editor.project, plant, q) : undefined;
           return [cell("signal", "Signal", { kind: "combo", options: opts("signal").map((x) => opt(x)), placeholder: "24 V AC in, 230 V AC out…" }, `Its voltage and which way it goes: what it needs, never what's drawn. Check holds it against what feeds it${v?.fromDevice ? `. Its voltage is its device's, ${dev?.name ?? ""}` : ""}`)];
         }
-        // An output's says itself (E797): which way its terminals are, volt-free or a voltage, is what each one does.
-        if (io === "DO") return [cell("signal", "Signal", { kind: "read" }, "The controller switches it. Its terminals say how: Input and Common, a contact across the plant's own; Signal and Return, a voltage put on them. Whether it's a relay or a triac is its module's")];
-        const out = [cell("signal", "Signal", pickFrom(opts("signal"), "signal"), io === "DI" ? "Volt-free: the plant's a contact, at the controller's own voltage. Voltage: the plant puts one out. Pulse: a meter's contact, each closing counted" : "How it's carried. Typed in the grid, a range or a sensor's curve is read for what it is: 0-10V, 10K3A1")];
+        // An output's says itself (E797): which way its terminals are, volt-free or a voltage, is what each one does. Over a
+        // contact, whether the plant's own voltage is a low one (v0.9 E952).
+        if (io === "DO") return [cell("signal", "Signal", q.form === "powered-in" ? { kind: "read" } : pickFrom(opts("signal"), "signal"), `The controller switches it. Its terminals say how: Input and Common, a contact across the plant's own; Signal and Return, a voltage put on them. Whether it's a relay or a triac is its module's${q.form === "powered-in" ? "" : ". Where the plant's own voltage is mains, say so: its wires are External LV"}`)];
+        const out = [cell("signal", "Signal", pickFrom(opts("signal"), "signal"), io === "DI" ? "Volt-free: the plant's a contact, at the controller's own voltage. Voltage: the plant puts one out; where it's mains, say so, and its wires are External LV. Pulse: a meter's contact, each closing counted" : "How it's carried. Typed in the grid, a range or a sensor's curve is read for what it is: 0-10V, 10K3A1")];
         const kinds = q.form === "analogue-out" && q.signal ? sensorKindsFor(q.signal) : [];
         if (kinds.length > 1) out.push({ id: "sensor", category: "", label: "Powered", value: q.sensor ?? "", editor: { kind: "choices", options: kinds.map((k) => opt(k.value, k.label, k.hint)) }, why: "By its loop, or on its own supply", indent: true, ...(q.sensor ? {} : { check: { level: "warning", why: "How it's powered: by its loop, or on its own supply" } }) });
         return out;

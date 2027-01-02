@@ -1295,7 +1295,7 @@ export const TOOLS: Tool[] = [
     inputSchema: obj(
       {
         project,
-        conductor: { type: "string", description: "Conductor id, or 'Supply: name'; or 'Signals' or 'External voltages'" },
+        conductor: { type: "string", description: "Conductor id, or 'Supply: name'; or 'Signals', 'External ELV' or 'External LV'" },
         name: { type: "string" },
         tag: { type: "number" },
         colour: { type: "string" },

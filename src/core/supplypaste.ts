@@ -2,7 +2,7 @@
  * Rows of Supplies that come in, a spreadsheet's or another project's (E812, ruled 30 Dec 2026, 21:18; E853, ruled 31 Dec
  * 2026, 15:08: "follow import rules?"): each its cells by column. A supply's known by its name, a conductor by its *Role*, a
  * switched line by its name under the one it's *from*; a line with no supply's name is the one above's; the Earth's is built
- * in, and passed over; *Signals*' and *External voltages*' (v0.9 E921) set the colour and size of those rows. One that isn't here is added. One that is follows *Import*'s rules: a cell that differs is changed, an
+ * in, and passed over; *Signals*', *External ELV*'s and *External LV*'s (v0.9 E921, E952) set the colour and size of those rows. One that isn't here is added. One that is follows *Import*'s rules: a cell that differs is changed, an
  * empty one leaves what's there, and nothing's removed. As there, what a paste would do is worked out by doing it on a copy.
  */
 import { nextName } from "./devices";

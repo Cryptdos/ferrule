@@ -27,7 +27,7 @@ const call = async (name: string, args: Record<string, unknown>): Promise<any> =
 };
 
 describe("v0.9 E921: Claude's tools", () => {
-  test("a size set on one wire carries on past it, and is said where it's read back; Signals and External voltages are set by name", async () => {
+  test("a size set on one wire carries on past it, and is said where it's read back; Signals and External ELV are set by name", async () => {
     const { id } = await call("create_project", { name: "Sizes" });
     await call("add_supply", { project: id, name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
     for (const c of ["Mains: L", "Mains: N"]) await call("update_conductor", { project: id, conductor: c, size: "2.5" });
@@ -44,7 +44,7 @@ describe("v0.9 E921: Claude's tools", () => {
     const p = await storage.load(id);
     expect(p.pages[0]!.segments.map((s) => s.ownSize ?? "")).toEqual(["", "1.0", ""]);
     expect(await call("update_conductor", { project: id, conductor: "Signals", colour: "Pk", size: "0.75" })).toEqual({ Signals: { colour: "Pk", size: "0.75" } });
-    expect(await call("update_conductor", { project: id, conductor: "External voltages", colour: "Vt" })).toEqual({ "External voltages": { colour: "Vt" } });
-    expect((await storage.load(id)).wireRows).toEqual({ signals: { colour: "Pk", size: "0.75" }, external: { colour: "Vt" } });
+    expect(await call("update_conductor", { project: id, conductor: "External ELV", colour: "Vt" })).toEqual({ "External ELV": { colour: "Vt" } });
+    expect((await storage.load(id)).wireRows).toEqual({ signals: { colour: "Pk", size: "0.75" }, "external-elv": { colour: "Vt" } });
   });
 });

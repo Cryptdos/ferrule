@@ -622,7 +622,7 @@ export function panelDataTable(rows: { name: string; value: string }[], size: nu
 /**
  * The Wire sizes table's rows: each supply's conductor, as its tag, supply and
  * name, its colour and size (its own, or the one's it's switched from); *Supplies*'
- * *Signals* and *External voltages*, each where it's filled (v0.9 E921); then the
+ * *Signals*, *External ELV* and *External LV*, each where it's filled (v0.9 E921, E952); then the
  * rows added by hand, in their order (v0.8 E38), each its name, colour (as a wire's
  * label prints it) and size, empty if it has none.
  */

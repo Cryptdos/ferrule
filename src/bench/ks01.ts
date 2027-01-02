@@ -797,7 +797,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  // *Signals* and *External voltages* are *Supplies*' own (v0.9 E921), before the one typed here.
+  // *Signals*, *External ELV* and *External LV* are *Supplies*' own (v0.9 E921, E952), before the one typed here.
   const sizes = addElement(p, page.id, "wiresizes", [118, 5], { sizeRows: [{ name: "Earth", colour: "GnYe", size: "2.5" }] });
   parts.sizes = sizes;
   note(6, 52, [
@@ -3545,7 +3545,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       prefix: "HP",
       points: [
         { name: "Heating enable", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" }, goesTo: "panel" },
-        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel" },
+        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel", signal: "230 V AC" },
       ],
     });
     plant.heatPump = pump;
@@ -3563,7 +3563,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       linkContact(p, made.id, k.id);
       for (const [j, end] of ["14", "13"].entries()) {
         const t = add("terminal", terminalPoint(pv, pins[1 - j]!)![0], 62, { params: { strip: "X37" } });
-        // The heat pump's own voltage, switched here: *External voltages*' violet (v0.9 E921).
+        // The heat pump's own voltage, switched here: *External ELV*'s violet, and *External LV*'s yellow where its point's
+        // *Signal* says it's a low one (v0.9 E921, E952).
         w([made, end], [t, "1"]);
         w([t, "2"], [pv, pins[1 - j]!]);
       }
@@ -3589,6 +3590,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "2 A.",
       "TWO LINES (v0.9 E900): HEAT PUMP MODE's",
       "positions are under its label's second.",
+      "EXTERNAL (v0.9 E952): the heat pump's own",
+      "voltage through each contact, extra-low",
+      "on Heating's, violet, and mains on",
+      "Cooling's, yellow: its Signal is Relay,",
+      "230 V AC.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -3840,10 +3846,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "U18-11": "24 V DC",
     "U20-9": "24 V DC",
   });
-  // *Supplies*' two built-in rows (v0.9 E921): signals pink, external voltages violet, 0.75 mm². Last, as what's on each is
-  // read from the whole drawing.
+  // *Supplies*' built-in rows (v0.9 E921, E952): signals pink, external ELV violet and external LV yellow, 0.75 mm². Last,
+  // as what's on each is read from the whole drawing.
   setWireRow(p, "signals", { colour: "Pk", size: "0.75" });
-  setWireRow(p, "external", { colour: "Vt", size: "0.75" });
+  setWireRow(p, "external-elv", { colour: "Vt", size: "0.75" });
+  setWireRow(p, "external-lv", { colour: "Ye", size: "0.75" });
   // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
   syncSetBlocks(p);
   arrangeAsNet(p);

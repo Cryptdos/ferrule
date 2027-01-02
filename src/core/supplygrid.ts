@@ -61,15 +61,16 @@ export const sheetsSaid = (project: Project, id: string): string => runs(sheetsO
 export const barsOnConductor = (project: Project, id: string): number => project.pages.reduce((n, pg) => n + pg.elements.filter((e) => distParamKeys(e).some((k) => e.params[k] === id)).length, 0);
 
 /**
- * The two built-in rows under the supplies (v0.9 E921): a signal's wires and an external voltage's, each with a colour and a
- * size, set there and nowhere else.
+ * The built-in rows under the supplies (v0.9 E921, E952): a signal's wires, an external extra-low voltage's and an external
+ * low one's, each with a colour and a size, set there and nowhere else.
  */
 export const BUILT_ROWS = (Object.keys(WIRE_ROWS) as WireRow[]).map((row) => ({ id: `row:${row}`, row, name: WIRE_ROWS[row] }));
 export const builtRow = (id: string): WireRow | undefined => BUILT_ROWS.find((r) => r.id === id)?.row;
 /** Which wires each is, said where it's picked. */
 export const ROW_SAYS: Record<WireRow, string> = {
   signals: "A wire on a controller's input or its analogue output, whatever feeds it through a contact, and one on any other IO point that no supply feeds, with what it goes on through. Straight on a rail or a block it's the supply's, and a relay output's stays its supply's, switched.",
-  external: "A wire with someone else's voltage, which the panel only switches: a drive's own 24 V out through a contact and back to its enable, or a fire alarm's onto a relay, with what it goes on through. It stays live with the panel's isolator off. One that reaches a controller's input is a signal.",
+  "external-elv": "A wire with someone else's voltage, which the panel only switches: a drive's own 24 V out through a contact and back to its enable, or a fire alarm's onto a relay, with what it goes on through. It stays live with the panel's isolator off. One that reaches a controller's input is a signal.",
+  "external-lv": "The same at a low voltage, mains say. It's one where a point it's on says so in its Signal (Relay, 230 V AC; Voltage, 230 V AC), or where it's from a power output of plant outside the panel that gives one.",
 };
 /** What a cell of one says. */
 export function builtText(project: Project, row: WireRow, col: SCol): string {
@@ -84,7 +85,7 @@ export function builtOn(project: Project): Record<WireRow, { wires: number; shee
     const wires = new Set(pages.flatMap((pg) => pg.segments.filter((s) => on.get(s.id) === row).map((s) => s.conductor))).size;
     return { wires, sheets: runs(pages.map((pg) => [pg.number, String(pg.number)] as const)) };
   };
-  return { signals: said("signals"), external: said("external") };
+  return { signals: said("signals"), "external-elv": said("external-elv"), "external-lv": said("external-lv") };
 }
 
 /** What a cell says, in words. */
@@ -257,7 +258,7 @@ export function bandSays(s: Supply): string {
   const b = voltageBand(s);
   return b === "lv" ? "Low voltage: rails drawn heavy" : b === "elv" ? "Extra-low voltage: rails drawn light" : "No voltage yet: rails drawn light";
 }
-/** One of the two built-in rows, picked, as the property grid's (v0.9 E921). */
+/** One of the built-in rows, picked, as the property grid's (v0.9 E921, E952). */
 export function builtProps(project: Project, row: WireRow, on: { wires: number; sheets: string }): GridRow[] {
   const own = project.wireRows?.[row];
   const { main, stripe } = coreParts(own?.colour);

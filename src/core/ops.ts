@@ -1599,7 +1599,7 @@ export function settleWires(project: Project): void {
   followRows(project, "", shareOwnSizes(project));
 }
 
-/** The colour or the size of one of *Supplies*' two built-in rows (v0.9 E921); empty clears it. What's on it follows. */
+/** The colour or the size of one of *Supplies*' built-in rows (v0.9 E921, E952); empty clears it. What's on it follows. */
 export function setWireRow(project: Project, kind: WireRow, patch: { colour?: string; size?: string }): void {
   const row = { ...project.wireRows?.[kind] };
   if (patch.colour !== undefined) row.colour = patch.colour.trim() ? colourCode(patch.colour) : "";

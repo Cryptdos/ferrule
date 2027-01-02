@@ -10,7 +10,7 @@ import { channelRuns, giveChannelRoles, inPieces, isDigitalOut, moduleType, modu
 import { onTag } from "./owntag";
 import { isLead } from "./model";
 import { PULSE, POWER_VOLTAGES, VOLTAGE_FORMS, isPowerVoltage, SENSOR_KINDS, clone, isOutputType, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type DesignTemplate, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
-import { SIGNALS, ownSignal, powerSignal, readSignal, ioTypeOf } from "./iotype";
+import { SIGNALS, heldSignal, ownSignal, powerSignal, readSignal, ioTypeOf } from "./iotype";
 import { modulePorts } from "./moduleports";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { copyNevers, neversOf } from "./logickept";
@@ -100,7 +100,8 @@ export function channelTypes(module: PlantItem, channel: IoPoint): IoType[] {
 /**
  * What a point's `signal` can hold (E797), by its form: an analogue one's how it's carried, a power one's its voltage
  * (v0.9 E611, ruled 14:32 and 14:40: a fixed list, never the project's own supplies). None for the rest: a digital
- * point's form says it, and a controller's channel is read from the point on it (E788).
+ * point's form says it, or it's a low voltage of the plant's own (v0.9 E952), and a controller's channel is read from the
+ * point on it (E788).
  */
 export function signalsFor(item: PlantItem, p: Pick<IoPoint, "form">): string[] {
   if (item.module) return [];
@@ -741,7 +742,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (kept.roles) p.roles = kept.roles;
     else delete p.roles;
     // A signal the new form hasn't goes (v0.6 E41), and an analogue point's always straight to its channel (E797).
-    if (p.signal && p.form !== "comms" && !(VOLTAGE_FORMS.has(p.form) ? isPowerVoltage(p.signal) : signalsFor(it, p).includes(p.signal))) delete p.signal;
+    if (p.signal && p.form !== "comms" && (it.module || heldSignal(p.form, p.signal) !== p.signal)) delete p.signal;
     if (straightOnly(p)) delete p.goesTo;
   }
   if (patch.signal !== undefined) {
