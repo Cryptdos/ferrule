@@ -193,5 +193,5 @@ test("v0.9 E174: the company logo at the right of every export's head, where the
   const pack = src("web/components/PackHead.svelte");
   expect(pack).toContain("{#if logo && !split}<image href={logo.data}");
   expect(pack).toContain("{:else if logo}<image href={logo.data}");
-  for (const f of ["PackPrint", "PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
+  for (const f of ["PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
 });

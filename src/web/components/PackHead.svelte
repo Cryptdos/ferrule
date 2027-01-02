@@ -3,16 +3,18 @@
    * The head of a build pack's page (v0.9 E932): its title and the page under it, then *Initial when done* (v0.9 E578),
    * and under them all the set's details, small, on a line or two (v0.9 E942), each at the one place on every page; over the page's lists
    * alone where it draws a piece (`split`: where they end), which has the rest of the page, top to foot, and right across
-   * any other. The company's logo is in the top right corner, or at the end of the details where the piece is there.
+   * any other, its front page too (v0.9 E958). The company's logo is in the top right corner, or at the end of the details
+   * where the piece is there.
    */
   import type { Project } from "../../core/model";
   import { PACK_HEAD, packDetails, packTitle } from "../../core/packplace";
   import { EXPORT_LOGO, exportDetails } from "../../core/titleblock";
 
   let { project, title, sub, width, split, initial = false, date = new Date() }: { project: Project; title: string; sub: string; width: number; split?: number; initial?: boolean; date?: Date } = $props();
-  const head = $derived(packTitle(title));
-  const two = $derived(head.lines.length > 1);
   const logo = $derived(project.logo ? project.assets?.[project.logo] : undefined);
+  // A page with no initials on it and nothing drawn beside its head has the page's width for its title.
+  const head = $derived(packTitle(title, initial || split ? PACK_HEAD.room : width - 10 - (logo ? EXPORT_LOGO.w + 4 : 0) - PACK_HEAD.x));
+  const two = $derived(head.lines.length > 1);
   const SMALL = { w: 14, h: 3.4 };
   const details = $derived(packDetails(exportDetails(project, date), (split ?? width - 5) - PACK_HEAD.x - 3 - (logo && split ? SMALL.w + 2 : 0)));
 </script>

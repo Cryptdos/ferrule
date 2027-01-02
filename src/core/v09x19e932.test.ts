@@ -68,8 +68,9 @@ describe("v0.9 E932: one head for every page", () => {
   // "ah we will loose consistency across layout sheets and terminal sheets -- but I'd suggest it's neccessary as quality and
   // functionality of output is more vital" (20:50): its title, its initials and its details are where they are on every page.
   test("the title, Initial when done and the details at the one place on every page; over the lists alone beside a piece", () => {
-    expect(pack.match(/<PackHead /g)!.length).toBe(1);
-    expect(pack.match(/<ExportHead /g)!.length).toBe(1); // The front page's, which has no step.
+    // Its front page's too since v0.9 E958 (the other exports' head before, as it has no step).
+    expect(pack.match(/<PackHead /g)!.length).toBe(2);
+    expect(pack).not.toContain("ExportHead");
     expect(head).toContain('x2={split ?? width - 5}');
     expect(head).toContain('{#if split}<line x1={split} y1="5" x2={split} y2="205" />{/if}');
     expect(PACK_HEAD.box.x + PACK_HEAD.box.w).toBeLessThan(PIECE_SPLIT);

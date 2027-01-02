@@ -1,10 +1,10 @@
 <script lang="ts">
   /**
-   * The head of a page of an export that isn't the drawing set (v0.8 E385: the label plates, the build pack's front, the
-   * network diagram by itself), in place of the title block at its foot: its title at the left, and at the right the
-   * set's details in two columns (*Project*, *Date exported*, *Panel*, *Client*, *Revision*, *Serial no.*), an empty one
-   * left out; right of them the company's logo, where there is one (v0.9 E174): the title block's own. Drawn in page
-   * millimetres, its rule at `EXPORT_HEAD_H`. A build pack's other pages have a head of their own (v0.9 E932, `PackHead`).
+   * The head of a page of an export that isn't the drawing set (v0.8 E385: the label plates, the network diagram by
+   * itself), in place of the title block at its foot: its title at the left, and at the right the set's details in two
+   * columns (*Project*, *Date exported*, *Panel*, *Client*, *Revision*, *Serial no.*), an empty one left out; right of
+   * them the company's logo, where there is one (v0.9 E174): the title block's own. Drawn in page millimetres, its rule at
+   * `EXPORT_HEAD_H`. A build pack's pages have a head of their own (v0.9 E932, `PackHead`), its front page too (v0.9 E958).
    */
   import type { Project } from "../../core/model";
   import { EXPORT_HEAD_H, EXPORT_HEAD_T, EXPORT_LOGO, exportDetails, exportHeadPlace } from "../../core/titleblock";

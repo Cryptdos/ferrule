@@ -28,9 +28,10 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
     expect(PLATES_BOTTOM).toBe(PLATES_PAGE.h - 10);
   });
   test("the label plates and the build pack have the head and no title block", () => {
-    for (const f of ["PlatesPrint.svelte", "PackPrint.svelte"]) {
+    // The build pack's own since v0.9 E932, its front page's with it since v0.9 E958.
+    for (const [f, head] of [["PlatesPrint.svelte", "ExportHead"], ["PackPrint.svelte", "PackHead"]] as const) {
       const s = read(f);
-      expect(s).toContain("<ExportHead {project}");
+      expect(s).toContain(`<${head} {project}`);
       expect(s).not.toContain("TitleBlock");
     }
   });
