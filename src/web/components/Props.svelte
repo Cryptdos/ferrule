@@ -6,7 +6,7 @@
   import { resolveFields } from "../../core/fields";
   import { isDrawnPart } from "../../core/drawnparts";
   import { columnOf } from "../../core/geometry";
-  import { blockWays, fromIncomer, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
+  import { blockWays, fromIncomer, showsColourByDefault, showsNumberByDefault, waysNeeded } from "../../core/wires";
   import {
     addElement,
     deleteElements,
@@ -508,6 +508,9 @@
         return b === "lv" ? `Drawn heavier: ${sup?.name} is low voltage (${sup?.voltage} V)` : b === "elv" ? `Drawn lighter: ${sup?.name} is extra-low voltage (${sup?.voltage} V)` : sup ? `Drawn as extra-low voltage: ${sup.name}'s voltage isn't set` : "Drawn as extra-low voltage until it's on a supply";
       })();
       const n = el.symbol === "busbar" ? blockWays(proj, el) : 0;
+      // The wires on its line's rails are taken to it too (v0.9 E957).
+      const need = el.symbol === "busbar" ? waysNeeded(proj, el) : 0;
+      const ways = `${n}${need > n ? `, and ${need - n} on its line's rails` : ""}: needs at least ${need} way${need === 1 ? "" : "s"}`;
       add({
         id: "barSupply",
         category: c,
@@ -515,11 +518,11 @@
         value: String(el.params.dist ?? ""),
         // The grid's own colour list (v0.9 E436): each conductor with its swatch, under its supply, kept in the window.
         editor: { kind: "colour", options: supplyChoices([{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", swatch: swatchCss("GnYe") }]) },
-        why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `${n} wire${n === 1 ? "" : "s"}: needs at least ${n} way${n === 1 ? "" : "s"}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
+        why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `Wires on it: ${ways}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
         ...(el.params.dist ? { from: "here" } : {}),
         ...(el.params.dist === EARTH_DIST ? {} : { after: el.params.dist ? { label: "Set up…", to: "supplies", title: "Its supply in Supplies: its voltage, its system and its conductors" } : { label: "New…", to: "supplies", title: "A new supply, set up in Supplies" } }),
       });
-      if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: `${n}: needs at least ${n} way${n === 1 ? "" : "s"}`, editor: { kind: "read" }, why: "How many wires land on it, a way for each: what its device needs at the least" });
+      if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: ways, editor: { kind: "read" }, why: "How many wires land on it, a way for each: what its device needs at the least. A wire drawn from its line's rail is wired from it, where it's the only block on the line" });
     }
     // An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors.
     if (el.symbol === "supply")

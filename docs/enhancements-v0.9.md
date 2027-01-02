@@ -3426,6 +3426,8 @@
   - **What they can be of now:** any part with a tag (its tag, label, rating, device, sheet and column, where on the panel), any sheet's number and title, each row of the panel's data, a device's name, maker and part, a network's name and protocol apart, and a plant's system, with what there was.
   - **Type a `{`** in any label's box, or a *Label*'s cell in *Table*, and they're offered there: a few letters in any order find one (*ups colour*, *lift 4 place*), `Enter` puts it in, `Shift+Enter` in capitals. *Characters and fields* starts with what's picked on the sheet, then each kind in a fold, and its search takes what of it as well.
   - **What's copied with a part is of its copy,** and a label that asks for itself stays as typed. A strip and a cable have none, as neither has anything that stays with it through a renumber.
+- [x] **E957. A distribution block's ways are all its line's.** *Built: PR 638.* *Fix, found in the sweep of the packs before this build's release, 2 Jan 2027; over v0.5 A23 and v0.9 E914. `wires.ts` (`waysNeeded`), `picksaid.ts`, `panel3d.ts`, its Properties; DR-90.* DB-01's inventory asked for four distribution blocks with *at least 1 way*, each with six breakers on its line: only the wires drawn onto the block itself were counted, and DB-01's are drawn from rails on later sheets.
+  - **The only block on a line takes the wires drawn from its rails too,** a way each, as one drawn onto it needs: *at least 7 ways* for DB-01's lines, and 4 for its neutral. Two blocks on a line have their own alone, and Check's warning stays what's drawn onto the block.
 
 ## To rule on
 

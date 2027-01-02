@@ -218,6 +218,20 @@ export function blockWays(project: Project, el: Element): number {
   for (const seg of page?.segments ?? []) for (const ref of [seg.from, seg.to]) if (ref[0] === el.id) n++;
   return n;
 }
+/**
+ * The fewest ways a distribution block can have (v0.9 E957): the wires drawn on it and, where it's the only block on its line,
+ * those on the line's rails too, on every sheet. A rail's how the line's drawn (DR-49); its places are wired from its block, a
+ * way each. With two blocks on a line, which of them a rail's are wired from isn't drawn, so each has its own alone.
+ */
+export function waysNeeded(project: Project, el: Element): number {
+  const line = el.params.dist;
+  const own = blockWays(project, el);
+  if (!line || line === EARTH_DIST) return own;
+  const bars = new Map(project.pages.flatMap((p) => p.elements.filter((e) => isBar(e) && e.params.dist === line).map((e) => [e.id, e] as const)));
+  if ([...bars.values()].some((e) => e.symbol === "busbar" && e.id !== el.id)) return own;
+  const rails = project.pages.flatMap((p) => p.segments).filter((s) => s.from[0] !== el.id && s.to[0] !== el.id && bars.has(s.from[0]) !== bars.has(s.to[0]));
+  return own + rails.length;
+}
 
 /**
  * Is a wire's end out in the field: on a part outside the panel boundary, or on the field side

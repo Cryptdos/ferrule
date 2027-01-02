@@ -1967,6 +1967,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   // that says itself, which stays as typed.
   {
     const own = add("text", 6, 34, { params: { width: 120 } });
+    // Its id's printed, so it's the same each time the example's built: a sheet that differs from the last print has been changed.
+    own.id = "e_itself";
     const fused = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "fuse" && e.label && e.params.rating)!;
     const dev = p.devices!.find((d) => d.maker && d.part)!;
     updateElement(p, page.id, own.id, {

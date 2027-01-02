@@ -26,7 +26,7 @@ import { displayTag } from "./tags";
 import { isPortKey, portKeys } from "./terminals";
 import { textWidth } from "./textwidth";
 import { barColour } from "./wirecolours";
-import { blockWays } from "./wires";
+import { waysNeeded } from "./wires";
 import { isMaster, masterOf, printedTerminal, slavesOf } from "./xref";
 
 /** What a block is, for its colour. */
@@ -415,7 +415,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "block": {
       // Named on its front for what it carries, the earth's by its mark (v0.9 E272).
       const dist = el && typeof el.params.dist === "string" ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
-      return blockModel(s, dev?.ways ?? (el ? Math.max(2, blockWays(project, el)) : 5), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046", dist?.name ?? "", dist?.role === "pe");
+      return blockModel(s, dev?.ways ?? (el ? Math.max(2, waysNeeded(project, el)) : 5), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046", dist?.name ?? "", dist?.role === "pe");
     }
     case "earthBlock":
       return earthBlockModel(s, el ? connectorNames(el).length : 2, !el || earthStrip(el) === "double");
