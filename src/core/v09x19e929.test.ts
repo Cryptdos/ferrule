@@ -297,3 +297,53 @@ describe("v0.9 E929: Show opens a line that counts where it's put right", () => 
     expect(shown({ ids: ["a", "b"], step: true })).toEqual([["to", ["a"]]]);
   });
 });
+
+describe("v0.9 E924: what the wiring pack would be short of, a line each that counts them (CK-156 to CK-158)", () => {
+  test("terminals on no block, once there's a panel for their strip", () => {
+    const p = newProject("t");
+    const ts = [20, 30, 40, 50].map((x, i) => put(p, "terminal", [x, 40], { strip: i < 3 ? "X1" : "X2" }));
+    renumber(p);
+    const line = () => check(p).filter((f) => f.key === "no-block");
+    expect(line()).toEqual([]);
+    const ga = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
+    expect(line()).toMatchObject([{ level: "warning", group: "Panel", message: "Sheet 1: 4 terminals are on no block yet (X1, X2): place them in Terminals…", ids: ts.map((t) => t.id), step: true }]);
+    const rail = addGaItem(p, ga.id, { kind: "rail", x: 20, y: 200, w: 500, h: 35 });
+    layStripHere(p, ga.id, rail.id, "X1", 10);
+    expect(line().map((f) => f.message)).toEqual(["Sheet 1: 1 terminal is on no block yet (X2): place it in Terminals…"]);
+    layStripHere(p, ga.id, rail.id, "X2", 300);
+    expect(line()).toEqual([]);
+  });
+
+  test("a fuse, a breaker and a fused terminal with no rating: its own, or its device's; an isolator or an overload has none to say", () => {
+    const p = newProject("t");
+    const [fuse, mcb, fused] = [put(p, "fuse", [20, 40]), put(p, "isolator", [40, 40], { function: "breaker", poles: 1 }), put(p, "terminal", [60, 40], { strip: "X1", function: "fuse" })];
+    for (const [x, f] of [[80, "isolator"], [100, "overload"], [120, "contactor"]] as const) put(p, "isolator", [x, 40], { function: f, poles: 3 });
+    renumber(p);
+    const line = () => check(p).filter((f) => f.key === "no-rating");
+    expect(line()).toMatchObject([{ level: "warning", group: "Devices", message: `Sheet 1: 3 fuses and breakers have no rating (${[fuse, mcb, fused].map((e) => e.tag).join(", ")})`, ids: [fuse, mcb, fused].map((e) => e.id) }]);
+    fuse.params.rating = "2A";
+    fused.params.rating = "1A";
+    const dev = addProjectDevice(p, { name: "MCB", maker: "", part: "", kind: "mcb", w: 18, h: 90, d: 70 });
+    mcb.device = dev.id;
+    expect(line().map((f) => f.message)).toEqual([`Sheet 1: ${mcb.tag} has no rating`]);
+    dev.ratedA = 6;
+    expect(line()).toEqual([]);
+  });
+
+  test("a supply's line with no wire size, and none on what it's switched from", () => {
+    const p = newProject("t");
+    const s = addSupply(p, { name: "Controls", voltage: 24, system: "dc" });
+    const [plus, zero] = conductorsOf(p, s.id);
+    const made = addSwitchedLine(p, plus!.id, { name: "FCCT" });
+    const line = () => check(p).filter((f) => f.key === "no-size");
+    // One that's on no sheet isn't asked about.
+    expect(line()).toEqual([]);
+    const rails = [plus!, zero!, made].map((d, i) => addElement(p, first(p).id, "rail", [0, 10 + 20 * i], { params: { dist: d.id, length: 100 } }));
+    expect(line()).toMatchObject([{ level: "warning", group: "Supplies and loads", message: "Sheet 1: 3 lines have no wire size (+V, 0V, FCCT): set them in Supplies…", ids: rails.map((r) => r.id), step: true }]);
+    plus!.size = "1.0";
+    // What's switched from it has its size.
+    expect(line().map((f) => f.message)).toEqual(["Sheet 1: 0V has no wire size: set it in Supplies…"]);
+    zero!.size = "1.0";
+    expect(line()).toEqual([]);
+  });
+});

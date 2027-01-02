@@ -1,8 +1,8 @@
 /**
  * A panel of the bench finished off, for Check as a whole (v0.9 E929): numbered, each conductor's colour and size set, each part
- * and each plant given a device, and each of its other points said to need no channel. With nothing left to do Check has
- * nothing to warn of (R62), but a relay that can never come in, where one can't. With one wire taken off, it has; and it's told
- * once.
+ * and each plant given a device, each fused terminal its rating, and each of its other points said to need no channel. With
+ * nothing left to do Check has nothing to warn of (R62), but a relay that can never come in, where one can't. With one wire
+ * taken off, it has; and it's told once.
  */
 import { checkProject, type Finding } from "../../core/checks";
 import { deviceRows, rowLeft } from "../../core/devicerows";
@@ -42,7 +42,11 @@ export function finish(d: Drawn): void {
   if (d.plant.description === "one") d.panel.plant.get("two")!.points![0]!.channel = { module: d.module.id, point: "AI2" };
   for (const it of project.plant) if (!it.module) for (const q of it.points ?? []) if (!q.channel) q.goesTo = "panel";
   for (const x of project.distributions) if (x.id !== "earth") (x.colour ??= "Gy"), (x.size ??= "1.0");
-  for (const pg of project.pages) for (const s of pg.segments) s.colour ??= "Gy";
+  for (const pg of project.pages) {
+    for (const s of pg.segments) s.colour ??= "Gy";
+    // A fused terminal takes no device: its fuse is said on itself.
+    for (const e of pg.elements) if (e.symbol === "terminal" && e.params.function === "fuse") e.params.rating = "1A";
+  }
   for (const row of deviceRows(project).filter(rowLeft)) {
     const takes: Takes = mains && row.key === `plant:${d.plant.id}` ? { v: 230, kind: "ac" } : { v: 24, kind: "dc" };
     const made = addProjectDevice(project, { name: row.type, maker: "", part: "", kind: row.suits[0] ?? "", w: 10, h: 10, d: 10, takes });

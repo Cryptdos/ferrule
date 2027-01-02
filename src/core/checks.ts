@@ -21,7 +21,7 @@ import { UnionFind } from "./unionfind";
 import { contactShorts, shortSaid } from "./shorts";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
-import { screenCrossings } from "./schedules";
+import { fusedRating, screenCrossings } from "./schedules";
 import { MOUNTING_NAMES, ampsRating, noShaft } from "./devices";
 import { controllerName, goneOn, inPieces, modulesOf, moduleTypeName, outputLimit, pointsLeft, runs, isUniversal, pointsAsUsed, SECTION_NAMES, sectionLeft, slotAddress, viewOfPoint, viewsOf, wiresOnGone } from "./modules";
 import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
@@ -32,7 +32,7 @@ import { viewsFor } from "./logicwires";
 import { contactPins, elementName, isAnalogueForm, isInputForm, plantCommons, pointName, pointRef, sidesOf, signalPins, things, throughPins } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
-import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, sectionTitle, supplyRoles, terminalNames } from "./symbols";
+import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, isFusedTerminal, isProtective, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, sectionTitle, supplyRoles, terminalNames } from "./symbols";
 import { markingSupply, netJoins, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, earthWires, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
@@ -50,10 +50,10 @@ import { channelRefs } from "./otherwire";
 import { wrongChannel, type PutRight } from "./wiredchannels";
 import { Nets, wiringOf } from "./wiring";
 import { deadFindings, worksOf } from "./worked";
-import { blockNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
+import { blockNumbers, placedNumbers, placedStripOf, placedStrips, stripBlocks, terminalFn } from "./strips";
 import { otherPotentials, potentials } from "./termtable";
 import { jumperLabel } from "./jumpers";
-import { noStepDowns } from "./wiresizes";
+import { lineSize, noStepDowns } from "./wiresizes";
 import { locatedById } from "./elementindex";
 import type { TermFn } from "./model";
 
@@ -545,6 +545,7 @@ function checkAll(project: Project): Finding[] {
       ids: [],
       devices: none[0]!.key,
     });
+  out.push(...packChecks(project));
   out.push(...polesChecks(project));
   out.push(...plateTagChecks(project));
   out.push(...mountingChecks(project));
@@ -1167,6 +1168,31 @@ export function wallCrossingChecks(project: Project): Finding[] {
     pageId: it.page.id,
     ids: [it.it.id],
   }));
+}
+
+/**
+ * What the wiring pack would be short of (v0.9 E924, ruled 1 Jan 2027, 09:54), each one line that counts it: a terminal on no
+ * block, once there's a panel for its strip; a fuse or a breaker with no rating, its own or its device's; a supply's line with no
+ * wire size, and none on what it's switched from. A part that isn't placed is CK-41's.
+ */
+function packChecks(project: Project): Finding[] {
+  const on = new Set(placedStrips(project).flatMap(placedNumbers));
+  const panel = project.pages.some((p) => p.ga);
+  const free: Open[] = [];
+  const unrated: Open[] = [];
+  const bars = new Map<string, Open>();
+  for (const page of project.pages)
+    for (const el of page.ga ? [] : page.elements) {
+      if (panel && el.symbol === "terminal" && el.zone !== "external" && !on.has(el.id)) free.push({ id: el.id, page, said: String(el.params.strip ?? "X1") });
+      if ((el.symbol === "fuse" || isFusedTerminal(el) || (isProtective(el) && el.params.function !== "overload")) && !fusedRating(project, el)) unrated.push({ id: el.id, page, said: displayTag(el, project) });
+      if (isBar(el) && typeof el.params.dist === "string" && !bars.has(el.params.dist)) bars.set(el.params.dist, { id: el.id, page });
+    }
+  const unsized = project.distributions.flatMap((d) => { const at = bars.get(d.id); return at && d.role !== "pe" && !lineSize(project, d).size ? [{ ...at, said: d.name || "one with no name" }] : []; });
+  return [
+    ...counted("Panel", "no-block", free, (n, strips) => `${n} terminal${n === 1 ? " is" : "s are"} on no block yet (${strips}): place ${n === 1 ? "it" : "them"} in Terminals…`),
+    ...counted("Devices", "no-rating", unrated, (n, names) => (n === 1 ? `${names} has no rating` : `${n} fuses and breakers have no rating (${names})`)),
+    ...counted("Supplies and loads", "no-size", unsized, (n, names) => (n === 1 ? `${names} has no wire size: set it in Supplies…` : `${n} lines have no wire size (${names}): set them in Supplies…`)),
+  ];
 }
 
 /** A revision's description the title block cuts (v0.9 E377, CK-144): it reads in full in Project… and the revision list. */
