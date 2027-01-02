@@ -310,6 +310,9 @@ describe("step 4: panel wiring and panel devices (F7, T3)", () => {
     expect(td.panel.map((x) => [x.item.tag, x.sheets])).toEqual([["PSU-01", [1]], ["BAT-01", [1]]]);
     expect(td.plant.some((x) => x.item.inPanel)).toBe(false);
     expect(pointsSchedule(p).some((r) => r.tag === "PSU-01" || r.tag === "BAT-01")).toBe(false);
+    // On the backplate since v0.9 E913: off it, it's there to place again.
+    const back = p.pages.find((pg) => pg.ga?.view === "backplate")!;
+    deleteGaItems(p, back.id, back.gaItems!.filter((it) => it.module === plant.PSU!.id).map((it) => it.id));
     const ga = gaCandidates(p, () => "").filter((c) => c.modules?.some((m) => m.id === plant.PSU!.id));
     expect(ga.length).toBe(1);
     expect(ga[0]!.w).toBe(50);
@@ -972,7 +975,8 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     // The motor's cable goes to its drive in the field: listed once, under the motor.
     expect(of(plant.SF!)).toEqual(["Extra-low voltage, to AHU-01-SF-01-VSD: U V W PE"]);
     expect(rows.filter((r) => r.plant === "AHU-01-SF-01-VSD").flatMap((c) => c.cores.map((k) => k.plantTerminal))).not.toContain("U");
-    expect(of(plant.VLV!)).toEqual(["Extra-low voltage: 24 0 Y"]);
+    // In a cable that's drawn (v0.9 E913), by it.
+    expect(of(plant.VLV!)).toEqual(["3C: 24 0 Y"]);
     // Not a controller's module, and not comms-only plant with nothing drawn.
     expect(rows.some((r) => r.plant.startsWith("A5-"))).toBe(false);
     expect(of(plant.M1!)).toEqual([]);
@@ -1013,11 +1017,13 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
   });
 
   test("Check: GA items outside the backplate or the door, or across a door's two leaves; schematic parts not on a layout sheet", () => {
-    const { project: p } = fresh();
+    const { project: p, plant } = fresh();
     const msgs = () => checkProject(p).map((f) => f.message);
-    expect(msgs().filter((m) => /lies outside|across both leaves/.test(m))).toEqual([]);
-    expect(msgs()).toContain("3 schematic parts aren't on the panel, so aren't on the bill of materials (Place parts… in Panel)");
+    expect(msgs().filter((m) => /lies outside|across both leaves|aren't on the panel/.test(m))).toEqual([]);
     const back = p.pages.find((pg) => pg.ga?.view === "backplate")!;
+    // Its power supply, its battery and its isolator's handle, which weren't placed till v0.9 E913.
+    for (const pg of p.pages) if (pg.gaItems) deleteGaItems(p, pg.id, pg.gaItems.filter((it) => [plant.PSU!.id, plant.BAT!.id].includes(it.module ?? "") || it.part === "handle").map((it) => it.id));
+    expect(msgs()).toContain("3 schematic parts aren't on the panel, so aren't on the bill of materials (Place parts… in Panel)");
     const rail = back.gaItems!.find((it) => it.kind === "rail")!;
     rail.w = 760;
     expect(msgs()).toContain(`${sheetName(back)}: a DIN rail is off the backplate (750 × 1150 mm)`);
@@ -1158,6 +1164,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const { project: p } = setup();
     const msgs = () => checkProject(p).map((f) => f.message);
     // Things with no device: one warning, counted.
+    for (const e of p.pages.flatMap((pg) => pg.elements)) if (e.symbol === "isolator") delete e.device;
     expect(msgs().some((m) => /^\d+ of \d+ things have no device yet .*: what they take and draw isn't known/.test(m))).toBe(true);
     // The Incoming supply is the site's: never a rating.
     expect(fig(p).by(/SUPPLY/).ratingVa).toBeUndefined();

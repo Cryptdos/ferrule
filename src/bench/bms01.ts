@@ -18,7 +18,7 @@
  * Laid out from coordinates and left untidied on purpose: it's the "before"
  * picture. Not shipped in the exe; written to a file by scripts/build-bms01.ts.
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts, giveDevices } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
@@ -30,6 +30,7 @@ import { isStripCand, layStripAt, withStrips } from "./strips";
 import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { arrangeAsNet, ensurePanel,
+  addEarthBar,
   addSupply,
   conductorsOf,
   addElement,
@@ -49,6 +50,8 @@ import { arrangeAsNet, ensurePanel,
   placePlantView,
   wire,
   setBoundary,
+  setManualRoute,
+  updateDistribution,
   updateElement,
   updateProjectInfo,
   updateRevision,
@@ -62,6 +65,7 @@ import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { syncSetBlocks } from "../core/runs";
 import { giveVoltages } from "./voltages";
+import { onDrawnChannels } from "./drawnchannels";
 import { once } from "./once";
 
 type End = [Element, string];
@@ -129,7 +133,8 @@ function build(avoid: Avoid | null): Bms01 {
   const FOS = sys(addPlant(p, "FOS-01", "Firemans override key switch", ["1", "2"], { points: [pt("Override", "contact", ["1", "2"], ["common", "no"])] }), FIRE);
 
   // Drives and fans.
-  const driveTerms = ["DI1", "DCOM", "RO1C", "RO1A", "RO2C", "RO2A", "AI1", "AGND", "A+", "B-", "U", "V", "W", "PE"];
+  // The speed's two last of those with a terminal, so its cable's screen has room for one after them (v0.9 E913).
+  const driveTerms = ["DI1", "DCOM", "RO1C", "RO1A", "RO2C", "RO2A", "A+", "B-", "AI1", "AGND", "U", "V", "W", "PE"];
   const drive = (tag: string, desc: string) =>
     sys(
       addPlant(p, tag, desc, driveTerms, {
@@ -139,8 +144,8 @@ function build(avoid: Avoid | null): Bms01 {
           pt("Enable", "powered-in", ["DI1", "DCOM"], ["signal", "return"]),
           pt("Run", "contact", ["RO1C", "RO1A"], ["common", "no"]),
           pt("Fault", "contact", ["RO2C", "RO2A"], ["common", "no"]),
-          pt("Speed", "analogue-in", ["AI1", "AGND"], ["signal", "return"]),
           pt("Modbus", "comms", ["A+", "B-"]),
+          pt("Speed", "analogue-in", ["AI1", "AGND"], ["signal", "return"]),
         ],
       }),
       AHU,
@@ -300,6 +305,7 @@ function build(avoid: Avoid | null): Bms01 {
   const [mL, mN] = conductorsOf(p, mains.id);
   const [cPlus, cZero] = conductorsOf(p, controls.id);
   const D = { L: mL!, N: mN!, V24: cPlus!, V0: cZero! };
+  for (const [d, size] of [[D.L, "2.5"], [D.N, "2.5"], [D.V24, "0.75"], [D.V0, "0.75"]] as const) updateDistribution(p, d.id, { size });
   PSU.points![1]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
   PSU.points![2]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
   // What the supplies give and the loads take (M11): their devices' (v0.5 A38).
@@ -317,7 +323,7 @@ function build(avoid: Avoid | null): Bms01 {
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
   const bus = (d: Distribution, x: number, y: number, length: number) => add("busbar", x, y, { params: { dist: d.id, length } });
   const rail = (d: Distribution, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
-  const term = (x: number, y: number) => add("terminal", x, y);
+  const term = (x: number, y: number, fn?: "earth") => add("terminal", x, y, fn ? { params: { function: fn } } : {});
   // The panel boundary and its terminals, the 0 V rails over them and the field devices under
   // them: raised so a plant's other views fit under its tag on the sheet (v0.6 E28).
   const BOUNDARY = 67;
@@ -334,6 +340,12 @@ function build(avoid: Avoid | null): Bms01 {
     w([ta, "2"], [dev, pa]);
     w([dev, pb], [tb, "2"]);
     w([tb, "1"], b);
+  };
+  /** A screened cable's screen across a field device's cores under the boundary, drained to an earth terminal after the last (v0.9 E913). */
+  const screened = (dev: Element, pins: string[]) => {
+    const xs = pins.map((t) => xOf(dev, t));
+    const [x, end] = [Math.min(...xs), Math.max(...xs)];
+    return w([add("screen", x, BOUNDARY + 3, { params: { span: end - x, screened: true } }), "E"], [term(end + 3, BOUNDARY, "earth"), "2"]);
   };
   /** A module channel's two pins. */
   const chPins = (m: PlantItem, name: string) => m.points!.find((x) => x.name === name)!.pins;
@@ -372,7 +384,7 @@ function build(avoid: Avoid | null): Bms01 {
   page.title = "Incoming supply and 24 V DC";
   addSection(p, page.id, "INCOMING SUPPLY AND 24 V DC", [2, 2, 146, 84]);
   const inc = add("supply", 14, 8, { label: "230V 1PH+N 50Hz SUPPLY", params: { supply: mains.id } });
-  const qMain = add("isolator", 14, 18, { label: "32A MAIN ISOLATOR", params: { poles: 2, aux: 0, operator: "door" } });
+  const qMain = add("isolator", 14, 18, { label: "MAIN ISOLATOR", params: { poles: 2, aux: 0, operator: "door", rating: "32 A" } });
   const legs = [w([inc, "L"], [qMain, "1"]), w([inc, "N"], [qMain, "3"])];
   // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
   setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
@@ -380,7 +392,7 @@ function build(avoid: Avoid | null): Bms01 {
   const bN = bus(D.N, 10, 31, 60);
   w([qMain, "2"], tap(bL, 14));
   w([qMain, "4"], tap(bN, 17));
-  const fPsu = add("isolator", 30, 38, { label: "6A TYPE C", params: { function: "breaker", poles: 2, operator: "none" } });
+  const fPsu = add("isolator", 30, 38, { params: { function: "breaker", poles: 2, operator: "none", rating: "6 A type C" } });
   w(tap(bL, 30), [fPsu, "1"]);
   w(tap(bN, 33), [fPsu, "3"]);
   const psu = view(PSU, 30, 52);
@@ -396,7 +408,7 @@ function build(avoid: Avoid | null): Bms01 {
   const h24 = add("lamp", 100, 75, { label: "24V DC HEALTHY", params: { colour: "Gn" } });
   w(tap(r24, 100), [h24, "+V"]);
   w([h24, "-V"], tap(r0, 100));
-  const fSock = add("isolator", 52, 38, { label: "10A TYPE C", params: { function: "breaker", poles: 2, operator: "none" } });
+  const fSock = add("isolator", 52, 38, { params: { function: "breaker", poles: 2, operator: "none", rating: "10 A type C" } });
   w(tap(bL, 52), [fSock, "1"]);
   w(tap(bN, 55), [fSock, "3"]);
   const sock = add("socket", 52, 50, { label: "13A SOCKET" });
@@ -469,6 +481,9 @@ function build(avoid: Avoid | null): Bms01 {
     sig(["RO1C", "RO1A"], "run");
     sig(["RO2C", "RO2A"], "fault");
     sig(["AI1", "AGND"], "speed");
+    // Its drain straight across and up, clear of the motor's wires beside it.
+    const at = xOf(dv, "AGND");
+    setManualRoute(p, page.id, screened(dv, ["AI1", "AGND"]).id, [[at + 1, BOUNDARY + 3], [at + 3, BOUNDARY + 3], [at + 3, BOUNDARY + 2]]);
     const bus = sig(["A+", "B-"], "bus");
     // On to the next drive, lower than what the bus in from the host says.
     if (next) bus.forEach((t, i) => linkOut(`${next}-bus-${i}`, [t, "1"], 126, 44 + 3 * i));
@@ -563,6 +578,8 @@ function build(avoid: Avoid | null): Bms01 {
       const dv = view(wd.dev, x, FIELD);
       devView.set(wd.dev.id, dv);
       through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
+      // An analogue signal's in a screened cable, its device's other cores with it.
+      if (/^analogue/.test(dp.form)) screened(dv, wd.dev.points!.flatMap((q) => q.pins));
       x += 14;
     }
     // Straight under their pins, below the points' names there; a common two channels share has one either side of it.
@@ -639,6 +656,18 @@ function build(avoid: Avoid | null): Bms01 {
   // The extract fan drive is never enabled before its damper is open.
   askNever(p, pointRef(EFD.id, "Enable"), [{ ref: pointRef(DMP2.id, "Open"), on: false }]);
 
+  // --- Devices: a generic one for each kind of part, and each plant, with none (v0.9 E913) -----
+  giveDevices(p, (kind, el) =>
+    kind === "relay"
+      ? ["Relay 24 V DC, four changeover", { takes: { v: 24, kind: "dc" } }]
+      : kind === "lamp"
+        ? ["Indicator lamp 22 mm, 24 V DC", { takes: { v: 24, kind: "dc" } }]
+        : // The isolator's handle goes through the door.
+          el?.params.operator === "door"
+          ? ["", { cutout: "22.5" }]
+          : undefined,
+  );
+
   // ===========================================================================
   // Sheets 11–12: the backplate and the door, at true scale.
   {
@@ -648,15 +677,19 @@ function build(avoid: Avoid | null): Bms01 {
     const backSheet = addLayoutSheet(p, "General arrangement: backplate");
     placeView(p, backSheet.id, back.id);
     // Laid out on the plate, 25 mm in from the enclosure: 750 × 1150, measured from its corner (v0.5 A58).
-    addGaItem(p, back.id, { kind: "trunking", x: 0, y: 25, w: 40, h: 1100 });
-    addGaItem(p, back.id, { kind: "trunking", x: 710, y: 25, w: 40, h: 1100 });
+    addGaItem(p, back.id, { kind: "trunking", x: 0, y: 25, w: 40, h: 1100, depth: 60 });
+    addGaItem(p, back.id, { kind: "trunking", x: 710, y: 25, w: 40, h: 1100, depth: 60 });
     const rails = [135, 395, 655, 915];
     // The third rail stops short of the service socket, which is screwed to the plate at its end (v0.9 E219).
     for (const y of rails) {
       addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: y === rails[2] ? 440 : 640, h: 35 });
-      addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 640, h: 60 });
+      // Meeting the uprights (v0.9 E913).
+      addGaItem(p, back.id, { kind: "trunking", x: 40, y: y + 70, w: 670, h: 60, depth: 60 });
     }
-    const all = gaCandidates(p, () => "").filter((c) => !c.door && !c.modules);
+    // The earth bar under the last trunking, as one commonly found in a panel.
+    addEarthBar(p, back.id, [240, 1080]);
+    // The panel's own plant with the parts: its power supply and its battery (v0.9 E913).
+    const all = gaCandidates(p, () => "").filter((c) => !c.door && !c.modules?.some((m) => Object.values(modules).some((x) => x.id === m.id)));
     for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 525, y: rails[2]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
     // The strip (v0.9 E397) laid on its rail as blocks, in the order it was listed, at its length as built.
     const cands = withStrips(p, all.filter((c) => c.refs?.[0] !== sock.id));
@@ -669,7 +702,7 @@ function build(avoid: Avoid | null): Bms01 {
       }
       if (r >= rails.length) break;
       if (isStripCand(c)) layStripAt(p, back.id, c.strip, x, rails[r]!);
-      else addGaItem(p, back.id, { kind: "device", x, y: rails[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+      else addGaItem(p, back.id, { kind: "device", x, y: rails[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
       x += c.w + 5;
     }
     // The controller's modules on the last rail, in rail order.
@@ -681,6 +714,8 @@ function build(avoid: Avoid | null): Bms01 {
     placeView(p, frontSheet.id, front.id);
     const door = gaCandidates(p, (el) => el.tag).filter((c) => c.door && !c.part);
     door.forEach((c, i) => addGaItem(p, front.id, { kind: "device", x: 120 + i * 80, y: 400, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" }));
+    const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle")!;
+    addGaItem(p, front.id, { kind: "device", x: 600, y: 400 - handle.h / 2 + 15, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
     addGaItem(p, front.id, { kind: "label", x: 120, y: 200, w: 400, h: 60, text: "BMS-01\nAIR HANDLING CONTROL PANEL", textMm: 10 });
     const items = (p.pages.find((x) => x.id === front.id)!.gaItems ?? []).filter((it) => it.kind === "device");
     if (items.length)
@@ -694,6 +729,10 @@ function build(avoid: Avoid | null): Bms01 {
 
   // --- Finish ---------------------------------------------------------------------
   void fireSheet;
+  // Each point that reaches the controller by a relay, on its channel (v0.9 E913), before the wires are routed round the names
+  // the modules' sheets print for them: the supply drive's enable on DO1.
+  refreshConductors(p);
+  onDrawnChannels(p);
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);

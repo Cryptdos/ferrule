@@ -5,9 +5,10 @@ import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { inventory } from "./inventory";
 import type { ProjectDevice } from "./devices";
+import { deviceRows } from "./devicerows";
 import { elementDevice } from "./ga";
 import type { Element, GaItem, ParamValue, Project } from "./model";
-import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, addSupply, conductorsOf, connect, linkContact } from "./ops";
+import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, addSupply, conductorsOf, connect, linkContact, setDevices } from "./ops";
 import { pickSaid } from "./picksaid";
 import { billOfMaterials } from "./schedules";
 import { sizesPanel } from "./sizes.testkit";
@@ -133,7 +134,9 @@ describe("v0.9 E914: a part's line says everything it's picked by", () => {
 describe("v0.9 E914: the same words on the bill and the inventory, each counted by them", () => {
   const items = (p: Project) => billOfMaterials(p).map((r) => r.item.replace(" (no device picked)", ""));
   test("the entry's own: BMS-01's relays, KS-01's relay, timer and cam switch, DB-01's spare breakers with no rating set", () => {
+    // With no device picked for them, as BMS-01's were till v0.9 E913.
     const bms = buildBms01(null).project;
+    setDevices(bms, deviceRows(bms).filter((r) => r.group === "coils").map((r) => r.key), null);
     expect(billOfMaterials(bms).filter((r) => /^Relay/.test(r.item)).map((r) => [r.item, r.quantity])).toEqual([["Relay, 24 V DC, needs at least 1 pole (no device picked)", 5], ["Relay, 24 V DC, needs at least 4 poles (no device picked)", 1]]);
     const ks = items(buildKs01(null).project);
     for (const w of ["Relay 4CO, 24 V AC", "Timer relay, on-delay, 24 V AC, needs at least 3 poles", "Cam switch 64 mm, own plate, 3 position, 4 contacts"]) expect(ks).toContain(w);

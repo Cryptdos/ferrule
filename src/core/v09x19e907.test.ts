@@ -42,7 +42,7 @@ describe("v0.9 E907: a line a part, what it is, what it's for and its tag", () =
     expect(said("A20-7")).toEqual(["Generic DI-16X", "Digital inputs, 16 channels"]);
   });
   test("what's written by a part on the drawing is what it's for, once: not again where its line says it", () => {
-    expect(row("BMS-01", "R2-29")).toMatchObject({ what: "Relay, 24 V DC, needs at least 4 poles", note: "AHU-01 ENABLE RELAY" });
+    expect(row("BMS-01", "R2-29")).toMatchObject({ what: "Relay 24 V DC, four changeover", note: "AHU-01 ENABLE RELAY" });
     // A breaker whose label is its rating.
     const breakers = packs.get("CP-02")!.flatMap((q) => q.rows).filter((r) => r.tag?.startsWith("F") && /breaker|MCB/i.test(r.what));
     expect(breakers.length).toBeGreaterThan(3);
