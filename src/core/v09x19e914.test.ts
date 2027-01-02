@@ -5,6 +5,7 @@ import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { inventory } from "./inventory";
 import type { ProjectDevice } from "./devices";
+import { elementDevice } from "./ga";
 import type { Element, GaItem, ParamValue, Project } from "./model";
 import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, addSupply, conductorsOf, connect, linkContact } from "./ops";
 import { pickSaid } from "./picksaid";
@@ -131,12 +132,16 @@ describe("v0.9 E914: a part's line says everything it's picked by", () => {
 
 describe("v0.9 E914: the same words on the bill and the inventory, each counted by them", () => {
   const items = (p: Project) => billOfMaterials(p).map((r) => r.item.replace(" (no device picked)", ""));
-  test("the entry's own: BMS-01's relays, KS-01's relay, timer and cam switch, DB-01's spare breakers", () => {
+  test("the entry's own: BMS-01's relays, KS-01's relay, timer and cam switch, DB-01's spare breakers with no rating set", () => {
     const bms = buildBms01(null).project;
     expect(billOfMaterials(bms).filter((r) => /^Relay/.test(r.item)).map((r) => [r.item, r.quantity])).toEqual([["Relay, 24 V DC, needs at least 1 pole (no device picked)", 5], ["Relay, 24 V DC, needs at least 4 poles (no device picked)", 1]]);
     const ks = items(buildKs01(null).project);
     for (const w of ["Relay 4CO, 24 V AC", "Timer relay, on-delay, 24 V AC, needs at least 3 poles", "Cam switch 64 mm, own plate, 3 position, 4 contacts"]) expect(ks).toContain(w);
-    expect(items(buildDb01(null).project).filter((w) => /not set/.test(w))).toHaveLength(2);
+    const { project: db, parts } = buildDb01(null);
+    expect(items(db).filter((w) => /not set/.test(w))).toEqual([]);
+    // As they were till v0.9 E913 gave them one.
+    for (const e of [parts.q5!, parts.q4b!]) Object.assign(elementDevice(db, e)!, { name: `Spare, ${e.params.poles} pole`, ratedA: undefined, prints: undefined });
+    expect(items(db).filter((w) => /not set/.test(w))).toHaveLength(2);
   });
   test("every part on a layout is on the bill and the inventory by its own line, and each line's count is how many there are", () => {
     for (const p of [buildCp02(null).project, buildKs01(null).project]) {

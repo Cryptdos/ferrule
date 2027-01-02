@@ -65,7 +65,7 @@ Each is Ferrule's way of drawing the same thing.
 - **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
 - **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
 - **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.
-- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Breaker, 2 pole, 6 A type D*; v0.9 E913), so Check's supply loads are worked out.
+- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Circuit breaker, 2 pole, 6 A type D*; v0.9 E913), so Check's supply loads are worked out.
 
 ## What's checked
 

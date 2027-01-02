@@ -78,7 +78,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - **The network switch** is on the controller's sheet, on the 24 V AC it runs on; the original draws it with the small power.
 - **The door's legends** are each its part's schematic label (v0.8 E184), above it, in a box sized to its text. On the 1:13.7 door they're drawn at their engraved size without words, and read on detail A at 1:5 (sheet 32). The legend plates under each lamp, before E184, said the same words: they went with it, so the door has two plates, its name and its danger label
 - **The emergency stop** is plant, as all that's in the field is, drawn as its contact (v0.9 E913: a push button with the emergency stop head before, which Check said wasn't plant).
-- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Breaker, 2 pole, 6 A type D*; v0.9 E913), so the backplate and bill of materials have sizes. Every fused terminal is 1 A.
+- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Circuit breaker, 2 pole, 6 A type D*; v0.9 E913), so the backplate and bill of materials have sizes. Every fused terminal is 1 A.
 
 ## What's checked
 

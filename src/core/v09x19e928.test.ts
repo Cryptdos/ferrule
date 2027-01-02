@@ -150,8 +150,11 @@ describe("v0.9 E928: the examples", () => {
     const q = parts.stepOne!;
     expect(words(p)).toEqual([`N 2 goes from 2.5 to 1.0 with nowhere to step down: make F${q.tag} double pole, or put a terminal or a distribution block on N 2`.replace("FF", "F")]);
   });
-  test("DB-01's four lines, whose tails are 120 mm² (E913's to put right); CP-02 none", () => {
-    expect(words(buildDb01(null).project)).toEqual(["L1", "L2", "L3", "N"].map((n) => `${n} goes from 120 to 2.5 with nowhere to step down: put a terminal or a distribution block on ${n}`));
+  test("DB-01's tails are 120 mm², a distribution block on each of its four lines (v0.9 E913); with plain rails there, each is told; CP-02 none", () => {
+    const { project: p } = buildDb01(null);
+    expect(words(p)).toEqual([]);
+    for (const pg of p.pages) for (const e of pg.elements) if (e.symbol === "busbar") e.symbol = "rail";
+    expect(words(p)).toEqual(["L1", "L2", "L3", "N"].map((n) => `${n} goes from 120 to 2.5 with nowhere to step down: put a terminal or a distribution block on ${n}`));
     expect(words(buildCp02(null).project)).toEqual([]);
   });
   test("a pan assembly's lines are on its busbars, made for it: with its incomer's tails bigger, nothing's said", () => {
