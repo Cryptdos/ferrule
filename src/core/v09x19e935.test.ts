@@ -167,7 +167,7 @@ describe("v0.9 E940: DIN rail has its slots, trunking hasn't, so the key tells t
     const fill = (f: string, rule: string) => web(f).match(new RegExp(`\\n  ${rule.replaceAll(".", "\\.")} \\{\\n    fill: (#[0-9a-f]+);`))?.[1];
     expect([fill("PackPrint", ".run.trunking"), fill("PackPrint", ".run"), fill("PackPrint", ".run.rail")]).toEqual([fill("PackPiece", ".item.trunking.heavy"), "#fff", undefined]);
     expect(fill("PackPiece", ".item.trunking.heavy")).toBe("#e4e4e4");
-    for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.fitRuns)) expect([...new Set(q.rows.map((r) => r.group!.replace(/:.*/, "")))].filter((g) => !["DIN rail", "Trunking", "Screwed down"].includes(g))).toEqual([]);
+    for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.fitRuns)) expect([...new Set(q.rows.map((r) => r.group!.replace(/:.*/, "")))].filter((g) => !["DIN rail", "Trunking", "Screwed down", "Label plates"].includes(g))).toEqual([]);
   });
 });
 
@@ -262,7 +262,8 @@ describe("v0.9 E951: a part's label goes on with it, a rail's once the whole of 
       for (const q of packs.get(name)!.filter((x) => isPiece(x) && /^(Rail, |Screwed down|Fit|On .* stands)/.test(x.title))) {
         const has = q.rows.some((r) => labels.has(r.id!));
         // On one page with its rail and trunking (v0.9 E949), it's said over what's screwed down.
-        const over = q.title.startsWith("Rail") ? (q.rows.at(-1)!.group ?? "") : (q.say ?? "");
+        const down = q.rows.find((r) => r.group?.startsWith("Screwed down"));
+        const over = q.title.startsWith("Rail") || down ? (down?.group ?? "") : (q.say ?? "");
         expect([at(name, q), (labelsOnDevices(p) ? /its labels, above it and on it$|its label inside the door above it$/ : /its label (above it|inside the door above it)$/).test(over)]).toEqual([at(name, q), has && (q.title.startsWith("Fit") ? q.of.startsWith("Door") && !/inside/.test(q.of) : true)]);
       }
       // So each label's with something: a rail's row, or its part's.

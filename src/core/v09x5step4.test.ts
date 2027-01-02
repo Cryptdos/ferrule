@@ -14,7 +14,7 @@ const pages = buildPack(p);
 const print = readFileSync(new URL("../web/components/PackPiece.svelte", import.meta.url), "utf8");
 
 describe("v0.9 E169: the label plate steps show their holes; a plate with none says Adhesive", () => {
-  const steps = pages.filter((q) => q.title.startsWith("Fit") && q.items.some((it) => it.heavy && it.kind === "label"));
+  const steps = pages.filter((q) => /^(Fit|Rail|Screwed down)/.test(q.title) && q.items.some((it) => it.heavy && it.kind === "label"));
   const item = (q: Project, id: string) => q.pages.flatMap((x) => x.gaItems ?? []).find((it) => it.id === id)!;
   test("each plate's holes drawn where they're marked, its line saying what's in them; one with none dashed", () => {
     let stuck = 0;
@@ -24,8 +24,10 @@ describe("v0.9 E169: the label plate steps show their holes; a plate with none s
         const hs = plateHoles(item(p, it.id), inside);
         expect((it.holes ?? []).length).toBe(hs.at.length);
         expect(!!it.stuck).toBe(hs.at.length === 0);
-        // On its line, or once over them where it's most of the piece's (v0.9 E905).
-        const fixed = q.rows.find((r) => r.id === it.id)!.fixed!;
+        // On its line, or once over them where it's most of the piece's (v0.9 E905), alone there on the page of its rail and
+        // what's screwed down (v0.9 E964).
+        const row = q.rows.find((r) => r.id === it.id)!;
+        const fixed = row.fixed ?? row.group!.replace(/^Label plates: each (with )?/, "").replace("stuck on", "adhesive");
         if (it.stuck) {
           stuck++;
           expect(fixed).toMatch(/^adhesive/);

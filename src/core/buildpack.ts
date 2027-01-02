@@ -1319,29 +1319,50 @@ function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" 
   return `${op}${by} ${it}`;
 }
 
-/**
- * Rail and trunking and what's screwed down among it on one page (v0.9 E949): the two lists as one, each kind under what's done
- * with it, which was said over each; one figure round the piece for both; and nothing dashed for a page that isn't there now.
- */
-function runsAndDown(runs: PackPage, down: PackPage): PackPage {
+/** Two lists' figures round the one piece, each once. */
+function figuresTogether(a: PackPage, b: PackPage): PackRun[] {
   const round = new Map<string, PackRun>();
-  for (const r of [...(runs.runs ?? []), ...(down.runs ?? [])]) {
+  for (const r of [...(a.runs ?? []), ...(b.runs ?? [])]) {
     const key = `${r.dir} ${r.at}`;
     round.set(key, { ...r, to: Math.max(r.to, round.get(key)?.to ?? 0) });
   }
-  const held = (down.say ?? "").replace(/^Fit these(?:, |; )?/, "");
-  const title = "Rail, trunking and what's screwed down";
+  return [...round.values()].sort((a, b) => a.dir.localeCompare(b.dir) || a.at - b.at);
+}
+/** A list that had its page to itself as one of several on it: each kind under what's done with it, which was said over it all. */
+function asOneOf(q: PackPage): PackPage {
+  const held = (q.say ?? "").replace(/^Fit these(?:, |; )?/, "");
+  const rows = q.rows.map((r) => ({ ...r, group: q.fitRuns ? `${r.group}: on its centre line, its ends at the ticks` : `Screwed down${held ? `: ${held}` : ""}` }));
+  // Its slots are the rail's and the trunking's, over what's under all the lists now.
+  return { ...q, say: "Fit these in order", rows, ...(q.notes ? { notes: q.notes.map((n) => `Rail and trunking: ${n.charAt(0).toLowerCase()}${n.slice(1)}`) } : {}) };
+}
+/**
+ * Rail and trunking and what's screwed down among it on one page (v0.9 E949): the two lists as one; one figure round the piece
+ * for both; and nothing dashed for a page that isn't there now.
+ */
+function runsAndDown(runs: PackPage, down: PackPage): PackPage {
   return {
-    ...runs,
-    title,
-    head: runs.head!.replace(runs.title, title),
-    say: "Fit these in order",
+    ...asOneOf(runs),
+    title: RUNS_AND_DOWN,
+    head: runs.head!.replace(runs.title, RUNS_AND_DOWN),
     items: [...runs.items.filter((it) => it.next === undefined), ...down.items.filter((it) => it.heavy)],
-    rows: [...runs.rows.map((r) => ({ ...r, group: `${r.group}: on its centre line, its ends at the ticks` })), ...down.rows.map((r) => ({ ...r, group: `Screwed down${held ? `: ${held}` : ""}` }))],
+    rows: [...asOneOf(runs).rows, ...asOneOf(down).rows],
     ...(down.held ? { held: down.held } : {}),
-    // Its slots are the rail's and the trunking's, over what's under both lists now.
-    notes: (runs.notes ?? []).map((n) => `Rail and trunking: ${n.charAt(0).toLowerCase()}${n.slice(1)}`),
-    runs: [...round.values()].sort((a, b) => a.dir.localeCompare(b.dir) || a.at - b.at),
+    runs: figuresTogether(runs, down),
+  };
+}
+const RUNS_AND_DOWN = "Rail, trunking and what's screwed down";
+/**
+ * A surface's label plates on the page its rail, its trunking and what's screwed down go on at (v0.9 E964, ruled 2 Jan 2027,
+ * 11:42: "that label plate would go on as part of the backplate equipment"): its last list, under what holds them, said of
+ * each only where it's held otherwise.
+ */
+function withPlates(frame: PackPage, plates: PackPage): PackPage {
+  const on = frame.title === RUNS_AND_DOWN ? frame : asOneOf(frame);
+  return {
+    ...on,
+    items: [...on.items, ...plates.items.filter((it) => it.heavy)],
+    rows: [...on.rows, ...plates.rows.map(({ fixed, ...r }) => (fixed && fixed !== plates.held ? { ...r, fixed } : r))],
+    runs: figuresTogether(frame, plates),
   };
 }
 /** What a page is drawn on: its size, and what's cut off a backplate's corners (v0.9 E260). */
@@ -1675,6 +1696,7 @@ function pagesOf(project: Project): PackPage[] {
   // A surface at a time (v0.9 E949, ruled 2 Jan 2027, 06:52): its frame, then what's screwed down among it (v0.9 E251), on the
   // one page and initialled once, as it's the one picture and the same things in the same order; where both lists won't go
   // on a page they're a step each. (The frame on every surface, then what's screwed down on every one, before.)
+  const frames = new Map<Page, PackPage>();
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const from = out.length;
     runsOn(page);
@@ -1683,6 +1705,7 @@ function pagesOf(project: Project): PackPage[] {
     const down = out.slice(from + runs.length);
     const both = runs.length === 1 && down.length === 1 ? runsAndDown(runs[0]!, down[0]!) : undefined;
     if (both && goes(both)) out.splice(from, 2, both);
+    if (out.length > from) frames.set(page, out.at(-1)!);
   }
   // Label plates and what goes through (v0.9 E905): a door, or any piece with either, fitted whole on one step, as it was
   // marked out and drilled: its label plates first (a backplate's and the door's inside's too, v0.9 E164), then what goes
@@ -1763,9 +1786,17 @@ function pagesOf(project: Project): PackPage[] {
     // Where that's more than a page anyway, its plates are on theirs and what goes through them starts the next, if that
     // takes no more pages.
     const whole = paged(rowsAll, pageOf);
+    for (const it of [...plates, ...through]) fitted.add(it.id);
+    // Label plates alone are the last of what goes on with its rail, its trunking and what's screwed down, where that page
+    // has room for them (v0.9 E964: a step of their own before, the piece drawn again for them).
+    const frame = partRows.length ? undefined : frames.get(page);
+    const joined = frame?.of === pc.name && whole.length === 1 ? withPlates(frame, whole[0]!) : undefined;
+    if (joined && goes(joined)) {
+      out.splice(out.indexOf(frame!), 1, joined);
+      continue;
+    }
     const apart = whole.length > 1 && plateRows.length && partRows.length ? [...paged(plateRows, pageOf), ...paged(partRows, (these, from) => pageOf(these, plateRows.length + from))] : whole;
     out.push(...(apart.length > whole.length ? whole : apart));
-    for (const it of [...plates, ...through]) fitted.add(it.id);
   }
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const all = page.gaItems ?? [];

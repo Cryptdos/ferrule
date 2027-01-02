@@ -21,6 +21,8 @@ const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], [
 const packs = new Map(all.map(([n, p]) => [n, buildPack(p)] as const));
 const fits = (n: string) => packs.get(n)!.filter((q) => q.title.replace(" (continued)", "") === "Fit");
 const rows = (pages: PackPage[]) => pages.flatMap((q) => q.rows);
+/** A surface's plates that go on with its rail, its trunking and what's screwed down (v0.9 E964), its page with them alone. */
+const withFrame = (n: string) => packs.get(n)!.filter((q) => /^(Rail|Screwed down)/.test(q.title)).map((q) => ({ ...q, rows: q.rows.filter((r) => /^LP/.test(r.mark ?? "")) })).filter((q) => q.rows.length);
 const items = (p: Project) => new Map<string, GaItem>(p.pages.flatMap((pg) => (pg.gaItems ?? []).map((it) => [it.id, it] as const)));
 /** The pages a piece is marked out on, its passes and its parts. */
 const marking = (name: string, of: string) => packs.get(name)!.filter((q) => q.title.startsWith("Mark out") && (q.of === of || q.of.startsWith(`${of} (`)));
@@ -31,7 +33,7 @@ describe("v0.9 E905: a piece fitted on one step", () => {
       const by = new Map<string, Set<number>>();
       for (const q of fits(name)) by.set(q.of, (by.get(q.of) ?? new Set()).add(q.step!));
       for (const [of, steps] of by) expect([name, of, steps.size]).toEqual([name, of, 1]);
-      const listed = rows(fits(name)).map((r) => r.id!);
+      const listed = rows([...fits(name), ...withFrame(name)]).map((r) => r.id!);
       expect([name, new Set(listed).size]).toEqual([name, listed.length]);
       // All that has a mark of its own on a piece, and every plate: nothing that's drilled or cut for is left unfitted.
       const want = new Set<string>();
@@ -123,7 +125,7 @@ describe("v0.9 E905: a piece fitted on one step", () => {
     }
   });
   test("what fixes the most of its plates is said once over them, and by the line of any other", () => {
-    const over = (n: string, of: string) => fits(n).filter((q) => q.of === of).flatMap((q) => layTable(q).lines.flatMap((l) => (l.t === "group" ? [l.lines.map((s) => s.map((w) => w.text).join("")).join(" ")] : []))).filter((t) => /^Label plates/.test(t));
+    const over = (n: string, of: string) => [...fits(n), ...withFrame(n)].filter((q) => q.of === of).flatMap((q) => layTable(q).lines.flatMap((l) => (l.t === "group" ? [l.lines.map((s) => s.map((w) => w.text).join("")).join(" ")] : []))).filter((t) => /^Label plates/.test(t));
     expect([over("KS-01", "Door"), over("KS-01", "Door: inside"), over("CP-02", "Door"), over("DB-01", "Door")]).toEqual([["Label plates: each with 2 × push rivet Ø3.2", "Label plates: each with 2 × push rivet Ø3.2"], ["Label plates: each stuck on, to its edges"], ["Label plates: each with 2 × push rivet Ø3.2"], ["Label plates: each with 2 × push rivet Ø3.2"]]);
     const said = (mark: string) => {
       const q = fits("KS-01").find((x) => x.rows.some((r) => r.mark === mark))!;
