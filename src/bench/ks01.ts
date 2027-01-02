@@ -40,7 +40,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
-import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip, setWires } from "../core/ops";
+import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip, setWires, setViewSide } from "../core/ops";
 import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setWireRow, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -675,7 +675,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   w([eb, "E2"], [earth, "E"]);
   const scr = add("terminal", 40, 20, { params: { function: "earth" } });
   w([scr, "1"], [eb, "8"]);
-  // A point to review, confirmed by hand (E57): a DI channel through a relay contact and a switch.
+  // A point confirmed by hand (E57): its DI channel's reached through a switch, and has nothing on its common.
   const sw = addPlant(p, "", "Door switch", ["1", "2"], { prefix: "B", points: [{ name: "Open", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
   plant.door = sw;
   allocate(p, sw.id, "Open", { module: di.id, point: (di.points ?? [])[0]!.name });
@@ -739,8 +739,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   note(96, 40, [
     "Check: no finding for the earth block's spare ways;",
     "one line, Spare: n controller channels;",
-    "the door switch confirmed by hand, an info line with",
-    "Back to review; the pump's Enable unwired (a warning);",
+    "the door switch confirmed by hand, an info line: Take it off,",
+    "and DI1's common has nothing on it; the pump's Enable unwired;",
     "NOWHERE has no partner (a warning). Both deliberate.",
     "JOINED's junction sits on CROSSED's wire: a warning (E104).",
     "TWO ON L2: V and W both on L2, a warning; it doesn't run (E124).",
@@ -2539,7 +2539,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.apartMains = apartMains;
   renumber(p);
   refreshConductors(p);
-  // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
+  // The door switch reaches DI1 through a selector, and DI1's common has nothing on it: confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
   // v0.9 E397: X5 on sheet 13, on a rail of its own: its blocks laid from Draft's numbers, a feed-through each but its
   // two double-level blocks; its first three grey and its next two and its double levels blue, the blocks' own colours;
@@ -3653,6 +3653,47 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "Functions, in Test sheets (E867): FAN has a row for coming in, and one for staying in.",
       "In Simulate (E866) a block follows its contact, and a press on it works it. RUN B",
       "pressed with TEST held is a fault: PUMP B, never on while TEST is, has come on.",
+    ]);
+    // Two points on each other's channels (v0.9 E927), as CP-02's second heat pump's would be: each output's relay is behind the
+    // other's closed contact, so what each is on only holds it off.
+    const outs = addModule(p, ctrl.id, { type: "do", channels: 2, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+    const ov = placePlantView(p, page.id, outs.id, [69, 71]);
+    const swapped = (plant.swapped = addPlant(p, "", "Heat pump, its two swapped", ["1", "2", "3", "4"], {
+      prefix: "HP",
+      points: [
+        { name: "Heating enable", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" }, goesTo: "relay" },
+        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "relay" },
+      ],
+    }));
+    const sv = placePlantView(p, page.id, swapped.id, [128, 76]);
+    const [feed, foot] = [bar(V24!.id, 66, 85, 12), bar(V0!.id, 91, 79, 24)];
+    const at = [111, 95];
+    const pair = at.map((x, i) => add("coil", x, 74, { label: ["HEATING", "COOLING"][i]! }));
+    for (const [i, x] of at.entries()) {
+      const [c, no] = outs.points!.find((q) => q.name === `DO${i + 1}`)!.pins;
+      const shut = add("contact", x, 67, { params: { contact: "nc" } });
+      linkContact(p, shut.id, pair[1 - i]!.id);
+      const from = terminalPoint(ov, no!)!;
+      w(feed(terminalPoint(ov, c!)![0]), [ov, c!]);
+      // Round what's between, by hand: under the names of what's on each channel, and over into the relay's contact.
+      const [low, side] = [[82, 121], [75, 88]][i]!;
+      const out = w([ov, no!], [shut, "21"]);
+      Object.assign(out, { route: "manual", points: [from, [from[0], low], [side, low], [side, 63], [x, 63], terminalPoint(shut, "21")!] });
+      if (i) setWireLabelAt(p, page.id, out.id, 0.25);
+      through([shut, "22"], [pair[i]!], foot(x));
+      const pins = [["1", "2"], ["3", "4"]][i]!;
+      const made = add("contact", terminalPoint(sv, pins[1]!)![0], 70);
+      linkContact(p, made.id, pair[i]!.id);
+      w([made, "14"], [sv, pins[1]!]);
+      // Round its own number.
+      const [top, pin, by] = [terminalPoint(made, "13")!, terminalPoint(sv, pins[0]!)!, [123, 132.5][i]!];
+      Object.assign(w([made, "13"], [sv, pins[0]!]), { route: "manual", points: [top, [top[0], 65], [by, 65], [by, 74], [pin[0], 74], pin] });
+      allocate(p, swapped.id, ["Heating enable", "Cooling enable"][i]!, { module: outs.id, point: `DO${2 - i}` });
+    }
+    note(88, 53, [
+      "A POINT'S CHANNEL (v0.9 E927): the heat pump's heating and",
+      "cooling are on each other's outputs. Check says so of both,",
+      "and one press of Swap with puts them right.",
     ]);
     renumber(p);
     refreshConductors(p);

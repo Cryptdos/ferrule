@@ -69,7 +69,6 @@ import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
-import { confirmWiring } from "../core/wiring";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
 import { giveVoltages } from "./voltages";
 import { once } from "./once";
@@ -1355,9 +1354,6 @@ function build(avoid: Avoid | null): Cp01 {
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
-  // The fans' speeds go through their run relays' changeovers: checked on the drawing, confirmed.
-  confirmWiring(p, SF.id, "Speed");
-  confirmWiring(p, EF.id, "Speed");
   void fireSheet;
   void powerSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
