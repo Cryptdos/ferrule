@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Opened } from "../opened.svelte";
   import { confirmWiring } from "../../core/wiring";
-  import { CHECK_GROUP_NAMES, findingKey, groupOf, type Finding } from "../../core/checks";
+  import { putSays, takeChannel } from "../../core/wiredchannels";
+  import { CHECK_GROUP_NAMES, findingKey, type Finding } from "../../core/checks";
   import { countFindings, findingCounts } from "../checkcount";
   import type { Editor } from "../editor.svelte";
   import { showFinding } from "../showfinding";
@@ -58,7 +59,7 @@
    */
   let by: "kind" | "sheet" = $state("kind");
   let only = $state("");
-  const kindOf = (f: Finding) => f.group ?? groupOf(f);
+  const kindOf = (f: Finding) => f.group;
   const sheetKey = (f: Finding) => `sheet:${sheetOf(f)}`;
   const keyOf = (f: Finding) => (by === "kind" ? kindOf(f) : sheetKey(f));
   const side = $derived.by((): { key: string; name: string; n: number; num?: number; title?: string }[] => {
@@ -152,6 +153,11 @@
       <li class={f.level} class:focus={focus === findingKey(f)}>
     <span class="lvl">{f.level}</span>
     <span class="msg">{f.message}</span>
+    {#if f.put}
+      <!-- On the wrong channel (v0.9 E927): on the one the drawing takes it to, and what's on that one on the channel this has. -->
+      {@const c = f.put}
+      <button title={putSays(c).title} onclick={() => editor.apply((p) => takeChannel(p, c.plant, c.point, c))}>{putSays(c).label}</button>
+    {/if}
     {#if f.confirm}
       {@const c = f.confirm}
       <button title="You've checked the drawing: it's wired. Kept until the wiring at either end changes" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point))}>Confirm by hand</button>
@@ -170,7 +176,7 @@
     {/if}
     {#if f.unconfirm}
       {@const c = f.unconfirm}
-      <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>
+      <button title="Take the confirmation off: it's judged by its wiring again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Take it off</button>
     {/if}
     {#if f.logic !== undefined}
       <!-- One of the logic's (v0.9 E864): Show opens its line, in *Logic* beside its sheet. -->

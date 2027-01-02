@@ -11,7 +11,7 @@ import { refreshConductors } from "./conductors";
 import { confirmWiring } from "./wiring";
 
 describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can be put back", () => {
-  /** A flow switch to a DI through a contact: to review. */
+  /** A flow switch to a DI through a contact, its terminals not saying what they do: it can't be followed (v0.9 E927). */
   function rig() {
     const p = newProject("t");
     const c = addController(p, "Panel controller");
@@ -33,7 +33,7 @@ describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can b
     return { p, fs, fv, pg, wire, review, confirmed };
   }
 
-  test("confirmed: the warning goes and an info line says what was confirmed, with Show and Back to review", () => {
+  test("confirmed: the warning goes and an info line says what was confirmed, with Show and Take it off (Back to review before v0.9 E927)", () => {
     const { p, fs, fv, review, confirmed } = rig();
     expect(review()).toHaveLength(1);
     expect(confirmed()).toHaveLength(0);
@@ -47,7 +47,7 @@ describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can b
     expect(line!.ids).toEqual([fv.id]);
   });
 
-  test("Back to review takes the confirmation off: the warning is back and the info line gone", () => {
+  test("Take it off takes the confirmation off: the warning is back and the info line gone", () => {
     const { p, fs, review, confirmed } = rig();
     confirmWiring(p, fs.id, "flow");
     const c = confirmed()[0]!.unconfirm!;
@@ -56,7 +56,7 @@ describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can b
     expect(confirmed()).toHaveLength(0);
   });
 
-  test("an edit at one end puts it back to review by itself, and its info line goes with it", () => {
+  test("an edit at one end has it judged again by itself, and its info line goes with it", () => {
     const { p, fs, fv, pg, wire, review, confirmed } = rig();
     confirmWiring(p, fs.id, "flow");
     const other = addElement(p, pg, "contact", [130, 40]);

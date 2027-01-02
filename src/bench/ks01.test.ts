@@ -8,7 +8,8 @@ import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS, textUnits } from "../core/geometry";
-import type { Element, Page, Segment } from "../core/model";
+import { withElementIndex } from "../core/elementindex";
+import { clone, type Element, type Page, type Project, type Segment } from "../core/model";
 import { goneOn, channelItems, elsewhereByView, viewsOf } from "../core/modules";
 import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
@@ -20,7 +21,9 @@ import { parseProject } from "../core/validate";
 import { deviceFigureLines, deviceOver, supplyFigureLines, supplyLoads } from "../core/supplyload";
 import { contactMarkAt, contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
+import { putSays, takeChannel, wiredTo } from "../core/wiredchannels";
 import { isFieldWire, legLabels, wireTexts } from "../core/wires";
+import { confirmWiring } from "../core/wiring";
 import { buildKs01 } from "./ks01";
 
 await AvoidLib.load();
@@ -434,6 +437,25 @@ describe("KS-01 sheet 6 and the whole project: Check", () => {
     const confirmed = findings.filter((f) => f.unconfirm);
     expect(confirmed).toHaveLength(1);
     expect(confirmed[0]!.message).toMatch(/^Door switch Open \(B6-\d+\) to A\S+:DI1: confirmed by hand$/);
+    // Taken off, it's what the drawing says: the input's common has nothing on it (v0.9 E927).
+    const q = clone(p);
+    confirmWiring(q, confirmed[0]!.unconfirm!.plant, confirmed[0]!.unconfirm!.point, false);
+    expect(checkProject(q).filter((f) => f.confirm?.plant === confirmed[0]!.unconfirm!.plant).map((f) => f.message.replace(/\d+-\d+A?/g, "#"))).toEqual(["B# Open's return goes nowhere: A#:DI1's common has nothing on it"]);
+  });
+  test("sheet 49's heat pump: two points on each other's channels, each told which brings it on, and one press puts both right (v0.9 E927)", () => {
+    const swapped = (q: Project) => checkProject(q).filter((f) => f.design?.plant === plant.swapped!.id && f.put);
+    expect(swapped(p).map((f) => `${f.message.replace(/\d+-\d+/g, "#")} [${putSays(f.put!).label}]`)).toEqual([
+      "Heat pump, its two swapped Heating enable (HP-#) is on A#:DO2, which only holds it off: A#:DO1 is what brings it on [Swap with Cooling enable]",
+      "Heat pump, its two swapped Cooling enable (HP-#) is on A#:DO1, which only holds it off: A#:DO2 is what brings it on [Swap with Heating enable]",
+    ]);
+    const q = clone(p);
+    const put = swapped(q)[0]!.put!;
+    takeChannel(q, put.plant, put.point, put);
+    expect(checkProject(q).filter((f) => f.design?.plant === put.plant && (f.put || f.confirm))).toEqual([]);
+  });
+  test("sheet 48's: each enable offered its own output, not the one that comes back to it through the other's (v0.9 E927 over E859)", () => {
+    const hp = plant.heatPump!;
+    withElementIndex(p, () => expect(hp.points!.map((q) => wiredTo(p, hp, q)?.channel)).toEqual(["DO1", "DO2"]));
   });
   test("its findings, as the benchmark doc lists them", () => {
     // Pinned whole: a build that changes Check's findings on KS-01 shows here.

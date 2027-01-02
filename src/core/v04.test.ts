@@ -10,10 +10,10 @@ import { acceptSuggestion, suggestAllocation, needsPins, suggestPins, toDraw, ch
 import { askNever } from "./logicops";
 import { newProject, type IoPoint, type Project } from "./model";
 import { defaultPattern } from "./modules";
-import { addElement, addPlant, connect, deletePlant, linkContact, placePlantView, setQuickEntry, updatePin, updatePlant, updatePoint } from "./ops";
+import { addElement, addPlant, connect, deletePlant, deleteSegments, linkContact, placePlantView, setQuickEntry, updatePin, updatePlant, updatePoint } from "./ops";
 import { refreshConductors } from "./conductors";
 import { elementTexts } from "./tags";
-import { localGeometry } from "./symbols";
+import { localGeometry, terminalNames } from "./symbols";
 import { confirmWiring, wiringOf } from "./wiring";
 import { placeNetworkSheet, addNetwork, deleteNetwork, devicesOn, moveOnNetwork, networkData, networkDiagram, putOnNetwork, updateNetwork } from "./network";
 import { designChecks } from "./checks";
@@ -473,10 +473,10 @@ describe("To draw (§8)", () => {
 });
 
 describe("checks: a point wired to its channel (§5)", () => {
-  /** A flow switch and a DI module drawn on one sheet; DI1 is pins 1 (I) and 2 (C, shared with DI2). */
-  function rig() {
+  /** A flow switch and a DI module drawn on one sheet; DI1 is pins 1 (I) and 2 (C, shared with DI2). `says`: its terminals say what they do. */
+  function rig(says = true) {
     const { p, di } = panel();
-    const fs = addPlant(p, "FS1", "Flow switch", ["C", "NO"], { points: [{ name: "flow", form: "contact", pins: ["C", "NO"] }] });
+    const fs = addPlant(p, "FS1", "Flow switch", ["C", "NO"], { points: [{ name: "flow", form: "contact", pins: ["C", "NO"], ...(says ? { roles: { C: "common", NO: "no" } } : {}) }] });
     allocate(p, fs.id, "flow", { module: di.id, point: "DI1" });
     const pg = p.pages[0]!.id;
     const mv = placePlantView(p, pg, di.id, [60, 4]);
@@ -492,12 +492,25 @@ describe("checks: a point wired to its channel (§5)", () => {
     // Nothing on it yet since v0.9 E808, which isn't for anyone to confirm.
     expect(wiringOf(p, fs, point()).kind).toBe("unwired");
     wire([fv.id, "NO"], [mv.id, "1"]);
+    wire([fv.id, "C"], [mv.id, "2"]);
     expect(wiringOf(p, fs, point()).kind).toBe("direct");
   });
   test("a shared common doesn't count as reaching", () => {
     const { p, fs, mv, fv, wire, point } = rig();
     wire([fv.id, "C"], [mv.id, "2"]);
-    expect(wiringOf(p, fs, point()).kind).toBe("review");
+    expect(wiringOf(p, fs, point())).toEqual({ kind: "half", missing: "signal isn't wired" });
+  });
+  test("one whose terminals don't say what they do is its channel's by the wire alone, and can't be followed further (v0.9 E927)", () => {
+    const { p, fs, mv, fv, wire, point } = rig(false);
+    wire([fv.id, "NO"], [mv.id, "1"]);
+    expect(wiringOf(p, fs, point()).kind).toBe("direct");
+    const r = rig(false);
+    const sw = addElement(r.p, r.pg, "pushbutton", [40, 40]);
+    r.wire([r.fv.id, "NO"], [sw.id, "13"]);
+    r.wire([sw.id, "14"], [r.mv.id, "1"]);
+    // Never told as wrong, as it can't be known: what would tell it is asked for.
+    expect(wiringOf(r.p, r.fs, r.point())).toEqual({ kind: "unsaid", whose: "its" });
+    expect(designChecks(r.p).map((f) => f.message).find((m) => /followed/.test(m))).toMatch(/^Flow switch flow \(FS1\) can't be followed to its channel .*DI1: its terminals don't say what each does$/);
   });
   test("not drawn until it and its channel are on a sheet", () => {
     const { p, di } = panel();
@@ -506,12 +519,12 @@ describe("checks: a point wired to its channel (§5)", () => {
     expect(wiringOf(p, fs, fs.points![0]!).kind).toBe("not-drawn");
   });
   test("confirmed by hand holds while the wiring at both ends is unchanged, and drops back when it changes", () => {
-    const { p, fs, mv, fv, pg, wire, point } = rig();
-    // Through a link arrow pair would be direct; through a switch it's to review.
+    const { p, fs, mv, fv, pg, wire, point } = rig(false);
+    // Through a link arrow pair would be direct; through a switch, with terminals that don't say what they do, it can't be told.
     const sw = addElement(p, pg, "contact", [40, 40]);
     wire([fv.id, "NO"], [sw.id, "13"]);
     wire([sw.id, "14"], [mv.id, "1"]);
-    expect(wiringOf(p, fs, point()).kind).toBe("review");
+    expect(wiringOf(p, fs, point()).kind).toBe("unsaid");
     confirmWiring(p, fs.id, "flow");
     expect(wiringOf(p, fs, point()).kind).toBe("confirmed");
     // Something elsewhere changes: still confirmed.
@@ -519,15 +532,15 @@ describe("checks: a point wired to its channel (§5)", () => {
     const other = addElement(p, pg, "contact", [130, 40]);
     wire([other.id, "14"], [lamp.id, "+V"]);
     expect(wiringOf(p, fs, point()).kind).toBe("confirmed");
-    // A wire added at the point's end: back to review.
+    // A wire added at the point's end: judged again.
     wire([fv.id, "NO"], [other.id, "13"]);
-    expect(wiringOf(p, fs, point()).kind).toBe("review");
+    expect(wiringOf(p, fs, point()).kind).toBe("unsaid");
     // A confirmation goes with its channel.
     confirmWiring(p, fs.id, "flow");
     allocate(p, fs.id, "flow", null);
     expect(point().confirmed).toBeUndefined();
   });
-  test("Check lists what's to review with Confirm by hand, a point with no channel, and plant not drawn", () => {
+  test("Check lists what isn't wired, a point with no channel, and plant not drawn", () => {
     const { p, fs, di } = rig();
     const pu = pump(p, "P1", [{ name: "fault", form: "contact" }]);
     const f = designChecks(p);
@@ -564,11 +577,11 @@ describe("v0.3 fix: an undrawn module is reported once", () => {
   });
 });
 
-describe("one hop, proved on the example project (§5)", () => {
+describe("through what's between, proved on the example project (§5, v0.9 E927)", () => {
   /**
    * CP-01 with a DI module added on the inlet damper's sheet: the damper's end
    * switch drives its open relay (through a boundary terminal), so a contact
-   * of that relay wired to DI1 is one hop.
+   * of that relay wired to DI1 is by one relay.
    */
   function example() {
     const ex = buildCp01(AvoidLib.getInstance());
@@ -592,44 +605,63 @@ describe("one hop, proved on the example project (§5)", () => {
     };
     return { p, dmp, open, mv, sheet, contactOf, wire, kind: () => wiringOf(p, dmp, dmp.points!.find((q) => q.name === "Open")!) };
   }
+  /** The sheet's +24 V and 0 V, each by a terminal of its rail. */
+  const rails = (p: Project, sheet: Project["pages"][number]): [[string, string], [string, string]] => {
+    const of = (role: string): [string, string] => {
+      const rail = sheet.elements.find((e) => e.symbol === "rail" && p.distributions.find((x) => x.id === e.params.dist)?.role === role)!;
+      return [rail.id, terminalNames(rail).find((t) => !sheet.segments.some((s) => [s.from, s.to].some((r) => r[0] === rail.id && r[1] === t)))!];
+    };
+    return [of("dc+"), of("dc0")];
+  };
   test("the damper's end switch to DI1 through a contact of the relay it drives: via its open relay", () => {
     const { open, mv, contactOf, wire, kind } = example();
-    expect(kind().kind).toBe("review");
+    // On DI1, which has nothing on it, and wired to DI3 already.
+    expect(kind()).toMatchObject({ kind: "not", bare: true, by: { channel: "DI3" } });
     const k = contactOf(open, [112, 40]);
     wire([k.id, "14"], [mv.id, "1"]);
     // One side of the contact alone isn't it: the channel's terminals know its common (v0.9 E747).
-    expect(kind()).toMatchObject({ kind: "half", relay: open.tag });
+    expect(kind().kind).toBe("half");
     wire([k.id, "13"], [mv.id, "2"]);
-    expect(kind()).toMatchObject({ kind: "via", relay: open.tag });
+    expect(kind()).toEqual({ kind: "via", relay: open.tag });
   });
-  test("a contact of a relay the switch doesn't drive is to review", () => {
+  test("a contact of a relay the switch doesn't drive isn't it, once it's all there to say so", () => {
     const { p, open, mv, contactOf, wire, kind } = example();
     const other = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && e.tag && e.tag !== open.tag)!;
     const k = contactOf(other, [112, 40]);
     wire([k.id, "14"], [mv.id, "1"]);
-    expect(kind().kind).toBe("review");
+    expect(kind().kind).toBe("part");
+    wire([k.id, "13"], [mv.id, "2"]);
+    expect(kind()).toMatchObject({ kind: "not", by: { channel: "DI3" } });
   });
-  test("two relays between are to review: one hop only", () => {
+  test("two relays between: followed through both", () => {
     const { p, open, mv, sheet, contactOf, wire, kind } = example();
     // The open relay's contact drives a new relay KX; KX's contact goes to DI1.
     const kx = addElement(p, sheet.id, "coil", [130, 50]);
     kx.tag = "KX1";
+    const [pos, neg] = rails(p, sheet);
     const a = contactOf(open, [130, 40]);
+    wire(pos, [a.id, "13"]);
     wire([a.id, "14"], [kx.id, "A1"]);
+    wire([kx.id, "A2"], neg);
     const b = addElement(p, sheet.id, "contact", [112, 40]);
     linkContact(p, b.id, kx.id);
     wire([b.id, "14"], [mv.id, "1"]);
-    expect(kind().kind).toBe("review");
+    wire([b.id, "13"], [mv.id, "2"]);
+    expect(kind()).toEqual({ kind: "via", relay: `${open.tag}, KX1` });
   });
-  test("a switch or timer between is to review; confirming it by hand still works", () => {
+  test("a switch between: through it, with no relay to name", () => {
     const { p, dmp, mv, sheet, wire, kind } = example();
-    const sw = addElement(p, sheet.id, "contact", [112, 40]);
+    const sw = addElement(p, sheet.id, "pushbutton", [112, 40]);
     const views = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === dmp.id));
-    wire([views[0]!.id, "S2"], [sw.id, "13"]);
+    const q = dmp.points!.find((x) => x.name === "Open")!;
+    const of = (role: string) => q.pins.find((t) => q.roles?.[t] === role)!;
+    // Its own relay's wires off, so that the switch is the only way on from it.
+    deleteSegments(p, sheet.id, sheet.segments.filter((s) => [s.from, s.to].some(([id, t]) => views.some((v) => v.id === id) && q.pins.includes(t))).map((s) => s.id));
+    wire([views[0]!.id, of("no")], [sw.id, "13"]);
     wire([sw.id, "14"], [mv.id, "1"]);
-    expect(kind().kind).toBe("review");
-    confirmWiring(p, dmp.id, "Open");
-    expect(kind().kind).toBe("confirmed");
+    expect(kind()).toMatchObject({ kind: "half" });
+    wire([views[0]!.id, of("common")], [mv.id, "2"]);
+    expect(kind()).toEqual({ kind: "via", relay: "" });
   });
   test("the reverse, for an output: the channel drives a relay whose contact switches the plant's input", () => {
     const { p, sheet } = example();
@@ -750,12 +782,13 @@ describe("points schedule (§9)", () => {
     // Its terminals and their roles, as its run in the one line (v0.9 E340).
     expect(open.terminals).toMatch(/=Common .*=NO/);
     expect(open.controller).toMatch(/AHU-01 controller/);
-    // Straight to its channel; by a relay; panel only; unallocated: no channel.
+    // Straight to its channel; by a relay; by two of them (v0.9 E927: *panel only* before); unallocated: no channel.
     const row = (tag: string, point: string) => rows.find((r) => r.tag === tag && r.point === point)!;
     const dps = row("AHU-01-DPS-01", "Proven");
     expect([dps.type, dps.goesTo, dps.channel, dps.wired]).toEqual(["DI", "channel", "DI4", "direct"]);
     expect([row("FA-01", "Healthy").goesTo, row("FA-01", "Healthy").channel]).toEqual(["via relay", "DI1"]);
-    expect([row("AHU-01-SF", "Enable").goesTo, row("AHU-01-SF", "Enable").channel]).toEqual(["panel only", ""]);
+    const sf = row("AHU-01-SF", "Enable");
+    expect([sf.goesTo, sf.channel, sf.wired, sf.via.split(", ").length]).toEqual(["via relay", "DO2", "via", 2]);
     const run = row("VU-01", "Run");
     expect([run.system, run.type, run.goesTo, run.channel, run.wired]).toEqual(["AHU-01 Air handling unit", "DI", "channel", "", ""]);
     // A comms-only meter's on it by its comms point (v0.9 E724: a row with no point before); CSV has the design's columns,

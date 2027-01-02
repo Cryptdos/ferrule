@@ -4,37 +4,31 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildKs01 } from "../bench/ks01";
 import { buildCp01 } from "../bench/cp01";
-import { CHECK_GROUP_NAMES, CHECK_GROUPS, checkProject, findingKey, groupOf } from "./checks";
+import { CHECK_GROUP_NAMES, checkProject, findingKey } from "./checks";
 
 describe("E212: which group each finding is in, set once", () => {
   test("eight groups, in the order the window shows them (*Logic* since v0.9 E864)", () => {
     expect([...CHECK_GROUP_NAMES]).toEqual(["Wiring", "Logic", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
   });
-  test("every finding on KS-01 and CP-01 is given a group, by the table", () => {
+  test("every finding on KS-01 and CP-01 says its group", () => {
     for (const b of [buildKs01, buildCp01]) {
       const fs = checkProject(b(null).project);
       expect(fs.length).toBeGreaterThan(5);
-      for (const f of fs) expect(CHECK_GROUP_NAMES).toContain(f.group!);
+      for (const f of fs) expect(CHECK_GROUP_NAMES).toContain(f.group);
     }
   }, 30_000); // builds and checks two fixtures: past 5 s on a slower machine (v0.8.x11 step 2)
-  test("examples of each group", () => {
-    expect(groupOf({ message: "Sheet 1: P1-23 terminal +V not connected" })).toBe("Wiring");
-    expect(groupOf({ message: "Tag K1-5 is used 2 times (sheets 1, 2)" })).toBe("Numbering and tags");
-    expect(groupOf({ message: "Sheet 3: K3-5's label overlaps K3-9: drag the label clear" })).toBe("Numbering and tags");
-    expect(groupOf({ message: "S24 feeds 2 parts and nothing supplies it" })).toBe("Supplies and loads");
-    expect(groupOf({ message: "Conductors UL and UL would mark their wires the same, UL: rename one, or untick Mark with name" })).toBe("Supplies and loads");
-    expect(groupOf({ message: "61 of 94 things have no device yet (K1-5…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)" })).toBe("Devices");
-    expect(groupOf({ message: "Pump Enable (U6-46) goes to a channel and has none" })).toBe("Plant and controller");
-    expect(groupOf({ message: "3 devices have no address yet (not on a network with Addresses by others)" })).toBe("Network");
-    expect(groupOf({ message: "Sheet 13, rail 1: 287.5 of 330 mm used (87%), 5 devices" })).toBe("Panel");
+  // Read from its words before, by patterns (`CHECK_GROUPS`), so a plant's name could put it in another (v0.9 E923).
+  test("examples of each group, KS-01's", () => {
+    const fs = checkProject(buildKs01(null).project);
+    const of = (words: RegExp) => [...new Set(fs.filter((f) => words.test(f.message)).map((f) => f.group))];
+    expect(of(/terminal LT not connected$/)).toEqual(["Wiring"]);
+    expect(of(/^Sheet 14: wire 14-36 has no colour$/)).toEqual(["Numbering and tags"]);
+    expect(of(/feeds 2 parts and nothing supplies it$/)).toEqual(["Supplies and loads"]);
+    expect(of(/things have no device yet/)).toEqual(["Devices"]);
+    expect(of(/goes to a channel and has none$/)).toEqual(["Plant and controller"]);
+    expect(of(/^Backplate C2: rail 1: /)).toEqual(["Panel"]);
     // One that says which line of the logic it's about is the logic's, whatever its words.
-    expect(groupOf({ message: "Sheet 49: TWO is fed from another supply too, from DL with Test pressed", logic: "cn_1" })).toBe("Logic");
-  });
-  test("the table is one list of patterns, each to one of the eight groups", () => {
-    for (const [re, g] of CHECK_GROUPS) {
-      expect(re).toBeInstanceOf(RegExp);
-      expect(CHECK_GROUP_NAMES).toContain(g);
-    }
+    expect(of(/TWO is fed from another supply too/)).toEqual(["Logic"]);
   });
 });
 

@@ -567,7 +567,7 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
  * (0V to 0V, N to 0V) is bonding and says nothing. A join through a contact,
  * button, selector or isolator is Simulate's, as a short.
  */
-export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[] }[] {
+export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[]; bypassed?: true }[] {
   const wires = conductorsOnWires(project);
   const uf = new UnionFind();
   const condOf = new Map<string, string>();
@@ -598,7 +598,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     for (const o of wires.get(c.id) ?? []) if (!g.on.some((x) => x.dist.id === o.dist.id)) g.on.push(o);
     groups.set(root, g);
   }
-  const out: { message: string; conductors: string[]; wires?: string[] }[] = [];
+  const out: ReturnType<typeof supplyJoins> = [];
   for (const g of groups.values()) {
     // Named from the higher voltage's side: *Mains L is joined to Controls CCT*.
     const feed = g.on.filter(feeds).sort((a, b) => b.supply.voltage - a.supply.voltage)[0];
@@ -618,7 +618,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
       const up = g.on.filter((o) => o !== lower && chain(lower).includes(o.dist.id) && byWire(lower, o)).sort((a, b) => chain(a).length - chain(b).length)[0]!;
       // At the wire that makes it, on both, and not at the first sheet the rail's on.
       const both = with_(lower).filter((cd) => with_(up).includes(cd));
-      out.push({ message: `${named(lower)} is wired straight to ${up.dist.name}: nothing switches it`, conductors: both.length ? both : with_(lower) });
+      out.push({ message: `${named(lower)} is wired straight to ${up.dist.name}: nothing switches it`, conductors: both.length ? both : with_(lower), bypassed: true });
       continue;
     }
     // The wires that make the join: those on both, else every wire of the joined group (a join through a fuse).

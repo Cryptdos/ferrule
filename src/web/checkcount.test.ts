@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { checkBadge, countFindings, findingCounts } from "./checkcount";
 import type { Finding } from "../core/checks";
 
-const f = (level: Finding["level"], n = 1): Finding[] => Array.from({ length: n }, () => ({ level, message: level, ids: [] }));
+const f = (level: Finding["level"], n = 1): Finding[] => Array.from({ length: n }, () => ({ level, group: "Wiring", message: level, ids: [] }));
 
 describe("Check's count (v0.6 E31)", () => {
   test("errors and warnings together, red with an error, amber with only warnings", () => {

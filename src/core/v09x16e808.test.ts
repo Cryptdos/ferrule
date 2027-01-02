@@ -1,4 +1,4 @@
-/** v0.9 E808 (asked 30 Dec 2026, 21:29): a point wired to nothing is said once, with where it goes; one wired wrong still to review. */
+/** v0.9 E808 (asked 30 Dec 2026, 21:29): a point wired to nothing is said once, with where it goes. */
 import { describe, expect, test } from "bun:test";
 import { buildCp02 } from "../bench/cp02";
 import { checkProject } from "./checks";

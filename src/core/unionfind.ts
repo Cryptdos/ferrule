@@ -13,7 +13,7 @@ export class UnionFind {
   }
   find(x: string): string {
     let r = x;
-    while (this.parent.has(r) && this.parent.get(r) !== r) r = this.parent.get(r)!;
+    for (let up = this.parent.get(r); up !== undefined && up !== r; up = this.parent.get(r)) r = up;
     // Path compression: the next find is one step.
     let y = x;
     while (y !== r) {
@@ -35,7 +35,7 @@ export class UnionFind {
     const out = new Map<string, string[]>();
     for (const x of this.parent.keys()) {
       const r = this.find(x);
-      out.set(r, [...(out.get(r) ?? []), x]);
+      out.get(r)?.push(x) ?? out.set(r, [x]);
     }
     return [...out.values()];
   }

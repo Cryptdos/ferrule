@@ -98,6 +98,7 @@ export function otherWire(joins: Joins, plant: PlantItem, point: IoPoint, module
     const sides = [common, no, nc].filter((t): t is string => !!t).map(node(source));
     // The common on the signal, its other side's one of the two it closes on; one of those on it, the common.
     const theirs = signal.has(sides[0]!) ? sides.slice(1) : [sides[0]!];
+    ends = sides;
     by = { signal: sides.filter((n) => signal.has(n)), other: theirs.filter((n) => !signal.has(n)), part: pointRef(source.id, sp.name) };
   } else if (sp.form === "powered-out") {
     // It gives the voltage itself, against its Return or its item's common: that's to reach the other's.
@@ -107,11 +108,13 @@ export function otherWire(joins: Joins, plant: PlantItem, point: IoPoint, module
     return input ? `return doesn't reach ${on}'s common` : `common doesn't reach ${on}'s`;
   } else return undefined;
   // In series with others between it and the signal (v0.9 E894): a flow switch's contact, say, before the run relay's. It's on
-  // the signal through them, every part in the way closed, and its other side's judged as any other's.
+  // the signal through them, every part in the way closed, and its other side's judged as any other's. A point's or a channel's
+  // own contact is no different (v0.9 E927): with its common on one side of it, its signal can come round by what's between.
   if (!by.signal.length && ends.length) {
     const round = joins.reach([...signal], { not: by.part, avoid: joins.reach(refs, { fixed: true }) });
     const on = ends.filter((n) => round.has(n));
-    if (on.length) by = { ...by, signal: on, other: ends.filter((n) => !round.has(n)) };
+    const theirs = via || on.includes(ends[0]!) ? ends : [ends[0]!];
+    if (on.length) by = { ...by, signal: on, other: theirs.filter((n) => !round.has(n)) };
   }
   // What joins them is its return or common alone, its signal left off.
   if (!by.signal.length) return input ? `signal doesn't reach ${on}: only its return does` : `signal doesn't reach ${what}: only its common does`;

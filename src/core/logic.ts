@@ -11,11 +11,14 @@
  * taken as made.
  */
 import { projectMemo } from "./elementindex";
-import type { Element, LogicKind, Project } from "./model";
-import { circuitOf, isOpenableTerminal, type Circuit, type Link, type SimState } from "./sim";
+import type { Element, LogicKind, PointForm, Project } from "./model";
+import { circuitOf, isOpenableTerminal, pinNode, type Circuit, type Link, type SimState } from "./sim";
 import { mayBe, steady, termKey } from "./logicsteady";
-import { mainPoles } from "./symbols";
+import { pointsAsUsed } from "./modules";
+import { isAnalogueForm, plantCommons, pointRef, saysSides, throughPins } from "./points";
+import { contactKind, contactOperator, mainPoles } from "./symbols";
 import { UnionFind } from "./unionfind";
+import { partnerOf } from "./xref";
 
 /** One thing's being on or off, or a switch's being in a position. `by`: the contacts and poles it's wired by here; `via`: the relays that stand for it. */
 export interface Term {
@@ -82,7 +85,38 @@ export interface Through {
   /** `by`: the contacts that work it; `via`: the relays it's through, the nearest first. */
   effects: { out: Out; on: boolean; by: string[]; via?: string[]; viaOn?: boolean; ends?: Term["ends"] }[];
 }
-export interface DrawnLogic {
+/** What works what, asked of the wiring as it's wired or as it's meant (v0.9 E927). */
+export interface WorkedLogic {
+  /**
+   * What works a thing itself: a relay, a lamp, a point, a rail, each contact by the relay it's on and nothing said as anything
+   * else. As it's meant, nothing where it's still to wire: it could be on by anything yet.
+   */
+  own: (ref: string) => Logic | undefined;
+  /** What joins two pins, as a volt-free input's are (`pinNode`): a universal channel's, whatever it's used as (E746). */
+  joins: (ref: string, a: string, b: string) => Logic;
+  /** What's between two pins by contacts alone: how an analogue signal gets from one to the other. */
+  between: (a: string, b: string) => Logic;
+  /** Whether a pin has nothing on the other end of its wire, or no wire. */
+  loose: (pin: string) => boolean;
+  /** Whether anything's still to wire, or to say, anywhere on the drawing. */
+  unfinished: () => boolean;
+  /** Whether a relay or a contact anywhere has a side with nothing on it, or is on its own: it could be any line's yet. */
+  spareParts: () => boolean;
+  /**
+   * What's still to wire, or to say, on the way to what works a thing; or, from a contact or a signal by its pins, on the way to
+   * what that works. Till it's done, what's there can't say which is whose.
+   */
+  left: (ref: string, from?: readonly string[]) => Left | undefined;
+  /** Of a thing that can't come on, which of its two sides goes nowhere it needs to: its own first terminal's, or what it comes back by. */
+  nowhere: (ref: string) => "a" | "b" | undefined;
+}
+/**
+ * One thing still to do (v0.9 E927): `told`, said of itself already, as a terminal with no wire is, or a relay with no way in;
+ * `stops`, where wire comes to a part and goes no further, which is a cable by others as often as not, so nothing's said of it;
+ * `unsaid`, a terminal of a plant's or a module's that nothing says what it does.
+ */
+export type Left = { why: "told" } | { why: "stops"; at: string } | { why: "unsaid"; at: string };
+export interface DrawnLogic extends WorkedLogic {
   lines: Line[];
   through: Through[];
   /** Fed by nothing that could ever be on. */
@@ -360,8 +394,34 @@ export function keyOf(x: Logic, positions: (ref: string) => number): string {
 
 /** The whole drawing's logic, once for a project that won't change. */
 export const logicOf = (project: Project): DrawnLogic => projectMemo(project, project, "logic", () => read(project));
+/** What works what alone, as it's wired (v0.9 E927): no lines are made of it, which is most of the time a drawing's logic takes. */
+export const workedLogicOf = (project: Project): WorkedLogic => projectMemo(project, project, "workedlogic", () => read(project, "stands"));
+/**
+ * The same as it's meant (v0.9 E927), for what works what while a drawing's part done (`unfinished`): a rail nothing feeds yet
+ * taken as fed, and the side of a coil, a point or a contact that isn't wired yet taken as wired. That each is still to do is
+ * said of itself.
+ */
+export const meantLogicOf = (project: Project): WorkedLogic => projectMemo(project, project, "meantlogic", () => read(project, "meant"));
 
-function read(project: Project): DrawnLogic {
+/** A conductor that feeds what's on it, not one that comes back. */
+const FEEDS = new Set<string>(["line", "l1", "l2", "l3", "dc+"]);
+/** Each rail drawn of a supply's own conductors, none made from another: its supply, whether it feeds, and the wire it's on. */
+function barNodes(project: Project, c: Circuit): { supply: string; feeds: boolean; node: string }[] {
+  const of = new Map(project.distributions.map((d) => [d.id, d]));
+  const on = new Map<string, string>();
+  for (const [k, n] of c.nodes) {
+    const id = k.slice(0, k.lastIndexOf(":"));
+    if (!on.has(id)) on.set(id, n);
+  }
+  return project.pages.flatMap((pg) => pg.elements).flatMap((e) => {
+    const d = (e.symbol === "rail" || e.symbol === "busbar") && typeof e.params.dist === "string" ? of.get(e.params.dist) : undefined;
+    const node = on.get(e.id);
+    return d && node && d.role !== "pe" && !d.from ? [{ supply: d.supply, feeds: FEEDS.has(d.role), node }] : [];
+  });
+}
+/** `only` what works what, with no lines made of it (v0.9 E927): as it stands, or as it's meant, with what's still to wire taken as wired. */
+function read(project: Project, only?: "stands" | "meant"): DrawnLogic {
+  const asMeant = only === "meant";
   const c = circuitOf(project);
   const els = new Map<string, Element>(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const input = new Map(c.inputs.map((i) => [i.el, i]));
@@ -456,6 +516,29 @@ function read(project: Project): DrawnLogic {
     if (point?.form === "analogue-out") continue;
     sources.push({ phases: new Set(s.phases.map(at)), ret: new Set(s.ret.map(at)), is });
   }
+  /** Each supply's own rails, and the source each comes from: on its wire, or through what switches it, with no other rail on the way (v0.9 E927). */
+  const ownBars: { supply: string; feeds: boolean; n: string; from?: Source }[] = barNodes(project, c).map(({ supply, feeds, node }) => ({ supply, feeds, n: at(node) }));
+  /** A source that's there, not a voltage an output gives while it's on. */
+  const sourceAt = (feeds: boolean, n: string) => sources.find((s) => s.is.op === "always" && (feeds ? s.phases : s.ret).has(n));
+  for (const b of ownBars) b.from = sourceAt(b.feeds, b.n);
+  if (ownBars.some((b) => !b.from)) {
+    const rails = new Set([...els.values()].flatMap((e) => (e.symbol === "rail" || e.symbol === "busbar" ? (nodesOf.get(e.id) ?? []).map(at) : [])));
+    const beside = new Map<string, string[]>();
+    for (const { l } of switched) for (const [x, y] of [[at(l.a), at(l.b)], [at(l.b), at(l.a)]] as const) beside.get(x)?.push(y) ?? beside.set(x, [y]);
+    for (const b of ownBars.filter((x) => !x.from)) {
+      const seen = new Set([b.n]);
+      for (const n of seen) for (const m of beside.get(n) ?? []) if (!rails.has(m)) (b.from ??= sourceAt(b.feeds, m)), seen.add(m);
+    }
+  }
+  /** Those nothing on the sheets feeds. */
+  const unfed = ownBars.filter((b) => !b.from);
+  if (asMeant)
+    for (const id of new Set(unfed.map((b) => b.supply))) {
+      // As it's meant they're fed: by the source its other rails come from, where one does.
+      let s = ownBars.find((b) => b.supply === id && b.from)?.from;
+      if (!s) sources.push((s = { phases: new Set(), ret: new Set(), is: ALWAYS }));
+      for (const b of unfed) if (b.supply === id) (b.feeds ? s.phases : s.ret).add(b.n);
+    }
   const isPhase = new Set(sources.flatMap((s) => [...s.phases]));
   const isRet = new Set(sources.flatMap((s) => [...s.ret]));
   /** Rails made from others through something: FCCT from CCT. Of several that are one piece of wiring, with no more than fuses between, the one the others are made from. */
@@ -464,13 +547,95 @@ function read(project: Project): DrawnLogic {
   for (const d of made2) { const n = railAt.get(d.id)!; const had = railOf.get(n); if (!had || downOf(project, had.id, d.id)) railOf.set(n, d); }
   /** What a rail comes down from: one of its supply's own. */
   const topOf = (d: { id: string }) => project.distributions.find((x) => !x.from && (x.id === d.id || downOf(project, d.id, x.id)));
-  /** One made from a neutral or a 0V: what comes back to it, not what's fed. */
-  const comesBack = (d: { id: string }): boolean => { const t = topOf(d); const n = t && railAt.get(t.id); return n !== undefined && isRet.has(n); };
+  /** One made from a neutral or a 0V, or a supply's own that comes in through a switch: what comes back to it, not what's fed. */
+  const comesBack = (d: { id: string }): boolean => { const t = topOf(d); const n = t && railAt.get(t.id); return n !== undefined && (isRet.has(n) || (!isPhase.has(n) && t!.role !== "pe" && !FEEDS.has(t!.role))); };
   const supplyOfRail = (d: (typeof made2)[number]): Source | undefined => {
-    // By the supply's own lines: one made from them can be joined to anything.
+    // By the supply's own lines: one made from them can be joined to anything. Straight on a source's wire before through a switch.
     const kin = project.distributions.filter((x) => x.supply === d.supply && !x.from).map((x) => railAt.get(x.id)).filter((x): x is string => !!x);
-    return sources.find((s) => kin.some((k) => s.phases.has(k)));
+    return sources.find((s) => kin.some((k) => s.phases.has(k))) ?? ownBars.find((b) => b.supply === d.supply && b.feeds && b.from)?.from;
   };
+
+  // --- What's still to wire (v0.9 E927) --------------------------------------------------------------------------
+  /** What's on each piece of wire, but what it only goes through: a terminal, a fuse, a tee. A plant's pin is one thing, however many views it's on. */
+  const onWire = new Map<string, Set<string>>();
+  for (const [k, n] of c.nodes) {
+    const e = els.get(k.slice(0, k.lastIndexOf(":")));
+    if (e && ["terminal", "junction", "link", "fuse"].includes(e.symbol)) continue;
+    const who = e?.symbol === "plant-view" ? `${String(e.params.plant)}${k.slice(k.lastIndexOf(":"))}` : k;
+    onWire.get(at(n))?.add(who) ?? onWire.set(at(n), new Set([who]));
+  }
+  const open = (n: string) => (onWire.get(at(n))?.size ?? 0) < 2;
+  const ofPart = new Map<string, Link[]>();
+  for (const x of switched) ofPart.get(x.l.el)?.push(x.l) ?? ofPart.set(x.l.el, [x.l]);
+  /** A changeover contact's way that's spare, its other wired through: nothing's to come on it (CK-6 says nothing of one either). */
+  const spareWay = (l: Link): boolean => {
+    const e = els.get(l.el);
+    if (e && !(e.symbol === "contact" && contactKind(e) === "co")) return false;
+    const wired = open(l.a) ? l.b : l.a;
+    return ofPart.get(l.el)!.some((o) => o !== l && !open(o.a) && !open(o.b) && [at(o.a), at(o.b)].includes(at(wired)));
+  };
+  /** A contact with one side wired and the other still to. */
+  const openSide = (l: Link): boolean => open(l.a) !== open(l.b) && !spareWay(l);
+  const onRail = (n: string) => isPhase.has(n) || isRet.has(n) || railOf.has(n);
+  /** Wire that carries data, or a screen: it's in nobody's line, so nothing of it is anything still to do here. */
+  const data = new Set<string>();
+  for (const it of project.plant) {
+    for (const t of it.terminals) if (it.pins?.[t]?.port) data.add(at(pinNode(it.id, t)));
+    for (const q of it.points ?? []) if (q.form === "comms") for (const t of q.pins) data.add(at(pinNode(it.id, t)));
+  }
+  for (const e of els.values()) if (e.symbol === "screen") for (const n of nodesOf.get(e.id) ?? []) data.add(at(n));
+  /** Wire that comes to a part that passes it on, and goes no further: a strip's terminal, a breaker's pole, a plant's *Through*, its other side with nothing on it. */
+  const stops = new Map<string, string>();
+  for (const e of els.values()) {
+    if (e.symbol !== "terminal") continue;
+    const [x, y] = ["1", "2"].map((t) => c.nodes.get(`${e.id}:${t}`));
+    if (!x !== !y) stops.set(at((x ?? y)!), e.id);
+  }
+  /** Wire that goes to a fuse with nothing on its other side, or a link arrow with nothing at its other end: said of the fuse, or the arrow. */
+  const cutOff = new Set<string>();
+  for (const l of guards) {
+    const what = els.get(l.el)?.symbol;
+    const [x, y] = [l.a, l.b].map((n) => !n.startsWith(`${l.el}:`));
+    if (x === y) continue;
+    if (what === "isolator") stops.set(at(l.a), l.el);
+    else if (what === "fuse") cutOff.add(at(l.a));
+  }
+  for (const e of els.values()) {
+    const n = e.symbol === "link" ? c.nodes.get(`${e.id}:1`) : undefined;
+    const other = n === undefined ? undefined : partnerOf(project, e)?.el;
+    if (n !== undefined && (!other || !c.nodes.has(`${other.id}:1`))) cutOff.add(at(n));
+  }
+  const wiredPin = new Set<string>();
+  for (const k of c.nodes.keys()) { const cut = k.lastIndexOf(":"); const e = els.get(k.slice(0, cut)); if (e?.symbol === "plant-view") wiredPin.add(pinNode(String(e.params.plant), k.slice(cut + 1))); }
+  for (const it of project.plant)
+    for (const q of it.points ?? []) {
+      const pair = throughPins(q)?.map((t) => pinNode(it.id, t));
+      if (pair && wiredPin.has(pair[0]!) !== wiredPin.has(pair[1]!)) stops.set(at(pair[0]!), pointRef(it.id, q.name));
+    }
+  // A rail has all that's on it, one thing that stops no matter to the rest.
+  for (const n of [...stops.keys()]) if (data.has(n) || onRail(n)) stops.delete(n);
+  /** Wire on a terminal that nothing's said of, by whose it is: one in no point, or in one whose terminals don't say both its sides. What's on it could be anything. */
+  let notSaid: Map<string, string> | undefined;
+  const unsaid = (): Map<string, string> => {
+    if (notSaid) return notSaid;
+    notSaid = new Map();
+    for (const it of project.plant) {
+      const said = new Set([...plantCommons(it), ...(it.module?.commons ?? []).flat()]);
+      for (const q of pointsAsUsed(project, it)) if (q.form === "comms" || q.form === "supply-in" || (q.form === "through" ? throughPins(q) : saysSides(it, q))) for (const t of q.pins) said.add(t);
+      for (const t of it.terminals) {
+        const n = at(pinNode(it.id, t));
+        if (!said.has(t) && !open(n) && !onRail(n) && !data.has(n)) notSaid.set(n, it.id);
+      }
+    }
+    return notSaid;
+  };
+  /** As it's meant, what may yet be live, or come back: a contact's side with nothing on it yet, and a terminal that nothing's said of. */
+  const mayYet = new Map<string, Logic>();
+  if (asMeant) {
+    const mightBe = (n: string) => mayYet.set(n, { op: "is", kind: "input", ref: `?${n}`, on: true, by: [] });
+    for (const { l } of switched) if (openSide(l)) mightBe(at(open(l.a) ? l.a : l.b));
+    for (const n of [...unsaid().keys(), ...stops.keys()]) mightBe(n);
+  }
 
   // --- Switches between them -----------------------------------------------------------------------------------
   const next = new Map<string, Edge[]>();
@@ -526,6 +691,7 @@ function read(project: Project): DrawnLogic {
       const way = reach(n, ret).is;
       if (way.op !== "never") ret.set(n, way);
     }
+    for (const [n, x] of mayYet) if (!live.has(n) && !ret.has(n)) live.set(n, x), ret.set(n, x);
     const made = { live, ret };
     endsOf.set(s, made);
     return made;
@@ -560,15 +726,49 @@ function read(project: Project): DrawnLogic {
     return found.length ? { is: any(found.map((x) => x.is), positions), back: found.some((x) => x.back) } : { is: NEVER, back: false };
   };
 
+  const plants = new Map(project.plant.map((p) => [p.id, p]));
   // --- Each thing's own ------------------------------------------------------------------------------------------
   const raw = new Map<string, { is: Logic; back: boolean }>();
   /** A volt-free input: its two ends joined, looked for from whichever isn't on a rail (its common often is). */
-  const dry = (a: string, b: string) => { const [foot, to] = isPhase.has(b) || isRet.has(b) || railOf.has(b) ? [a, b] : [b, a]; return reach(foot, new Map([[to, ALWAYS]])); };
+  const dry = (a: string, b: string) => { const [foot, to] = onRail(b) ? [a, b] : [b, a]; return reach(foot, new Map([[to, ALWAYS]])); };
+  /** Whether a load has one side wired and the other not yet. A module's spare input has its common wired, which it shares, and isn't for that. */
+  const analogue = (el: string): boolean => { const q = c.points.get(el); return !!q && isAnalogueForm(q.form as PointForm); };
+  const isInput = (el: string): boolean => !!plants.get(c.points.get(el)?.plant ?? "")?.module;
+  const halved = (x: { el: string; a: string; b: string }): boolean => open(x.a) !== open(x.b) && !(open(x.a) && isInput(x.el));
+  /** How a volt-free one's side gets to any rail, or to where its contacts go no further: all there is of a loop that doesn't close. */
+  const asFar = (n: string): Logic => {
+    if (onRail(n)) return ALWAYS;
+    const to = new Map<string, Logic>();
+    const seen = new Set([n]);
+    for (const m of seen) {
+      const on = new Set((next.get(m) ?? []).map((e) => other(e, m)));
+      if (m !== n && (onRail(m) || on.size < 2)) { to.set(m, mayYet.get(m) ?? ALWAYS); continue; }
+      for (const q of on) seen.add(q);
+    }
+    for (const [m, x] of mayYet) if (m !== n && seen.has(m)) to.set(m, x);
+    return to.size ? reach(n, to).is : NEVER;
+  };
+  /** What would bring on one that can't come on as it's wired (v0.9 E927), by the side that gets somewhere, the other taken as put right. */
+  const half = (x: { el: string; a: string; b: string; kind: string }): { is: Logic; back: boolean } | undefined => {
+    const [a, b] = [at(x.a), at(x.b)];
+    if (open(x.a) && isInput(x.el)) return undefined;
+    const to = (n: string, side: "live" | "ret") => any(sources.map((s) => reach(n, ends(s)[side]).is), positions);
+    const ways = x.kind === "dry" ? [asFar(a), asFar(b)] : [to(a, "live"), to(b, "live"), to(b, "ret"), to(a, "ret")];
+    // A side that's always there says nothing of what's to come on the other: it could be on by anything yet.
+    const is = ways.find((w) => w.op !== "never" && w.op !== "always");
+    return is && { is, back: false };
+  };
+  /** Two ends joined, as a volt-free input's are. */
+  const joins = (x: { el: string; a: string; b: string }): { is: Logic; back: boolean } => {
+    const v = dry(at(x.a), at(x.b));
+    return asMeant && v.is.op === "never" ? half({ ...x, kind: "dry" }) ?? v : v;
+  };
   const rawOf = (id: string): { is: Logic; back: boolean } => {
     const had = raw.get(id);
     if (had) return had;
     const l = loads.get(id);
-    const v = !l ? { is: NEVER, back: false } : l.kind === "dry" ? dry(at(l.a), at(l.b)) : across(at(l.a), at(l.b), l.kind !== "coil" && l.kind !== "timer");
+    let v = !l ? { is: NEVER, back: false } : l.kind === "dry" ? joins(l) : across(at(l.a), at(l.b), l.kind !== "coil" && l.kind !== "timer");
+    if (asMeant && l && l.kind !== "dry" && v.is.op === "never") v = half(l) ?? v;
     raw.set(id, v);
     return v;
   };
@@ -593,7 +793,6 @@ function read(project: Project): DrawnLogic {
     return { ...w, on: !w.on, ...mine };
   };
 
-  const plants = new Map(project.plant.map((p) => [p.id, p]));
   const outOf = (id: string): Out | undefined => {
     const l = loads.get(id);
     if (!l) return undefined;
@@ -620,14 +819,144 @@ function read(project: Project): DrawnLogic {
     if (isTerm(is) && out.kind !== "rail" && out.kind !== "timer") return void singles.push({ out, is });
     lines.push({ id: out.ref, out, when: is, key: keyOf(is, positions), works: [], ...(asks(is).some((t) => t.kind === "relay" && t.ref === out.ref) ? { holds: true as const } : {}), ...(r.back && backOf(is) ? { back: true as const } : {}) });
   };
+  const railOwn = new Map<string, { is: Logic; back: boolean }>();
   for (const [n, d] of railOf) {
     const s = supplyOfRail(d);
     if (!s) continue;
     const ret = comesBack(d);
     const from = new Map<string, Logic>(ret ? [...s.ret].map((x) => [x, ALWAYS]) : [...s.phases].map((x) => [x, s.is]));
     for (const [m, q] of railOf) if (m !== n && supplyOfRail(q) === s && comesBack(q) === ret && !downOf(project, q.id, d.id)) from.set(m, railTerm(q));
-    add({ ref: d.id, kind: "rail" }, reach(n, from));
+    railOwn.set(d.id, reach(n, from));
   }
+  // --- What works what (v0.9 E927) ---------------------------------------------------------------------------------
+  /** What an analogue signal could get through, every contact made: two wires apart there have no way between them. */
+  let through: UnionFind | undefined;
+  const apart = (a: string, b: string): boolean => {
+    if (!through) {
+      through = new UnionFind();
+      for (const edges of next.values()) for (const e of edges) if (!onRail(e.a) && !onRail(e.b)) through.union(e.a, e.b);
+    }
+    return !onRail(a) && !onRail(b) && through.find(a) !== through.find(b);
+  };
+  const net = (k: string) => { const n = c.nodes.get(k); return n === undefined ? undefined : at(n); };
+  /** Each piece of wire's contacts and loads, each relay's contacts, and what follows what: looked up by the wiring round one thing. */
+  interface Around { contacts: Map<string, typeof switched>; loads: Map<string, typeof c.loads>; of: Map<string, typeof switched>; follows: Map<string, string[]> }
+  let round: Around | undefined;
+  const around = (): Around => {
+    if (round) return round;
+    round = { contacts: new Map(), loads: new Map(), of: new Map(), follows: new Map(c.followers.map((f) => [f.id, f.when.map((w) => w.ref)])) };
+    const put = <T,>(m: Map<string, T[]>, k: string, x: T) => void (m.get(k)?.push(x) ?? m.set(k, [x]));
+    for (const x of switched) {
+      for (const n of new Set([at(x.l.a), at(x.l.b)])) put(round.contacts, n, x);
+      put(round.of, x.l.src, x);
+    }
+    for (const l of c.loads) for (const n of new Set([at(l.a), at(l.b)])) put(round.loads, n, l);
+    return round;
+  };
+  const lefts = new Map<string, Left | undefined>();
+  const left = (ref: string, from?: readonly string[]): Left | undefined => {
+    const key = from ? `${ref}>` : ref;
+    if (lefts.has(key)) return lefts.get(key);
+    const { contacts, loads: loadsAt, of, follows } = around();
+    /** Things whose own line's still to look along, and wire to look along: `on`, what it works as well as what works it. */
+    const things: string[] = [];
+    const wire: { n: string; on: boolean }[] = [];
+    const seen = new Set<string>();
+    const look = (r: string) => { if (!seen.has(r)) seen.add(r), things.push(r); };
+    const along = (n: string, on: boolean) => { const k = `${on ? ">" : "<"}${n}`; if (!seen.has(k)) seen.add(k), wire.push({ n, on }); };
+    const TOLD: Left = { why: "told" };
+    /** What's found that isn't told of itself: kept till there's nothing left to look along, in case something is. */
+    let untold: Left | undefined;
+    /** A contact's side with nothing on it: a part's is said of itself; a plant's or a channel's isn't, nor a changeover's. */
+    const bareEnd = (l: Link): Left | undefined => {
+      const e = els.get(l.el);
+      return e && !(e.symbol === "contact" && contactKind(e) === "co") && e.symbol !== "isolator" ? TOLD : void (untold ??= { why: "stops", at: l.el });
+    };
+    if (from) for (const n of from) along(at(n), true);
+    else look(ref);
+    /** Where it gives a voltage of its own, that wire's its line, as a rail's isn't. */
+    const given = new Set(c.supplies.filter((s) => s.el === ref).flatMap((s) => s.phases.map(at)));
+    const find = (): Left | undefined => {
+      for (;;) {
+        const r = things.pop();
+        if (r !== undefined) {
+          const l = loads.get(r);
+          const rail = l ? undefined : railOwn.get(r);
+          // A rail that nothing gets to yet, but a supply's own, which is taken as fed; and what works one that's fed.
+          if (rail) { if (rail.is.op === "never" && !unfed.some((b) => b.n === railAt.get(r))) return TOLD; for (const t of asks(rail.is)) look(t.ref); }
+          for (const w of follows.get(r) ?? []) look(w);
+          if (!l) continue;
+          // A relay that can never come on is said so, or what it has left to wire is; a plant's input that something follows isn't.
+          if (rawOf(r).is.op === "never") { if (coil(r)) return TOLD; if (r !== ref) untold ??= { why: "stops", at: r }; }
+          along(at(l.a), false), along(at(l.b), false);
+          continue;
+        }
+        const x = wire.pop();
+        if (!x) return untold;
+        // A rail's as far as it goes: what works that is looked along, and what else hangs off it is no matter of this one's.
+        if (railOf.has(x.n)) look(railOf.get(x.n)!.id);
+        if (onRail(x.n) && !(from && given.has(x.n))) continue;
+        if (cutOff.has(x.n)) return TOLD;
+        const whose = unsaid().get(x.n);
+        if (whose) untold = { why: "unsaid", at: whose };
+        if (stops.has(x.n)) untold ??= { why: "stops", at: stops.get(x.n)! };
+        for (const { l, is } of contacts.get(x.n) ?? []) {
+          if (openSide(l) && bareEnd(l)) return TOLD;
+          const e = els.get(l.el);
+          // A contact on no relay yet: whose it is isn't said (one worked by hand, or by a quantity, is).
+          if (e?.symbol === "contact" && l.src === l.el && !contactOperator(e)) return TOLD;
+          if (isTerm(is) && l.src !== ref) look(is.ref);
+          along(at(l.a), x.on), along(at(l.b), x.on);
+        }
+        if (!x.on) continue;
+        for (const l of loadsAt.get(x.n) ?? []) {
+          // What it works goes on through its contacts, and through what follows it: a lamp is the end of it, and so's a module's input.
+          if (isInput(l.el)) continue;
+          const works = [l.el, ...[...follows].flatMap(([f, w]) => (w.includes(l.el) ? [f] : []))].filter((k) => coil(k) || of.has(k));
+          if (works.length && (open(l.a) || open(l.b))) return TOLD;
+          for (const k of works) {
+            const its = of.get(k) ?? [];
+            // A relay with no contact drawn yet, or one that isn't wired: both are said.
+            if (!its.length) return TOLD;
+            for (const { l: q } of its) {
+              if (open(q.a) && open(q.b) && !spareWay(q) && els.has(q.el)) return TOLD;
+              if (openSide(q) && bareEnd(q)) return TOLD;
+              along(at(q.a), true), along(at(q.b), true);
+            }
+          }
+        }
+      }
+    };
+    const found = find();
+    lefts.set(key, found);
+    return found;
+  };
+  /** Which side of one that can't come on gets to nothing it needs: live, or back to the same supply; or for a volt-free one, what switches it. */
+  const nowhere = (ref: string): "a" | "b" | undefined => {
+    const l = loads.get(ref);
+    if (!l) return undefined;
+    const [a, b] = [at(l.a), at(l.b)];
+    if ((l.kind === "dry" ? dry(a, b) : across(a, b)).is.op !== "never") return undefined;
+    if (l.kind === "dry") return asFar(a).op === "never" ? "a" : "b";
+    return [a, b].some((n) => sources.some((s) => reach(n, ends(s).live).is.op !== "never")) ? "b" : "a";
+  };
+  const worked: WorkedLogic = {
+    own: (ref) => {
+      const is = (loads.has(ref) ? rawOf(ref) : railOwn.get(ref))?.is;
+      return asMeant && is?.op === "never" && left(ref) ? undefined : is;
+    },
+    joins: (ref, a, b) => joins({ el: ref, a, b }).is,
+    between: (p, q) => { const [a, b] = [at(p), at(q)]; return a === b ? ALWAYS : apart(a, b) ? NEVER : reach(a, new Map([[b, ALWAYS]])).is; },
+    loose: open,
+    spareParts: () =>
+      c.loads.some((l) => coil(l.el) && (open(l.a) || open(l.b) || !around().of.has(l.el))) ||
+      switched.some(({ l }) => { const e = els.get(l.el); return e?.symbol === "contact" && ((l.src === l.el && !contactOperator(e)) || ((open(l.a) || open(l.b)) && !spareWay(l))); }),
+    unfinished: () => unfed.length > 0 || c.loads.some(halved) || switched.some((x) => openSide(x.l)) || unsaid().size > 0 || stops.size > 0 || [...railOwn.values()].some((x) => x.is.op === "never") || c.loads.some((l) => !spare(l) && !analogue(l.el) && rawOf(l.el).is.op === "never"),
+    left,
+    nowhere,
+  };
+  if (only) return { ...worked, lines: [], through: [], never: [], net, rails: new Map(), coils: coilAt };
+  for (const [ref, way] of railOwn) add({ ref, kind: "rail" }, way);
   // A rail joined to another by wire alone is that rail, whatever was to switch it: it keeps its line, saying so.
   /** The pieces of wire each rail's bars are on, no fuse between. */
   const bars = new Map<string, Set<string>>();
@@ -702,7 +1031,7 @@ function read(project: Project): DrawnLogic {
   }
   const rails = new Map<string, string[]>();
   for (const e of els.values()) if ((e.symbol === "rail" || e.symbol === "busbar") && typeof e.params.dist === "string") rails.set(e.params.dist, [...(rails.get(e.params.dist) ?? []), ...(nodesOf.get(e.id) ?? [])]);
-  return { lines: kept, through: [...causes.values()], never, net: (k) => { const n = c.nodes.get(k); return n === undefined ? undefined : at(n); }, rails, coils: coilAt };
+  return { ...worked, lines: kept, through: [...causes.values()], never, net, rails, coils: coilAt };
 }
 
 /** Whether a conductor is made from another, however many steps on. */

@@ -6,6 +6,7 @@ import { sheetsOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
+import { withElementIndex } from "../core/elementindex";
 import { resolveFields } from "../core/fields";
 import { AREA_UNITS, MIN_TEXT_MM, UNIT_MM } from "../core/geometry";
 import { pointRef } from "../core/points";
@@ -15,6 +16,7 @@ import { localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { doorDevicePart, doorLegendText } from "../core/ga";
 import { parseProject } from "../core/validate";
+import { wiringOf } from "../core/wiring";
 import { buildCp02 } from "./cp02";
 
 await AvoidLib.load();
@@ -157,8 +159,6 @@ describe("CP-02 fixture", () => {
       // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
       "Spare: 17 controller channels",
       // Heat pump 2's two enables, each by its relay behind the other's interlock (v0.9 E859, E890).
-      "Air source heat pump 2, heating and cooling (by others) Heating (HP-02) to A28-7:DO2: confirmed by hand",
-      "Air source heat pump 2, heating and cooling (by others) Cooling (HP-02) to A28-7:DO3: confirmed by hand",
       "EMERGENCY STOP (ES-2-47) is drawn in the field but isn't plant in Design's table",
       // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along
       // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.
@@ -180,7 +180,10 @@ describe("CP-02 fixture", () => {
   test("heat pump 2's isolation valves: driven from the digital outputs through its mode relays, their end switches to the inputs", () => {
     const valves = p.plant.filter((x) => /^HP-02-MV-0\d$/.test(x.tag));
     expect(valves.length).toBe(4);
-    for (const v of valves) expect(v.points!.find((q) => q.name === "Drive open")!.confirmed).toBeTruthy();
+    // By the mode relays and by themselves, nothing confirmed by hand (v0.9 E927); heat pump 2's two enables, each behind the other's interlock, the same.
+    const hp = p.plant.find((x) => x.tag === "HP-02")!;
+    withElementIndex(p, () => { for (const [it, name] of [...valves.map((v) => [v, "Drive open"] as const), [hp, "Heating"] as const, [hp, "Cooling"] as const]) expect(wiringOf(p, it, it.points!.find((q) => q.name === name)!).kind).toMatch(/^(direct|via)$/); });
+    expect(p.plant.some((x) => x.points?.some((q) => q.confirmed))).toBe(false);
     expect(checkProject(p).filter((f) => /goes to a channel and has none|isn't wired straight/.test(f.message))).toEqual([]);
   });
 

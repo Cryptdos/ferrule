@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { checkProject, groupOf, uncolouredWires } from "./checks";
+import { checkProject, uncolouredWires } from "./checks";
 import { feedSideColours } from "./feed";
 import { fromIncomer, impliedByTerminal, isFieldWire, legLabels, showsColourByDefault } from "./wires";
 
@@ -81,7 +81,7 @@ describe("E273: a panel wire with no colour", () => {
     expect(found.length).toBeGreaterThan(0);
     expect(found.every((f) => f.level === "warning" && /^Sheet \d+: (wire \S+|a wire) has no colour$/.test(f.message))).toBe(true);
     expect(new Set(found.map((f) => f.message)).size).toBe(found.length);
-    expect(groupOf(found[0]!)).toBe("Numbering and tags");
+    expect(found[0]!.group).toBe("Numbering and tags");
   });
   test("not for a field core or an earth wire; the examples have none left", () => {
     const cp = cp02;

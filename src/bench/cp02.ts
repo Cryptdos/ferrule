@@ -38,7 +38,6 @@ import { type Element, type IoPoint, type Page, type ParamValue, type PinRole, t
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, putOnNetwork } from "../core/network";
 import { pointRef } from "../core/points";
-import { confirmWiring } from "../core/wiring";
 import { arrangeAsNet, ensurePanel,
   addEarthBar,
   addElement,
@@ -1302,10 +1301,6 @@ function build(avoid: Avoid | null): Cp02 {
     const g = pg.elements.filter((e) => e.symbol === "rail").sort((a, b) => a.pos[1] - b.pos[1])[0]!;
     updateElement(p, pg.id, g.id, { codeAt: { end: "left", at: 2.2 } });
   }
-  // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
-  for (const it of MV) confirmWiring(p, it.id, "Drive open");
-  // Heat pump 2's two enables go by their relays behind each other's interlock (v0.9 E859): the same.
-  for (const name of ["Heating", "Cooling"]) confirmWiring(p, HP2.id, name);
   void powerSheet;
   void smallSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
