@@ -47,6 +47,7 @@ import { address, auxPoles, isSlave, isSwitch, isTimed, lampIn, masterOf, partne
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { netName, portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
+import { wrongChannel, type PutRight } from "./wiredchannels";
 import { Nets, wiringOf } from "./wiring";
 import { blockNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
 import { otherPotentials, potentials } from "./termtable";
@@ -85,9 +86,11 @@ export interface Finding {
   design?: { plant: string; point?: string };
   /** Put right on the drawing (30 Dec 2026, 13:47): *Show* goes to its sheet, from Design too, where its row is already in front of you. */
   onSheet?: true;
-  /** A point whose wiring to its channel is to review: it can be confirmed by hand. */
+  /** The channel the drawing takes a point to, where it's on another (v0.9 E927): one press puts it there, and `swap`, what's on that one, on the channel this has. */
+  put?: PutRight;
+  /** A point whose channel doesn't work it as it's drawn: it can be confirmed by hand, for what no drawing shows. */
   confirm?: { plant: string; point: string };
-  /** A point confirmed by hand (v0.8 E57): *Back to review* takes the confirmation off. */
+  /** A point confirmed by hand (v0.8 E57): *Take it off* has it judged by the wiring again. */
   unconfirm?: { plant: string; point: string };
   /** A row in Design's Devices view it's about (v0.5 A31): Show goes there. */
   devices?: string;
@@ -1383,9 +1386,9 @@ const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "bu
 /**
  * Design's checks (design-v0.4 §5): a point that should have a channel and
  * hasn't; plant in the table not drawn, and equipment drawn in the field
- * that isn't plant in the table; and every allocated point's wiring to its
- * channel (direct, via one relay, confirmed, or to review). Modules not
- * drawn are in controllerChecks.
+ * that isn't plant in the table; and every allocated point whose channel
+ * doesn't work it as it's wired (v0.9 E927, `wiringOf`). Modules not drawn
+ * are in controllerChecks.
  */
 /** Parts whose body doesn't count as something a label can overlap: rails, blocks, annotations. */
 const NOT_A_BODY = new Set(["busbar", "rail", "terminal", "junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "plate-shown", "revtable", "ctrlmap", "netmap", "legend", "bomtable", "cutlist", "strip-line", "screen"]);
@@ -1920,8 +1923,7 @@ function analogueChecks(project: Project): Finding[] {
   return out;
 }
 
-export function designChecks(project: Project, opts: { oneHop?: boolean } = {}): Finding[] {
-  const oneHop = opts.oneHop ?? true;
+export function designChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   if (!usesDesign(project)) return out;
   const hasController = !!project.controllers?.length;
@@ -1970,7 +1972,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
         out.push({ level: "error", group: "Plant and controller", message: `${tagOf(plant)} ${point.name} is on ${ch.name}, which isn't a channel`, ids: [], design: { plant: plant.id, point: point.name } });
         continue;
       }
-      const w = wiringOf(project, plant, point, nets, oneHop);
+      const w = wiringOf(project, plant, point, nets);
       const on = mod && ch ? pointName(project, mod, ch) : `${tagOf(mod ?? { tag: "", prefix: "A" })}:${point.channel.point}`;
       if (w.kind === "unwired") {
         // The one line for it, saying where it goes (E808, asked 30 Dec 2026, 21:29: "this first check entry, makes the second redundant?").
@@ -1981,10 +1983,23 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
           onSheet: true,
           design: { plant: plant.id, point: point.name },
         });
-      } else if (w.kind === "review") {
+      } else if (w.kind === "not" || w.kind === "held") {
+        // On a channel that never works it, or only holds it off: which one does, and a press that puts it there (v0.9 E927).
+        const { said, put } = wrongChannel(project, plant, point, w);
         out.push({
           level: "warning", group: "Plant and controller",
-          message: `${pointName(project, plant, point)} isn't wired straight to its channel ${on}: check the drawing, then confirm by hand`,
+          message: said,
+          ids: seenAt(plant, point),
+          onSheet: true,
+          design: { plant: plant.id, point: point.name },
+          ...(put ? { put } : {}),
+          confirm: { plant: plant.id, point: point.name },
+        });
+      } else if (w.kind === "unsaid") {
+        // What can't be told isn't told as wrong: what's needed to tell it is (v0.9 E927).
+        out.push({
+          level: "warning", group: "Plant and controller",
+          message: `${pointName(project, plant, point)} can't be followed to its channel ${on}: ${w.whose} terminals don't say what each does`,
           ids: seenAt(plant, point),
           onSheet: true,
           design: { plant: plant.id, point: point.name },

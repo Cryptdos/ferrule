@@ -34,7 +34,7 @@
   import { giveOffer, newDevice, offersOf } from "../newdevice";
   import { startPlacing } from "../placing";
   import { suggestHere } from "../suggesthere";
-  import { channelChoices, putOnChannel, wiredSays, wiredTo } from "../../core/wiredchannels";
+  import { channelChoices, putOnChannel, putSays, takeChannel, wiredSays, wiredTo, wiringSaid, wrongChannel } from "../../core/wiredchannels";
   import MarkPic from "./MarkPic.svelte";
   import PointTabs from "./PointTabs.svelte";
   import TermsGrid from "./TermsGrid.svelte";
@@ -241,8 +241,18 @@
         if (wired) out.push(read("wired", "Wired", `To ${wired.text}${wired.relay ? ` via ${wired.relay}` : ""}`, "Where the drawing takes it", { indent: true, after: { label: "Put it there", to: "wired", title: `On ${wired.text}, ${wired.relay ? "via relay" : "straight to its channel"}, as it's drawn` } }));
         if (q.channel) {
           const w = wiringOf(editor.project, plant, q);
-          const said = w.kind === "direct" ? "Straight to its channel" : w.kind === "via" ? `To its channel via ${w.relay}` : w.kind === "confirmed" ? "Confirmed by hand" : w.kind === "half" ? `Not both sides: its ${w.missing}` : w.kind === "review" ? "Not straight to its channel" : "Not drawn yet";
-          out.push(read("wired", "Wired", said, "Read off the drawing once it and its channel are on a sheet", { indent: true, ...(w.kind === "confirmed" ? { after: { label: "Back to review", to: "unconfirm" } } : w.kind === "half" || w.kind === "review" ? { after: { label: "Confirm by hand", to: "confirm" }, check: { level: "warning", why: "Not wired straight to its channel: check the drawing, or confirm it by hand" } } : {}) }));
+          // On the wrong one (v0.9 E927): the press that puts it right, or, where the drawing says none, *Confirm by hand*.
+          const wrong = w.kind === "not" || w.kind === "held" ? wrongChannel(editor.project, plant, q, w) : undefined;
+          const byHand = { label: "Confirm by hand", to: "confirm", title: "You've checked the drawing: it's wired. Kept until the wiring at either end changes" };
+          const why = wrong?.said ?? (w.kind === "half" ? `Its ${w.missing}: it can't come on till that's put right` : w.kind === "unsaid" ? "Say what each terminal does, in its plant's Terminals, and it's followed to its channel" : undefined);
+          out.push(read("wired", "Wired", wiringSaid(w), "Read off the drawing once it and its channel are on a sheet", {
+            indent: true,
+            ...(w.kind === "confirmed"
+              ? { after: { label: "Take it off", to: "unconfirm", title: "Take the confirmation off: it's judged by its wiring again" } }
+              : why
+                ? { after: wrong?.put ? { ...putSays(wrong.put), to: "right" } : byHand, check: { level: "warning", why } }
+                : {}),
+          }));
         }
         return out;
       }
@@ -372,6 +382,10 @@
     } else if (to === "wired") {
       const w = point && wiredTo(editor.project, plant, point);
       if (w && editor.apply((p) => putOnChannel(p, plant.id, point!.name, w))) editor.flash(`${plantLabel(plant)} ${point!.name} is on ${w.text}, ${wiredSays(w)}`);
+    } else if (to === "right") {
+      const w = point && wiringOf(editor.project, plant, point);
+      const put = w && (w.kind === "not" || w.kind === "held") ? wrongChannel(editor.project, plant, point!, w).put : undefined;
+      if (put) editor.apply((p) => takeChannel(p, put.plant, put.point, put));
     } else if (to === "suggest") suggestHere(editor, [{ plant: plant.id, point: point?.name }]);
     else if (to === "newNetwork") newNetworkHere(editor, [plant.id]);
     else if (to === "goNetwork") editor.goToNetwork(plant.id, wiredNet ?? plant.network ?? "");

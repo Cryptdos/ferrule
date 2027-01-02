@@ -1221,9 +1221,9 @@ interface PointsRow {
   controller: string;
   module: string;
   channel: string;
-  /** The relay, when the check found one hop. */
+  /** What's between: its relays, or *contacts* alone. */
   via: string;
-  /** direct, via, confirmed, to review, not drawn; empty when it has no channel. */
+  /** direct, via, confirmed, one wire, part wired, to another, not to it, not known (v0.9 E927), not wired, not drawn; empty when it has no channel. */
   wired: string;
 }
 
@@ -1279,8 +1279,8 @@ function pointRows(project: Project): PointsRow[] {
           controller: ctrl ? controllerName(project, ctrl) : "",
           module: m ? tag(m) : "",
           channel: point.channel?.point ?? "",
-          via: w?.kind === "via" ? w.relay : "",
-          wired: w ? { direct: "direct", via: "via", confirmed: "confirmed", half: "one wire", review: "to review", unwired: "not wired", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
+          via: w?.kind === "via" ? w.relay || "contacts" : "",
+          wired: w?.kind === "not" && w.by ? "to another" : w ? { direct: "direct", via: "via", confirmed: "confirmed", half: "one wire", part: "part wired", unsaid: "not known", not: "not to it", held: "to another", unwired: "not wired", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
         });
       }
     }

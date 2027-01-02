@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { goesTo, pointType } from "./design";
+import { withElementIndex } from "./elementindex";
 import { clone, type Project } from "./model";
 import { moduleSheets } from "./modulesheets";
 import { WIRED, channelChoices, drawnTo, pointsWiredTo, putOnChannel, wiredTo } from "./wiredchannels";
@@ -37,39 +38,39 @@ describe("v0.9 E890: a point's channel, from the drawing", () => {
   test("the other way about: a channel's list has the point its contact stands for, one said to stay in the panel or not", () => {
     const p = bare(cp02);
     const m = plant(p, "A22-7");
-    expect(pointsWiredTo(p, m, m.points!.find((x) => x.name === "DI10")!).map((x) => `${x.plant.tag} ${x.point.name} ${x.w.relay}`)).toEqual(["HP-02 Fault R8-51"]);
-    expect(pointsWiredTo(p, m, m.points!.find((x) => x.name === "DI16")!)).toEqual([]);
+    withElementIndex(p, () => {
+      expect(pointsWiredTo(p, m, m.points!.find((x) => x.name === "DI10")!).map((x) => `${x.plant.tag} ${x.point.name} ${x.w.relay}`)).toEqual(["HP-02 Fault R8-51"]);
+      expect(pointsWiredTo(p, m, m.points!.find((x) => x.name === "DI16")!)).toEqual([]);
+    });
   });
 
-  test("every point of both control panels that's wired to a channel is found from the drawing alone, and is wired there by Check's own rules", () => {
+  test("every point of both control panels that's on a channel is found from the drawing alone, and is wired there by Check's own rules", () => {
     for (const from of [cp02, buildCp01(null).project]) {
       const p = bare(from);
-      let n = 0;
-      for (const it of p.plant) if (!it.module) for (const q of it.points ?? []) {
-        const w = wiredTo(p, it, q);
-        // What it was on in the example, where the drawing takes it there (two of CP-01's are confirmed by hand).
-        const [of, had] = [from.plant.find((x) => x.id === it.id)!, from.plant.find((x) => x.id === it.id)!.points!.find((x) => x.name === q.name)!];
-        const was = ["direct", "via", "half"].includes(wiringOf(from, of, had).kind) ? had.channel : undefined;
-        if (was) expect(wiredChannels(p, it, q).some((x) => x.module === was.module && x.channel === was.point)).toBe(true);
-        if (!w) continue;
-        putOnChannel(p, it.id, q.name, w);
-        expect(["direct", "via", "half"]).toContain(wiringOf(p, it, q).kind);
-        n++;
-      }
-      expect(n).toBeGreaterThan(50);
+      const points = from.plant.flatMap((it) => (it.module ? [] : (it.points ?? []).filter((q) => q.channel).map((q) => ({ it, q }))));
+      const found = withElementIndex(p, () => points.map(({ it, q }) => { const [i, x] = [p.plant.find((y) => y.id === it.id)!, p.plant.find((y) => y.id === it.id)!.points!.find((y) => y.name === q.name)!]; return { all: wiredChannels(p, i, x), first: wiredTo(p, i, x) }; }));
+      expect(points.length).toBeGreaterThan(50);
+      // None confirmed by hand (v0.9 E927): however many relays and contacts are between, the one it's on is the one it's offered.
+      points.forEach(({ q }, i) => {
+        expect(found[i]!.all.some((x) => x.module === q.channel!.module && x.channel === q.channel!.point)).toBe(true);
+        expect(found[i]!.first).toMatchObject({ module: q.channel!.module, channel: q.channel!.point });
+      });
+      expect(withElementIndex(from, () => points.filter(({ it, q }) => !["direct", "via"].includes(wiringOf(from, it, q).kind)).map(({ it, q }) => `${it.tag} ${q.name}`))).toEqual([]);
     }
   }, 60000);
 
   test("all of them at once, each on a channel of its own, and nothing left to put there", () => {
     const p = bare(cp02);
-    const list = drawnTo(p);
+    const list = withElementIndex(p, () => drawnTo(p));
     expect(new Set(list.map((x) => `${x.w.module} ${x.w.channel}`)).size).toBe(list.length);
     for (const x of list) putOnChannel(p, x.plant.id, x.point.name, x.w, x.w);
-    expect(drawnTo(p)).toEqual([]);
-    expect(list.every((x) => ["direct", "via", "half"].includes(wiringOf(p, x.plant, x.point).kind))).toBe(true);
-    // A point to a channel has it whichever way it's got to, as the example has them; but heat pump 2's two enables, each
-    // behind the other's interlock (v0.9 E859) and so confirmed by hand.
-    for (const it of cp02.plant) if (!it.module) for (const q of it.points ?? []) if (q.channel && !(it.tag === "HP-02" && q.confirmed)) expect(point(p, it.tag, q.name).channel).toEqual(q.channel);
+    withElementIndex(p, () => {
+      expect(drawnTo(p)).toEqual([]);
+      expect(list.every((x) => ["direct", "via"].includes(wiringOf(p, x.plant, x.point).kind))).toBe(true);
+    });
+    // A point to a channel has it whichever way it's got to, as the example has them; heat pump 2's two enables among them, each
+    // behind the other's interlock (v0.9 E859).
+    for (const it of cp02.plant) if (!it.module) for (const q of it.points ?? []) if (q.channel) expect(point(p, it.tag, q.name).channel).toEqual(q.channel);
   });
 
   test("a channel with something else on it isn't offered, wired there or not", () => {

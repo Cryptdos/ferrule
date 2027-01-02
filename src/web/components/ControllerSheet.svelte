@@ -14,7 +14,7 @@
   import { wontTake, type Carried, type DropPlan } from "../../core/dropplan";
   import { WIRED, drawnTo, pointsWiredTo, putOnChannel, wiredSays } from "../../core/wiredchannels";
   import type { GridOption, GridRow } from "../../core/grid";
-  import type { Controller, IoPoint, PlantItem } from "../../core/model";
+  import type { Controller, IoPoint, PlantItem, Project } from "../../core/model";
   import { portsOf, powerPoint, powerText } from "../../core/moduleports";
   import { channelSays, controllerTag, modulesOf, moduleType, moduleTypeName, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
@@ -88,10 +88,24 @@
   // What's to allocate, by system, found by its words.
   let find = $state("");
   const left = $derived(unallocated(editor.project));
-  /** Drawn to a channel and not on it (v0.9 E890): all put there in one press, one undo. */
-  const drawn = $derived(drawnTo(editor.project));
+  /**
+   * Drawn to a channel and not on it (v0.9 E890): all put there in one press, one undo. It reads what works every point (v0.9
+   * E927), so on a long job it's looked for again once the edits pause, and nothing waits for it: till then, what was last found
+   * and isn't on a channel since.
+   */
+  const look = (p: Project) => { const t = performance.now(); const list = drawnTo(p); return { project: p, list, took: performance.now() - t }; };
+  let looked = $state.raw(untrack(() => look(editor.project)));
+  $effect(() => {
+    const p = editor.project;
+    if (untrack(() => looked.project === p)) return;
+    if (untrack(() => looked.took < 40)) return void (looked = look(p));
+    const later = setTimeout(() => (looked = look(p)), 300);
+    return () => clearTimeout(later);
+  });
+  const offIt = (x: At) => plantById(editor.project, x.plant.id)?.points?.some((q) => q.name === x.point.name && !q.channel);
+  const drawn = $derived(looked.project === editor.project ? looked.list : looked.list.filter(offIt));
   function putDrawn() {
-    const list = drawn;
+    const list = drawnTo(editor.project);
     if (!editor.apply((p) => list.forEach((x) => putOnChannel(p, x.plant.id, x.point.name, x.w, x.w)))) return;
     editor.flash(list.length === 1 ? `${plantLabel(list[0]!.plant)} ${list[0]!.point.name} is on the channel it's drawn to` : `${list.length} points are on the channels they're drawn to`, { label: "Undo", run: () => editor.undo() }, { timed: true });
   }

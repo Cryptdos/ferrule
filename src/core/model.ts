@@ -1430,7 +1430,7 @@ export interface IoPoint {
   channel?: ChannelRef;
   /**
    * Wired to its channel, confirmed by hand (design-v0.4 §5): the wiring at
-   * both ends as it was when confirmed. Any change there, and it's to review again.
+   * both ends as it was when confirmed. Any change there, and it's judged by its wiring again (v0.9 E927).
    */
   confirmed?: string;
   /** The channel it was let go from when its module lost it (v0.9 E232): given back if the module has it again. */
