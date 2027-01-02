@@ -54,7 +54,7 @@ test("a finished panel has nothing left to warn of; one with a wire off has, and
 
 // Seeds no run of the whole has had: what's found wrong by one is a seed here as well.
 const SLICE: Record<Kind, [number, number]> = { outputs: [1_000, 30], inputs: [1_000, 60], "signals out": [1_000, 60], "signals in": [1_000, 60] };
-const FOUND: Partial<Record<Kind, number[]>> = { outputs: [400_423, 403_464], inputs: [400_379, 400_451, 401_266, 422_794] };
+const FOUND: Partial<Record<Kind, number[]>> = { outputs: [400_423, 403_464], inputs: [400_379, 400_451, 401_266, 422_794, 503_920] };
 for (const [kind, [from, n]] of Object.entries(SLICE) as [Kind, [number, number]][]) {
   test(`${kind}: panels at random, all there and part done`, () => {
     const wrong: string[] = [];

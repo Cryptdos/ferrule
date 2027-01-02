@@ -24,14 +24,15 @@ export interface Answer {
  * Whether its own could still be to come, as there's a relay or a contact that could be any line's yet: for an output that only
  * holds it off, with none that brings it on, and an input that only watches a rail. It isn't told, and that one isn't offered.
  */
-const waits = (d: Drawn): boolean => d.panel.spare && (isWorked(d) ? ![...d.own].some((c) => d.on.has(c)) : d.did.includes("nothing of it but the rail"));
+const waits = (d: Drawn): boolean => d.panel.spare && (isWorked(d) ? ![...d.own].some((c) => d.on.has(c)) : !!d.byRail);
 /** What's wrong with an answer of a panel that's all there. */
 function wholeWrong(d: Drawn, channel: string, said: Wired): string | undefined {
   const its = d.own.has(channel);
   if (said.kind === "direct" || said.kind === "via") return its ? undefined : "a wrong channel isn't told";
   if (its) return "a right one is told";
-  // With a relay or a contact that could be any line's yet, or what this channel works working nothing, it isn't all there: that's said of itself.
-  if (said.kind === "part" && (waits(d) || d.panel.idle().some((k) => d.panel.has(`K:${k}`, new RegExp(`^D[ON]:${channel.slice(2)}$`))))) return undefined;
+  // With a relay or a contact that could be any line's yet, or one that this channel works, or the contact that's asked of, working nothing, it isn't all there: that's said of itself.
+  const by = isWorked(d) ? new RegExp(`^D[ON]:${channel.slice(2)}$`) : /^[FGP]:src$/;
+  if (said.kind === "part" && (waits(d) || d.panel.idle().some((k) => d.panel.has(`K:${k}`, by)))) return undefined;
   if (said.kind !== "not" && said.kind !== "held") return `all of it's wired, and it says ${said.kind}`;
   if (said.by ? !d.own.has(said.by.channel) : d.own.size > 0) return said.by ? "it names a wrong one" : "it names none, where there's one";
   // Held off by one that only ever does that, where another brings it on.

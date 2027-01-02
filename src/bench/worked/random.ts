@@ -23,6 +23,8 @@ export interface Drawn {
   off: Set<string>;
   /** Outputs whose own contact is in its line, whether they make any odds or not. */
   inIt?: Set<string>;
+  /** An input's: nothing but the rail it's on is its own contact's doing. */
+  byRail?: boolean;
   /** Of two that lock each other out, whether the other one's takes it off where its relay's the quicker. */
   quicker?: (channel: string) => boolean;
   did: string[];
@@ -342,7 +344,7 @@ export function inputs(seed: number): Drawn {
   const any_ = names.filter((n) => on.has(n) || off.has(n));
   const near = any_.filter((n) => panel.has(lines[names.indexOf(n)]!, /^[FGP]:src$/));
   const own = new Set(near.length ? near : any_.filter((n) => !leavesOf(lines[names.indexOf(n)]!).length));
-  return { panel, plant: item, point, module: di, channels: names, own, on, off, did: m.did, buzzes: judged.buzzes, apart: judged.apart, states: judged.states };
+  return { panel, plant: item, point, module: di, channels: names, own, on, off, byRail: !near.length, did: m.did, buzzes: judged.buzzes, apart: judged.apart, states: judged.states };
 }
 
 /** An analogue output to a plant's input: straight, through contacts, changed over, or given up to a fixed one on a fire. */
