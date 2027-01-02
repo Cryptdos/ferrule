@@ -35,6 +35,11 @@ describe("v0.9 E954: at a { in any box that takes one", () => {
     expect(src("FieldInput").match(/data-codes=\{fields \? "" : undefined\}/g)).toHaveLength(2);
     expect(src("DataGrid")).toContain('data-codes={c.codes ? "" : undefined}');
     expect(src("CharsWindow")).toContain('data-codes=""');
+    // A note's, a detail's title (*LAMPS, {project:panelName}*, KS-01) and a layout item's own name, as they're drawn filled in.
+    for (const f of ["MarkdownEditor", "SheetsWindow", "TemplatesDialog"]) expect(src(f)).toContain('data-codes=""');
+    expect(src("PropGrid")).toContain('data-codes={e.codes ? "" : undefined}');
+    expect(src("GaProps")).toMatch(/id: "genName"[^\n]*kind: "text", codes: true/);
+    expect(src("GaProps")).not.toContain("fields={false}");
     // Up, down, Enter, Tab and Esc are the list's while it's open, before its grid's or its window's.
     expect(src("CodePick")).toContain("onkeydowncapture={key}");
     expect(src("CodePick")).toContain("e.stopImmediatePropagation();");

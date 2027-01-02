@@ -182,7 +182,7 @@
       c = "Detail";
       const f = frameOf(proj, it.id);
       add({ id: "letter", category: c, label: "Letter", value: it.letter ?? "", editor: { kind: "text" }, why: "The detail's name: on its circle here and under its frame on a sheet", ...here(it.letter) });
-      add({ id: "detailTitle", category: c, label: "Title", value: it.text ?? "", editor: { kind: "held" }, why: "Its title (SUPPLY FAN, say): drafting characters offered", ...here(it.text) });
+      add({ id: "detailTitle", category: c, label: "Title", value: it.text ?? "", editor: { kind: "held" }, why: "Its title: SUPPLY FAN, say. Short codes and drafting characters are offered", ...here(it.text) });
       if (f) add({ id: "detailShown", category: c, label: "Shown", value: `sheet ${f.page.number} at ${zoomText(f.it.zoom ?? 1)}`, editor: { kind: "link", to: `goto:${f.it.id}` }, why: "Show its frame on its sheet" });
       else add({ id: "detailShown", category: c, label: "Shown", value: "not yet", editor: { kind: "read" }, warn: true, why: "Not shown yet: add a detail sheet and use Place detail… there" });
     }
@@ -320,7 +320,7 @@
     if (it.kind === "device" && !it.refs?.length && !it.module) {
       // The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's.
       c = "Generic part";
-      add({ id: "genName", category: c, label: "Name", value: it.text ?? "", editor: { kind: "text" }, ...here(it.text), why: "Its name on the bill of materials" });
+      add({ id: "genName", category: c, label: "Name", value: it.text ?? "", editor: { kind: "text", codes: true }, ...here(it.text), why: "Its name on the bill of materials" });
       add({ id: "genTag", category: c, label: "Tag", value: it.tag ?? "", editor: { kind: "text", placeholder: "e.g. HMI1", tag: true }, ...here(it.tag), why: "Printed on it. Letters go to capitals, and a space to a hyphen" });
       // An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it.
       add({ id: "genCutout", category: c, label: "Cut-out", value: it.cutout ?? "", editor: { kind: "text", placeholder: "e.g. 186 x 138" }, ...here(it.cutout), why: "In mm: 22.3 round, 92 x 92, or 120 x 40 oval" });
@@ -688,7 +688,7 @@
   {#if one}
     {@const it = one}
     {#if r.id === "detailTitle"}
-      <RowField {editor} fields={false} placeholder="e.g. SUPPLY FAN" value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} />
+      <RowField {editor} placeholder="e.g. SUPPLY FAN" value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} />
     {:else if r.id === "plateText"}
       <!-- With the picker (v0.8 E306): a field (its serial number, say) or a drafting character where the caret is. -->
       <RowField {editor} multiline value={it.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, it.id, { text: v }))} />
