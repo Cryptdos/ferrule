@@ -210,6 +210,11 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
     const by = sure() ?? works().first(plant, point);
     // One that only holds it off is its own where nothing's to bring it on, and a rail's input where it has none nearer: neither can be told while there's a contact still to wire.
     if (by && (by.rail || (!by.on && !gives(point))) && works().spareParts()) return byHand({ kind: "part" });
+    // Nor what an input's on by, while there's something on its own way in that's said of itself: a contact on no relay yet that feeds its rail.
+    if (by && gives(point)) {
+      const its = project.plant.find((p) => p.id === by.module)!;
+      if (works().left(its, pointsAsUsed(project, its).find((q) => q.name === by.channel)!)?.why === "told") return byHand({ kind: "part" });
+    }
     const x = its();
     if (x && !x.w.on && by?.on) return byHand({ kind: "held", by });
     return byHand({ kind: "not", ...(by && (by.module !== here.module || by.channel !== here.channel) ? { by } : {}), ...(used ? {} : { bare: true }) });
@@ -217,6 +222,8 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
 
   /** A side with nothing on it; an analogue signal's return is its reference's to say (E341). */
   const loose = (it: PlantItem, q: IoPoint): Side | undefined => (isAnalogueForm(q.form) ? (["sig"] as const) : (["sig", "ret"] as const)).find((k) => { const pins = sidesOf(it, q)[k]; return pins.length > 0 && pins.every((t) => works().loose(it.id, t)); });
+  /** The same, but not where its wire comes to what's said of itself already: a link arrow that goes nowhere, a fuse with nothing on its other side. */
+  const unsaidSide = (it: PlantItem, q: IoPoint): Side | undefined => { const side = loose(it, q); return side && sidesOf(it, q)[side].some((t) => works().cut(it.id, t)) ? undefined : side; };
   /** Where it's wired on both sides and one gets nowhere, what's on the way that says why: a terminal nothing's said of, or one the wiring stops at. */
   const onTheWay = (): Wired | undefined => {
     const way = still();
@@ -227,7 +234,10 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
   if (meet(a, b)) {
     const missing = otherWire(nets.joins, plant, point, module, ch);
     if (unsaid ? !missing : stands()) return { kind: "direct" };
-    if (missing) return (!unsaid && !loose(plant, point) && !loose(module, ch) && onTheWay()) || half(missing);
+    if (missing) {
+      if (unsaid || unsaidSide(plant, point) || unsaidSide(module, ch)) return half(missing);
+      return still()?.why === "told" ? { kind: "direct" } : (onTheWay() ?? half(missing));
+    }
     // Straight to it, and only waiting on the rest; or wired right through so that it makes no odds.
     return unsaid || still() || its()?.own ? { kind: "direct" } : another();
   }
@@ -244,10 +254,10 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
   // By one relay, a wire of it left off. Looked at by the contact it lands on, on the channel for an input, on the plant for an output; one of them will do.
   const each = one && one.coilOn === (gives(point) ? "from" : "to") ? one.contacts.map((contact) => otherWire(nets.joins, plant, point, module, ch, { contact, relay: one.relay })) : [undefined];
   const wire = each.some((x) => !x) ? undefined : each[0];
-  const bare = loose(plant, point);
-  const end = mineIs ? loose(module, ch) : undefined;
+  const bare = unsaidSide(plant, point);
+  const end = mineIs ? unsaidSide(module, ch) : undefined;
   const off =
-    (mineIs && (bare || end || !onTheWay()) && wire) ||
+    (mineIs && (bare || end || !still()) && wire) ||
     (bare && `${sideSaid(point, bare)} ${nets.wired(nets.netsOf(plant.id, sidesOf(plant, point)[bare])) ? "goes nowhere" : "isn't wired"}`) ||
     (end && (gives(point) ? `${end === "sig" ? "signal" : "return"} goes nowhere: ${on}'s ${sideSaid(ch, end)} has nothing on it` : `channel is wired on one side: ${on}'s ${sideSaid(ch, end)} has nothing on it`));
   if (off) return half(off);

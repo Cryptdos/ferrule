@@ -52,7 +52,7 @@ describe("v0.9 E906: a piece drilled and cut on one page", () => {
       expect(d).toEqual([...d].sort((a, b) => a - b));
       for (const g of q.drill!) if (kind(g.what) < 2 && !g.what.endsWith("(continued)")) expect([g.what, Number(/: (\d+) /.exec(g.what)![1])]).toEqual([g.what, g.rows.flatMap((r) => r.each).length]);
     }
-    expect(drills("CP-02").map((q) => [q.head, q.drill!.map((g) => g.what)])).toEqual([["Drill and cut the door", ["Ø3.2: 4 holes", "Ø22.3: 60 holes", "190 × 130 mm: 1 cut-out", "Size not set: ask before cutting"]]]);
+    expect(drills("CP-02").map((q) => [q.head, q.drill!.map((g) => g.what)])).toEqual([["Drill and cut the door", ["Ø3.2: 4 holes", "Ø22.3: 60 holes", "Ø22.5: 1 hole", "190 × 130 mm: 1 cut-out"]]]);
   });
   test("one page a piece: CP-02's door was four, KS-01's eleven; its step says whether it's drilled, cut or both", () => {
     for (const [name] of all) for (const q of drills(name)) expect([name, q.of, q.title]).toEqual([name, q.of, "Drill and cut"]);

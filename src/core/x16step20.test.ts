@@ -41,7 +41,7 @@ describe("E342: analogue signals leaving the panel, screened, the screen on a bo
   });
 
   test("digital signals and power aren't judged; CP-01 stays quiet", () => {
-    expect(all.filter((m) => m.endsWith("with no screen")).every((m) => m.startsWith("Temperature sensor, unscreened"))).toBe(true);
+    expect(all.filter((m) => m.endsWith("with no screen")).map((m) => m.split(" Value")[0])).toEqual(["Temperature sensor, unscreened", "Temperature sensor, in a cable with no screen"]);
     const cp = checkProject(buildCp01(null).project).map((f) => f.message);
     expect(cp.some((m) => m.endsWith("with no screen") || m.includes("drain on no terminal"))).toBe(false);
   });

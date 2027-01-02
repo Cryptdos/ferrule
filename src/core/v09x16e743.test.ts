@@ -51,7 +51,7 @@ describe("E743: a plant in pieces", () => {
     expect(el.params.shows).toBeUndefined();
     setPlantViewShows(p, a.id, el.id, [names[0]!, names[2]!]);
     expect(shown(el)).toEqual(["1", "2", "5", "6"]);
-    expect(designChecks(p).some((x) => x.message === `EF-01: its ${names[1]} isn't drawn yet (To draw)`)).toBe(true);
+    expect(designChecks(p).some((x) => x.message === `1 of 1 plant isn't all drawn yet (EF-01's ${names[1]})`)).toBe(true);
     setPlantViewShows(p, a.id, el.id, names);
     expect(el.params.shows).toBeUndefined();
     expect(shown(el)).toEqual(["1", "2", "3", "4", "5", "6"]);

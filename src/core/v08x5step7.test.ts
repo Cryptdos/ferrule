@@ -89,7 +89,7 @@ describe("v0.8 E112: each section drawn once, on a view showing both or one", ()
     expect(a.params.shows).toBeUndefined();
     expect(shows(a)).toEqual(fan.terminals);
     expect(shows(b)).toEqual([]);
-    expect(checkProject(p).some((f) => /view shows nothing: plant is drawn once, a section at a time/.test(f.message))).toBe(true);
+    expect(checkProject(p).some((f) => /view shows nothing \(.*\): plant is drawn once, a section at a time/.test(f.message))).toBe(true);
     expect(() => setPlantViewShows(p, pg.id, a.id, "power")).toThrow(/has no Power section/);
   });
 });

@@ -206,6 +206,18 @@ export class Editor {
     this.devicePick = ids.length ? { device: ids[0]! } : {};
     this.openWindow("devices");
   }
+  /** *Place parts…* from anywhere (v0.9 E593): Panel opened on its first surface, with the window that places them. */
+  placeParts(): void {
+    const surface = this.project.pages.find((p) => p.surface && p.ga);
+    if (!surface) return this.flash("There's no panel yet: set one up in Panel");
+    this.setPage(surface.id);
+    this.mode = "ga";
+    this.tool = "select";
+    this.placeSymbol = null;
+    this.gaPlace = null;
+    this.selection = [];
+    this.openWindow("place");
+  }
   /** A plant whose panel is to open (v0.8 E348: Check's *Show*), taken by Equipment. Not saved. */
   setUpAsk: string = $state("");
   /**

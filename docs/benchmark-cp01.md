@@ -35,8 +35,8 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 2 | Revisions and the symbol legend |
 | 3 | The door at true scale: two leaves, the lamps, the touchscreen, the label plates |
 | 4, 6, 7, 22 | Spare |
-| 5 | The backplate at true scale: the controller, the panel's parts, the terminal strips, the earth bar (v0.8 E149) |
-| 8 | Power: the incoming supply from below, the incomer isolator, the laptop socket on its RCBO, the power supply with the panel live lamp, the 24 V breaker and healthy lamp, the UPS and its batteries |
+| 5 | The backplate at true scale: the controller, the panel's parts, the terminal strips, the earth bar (v0.8 E149), its trunking meeting at its corners and 60 mm deep; over the isolator, the plate that says what stays live with it off (v0.9 E913) |
+| 8 | Power: the incoming supply from below, the incomer isolator, the laptop socket on its RCBO, the power supply with the panel live lamp, the 24 V breaker and healthy lamp, the UPS and its batteries, their leads orange and 2.5 mm²; the plate over the isolator shown beside it (v0.9 E913, E926) |
 | 9 | Power distribution: the 0 V and 24 V blocks |
 | 10 | Fire alarm interface: three groups, each a fused feed out to the fire alarm's contact back to a healthy relay, and the override switch back to its relay (the AHU's has two) |
 | 11 | Fan control: each fan's run relay on (fire alarm healthy and the BMS's enable) or the override, through its damper's open relay |
@@ -57,14 +57,15 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 
 Each is Ferrule's way of drawing the same thing.
 
-- **The label sheet is the door's label plates.** A label plate goes only on a door, so the inside warning label is on the door too.
+- **The label sheet is the door's label plates.** The inside warning label is on the door with the rest.
+- **What stays live with the isolator off is orange** (v0.9 E913): the 24 V DC, off the UPS's batteries, and the batteries' own leads. A plate on the backplate over the isolator says so, with violet, which is a voltage from outside the panel (v0.9 E921).
 - **Power and local isolators by others** are *Power by others* on the plant, not drawn: the plant view says so on its left.
 - **Each device is drawn once, with all its terminals** (v0.8 E88), its comms port on its own sheet: COM A goes out once (v0.8 E205): by link ends from the controller sheet to the supply fan's three terminals, then fan to fan in the field, by link ends at each device's pins below the boundary, to the extract fan and on to the thermal wheel; from the wheel it comes back through three terminals of its own with nothing else on them, noted as the end of the line, where it's terminated (120 Ω) and tested. The fans sit 6 units lower than the other field devices, for the bus's two rows of field link ends above them; the AHU fan template is the fan without its bus. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
 - **Nothing's typed on a link end** (v0.9 E860): each says what its wire lands on at its other end, *Module 7 AO3 (34-15)* over the supply fan's speed, *PEF-01 FAN FAIL (17-39)* under its channel. On a module's sheet they're straight under their terminals, *On end* (v0.9 E861), clear of the wires either side; a valve's feedback goes out under the rails.
 - **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
 - **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
 - **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.
-- **Every part has a device** (a generic one for each kind), so Check's supply loads are worked out.
+- **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Circuit breaker, 2 pole, 6 A type D*; v0.9 E913), so Check's supply loads are worked out.
 
 ## What's checked
 

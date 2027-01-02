@@ -52,7 +52,8 @@ describe("v0.6 step 7: E30, supplies and devices check each other", () => {
     connect(p, pg, [k.id, "A2"], [r.OV.id, "20"]);
     const coil = device(p, { takes: { v: 24 } });
     k.device = coil.id;
-    expect(findings(p, /takes/)).toEqual([]);
+    // AC or DC isn't picked: its device doesn't say, and is named (v0.9 E929).
+    expect(findings(p, /takes/)).toEqual([expect.stringMatching(/^warning: Device doesn't say what supply it takes, so what feeds R\? can't be checked/)]);
     updateProjectDevice(p, coil.id, { takes: { v: 24, kind: "ac" } });
     expect(findings(p, /takes/)).toEqual([]);
     // Moved onto the mains: a warning.
@@ -98,12 +99,12 @@ describe("v0.6 step 7: E30, supplies and devices check each other", () => {
     expect(findings(p, /is joined to/)).toEqual([]);
   });
 
-  test("a small mock-up with nothing filled in: no comparison, only the count of loads that don't say", () => {
+  test("a small mock-up with nothing filled in: no comparison, only the one line for what has no device (v0.9 E929)", () => {
     const { p, pg, r } = panel();
     const k = addElement(p, pg, "coil", [20, 40]);
     connect(p, pg, [r.CCT.id, "20"], [k.id, "A1"]);
     connect(p, pg, [k.id, "A2"], [r.OV.id, "20"]);
-    expect(findings(p, /takes|gives|returns to|is joined/)).toEqual([]);
+    expect(findings(p, /takes|gives|returns to|is joined/)).toEqual([expect.stringMatching(/^warning: 1 of 1 thing has no device yet/)]);
   });
 
   test("a return to another supply (on trial): a coil from CCT back to N; bonded by a wire, nothing", () => {

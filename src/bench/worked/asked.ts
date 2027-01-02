@@ -7,7 +7,7 @@ import { withElementIndex } from "../../core/elementindex";
 import type { Segment } from "../../core/model";
 import { connect, deleteElements, deleteSegments } from "../../core/ops";
 import { pointRef } from "../../core/points";
-import { advance, compile, settle, type SimState } from "../../core/sim";
+import { advance, compile, settle, type Circuit, type SimState } from "../../core/sim";
 import { takeChannel, wiredTo, wrongChannel } from "../../core/wiredchannels";
 import { wiringOf, type Wired } from "../../core/wiring";
 import { allOut } from "./judges";
@@ -24,20 +24,23 @@ export interface Answer {
  * Whether its own could still be to come, as there's a relay or a contact that could be any line's yet: for an output that only
  * holds it off, with none that brings it on, and an input that only watches a rail. It isn't told, and that one isn't offered.
  */
-const waits = (d: Drawn): boolean => d.panel.spare && (isWorked(d) ? ![...d.own].some((c) => d.on.has(c)) : d.did.includes("nothing of it but the rail"));
+const waits = (d: Drawn): boolean => d.panel.spare && (isWorked(d) ? ![...d.own].some((c) => d.on.has(c)) : !!d.byRail);
 /** What's wrong with an answer of a panel that's all there. */
 function wholeWrong(d: Drawn, channel: string, said: Wired): string | undefined {
   const its = d.own.has(channel);
   if (said.kind === "direct" || said.kind === "via") return its ? undefined : "a wrong channel isn't told";
   if (its) return "a right one is told";
-  // With a relay or a contact that could be any line's yet, or what this channel works working nothing, it isn't all there: that's said of itself.
-  if (said.kind === "part" && (waits(d) || d.panel.idle().some((k) => d.panel.has(`K:${k}`, new RegExp(`^D[ON]:${channel.slice(2)}$`))))) return undefined;
+  // With a relay or a contact that could be any line's yet, or one that this channel works, or the contact that's asked of, working nothing, it isn't all there: that's said of itself.
+  const by = isWorked(d) ? new RegExp(`^D[ON]:${channel.slice(2)}$`) : /^[FGP]:src$/;
+  if (said.kind === "part" && (waits(d) || d.panel.idle().some((k) => d.panel.has(`K:${k}`, by)))) return undefined;
   if (said.kind !== "not" && said.kind !== "held") return `all of it's wired, and it says ${said.kind}`;
   if (said.by ? !d.own.has(said.by.channel) : d.own.size > 0) return said.by ? "it names a wrong one" : "it names none, where there's one";
   // Held off by one that only ever does that, where another brings it on.
   const holds = d.off.has(channel) && !d.on.has(channel) && [...d.own].some((c) => d.on.has(c));
-  if (holds !== (said.kind === "held")) return holds ? "it isn't said to be held off by it" : "it's said to be held off, and isn't";
-  return undefined;
+  if (holds === (said.kind === "held")) return undefined;
+  if (holds) return "it isn't said to be held off by it";
+  // Of two that lock each other out, asked for at once, which is in is down to which is the quicker: held off by it's true where it can be.
+  return d.quicker?.(channel) ? undefined : "it's said to be held off, and isn't";
 }
 /** And of one that's part done, its own channels being those it has once it's all there. */
 function partWrong(d: Drawn, channel: string, said: Wired): string | undefined {
@@ -77,27 +80,52 @@ export function ask(d: Drawn, whole = true): { answers: Answer[]; offered?: stri
   return { answers, ...(offered ? { offered } : {}), ...(offer ? { offer } : {}) };
 }
 
-/** What one of a panel's channels does to its point, or the point to it, as it's drawn, by Simulate, from what its relays were left in. */
-function asDrawn(d: Drawn): (channel: string) => { on: boolean; off: boolean } {
-  const c = compile(d.panel.project);
-  const start = allOut(c);
-  const mine = pointRef(d.plant.id, d.point.name);
-  const hands = c.inputs.filter((i) => !["fuse", "terminal", "isolator"].includes(d.panel.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === i.el)?.symbol ?? ""));
+/** Every way what's worked by hand on a panel can be, as it's drawn, as Simulate has it; as many as there are, or the first four thousand. */
+function* handled(d: Drawn, c: Circuit): Generator<Record<string, number>> {
+  const els = new Map(d.panel.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  // A fuse, a breaker and a terminal stay as they are; an overload's tripped by hand.
+  const hands = c.inputs.filter((i) => { const e = els.get(i.el); return !e || !["fuse", "terminal", "isolator"].includes(e.symbol) || e.params.function === "overload"; });
   const sizes = hands.map((i) => i.positions?.length ?? 2);
   const ways = Math.min(4096, sizes.reduce((x, y) => x * y, 1));
+  for (let i = 0; i < ways; i++) {
+    let r = i;
+    yield Object.fromEntries(hands.map((h, j): [string, number] => { const v = r % sizes[j]!; r = Math.floor(r / sizes[j]!); return [h.el, v]; }));
+  }
+}
+/** The relays that are ever in as a panel's drawn, by Simulate, each way it's worked by hand going on from the last. */
+export function everIn(d: Drawn): Set<string> {
+  const c = compile(d.panel.project);
+  const start = allOut(c);
+  const out = new Set<string>();
+  let was = start;
+  for (const inputs of handled(d, c)) {
+    was = advance(c, settle(c, { ...was, inputs: { ...start.inputs, ...inputs } }), 30);
+    for (const [name, k] of d.panel.coils) if (was.energised[k.id]) out.add(name);
+  }
+  return out;
+}
+/** What one of a panel's channels does to its point, or the point to it, as it's drawn, by Simulate, from what its relays were left in. */
+function asDrawn(d: Drawn): (channel: string) => { on: boolean; off: boolean } {
+  const mine = pointRef(d.plant.id, d.point.name);
   return (name) => {
+    // With its point on it, as a universal one is what the point on it makes it (E746).
+    const its = d.point.channel;
+    d.point.channel = { module: d.module.id, point: name };
+    const c = compile(d.panel.project);
+    if (its) d.point.channel = its;
+    else delete d.point.channel;
+    const start = allOut(c);
     const ref = pointRef(d.module.id, name);
     const [turn, seen] = isWorked(d) ? [ref, mine] : [mine, ref];
     const out = { on: false, off: false };
     let was = start;
-    for (let i = 0; i < ways; i++) {
-      let r = i;
-      const inputs = Object.fromEntries(hands.map((h, j): [string, number] => { const v = r % sizes[j]!; r = Math.floor(r / sizes[j]!); return [h.el, v]; }));
+    let i = 0;
+    for (const inputs of handled(d, c)) {
       const run = (v: number): SimState => advance(c, settle(c, { ...was, inputs: { ...start.inputs, ...inputs, [turn]: v } }), 30);
       const [x, y] = [run(0), run(1)];
       if (!x.energised[seen] && y.energised[seen]) out.on = true;
       if (x.energised[seen] && !y.energised[seen]) out.off = true;
-      if (i % 3 === 0) was = y;
+      if (i++ % 3 === 0) was = y;
     }
     return out;
   };

@@ -23,7 +23,7 @@ describe("v0.8 E48: an earth block's unused terminals aren't listed", () => {
     const e = addElement(p, pg, "earth", [40, 70]);
     connect(p, pg, [b.id, "E1"], [e.id, terminalNames(e)[0]!]);
     refreshConductors(p);
-    const f = checkProject(p);
+    const f = checkProject(p).filter((x) => x.key !== "unnumbered");
     expect(f.filter((x) => x.ids.includes(b.id))).toEqual([]);
     expect(f.filter((x) => x.ids.includes(empty.id)).map((x) => x.message.replace(/^Sheet \d+: \S+ /, ""))).toEqual(["isn't connected"]);
   });

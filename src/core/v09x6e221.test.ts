@@ -23,7 +23,8 @@ const made = (more: Parameters<typeof addPlant>[4] = {}) => {
   setPlantDesign(p, ahu.id, { system: addSystem(p, "AHU-01") });
   return { p, ahu };
 };
-const line = (p: ReturnType<typeof newProject>) => checkProject(p).filter((f) => /To draw/.test(f.message)).map((f) => [f.level, f.message]);
+/** One line for them all since v0.9 E929, *Show* opening To draw. */
+const line = (p: ReturnType<typeof newProject>) => checkProject(p).filter((f) => f.opens === "todraw").map((f) => [f.level, f.message]);
 
 describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
   for (const inPanel of [false, true])
@@ -32,7 +33,7 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
       if (inPanel) setPlantDesign(p, ahu.id, { inPanel: true });
       const one = () => toDraw(p)[inPanel ? "panel" : "plant"].find((x) => x.item.id === ahu.id)!;
       expect(one()).toMatchObject({ sheets: [], left: "not drawn" });
-      expect(line(p)).toEqual([["info", "AHU-01 Air handling unit: in Design, not drawn yet (To draw)"]]);
+      expect(line(p)).toEqual([["warning", "1 of 1 plant isn't drawn yet (AHU-01)"]]);
 
       const a = placePlantView(p, p.pages[0]!.id, ahu.id, [10, 20]);
       expect(one()).toMatchObject({ sheets: [1], left: "" });
@@ -40,7 +41,7 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
 
       setPlantViewShows(p, p.pages[0]!.id, a.id, "power");
       expect(one()).toMatchObject({ sheets: [1], left: "Controls not drawn" });
-      expect(line(p)).toEqual([["info", "AHU-01: its Controls aren't drawn yet (To draw)"]]);
+      expect(line(p)).toEqual([["warning", "1 of 1 plant isn't all drawn yet (AHU-01's Controls)"]]);
       // Said once, as a plant on no sheet is: not its terminals again as a warning.
       expect(checkProject(p).filter((f) => /not shown on any sheet/.test(f.message))).toEqual([]);
 
@@ -54,7 +55,7 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
 
       deleteElements(p, p.pages[0]!.id, [a.id]);
       expect(one().left).toBe("Power not drawn");
-      expect(line(p)).toEqual([["info", "AHU-01: its Power isn't drawn yet (To draw)"]]);
+      expect(line(p)).toEqual([["warning", "1 of 1 plant isn't all drawn yet (AHU-01's Power)"]]);
     });
 
   test("one whose terminals are all its power has nothing left to draw", () => {

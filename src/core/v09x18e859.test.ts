@@ -16,7 +16,7 @@ describe("v0.9 E859: heating and cooling together", () => {
   test("CP-02: no switch position or output brings the two relays in together, from any other", () => {
     const { project: p, plant, parts, modules } = buildCp02(null);
     const c = compile(p);
-    const healthy = { [`plant:${plant.FAI!.id}:Healthy`]: 1, [`plant:${plant.PU1!.id}:Healthy`]: 1, [`plant:${plant.PU2!.id}:Healthy`]: 1 };
+    const healthy = { [`plant:${plant.FAI!.id}:Healthy`]: 1, [`plant:${plant.ES!.id}:Healthy`]: 1, [`plant:${plant.PU1!.id}:Healthy`]: 1, [`plant:${plant.PU2!.id}:Healthy`]: 1 };
     const out = (ch: string) => `plant:${modules[8]!.id}:${ch}`;
     const to = (s: SimState, a: At) => settle(c, { ...s, inputs: { ...healthy, [parts.selHOA2!.id]: a.hoa, [parts.selMode!.id]: a.mode, [out("DO2")]: a.heat, [out("DO3")]: a.cool } });
     const both = (s: SimState) => ({ heat: !!s.energised[parts.kHeat!.id], cool: !!s.energised[parts.kCool!.id] });

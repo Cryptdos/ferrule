@@ -29,8 +29,8 @@ describe("v0.9 E919: Terminals… opens on a list of every strip", () => {
     expect(by.get("X14")).toMatchObject({ where: ["Wall C1|C2: right face, Rail 1"], blocks: 5, drawn: 5, placed: 5 });
     // One whose blocks have no number of Draft's, and one on no rail yet.
     expect(by.get("X30")).toMatchObject({ where: ["Backplate C1, Rail 1"], blocks: 8, drawn: 0, placed: 0 });
-    expect(by.get("X12")).toEqual({ strip: "X12", where: [], kept: false, blocks: 0, drawn: 7, placed: 0 });
-    expect(all.filter((l) => l.placed < l.drawn).map((l) => `${l.strip} ${l.drawn - l.placed}`)).toEqual(["X0 4", "X12 7", "X13 15", "X16 5", "X35 9", "X36 3", "X37 4", "X38 2"]);
+    expect(by.get("X12")).toEqual({ strip: "X12", where: [], kept: false, blocks: 0, drawn: 9, placed: 0 });
+    expect(all.filter((l) => l.placed < l.drawn).map((l) => `${l.strip} ${l.drawn - l.placed}`)).toEqual(["X0 4", "X12 9", "X13 15", "X16 5", "X35 9", "X36 3", "X37 4", "X38 2"]);
   });
   test("CP-01's 7, every terminal on a block", () => {
     const all = stripLines(buildCp01(null).project);

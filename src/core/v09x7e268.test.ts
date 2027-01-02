@@ -13,7 +13,7 @@ import type { Solid } from "./solids";
 function db01() {
   const { project: p } = buildDb01(null);
   const plate = panelPlates(p)[0]!;
-  const it = plate.gaItems!.find((x) => gaItemDevice(p, x)?.name === "Circuit breaker, C32A, 3 pole")!;
+  const it = plate.gaItems!.find((x) => gaItemDevice(p, x)?.name === "Circuit breaker, 3 pole, 20 A type C")!;
   const dev = gaItemDevice(p, it)!;
   return { p, plate, it, dev };
 }

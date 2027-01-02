@@ -8,7 +8,7 @@ import { buildKs01 } from "../bench/ks01";
 import { INV, INV_PLATE, inventory, inventoryPages, type InvLine } from "./inventory";
 import { panelPlates } from "./ga";
 import { newProject, type Project } from "./model";
-import { addGaItem, ensurePanel } from "./ops";
+import { addGaItem, ensurePanel, setDevices } from "./ops";
 import { PACK_BOTTOM } from "./packpages";
 import { platesToMake } from "./platemake";
 import { PLATES_TOP } from "./platesheet";
@@ -35,9 +35,14 @@ describe("v0.9 E933: tags only where there's something to ask about", () => {
       expect(inv.fixings.filter((r) => r.tags)).toEqual([]);
     }
   });
-  test("CP-02's two transformers and its fuses with no rating, by their tags and their terminals", () => {
-    const inv = inventory(of("CP-02"));
-    expect(inv.parts.filter((r) => r.tags).map((r) => r.tags)).toEqual(["TX-2-14", "TX-14-19"]);
+  test("CP-02's two transformers with no device and its fuses with no rating, by their tags and their terminals", () => {
+    // As they were till v0.9 E913 finished it: nothing's left to ask about on it now.
+    expect(inventory(of("CP-02")).parts.concat(inventory(of("CP-02")).strips).filter((r) => r.tags)).toEqual([]);
+    const { project: p, parts } = buildCp02(null);
+    setDevices(p, [parts.tx1, parts.tx2].map((e) => `el:${e!.id}`), null);
+    for (const pg of p.pages) for (const e of pg.elements) if (e.symbol === "terminal" && e.params.function === "fuse") delete e.params.rating;
+    const inv = inventory(p);
+    expect(inv.parts.filter((r) => r.tags).map((r) => r.tags)).toEqual(["TX-2-14, TX-14-19"]);
     expect(inv.strips.filter((r) => r.tags).map((r) => [r.what, r.n, r.tags!.split(", ").length])).toEqual([["Fuse, 5×20 mm, NO RATING", "12", 12]]);
   });
   test("a fused terminal with no number on it, by the strip it's on", () => {

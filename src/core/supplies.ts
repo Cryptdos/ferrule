@@ -18,7 +18,7 @@ import { voltageSupplies } from "./voltage";
 import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
-import { givesOf, takesList, type Taken } from "./devices";
+import { givesOf, takesList, type ProjectDevice, type Taken } from "./devices";
 import { linePins } from "./points";
 import { socketTakes } from "./sockets";
 import { circuitOf, pinNode, type Circuit } from "./sim";
@@ -116,10 +116,17 @@ const plantTakes = (project: Project, item: PlantItem | undefined, point?: IoPoi
   return voltageSupplies(point.signal);
 };
 
+/** The first few of some names, and how many more there are: *R1-4, R1-6, R1-9 and 12 more*. */
+export const firstFew = (names: readonly string[], most = 3): string => (names.length <= most + 1 ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`);
+
 interface SupplyFinding {
   level: "error" | "warning" | "info";
   message: string;
   ids: string[];
+  key?: string;
+  inDevices?: string[];
+  /** The conductor it's about. */
+  dist?: string;
 }
 
 
@@ -371,13 +378,19 @@ export function fedWith(project: Project, c = circuitOf(project)): Map<string, S
 /**
  * M11: a load that says what it accepts, fed from a supply that gives
  * something else (*K3 takes 24 V AC; it's fed from G1, 24 V DC*), and one
- * line counting the loads that don't say. Loads no supply reaches are F2's.
+ * line for the devices that don't say, named (v0.9 E929); a load with no device is CK-19's. Loads no supply reaches are F2's.
  */
 export function supplyChecks(project: Project, c = circuitOf(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   const r = reach(project, c);
   const at = onEnds(project, r);
-  let unstated = 0;
+  /** The devices that don't say, and the loads each leaves unsaid. */
+  const silent = new Map<ProjectDevice, Set<string>>();
+  const unsaid = (l: Circuit["loads"][number]) => {
+    const plant = /^plant:([^:]+):/.exec(l.el)?.[1];
+    const d = deviceOf(project, plant ? project.plant.find((p) => p.id === plant)?.device : project.pages.flatMap((pg) => pg.elements).find((e) => e.id === l.el)?.device);
+    if (d) silent.get(d)?.add(l.el) ?? silent.set(d, new Set([l.el]));
+  };
   for (const l of c.loads) {
     if (l.kind === "dry") continue;
     const takes = loadAccepts(project, l.el);
@@ -386,14 +399,14 @@ export function supplyChecks(project: Project, c = circuitOf(project)): SupplyFi
     // own reaches the supply's, with every switch closed. One finding a load; E124's say a line that's wrong.
     const three = l.lines?.length === 3 ? threeLineTakes(project, c, l, at, takes) : undefined;
     if (three !== undefined) {
-      if (three === "unstated") unstated++;
+      if (three === "unstated") unsaid(l);
       else if (three) out.push(three);
       continue;
     }
     const fed = acrossLoad(r, at, l);
     if (!fed.length) continue;
     if (!takes.length) {
-      unstated++;
+      unsaid(l);
       continue;
     }
     const who = c.names.get(l.el) ?? l.el;
@@ -406,9 +419,17 @@ export function supplyChecks(project: Project, c = circuitOf(project)): SupplyFi
   out.push(...lineChecks(c, at));
   out.push(...sourceChecks(project, c, r, at));
   out.push(...returnChecks(project, c, r, at));
-  // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
-  const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
-  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  if (silent.size) {
+    const names = [...silent.keys()].map((d) => d.name);
+    const loads = [...silent.values()].flatMap((x) => [...x]);
+    out.push({
+      level: "warning",
+      key: "device-takes",
+      message: `${names.length === 1 ? `${names[0]} doesn't say what supply it takes` : `${names.length} devices don't say what supply they take (${names.slice(0, 3).join("; ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""})`}, so what feeds ${firstFew(loads.map((el) => c.names.get(el) ?? el))} can't be checked: say it in Devices…`,
+      ids: loads.filter((el) => !el.startsWith("plant:")),
+      inDevices: [...silent.keys()].map((d) => d.id),
+    });
+  }
   return out;
 }
 
@@ -687,7 +708,7 @@ export function distributionChecks(project: Project, c = circuitOf(project)): Su
     const sup = project.supplies.find((x) => x.id === d.supply);
     const ins = sup ? project.pages.filter((pg) => pg.elements.some((e) => e.symbol === "supply" && e.params.supply === sup.id)).map((pg) => pg.number) : [];
     const how = ins.length ? `: ${sup!.name} comes in on sheet ${ins.join(", ")}, and no wire joins them` : "";
-    out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it${how}`, ids: [...loads].filter((x) => !/^plant:/.test(x)) });
+    out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it${how}`, ids: [...loads].filter((x) => !/^plant:/.test(x)), dist: d.id });
   }
   return out;
 }
@@ -796,7 +817,7 @@ export function switchedLineChecks(project: Project, c = circuitOf(project)): Su
     const bars = project.pages.flatMap((pg) => pg.elements).filter((e) => isBar(e) && e.params.dist === id).map((e) => e.id);
     // A neutral needn't be switched (v0.9 E161: a three-pole isolator leaves a board's fed straight), but it's fed.
     const why = roleFeeds(d.role) ? `is switched from ${from.name}, but nothing on the drawing switches it` : `comes from ${from.name}, but nothing on the drawing joins them`;
-    out.push({ level: "warning", message: `${sup.name} ${d.name} ${why}`, ids: bars });
+    out.push({ level: "warning", message: `${sup.name} ${d.name} ${why}`, ids: bars, dist: d.id });
   }
   return out;
 }

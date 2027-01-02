@@ -107,9 +107,9 @@ describe("CP-02 fixture", () => {
     expect(byName("LT").from).toBe(byName("CCT").id);
   });
 
-  test("the door-interlocked isolator, the emergency stop's head, the UPS's output a supply of its own", () => {
+  test("the door-interlocked isolator, the emergency stop plant, healthy till it's pressed (v0.9 E913), the UPS's output a supply of its own", () => {
     expect(X.qInc!.params.operator).toBe("door");
-    expect(X.estop!.params.head).toBe("estop");
+    expect(ex.plant.ES!.points!.map((q) => [q.name, q.form, q.roles])).toEqual([["Healthy", "contact", { 1: "common", 2: "no" }]]);
     const out = ex.plant.UPS!.points!.find((q) => q.name === "Output")!;
     expect([out.form, out.join, out.follows!.map((c) => c.on)]).toEqual(["supply-out", "or", [true, false]]);
   });
@@ -131,50 +131,38 @@ describe("CP-02 fixture", () => {
     expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B Issued for construction", "C As built"]);
   });
 
-  test("checks: no errors; six warnings, the door isolator's handle with no cut-out set (v0.9 E6), the analogue signals' reference (v0.8 E341), and 25 unscreened (E342); its notes the ones the benchmark lists, the modules' spares one of them", () => {
+  test("checks: no errors and no warnings (v0.9 E913, R62); its notes the ones the benchmark lists, the modules' spares one of them", () => {
     const found = checkProject(p);
-    expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
-    const all = found.filter((m) => m.level === "warning").map((m) => m.message);
-    // Every analogue signal out to the field through X3 and X6 with no cable screen (E342: right by the rule; plan §6).
-    const bare = all.filter((m) => / with no screen$/.test(m));
-    expect(bare).toHaveLength(25);
-    // A terminal on a supply by its supply's number since v0.9 E483 (*X3:4*, the 0 V's).
-    expect(bare.every((m) => /'s signal leaves the panel on X[36]:(\d+-\d+|\d+), X[36]:(\d+-\d+|\d+) with no screen$/.test(m))).toBe(true);
-    const warnings = all.filter((m) => !bare.includes(m));
-    // The universal modules' commons are on the 24 V DC 0 V rail; the toilet fan's speed returns to the controls' 0 V,
-    // and the 24 V AC pressure transmitters' signals to G0: nothing joins those to the DC 0 V on the drawing (E341,
-    // right by the drawing; to rule, plan §6).
-    expect(warnings.map((m) => m.replace(/ \(\d+-\d+\)/, ""))).toEqual([
-      "Toilet extract fan (by others) Speed (EF-01)'s signal has no reference: its Return doesn't reach A18-7:IO11's common or 0 V",
-      "Air handling unit 1 remote pressure sensor 1 Value (AHU-01-PT-01)'s signal has no reference: its Return doesn't reach A16-7:IO13's common or 0 V",
-      "Air handling unit 1 remote pressure sensor 2 Value (AHU-01-PT-02)'s signal has no reference: its Return doesn't reach A16-7:IO14's common or 0 V",
-      "Air handling unit 2 remote pressure sensor 1 Value (AHU-02-PT-01)'s signal has no reference: its Return doesn't reach A18-7:IO5's common or 0 V",
-      "Air handling unit 2 remote pressure sensor 2 Value (AHU-02-PT-02)'s signal has no reference: its Return doesn't reach A18-7:IO6's common or 0 V",
-      // Its isolator's device gives no cut-out (v0.9 E6, CK-114): left as found, the user's call (plan §6).
-      "Door: Q2-7's handle has no cut-out set: give its device a cut-out",
-    ]);
-    const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), (\d+ devices?( and \d+ strips?)?|\d+ strips?)/, "rail fill")))];
+    expect(found.filter((m) => m.level !== "info").map((m) => m.message)).toEqual([]);
+    const notes = [...new Set(found.map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), (\d+ devices?( and \d+ strips?)?|\d+ strips?)/, "rail fill")))];
     expect(notes).toEqual([
-      "73 items have a fixed tag or a locked number",
-      // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
+      "74 items have a fixed tag or a locked number",
       "Spare: 17 controller channels",
-      // Heat pump 2's two enables, each by its relay behind the other's interlock (v0.9 E859, E890).
-      "EMERGENCY STOP (ES-2-47) is drawn in the field but isn't plant in Design's table",
-      // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along
-      // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.
       // A number with no room on its wire's left nor along it (E238) still sits on a wire. Heat pump 2's did too, its wire
       // back through both contacts' tags beside it, till they were drawn clear of it (v0.9 E898).
       "wire 12-29's number sits on a wire: slide it clear along its wire",
-      // The earth points the job needs, always said (v0.8 E230).
+      // The earth points the job needs, always said (v0.8 E230): its sensors' screens land on the strips (v0.9 E913).
       "5 earth connections on the drawing; the layout's bars have 10 ways",
-      "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       // Each rail's fill, its strips named apart since v0.9 E397.
       "rail fill",
-      // A rail with less than 20% spare (v0.9 E9), a rule of thumb: two now, the strips on their rails counted.
+      // A rail with less than 20% spare (v0.9 E9), a rule of thumb.
       "18% spare, less than 20%",
-      // 12% since v0.9 E485, its strips' fused screw blocks 8 mm wide (15% before).
-      "12% spare, less than 20%",
     ]);
+  });
+
+  test("every analogue signal out to the field in a screened cable, its screen on an earth terminal; its return on the 0 V the universal modules' commons are on (v0.9 E913)", () => {
+    const screens = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "screen").map((e) => ({ pg, e })));
+    expect(screens).toHaveLength(25);
+    for (const { pg, e } of screens) {
+      expect(e.params.screened).toBe(true);
+      const drain = pg.segments.find((s) => s.from[0] === e.id || s.to[0] === e.id)!;
+      const end = pg.elements.find((x) => x.id === (drain.from[0] === e.id ? drain.to[0] : drain.from[0]))!;
+      expect([end.symbol, end.params.function]).toEqual(["terminal", "earth"]);
+    }
+    // The 24 V AC sensors' G0 and the DC's 0 V joined in the one place, by the controller.
+    const dist = (e: { params: Record<string, unknown> }) => p.distributions.find((d) => d.id === e.params.dist)?.name;
+    const joins = p.pages.flatMap((pg) => pg.segments.filter((s) => { const on = [s.from, s.to].map(([id]) => pg.elements.find((e) => e.id === id)!); return on.every((e) => e.symbol === "rail") && dist(on[0]!) !== dist(on[1]!); }).map(() => pg.number));
+    expect(joins).toEqual([15]);
   });
 
   test("heat pump 2's isolation valves: driven from the digital outputs through its mode relays, their end switches to the inputs", () => {
@@ -210,6 +198,7 @@ describe("CP-02 simulation", () => {
   const pt = (it: { id: string }, point: string) => `plant:${it.id}:${point}`;
   const healthy = (s = initialState(c)) => {
     s = toggle(c, s, pt(ex.plant.FAI!, "Healthy"));
+    s = toggle(c, s, pt(ex.plant.ES!, "Healthy"));
     s = toggle(c, s, pt(ex.plant.PU1!, "Healthy"));
     return toggle(c, s, pt(ex.plant.PU2!, "Healthy"));
   };
@@ -220,10 +209,11 @@ describe("CP-02 simulation", () => {
     return s;
   };
 
-  test("at rest the fire alarm isn't healthy: its relay out, its lamp lit, FCCT dead", () => {
+  test("at rest the fire alarm and the emergency stop aren't healthy: their relays out, their lamps lit, FCCT dead", () => {
     const s = initialState(c);
     expect(s.energised[X.kFR!.id]).toBeFalsy();
-    expect(s.lamps[lampOf("FIRE ALARM ACTIVATED").id]).toBe(true);
+    expect(s.energised[X.kES!.id]).toBeFalsy();
+    for (const lamp of ["FIRE ALARM ACTIVATED", "EMERGENCY STOP ACTIVATED"]) expect(s.lamps[lampOf(lamp).id]).toBe(true);
     expect(s.lamps[X.hLive!.id]).toBe(true);
     expect(s.lamps[X.hHealthy!.id]).toBe(true);
   });
@@ -251,13 +241,13 @@ describe("CP-02 simulation", () => {
     expect(s.lamps[lampOf("FIRE ALARM ACTIVATED").id]).toBe(true);
   });
 
-  test("the emergency stop latches and drops FCCT; released, the unit in Hand runs again", () => {
+  test("the emergency stop drops FCCT; healthy again, the unit in Hand runs", () => {
     let s = turn(healthy(), selOn(9), 1);
-    s = toggle(c, s, X.estop!.id);
+    s = toggle(c, s, pt(ex.plant.ES!, "Healthy"));
     expect(s.energised[X.kES!.id]).toBeFalsy();
     expect(s.energised[X.ahu1run!.id]).toBeFalsy();
     expect(s.lamps[lampOf("EMERGENCY STOP ACTIVATED").id]).toBe(true);
-    s = toggle(c, s, X.estop!.id);
+    s = toggle(c, s, pt(ex.plant.ES!, "Healthy"));
     expect(s.energised[X.ahu1run!.id]).toBe(true);
   });
 

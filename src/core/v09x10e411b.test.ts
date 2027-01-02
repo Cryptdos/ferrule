@@ -19,7 +19,7 @@ describe("v0.9 E411: Design's Parts, a row a strip", () => {
   test("how many of its numbers are placed, and the rail it's on", () => {
     const p = ks();
     const said = Object.fromEntries(stripsPlaced(p).map((s) => [s.strip, stripPlacedSaid(s)]));
-    expect(said).toMatchObject({ X0: "28 of 32 placed, rail 3", X5: "11 of 11 placed, rail 4", X22: "7 of 7 placed, rail 10", X12: "0 of 7 placed, on no rail" });
+    expect(said).toMatchObject({ X0: "28 of 32 placed, rail 3", X5: "11 of 11 placed, rail 4", X22: "7 of 7 placed, rail 10", X12: "0 of 9 placed, on no rail" });
     expect(said.X19).toBe("4 of 4 placed, rail 9");
   }, 120000);
   test("on two rails, both said", () => {

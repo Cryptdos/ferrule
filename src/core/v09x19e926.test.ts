@@ -165,9 +165,10 @@ describe("v0.9 E926: a label plate shown on a sheet", () => {
     const { p, sheet, plate, put } = rig();
     put();
     const list = plateChoices(p);
-    expect(list.map((c) => c.tag)).toEqual(["LP1", "LP2", "LP3", "LP4", "LP5"]);
+    expect(list.map((c) => c.tag)).toEqual(["LP1", "LP2", "LP3", "LP4", "LP5", "LP6"]);
     expect(list.find((c) => c.id === plate().id)).toEqual({ id: plate().id, tag: "LP2", words: "DANGER 230 VOLTS ISOLATE AT SOURCE BEFORE OPENING", where: "Door", w: 380, h: 50, on: [sheet.number] });
-    expect(list.filter((c) => c.on.length)).toHaveLength(1);
+    // CP-01 shows one itself, the plate by its isolator (v0.9 E913).
+    expect(list.filter((c) => c.on.length).map((c) => [c.tag, c.on])).toEqual([["LP2", [sheet.number]], ["LP6", [8]]]);
     // A project with no plate: none, and the window says so.
     expect(plateChoices(newProject("t"))).toEqual([]);
     expect(src("PlatesWindow.svelte")).toContain("No label plate on the panel yet");

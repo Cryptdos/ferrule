@@ -7,18 +7,18 @@
  * Drawn entirely through the core operations, as the editor and the MCP
  * tools draw. Tags and wire numbers come from Renumber.
  *
- * - A four-pole main isolator, its supply by others, onto a rail for each
- *   line and the neutral, and a local earth bar, carried across the sheets
- *   by their names at both ends.
+ * - A four-pole main isolator, its supply by others, onto a distribution
+ *   block for each line and the neutral, and a local earth bar, carried
+ *   across the sheets as rails named at both ends.
  * - Six three-phase ways: one through an energy meter in the panel (a
  *   *Through* point for each line and the neutral, its comms port on a
  *   Modbus network) to plant by others; one to an extract fan; one split to
  *   its lines, L1 feeding an anti-condensation heater through a panel
- *   thermostat; the rest spare, their breakers drawn and noted.
+ *   thermostat; the rest spare, their breakers fitted.
  * - The cover's wire sizes table, a revision list with its status, the door
  *   with its rain hood, danger label plate and panel data, the backplate.
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts, giveDevices } from "./devicefill";
 import { isStripCand, layStripAt, withStrips } from "./strips";
 import type { Avoid } from "libavoid-js";
 import { refreshConductors } from "../core/conductors";
@@ -54,7 +54,7 @@ import { arrangeAsNet, ensurePanel,
   setWireKind,
   setStripSettings,
 } from "../core/ops";
-import { deviceRows, newDeviceFor } from "../core/devicerows";
+import { newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -139,7 +139,7 @@ function build(avoid: Avoid | null): Db01 {
   );
   setPlantDesign(p, EM.id, { inPanel: true, connects: "comms", protocol: "Modbus RTU" });
   // The anti-condensation heater in the panel, on its thermostat.
-  const HTR = addPlant(p, "HTR-01", "Anti-condensation heater, 30 W", ["L", "N"], { prefix: "E", points: [pt("Power", "supply-in", ["L", "N"], ["line", "neutral"])] });
+  const HTR = addPlant(p, "HTR-01", "30 W anti-condensation heater", ["L", "N"], { prefix: "E", points: [pt("Power", "supply-in", ["L", "N"], ["line", "neutral"])] });
   setPlantDesign(p, HTR.id, { inPanel: true });
   // What the ways feed, in the field: power only.
   const load = (tag: string, desc: string, mark?: PlantMark) => {
@@ -194,10 +194,10 @@ function build(avoid: Avoid | null): Db01 {
     return { l1: l1!, l2: l2!, l3: l3!, n: n!, e };
   };
   type Bars = ReturnType<typeof bars>;
-  const breaker = (x: number, y: number, poles: number, label: string) => add("isolator", x, y, { label, params: { function: "breaker", poles, operator: "none" } });
+  const breaker = (x: number, y: number, poles: number, rating: string, label = "") => add("isolator", x, y, { label, params: { function: "breaker", poles, operator: "none", rating } });
   /** A three-pole breaker at x, its poles tapped off L1, L2 and L3. */
-  const threePole = (b: Bars, x: number, y: number, label: string) => {
-    const q = breaker(x, y, 3, label);
+  const threePole = (b: Bars, x: number, y: number, rating: string, label = "") => {
+    const q = breaker(x, y, 3, rating, label);
     w(tap(b.l1, x), [q, "1"]);
     w(tap(b.l2, x + 3), [q, "3"]);
     w(tap(b.l3, x + 6), [q, "5"]);
@@ -216,7 +216,6 @@ function build(avoid: Avoid | null): Db01 {
     w([t, "2"], [v, pin]);
     return t;
   };
-  const notFitted = (x: number, y: number) => text(x, y, "BREAKER\nNOT FITTED");
 
   // ===========================================================================
   // Sheet 1: cover. The wire sizes and colours, the field terminal note, the title.
@@ -247,28 +246,29 @@ function build(avoid: Avoid | null): Db01 {
   // As CP-01's power sheet: no boundary, the supply's arrows coming up from below.
   page = addPage(p, "Mains incomer", spare.id);
   addSection(p, page.id, "MAINS INCOMER", [2, 2, 146, 84]);
-  const b10 = bars();
-  const qInc = add("isolator", 12, 40, { label: "250A MAIN\nINCOMER\nISOLATOR", params: { poles: 4, aux: 0, operator: "door" } });
-  const inc = add("supply", 12, 80, { params: { supply: mains.id } });
+  // A distribution block on each line and the neutral (v0.9 E913, E928): the tails land on it, and every way's wires come off it.
+  const IX = 24;
+  const blocks = [L1, L2, L3, N].map((d, i) => add("busbar", IX - 6, 8 + 3 * i, { params: { dist: d.id, length: 50 } }));
+  const e10 = add("rail", IX - 6, 20, { params: { dist: EARTH_DIST, length: 50, bothEnds: true } });
+  text(IX + 50, 11, "A DISTRIBUTION BLOCK ON EACH LINE AND THE NEUTRAL:\n120 mm² IN, 2.5 mm² OUT TO EACH WAY");
+  const qInc = add("isolator", IX, 44, { label: "MAIN\nINCOMER\nISOLATOR", params: { poles: 4, aux: 0, operator: "door", rating: "250 A" } });
+  const inc = add("supply", IX, 80, { params: { supply: mains.id } });
   setFlip(p, page.id, [inc.id], true);
-  text(26, 80, "400V 3PH+N+E 50Hz\nSUPPLY (BY OTHERS)");
+  text(IX + 14, 80, "400V 3PH+N+E 50Hz\nSUPPLY (BY OTHERS)");
   const legs = (["L1", "L2", "L3", "N"] as const).map((c, i) => w([inc, c], [qInc, String(2 * i + 2)]));
   // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
   setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
-  w([qInc, "1"], tap(b10.l1, 12));
-  w([qInc, "3"], tap(b10.l2, 15));
-  w([qInc, "5"], tap(b10.l3, 18));
-  w([qInc, "7"], tap(b10.n, 21));
+  blocks.forEach((b, i) => w([qInc, String(2 * i + 1)], tap(b, IX + 3 * i)));
   // The supply's earth onto the earth bar.
-  const eInc = add("earth", 30, 65, { params: { type: "protective" } });
-  w(tap(b10.e, 30), [eInc, "E"]);
+  const eInc = add("earth", IX + 18, 65, { params: { type: "protective" } });
+  w(tap(e10, IX + 18), [eInc, "E"]);
   const incSheet = page;
 
   // ===========================================================================
   // Sheet 11: way 1, through the energy meter to the toilet AHU.
   sheet("Way 1: toilet AHU, metered");
   const b11 = bars();
-  const q1 = threePole(b11, 12, 24, "C32A");
+  const q1 = threePole(b11, 12, 24, "20 A type C");
   const em = view(EM, 12, 36);
   setGroupSide(p, page.id, em.id, "OUT", "bottom");
   // Its supply in straight under the breaker's outputs.
@@ -296,15 +296,15 @@ function build(avoid: Avoid | null): Db01 {
   // Sheet 12: way 2, spare, a future kitchen exhaust fan.
   sheet("Way 2: spare");
   const b12 = bars();
-  const q2 = threePole(b12, 30, 28, "SPARE");
-  notFitted(42, 30);
+  const q2 = threePole(b12, 30, 28, "16 A type C", "SPARE");
   text(30, 40, "SPARE OUTGOING WAY 2, L1/L2/L3\nFUTURE PROVISION: KITCHEN EXHAUST FAN");
 
   // ===========================================================================
   // Sheet 13: way 3 to the kitchenette extract fan; way 4 split to its lines, L1 the heater on its thermostat.
   sheet("Ways 3 and 4: extract fan, heater");
   const b13 = bars();
-  const q3 = threePole(b13, 12, 28, "B4A");
+  const Q = 24;
+  const q3 = threePole(b13, 12, Q, "4 A type B");
   const ef = view(EF, 12, F);
   out([q3, "2"], ef, "L1");
   out([q3, "4"], ef, "L2");
@@ -313,33 +313,29 @@ function build(avoid: Avoid | null): Db01 {
   out(tap(b13.e, xOf(ef, "E")), ef, "E", "earth");
   text(36, F + 10, "OUTGOING WAY 3\nL1/L2/L3");
   // Way 4, L1: the heater, through the panel thermostat, back to the neutral.
-  const q4a = breaker(60, 28, 1, "B6A");
+  const q4a = breaker(60, Q, 1, "6 A type B");
   w(tap(b13.l1, 60), [q4a, "1"]);
-  const stat = add("contact", 60, 38, { label: "PANEL\nTHERMOSTAT", params: { operatedBy: "temperature" } });
+  const stat = add("contact", 60, Q + 10, { label: "PANEL\nTHERMOSTAT", params: { operatedBy: "temperature" } });
   w([q4a, "2"], [stat, "13"]);
-  const htr = view(HTR, 60, 46);
+  const htr = view(HTR, 60, Q + 18);
   w([stat, "14"], [htr, "L"]);
   w(tap(b13.n, xOf(htr, "N")), [htr, "N"]);
-  text(70, 50, "OUTGOING WAY 4, L1");
+  text(70, Q + 22, "OUTGOING WAY 4, L1");
   // Way 4, L2 and L3: spare.
-  const q4b = breaker(84, 28, 1, "SPARE");
+  const q4b = breaker(84, Q, 1, "6 A type B", "SPARE");
   w(tap(b13.l2, 84), [q4b, "1"]);
-  notFitted(88, 30);
-  const q4c = breaker(108, 28, 1, "SPARE");
+  const q4c = breaker(108, Q, 1, "6 A type B", "SPARE");
   w(tap(b13.l3, 108), [q4c, "1"]);
-  notFitted(112, 30);
-  text(84, 40, "SPARE OUTGOING WAY 4, L2");
-  text(108, 40, "SPARE OUTGOING WAY 4, L3");
+  text(84, Q + 12, "SPARE OUTGOING WAY 4, L2");
+  text(108, Q + 12, "SPARE OUTGOING WAY 4, L3");
 
   // ===========================================================================
   // Sheet 14: ways 5 and 6, spare.
   sheet("Ways 5 and 6: spare");
   const b14 = bars();
-  const q5 = threePole(b14, 12, 28, "SPARE");
-  notFitted(24, 30);
+  const q5 = threePole(b14, 12, 28, "16 A type C", "SPARE");
   text(12, 40, "SPARE OUTGOING WAY 5\nL1/L2/L3");
-  const q6 = threePole(b14, 60, 28, "SPARE");
-  notFitted(72, 30);
+  const q6 = threePole(b14, 60, 28, "16 A type C", "SPARE");
   text(60, 40, "SPARE OUTGOING WAY 6\nL1/L2/L3");
 
   // --- Devices: what the loads take, then a generic one for each kind of part -----------------
@@ -350,23 +346,8 @@ function build(avoid: Avoid | null): Db01 {
   plantDevice([EF], "Extract fan, 400 V three phase (230 V U0)", { takes: { v: 230, kind: "ac" } });
   plantDevice([HTR], "Enclosure heater 30 W, 230 V", { takes: { v: 230, kind: "ac" }, model3d: "heater" });
   plantDevice([EM], "Energy meter, three phase, 100 A direct, Modbus RTU", { takes: { v: 230, kind: "ac" } });
-  {
-    const made = new Map<string, string>();
-    for (const r of deviceRows(p)) {
-      if (r.device) continue;
-      const kind = r.suits[0] ?? "";
-      const plant = r.key.startsWith("plant:") ? p.plant.find((x) => `plant:${x.id}` === r.key) : undefined;
-      const el = r.key.startsWith("el:") ? p.pages.flatMap((pg) => pg.elements).find((e) => `el:${e.id}` === r.key) : undefined;
-      const poles = el?.symbol === "isolator" ? `, ${el.params.poles} pole` : "";
-      const [name, extra]: [string, Partial<ProjectDevice>] = plant ? [plant.description, {}] : [r.what.replace(/ · /g, ", ") + poles, {}];
-      let id = made.get(`${kind}:${name}`);
-      if (!id) {
-        id = addProjectDevice(p, { name, maker: "Generic", part: "", d: 0, ...newDeviceFor(p, r.key), ...extra }).id;
-        made.set(`${kind}:${name}`, id);
-      }
-      setDevices(p, [r.key], id);
-    }
-  }
+  // The isolator's handle goes through the door.
+  giveDevices(p, (_, el) => (el?.params.operator === "door" ? ["", { cutout: "32" }] : undefined));
 
   // ===========================================================================
   // Sheet 3: the door, front, with the rain hood over it, the isolator's handle, the danger
@@ -418,11 +399,13 @@ function build(avoid: Avoid | null): Db01 {
     const railsY = [200, 520, 840];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 680, h: 35 });
     const cands = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
-    // The incomer, the meter and the heater on the top rail; the breakers on the next; the outgoing terminals on the last.
-    const breakers = cands.filter((c) => c.label.startsWith("Isolator") && c.w < 70);
+    // The incomer, its distribution blocks, the meter and the heater on the top rail; the breakers on the next; the outgoing terminals on the last.
+    const ways = new Set([q1, q2, q3, q4a, q4b, q4c, q5, q6].map((q) => q.id));
+    const breakers = cands.filter((c) => c.refs?.some((id) => ways.has(id)));
     // The strips (v0.9 E397) laid on their rail as blocks, at their length as built.
     const strips = withStrips(p, []);
-    const rows = [cands.filter((c) => !breakers.includes(c)), breakers, strips];
+    const first = [qInc, ...blocks].map((e) => cands.find((c) => c.refs?.includes(e.id))!);
+    const rows = [[...first, ...cands.filter((c) => !breakers.includes(c) && !first.includes(c))], breakers, strips];
     rows.forEach((row, r) => {
       let x = 70;
       for (const c of row) {
