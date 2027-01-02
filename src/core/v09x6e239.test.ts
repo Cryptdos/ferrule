@@ -68,7 +68,7 @@ describe("v0.9 E239: where you are", () => {
     // A rail named as the layout badges it since v0.9 E390, its cut piece beside it where the two differ; a strip's own
     // pages name the rail alone (its cut pieces are 13 and 26 since v0.9 E341's trunking and E343's M4 bar on C2; 27 since
     // v0.9 E402's rail 10 for X22, piece 20, came before it; 28 since v0.9 E584's rail 11 for X25, piece 21, did).
-    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Drill and cut the door", "Cut-outs in the right side", "On rail 1, cut piece 28, on the left side"]) expect(heads).toContain(h);
+    for (const h of ["Rail, trunking and what's screwed down on backplate C1", "Screwed down on backplate C2", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Drill and cut the door", "Cut-outs in the right side", "On rail 1, cut piece 28, on the left side"]) expect(heads).toContain(h);
   });
 
   // Since v0.9 E932 a title has the head to itself, over a line or two, as far as *Initial when done* beside it, and the

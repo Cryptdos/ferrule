@@ -33,7 +33,7 @@ describe("v0.9 E163: a square cut-out has a step that cuts it", () => {
     const at = pages.map((q, i) => (q.holes && q.rows.length ? i : -1)).filter((i) => i >= 0);
     // And the wall's cable pass, an oval (v0.9 E279).
     expect(at.map((i) => pages[i]!.of)).toEqual(["Door", "Right side", "Wall C1|C2: left face"]);
-    expect(at.at(-1)!).toBeLessThan(pages.findIndex((q) => q.title === "Screwed down"));
+    expect(at.at(-1)!).toBeLessThan(pages.findIndex((q) => /screwed down$/i.test(q.title)));
     const q = pages[at[0]!]!;
     const m = q.marks!.find((x) => x.heavy && x.kind === "rect")!;
     const [W, H] = [Math.round(q.area!.w), Math.round(q.area!.h)];
@@ -68,8 +68,8 @@ describe("v0.9 E164: every label plate, and a part screwed inside the door, has 
     // Its outline in one row since v0.9 E242, the door's width less each figure: from the datum at its right.
     const mine = outlinesOf(p, pc).filter((o) => o.what === "Document holder");
     expect(mine.map((o) => [o.size, o.down, o.across])).toEqual([["90 × 60", [500, 560], [730, 820]]]);
-    expect(fittedIn(p, part)).toEqual(["Screwed down | Door: inside"]);
-    const q = pages.find((x) => x.title === "Screwed down" && x.of === "Door: inside")!;
+    expect(fittedIn(p, part)).toEqual(["Rail, trunking and what's screwed down | Door: inside"]);
+    const q = pages.find((x) => /screwed down$/.test(x.title) && x.of === "Door: inside")!;
     expect(q.datum).toBe("right");
     const across = (pg: typeof q) => pg.runs!.filter((r) => r.dir === "h" && (r.at === 80 || r.at === 170)).map((r) => r.text);
     expect(across(q)).toEqual([String(Math.round(pc.w) - 80), String(Math.round(pc.w) - 170)]);

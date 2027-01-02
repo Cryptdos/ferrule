@@ -131,7 +131,7 @@ describe("v0.9 E937: a thing's number the same from its marking out to its fixin
     for (const [name, p] of all) {
       const pack = packs.get(name)!;
       const by = new Map<string, number>();
-      for (const q of pack.filter((x) => isPiece(x) && /^(Mark out|Rail and trunking|Screwed down)/.test(x.title))) for (const r of q.rows) {
+      for (const q of pack.filter((x) => isPiece(x) && /^(Mark out|Rail|Screwed down)/.test(x.title))) for (const r of q.rows) {
         if (r.no === undefined) continue;
         expect([at(name, q), r.id, by.get(r.id!) ?? r.no]).toEqual([at(name, q), r.id, r.no]);
         by.set(r.id!, r.no);
@@ -162,7 +162,7 @@ describe("v0.9 E940: DIN rail has its slots, trunking hasn't, so the key tells t
       expect([at(name, q), r.no, !!q.items.find((x) => x.id === r.id)!.up]).toEqual([at(name, q), r.no, !!it.upright]);
     }
     expect(web("PackPrint")).toMatch(/g === "rail"/);
-    for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.fitRuns)) expect([...new Set(q.rows.map((r) => r.group))].every((g) => g === "DIN rail" || g === "Trunking")).toBe(true);
+    for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.fitRuns)) expect([...new Set(q.rows.map((r) => r.group!.replace(/:.*/, "")))].filter((g) => !["DIN rail", "Trunking", "Screwed down"].includes(g))).toEqual([]);
   });
 });
 
@@ -252,9 +252,11 @@ describe("v0.9 E951: a part's label goes on with it, a rail's once the whole of 
   test("one that's screwed down or through the door, which can't slide, has its own on with it, said over the list", () => {
     for (const [name, p] of all) {
       const labels = new Set(deviceLabels(p).map((l) => l.id));
-      for (const q of packs.get(name)!.filter((x) => isPiece(x) && /^(Screwed down|Fit|On .* stands)/.test(x.title))) {
+      for (const q of packs.get(name)!.filter((x) => isPiece(x) && /^(Rail, |Screwed down|Fit|On .* stands)/.test(x.title))) {
         const has = q.rows.some((r) => labels.has(r.id!));
-        expect([at(name, q), /its label (above it|inside the door above it)$/.test(q.say ?? "")]).toEqual([at(name, q), has && (q.title.startsWith("Fit") ? q.of.startsWith("Door") && !/inside/.test(q.of) : true)]);
+        // On one page with its rail and trunking (v0.9 E949), it's said over what's screwed down.
+        const over = q.title.startsWith("Rail") ? (q.rows.at(-1)!.group ?? "") : (q.say ?? "");
+        expect([at(name, q), /its label (above it|inside the door above it)$/.test(over)]).toEqual([at(name, q), has && (q.title.startsWith("Fit") ? q.of.startsWith("Door") && !/inside/.test(q.of) : true)]);
       }
       // So each label's with something: a rail's row, or its part's.
       const on = new Set(p.pages.filter((x) => x.surface).flatMap((pg) => (pg.gaItems ?? []).filter((it) => labels.has(it.id) && !overRail(pg, it)).map((it) => it.id)));

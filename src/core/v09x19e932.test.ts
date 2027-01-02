@@ -31,7 +31,7 @@ describe("v0.9 E932: every piece large enough to read", () => {
     const p = all.at(-1)![1];
     expect(panelPlates(p).map((x) => [x.ga!.enclosure.w, x.ga!.enclosure.h])).toEqual([[1000, 2200], [1600, 2200]]);
     const pages = pieces("the largest");
-    expect(new Set(pages.map((q) => q.title.replace(" (continued)", "")))).toEqual(new Set(["Mark out", "Drill and cut", "Rail and trunking", "Screwed down", "Fit"]));
+    expect(new Set(pages.map((q) => q.title.replace(" (continued)", "")))).toEqual(new Set(["Mark out", "Drill and cut", "Rail, trunking and what's screwed down", "Rail and trunking", "Screwed down", "Fit"]));
     for (const q of pages) {
       expect([said(q), 1 / pieceFrame(q).k <= 12]).toEqual([said(q), true]);
       // Not a part of it: cut in two, a door's hard to read as one.

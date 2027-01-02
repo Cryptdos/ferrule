@@ -1262,7 +1262,7 @@ const levelsOf = (marks: PackMark[]) => new Set(marks.filter((m) => m.kind !== "
  * A piece too big to read on a page, split (v0.9 E10): into parts across and down, each at no less than `minK` page mm
  * a mm in a room of `room` page mm, each part a window on the piece, its figures still from the piece's datum.
  */
-export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, minK = PACK_MIN_K): { x: number; y: number; w: number; h: number }[] {
+export function splitOf(piece: Pick<Piece, "w" | "h">, room = markRoom(), minK = PACK_MIN_K): { x: number; y: number; w: number; h: number }[] {
   const nx = Math.max(1, Math.ceil((piece.w * minK) / room.w - 1e-9));
   const ny = Math.max(1, Math.ceil((piece.h * minK) / room.h - 1e-9));
   const out: { x: number; y: number; w: number; h: number }[] = [];
@@ -1270,7 +1270,7 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
   return out;
 }
 /** A page's room for a piece, page mm, beside its table and the page's whole height (v0.9 E171, E932, E935): one to 1800 by 2230 is whole. */
-const PACK_MARK_ROOM = { w: PIECE_PAGE.right - PIECE_SPLIT - PIECE_PAGE.gap - 16, h: 186 };
+const markRoom = () => ({ w: PIECE_PAGE.right - PIECE_SPLIT - PIECE_PAGE.gap - 16, h: 186 });
 
 /**
  * The label plates' fixings (v0.9 E25), counted off the holes marked for them (E165), what each is by its hole: `one`,
@@ -1316,6 +1316,31 @@ function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" 
   return `${op}${by} ${it}`;
 }
 
+/**
+ * Rail and trunking and what's screwed down among it on one page (v0.9 E949): the two lists as one, each kind under what's done
+ * with it, which was said over each; one figure round the piece for both; and nothing dashed for a page that isn't there now.
+ */
+function runsAndDown(runs: PackPage, down: PackPage): PackPage {
+  const round = new Map<string, PackRun>();
+  for (const r of [...(runs.runs ?? []), ...(down.runs ?? [])]) {
+    const key = `${r.dir} ${r.at}`;
+    round.set(key, { ...r, to: Math.max(r.to, round.get(key)?.to ?? 0) });
+  }
+  const held = (down.say ?? "").replace(/^Fit these(?:, |; )?/, "");
+  const title = "Rail, trunking and what's screwed down";
+  return {
+    ...runs,
+    title,
+    head: runs.head!.replace(runs.title, title),
+    say: "Fit these in order",
+    items: [...runs.items.filter((it) => it.next === undefined), ...down.items.filter((it) => it.heavy)],
+    rows: [...runs.rows.map((r) => ({ ...r, group: `${r.group}: on its centre line, its ends at the ticks` })), ...down.rows.map((r) => ({ ...r, group: `Screwed down${held ? `: ${held}` : ""}` }))],
+    ...(down.held ? { held: down.held } : {}),
+    // Its slots are the rail's and the trunking's, over what's under both lists now.
+    notes: (runs.notes ?? []).map((n) => `Rail and trunking: ${n.charAt(0).toLowerCase()}${n.slice(1)}`),
+    runs: [...round.values()].sort((a, b) => a.dir.localeCompare(b.dir) || a.at - b.at),
+  };
+}
 /** What a page is drawn on: its size, and what's cut off a backplate's corners (v0.9 E260). */
 const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]> => ({ w, h, ...(page.ga?.view === "backplate" ? { cut: plateCut(w, h) } : {}) });
 
@@ -1642,9 +1667,18 @@ function pagesOf(project: Project): PackPage[] {
     );
     for (const it of things) fitted.add(it.id);
   };
-  // The frame first, rail and trunking on every surface, then what's screwed down among it (v0.9 E251).
-  for (const page of [...platesP, ...insideP, ...wallsP]) runsOn(page);
-  for (const page of [...platesP, ...insideP, ...wallsP]) fit("Screwed down", page, screwedOf(page), fittedSet(page), (it) => ({ ...partOn(project, it), size: sizeOf(it), fixed: fixedBy(it) }), { placed: true });
+  // A surface at a time (v0.9 E949, ruled 2 Jan 2027, 06:52): its frame, then what's screwed down among it (v0.9 E251), on the
+  // one page and initialled once, as it's the one picture and the same things in the same order; where both lists won't go
+  // on a page they're a step each. (The frame on every surface, then what's screwed down on every one, before.)
+  for (const page of [...platesP, ...insideP, ...wallsP]) {
+    const from = out.length;
+    runsOn(page);
+    const runs = out.slice(from);
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), (it) => ({ ...partOn(project, it), size: sizeOf(it), fixed: fixedBy(it) }), { placed: true });
+    const down = out.slice(from + runs.length);
+    const both = runs.length === 1 && down.length === 1 ? runsAndDown(runs[0]!, down[0]!) : undefined;
+    if (both && goes(both)) out.splice(from, 2, both);
+  }
   // Label plates and what goes through (v0.9 E905): a door, or any piece with either, fitted whole on one step, as it was
   // marked out and drilled: its label plates first (a backplate's and the door's inside's too, v0.9 E164), then what goes
   // through it in the order of its holes' letters, never by kind, which would jump about it (ruled 1 Jan 2027, 07:58).

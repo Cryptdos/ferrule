@@ -16,7 +16,7 @@ describe("E383: a build pack", () => {
     expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["Legend", "Build inventory"]);
     const ops = pack.slice(1).map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
-      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t === "Drill and cut" ? 3 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : t === "Fit" ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On SH1") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
+      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t === "Drill and cut" ? 3 : t.startsWith("Rail") || t === "Screwed down" ? 4 : t === "Fit" ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On SH1") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory.
@@ -44,7 +44,7 @@ describe("E383: a build pack", () => {
 
 
   test("each step's things heavy and numbered, what's fitted before it light; rails and trunking by their cut-list numbers", () => {
-    const runs = pack.filter((p) => p.title === "Rail and trunking" && p.of.startsWith("Backplate"));
+    const runs = pack.filter((p) => p.fitRuns && p.of.startsWith("Backplate"));
     const nos = new Map(cutPieces(ks).map((x) => [x.id, x.no]));
     const later = runs.at(-1)!;
     const heavy = later.items.filter((i) => i.heavy);

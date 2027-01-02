@@ -29,11 +29,11 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(src("web/components/PanelWindow.svelte")).not.toMatch(/Fixing inset|Fixing spacing/);
   });
 
-  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
+  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251, E949), the door, on the rails", () => {
     const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill and cut", "Rail and trunking", "Screwed down", "Fit", "On the rails", "On SH1: what stands on it", "Put together", "Finish and sign off"]);
+    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill and cut", "Rail, trunking and what's screwed down", "Rail and trunking", "Screwed down", "Fit", "On the rails", "On SH1: what stands on it", "Put together", "Finish and sign off"]);
     // Rail and trunking on the backplate first, then inside the door.
-    const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
+    const rt = pack.filter((p) => p.fitRuns).map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
   });
 

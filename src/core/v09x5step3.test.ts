@@ -47,7 +47,7 @@ describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since
   test("a fixing on every surface, an outer side, the top, the bottom, inside the door and an internal wall alike (v0.9 E342)", () => {
     expect(FIXING).toEqual({ one: "fixing", many: "fixings" });
     // Every page that fits a rail or trunking says the same at its foot, the backplate's too.
-    expect([...new Set(pages.filter((q) => q.fitRuns).flatMap((q) => q.notes!))]).toEqual(["Fixings, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up."]);
+    expect([...new Set(pages.filter((q) => q.fitRuns).flatMap((q) => q.notes!.map((n) => n.replace("Rail and trunking: fixings", "Fixings"))))]).toEqual(["Fixings, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up."]);
     // No fixing's named by its type anywhere in the pack, a frame's own included.
     const all = JSON.stringify(pages);
     expect(all).not.toMatch(/self-drilling|welded stud|bolts? or|screws or nuts/i);
@@ -57,7 +57,7 @@ describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since
 describe("v0.9 E168: a pan assembly's fixings on its step; a rail's and trunking's a count, not places (v0.9 E242)", () => {
   test("the pan assembly's four, on the piece being fitted and nowhere else", () => {
     const drawn = pages.flatMap((q) => q.items.flatMap((it) => (it.fixings ?? []).map(() => `${q.title} ${q.of}`)));
-    expect([...new Set(drawn)]).toEqual(["Screwed down Backplate C1"]);
+    expect([...new Set(drawn)]).toEqual(["Rail, trunking and what's screwed down Backplate C1"]);
     expect(drawn).toHaveLength(4);
   });
   test("an upright rail's counted on its line, its line down its middle", () => {
