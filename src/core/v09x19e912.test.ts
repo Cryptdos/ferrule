@@ -126,7 +126,7 @@ describe("v0.9 E912: a strip's rows close up where that saves a page", () => {
 
 describe("v0.9 E912: the small ones", () => {
   test("what a piece butts up to only where it does, on its line", () => {
-    const runs = all.flatMap(([, , pack]) => pack.filter((q) => q.title.startsWith("Rail and trunking")));
+    const runs = all.flatMap(([, , pack]) => pack.filter((q) => q.fitRuns));
     expect([runs.some((q) => q.rows.some((r) => r.butts)), runs.some((q) => !q.rows.some((r) => r.butts))]).toEqual([true, true]);
     for (const q of runs) for (const l of layTable(q).lines) if (l.t === "row") expect(l.words.some((w) => w.some((x) => x.text.includes("butts up to")))).toBe(!!l.row.butts);
   });

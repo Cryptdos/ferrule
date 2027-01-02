@@ -7,6 +7,7 @@
  * reached changed.
  */
 import { POINT_ROLES, POWER_VOLTAGES, PULSE, powerVoltage, type IoPoint, type PinRole, type PointForm } from "./model";
+import { isMains } from "./voltage";
 
 export type IoType = "AI" | "DI" | "DO" | "AO" | "PWR" | "COMMS";
 
@@ -29,14 +30,30 @@ export function ioTypeOf(form: PointForm): IoType | undefined {
  * What a point's *Signal* can be (E797), by its IO type: its word, a plain line, and the form it gives. **An analogue
  * point's is held** (`signal`), its form being the type's own. **A digital input's is its form,** but for a pulse, a
  * contact that's counted. **A digital output's is
- * always *Relay***, filled in by itself: whether the plant takes a contact or a voltage through it is said by its
+ * *Relay***, filled in by itself: whether the plant takes a contact or a voltage through it is said by its
  * terminals (*Input* and *Common*, or *Signal* and *Return*), and what switches it, a relay or a triac, by the module.
+ * Where the plant's own voltage is a low one, either says so (v0.9 E952): *Voltage, 230 V AC*; *Relay, 230 V AC*.
  */
 export interface SignalChoice {
   value: string;
   plain: string;
   form: PointForm;
 }
+/** The low voltage offered (v0.9 E952); another's typed: *Relay, 400 V AC*. */
+const LOW_USUAL = "230 V AC";
+/**
+ * The digital forms with the plant's own voltage on them (v0.9 E952): what it puts out, and what the panel switches for it.
+ * A low one is held, as its wires are mains; an extra-low one isn't asked, and isn't said.
+ */
+const OWN_VOLTAGE: ReadonlySet<PointForm> = new Set<PointForm>(["powered-out", "dry-in"]);
+/** The low voltage in what's typed, AC where it says no kind: *230 V AC*, *230v*, *400 V*. None for an extra-low one. */
+function lowIn(typed: string): string | undefined {
+  const m = /(\d+(?:[.,]\d+)?)\s*v(?:olts?)?\s*(ac|dc)?/i.exec(typed);
+  const v = m ? powerVoltage(`${m[1]} V ${m[2] ?? "AC"}`) : undefined;
+  return v && isMains(v) ? v : undefined;
+}
+/** The low voltage a digital point says is the plant's own there, if it says one. */
+export const lowVoltageOf = (point: Pick<IoPoint, "form" | "signal">): string | undefined => (OWN_VOLTAGE.has(point.form) ? point.signal || undefined : undefined);
 export const SIGNALS: Record<"AI" | "AO" | "DI" | "DO", SignalChoice[]> = {
   AI: [
     { value: "Voltage", plain: "0–10 V and the like", form: "analogue-out" },
@@ -50,9 +67,13 @@ export const SIGNALS: Record<"AI" | "AO" | "DI" | "DO", SignalChoice[]> = {
   DI: [
     { value: "Volt-free", plain: "a contact, at the controller's own voltage", form: "contact" },
     { value: "Voltage", plain: "a voltage the plant puts out", form: "powered-out" },
+    { value: `Voltage, ${LOW_USUAL}`, plain: "a low one: its wires are External LV", form: "powered-out" },
     { value: PULSE, plain: "a meter's contact, each closing counted", form: "contact" },
   ],
-  DO: [{ value: "Relay", plain: "the controller's output switches it", form: "dry-in" }],
+  DO: [
+    { value: "Relay", plain: "the controller's output switches it", form: "dry-in" },
+    { value: `Relay, ${LOW_USUAL}`, plain: "the plant's own voltage it switches is a low one: its wires are External LV", form: "dry-in" },
+  ],
 };
 /** Whether an IO type's *Signal* is held on the point (an analogue one's), so its form alone doesn't say it. */
 export const holdsSignal = (t: IoType | undefined): boolean => t === "AI" || t === "AO";
@@ -104,8 +125,11 @@ export function readSignal(type: IoType | undefined, typed: string, now?: PointF
   if (type === "DI" || type === "DO") {
     const free = /volt[ -]*free|vfc|^vf$|dry|contact/i.test(t);
     const volts = !free && (/volt/i.test(t) || /\d\s*v/i.test(t) || !!powerVoltage(t));
-    if (type === "DI") return /puls|count/i.test(t) ? { form: "contact", signal: PULSE } : free ? { form: "contact" } : volts ? { form: "powered-out" } : undefined;
-    if (free) return { form: "dry-in" };
+    const low = lowIn(t);
+    const own = low ? { signal: low } : {};
+    if (type === "DI") return /puls|count/i.test(t) ? { form: "contact", signal: PULSE } : free ? { form: "contact" } : volts ? { form: "powered-out", ...own } : undefined;
+    // *Relay, 230 V AC* (v0.9 E952): the plant's own, switched; a voltage alone is one put on its terminals.
+    if (free || /^relay\b.*\d\s*v/i.test(t)) return { form: "dry-in", ...own };
     if (volts) return { form: "powered-in" };
     return /relay|triac|transistor|ssr|solid|switch/i.test(t) ? { form: now === "powered-in" ? now : "dry-in" } : undefined;
   }
@@ -115,19 +139,23 @@ export function readSignal(type: IoType | undefined, typed: string, now?: PointF
 /** A digital point's or an analogue one's *Signal*, from what it holds: a power point's and a comms point's need more (`signalSaid`). */
 export function ownSignal(point: Pick<IoPoint, "form" | "signal">): string {
   const t = ioTypeOf(point.form);
-  if (t === "DO") return "Relay";
-  if (t === "DI") return point.form === "contact" && point.signal === PULSE ? PULSE : SIGNALS.DI.find((x) => x.form === point.form)!.value;
+  const low = lowVoltageOf(point);
+  const own = low ? `, ${low}` : "";
+  if (t === "DO") return `Relay${own}`;
+  if (t === "DI") return point.form === "contact" && point.signal === PULSE ? PULSE : `${SIGNALS.DI.find((x) => x.form === point.form)!.value}${own}`;
   return holdsSignal(t) ? (point.signal ?? "") : "";
 }
 /**
  * What a file may hold as a point's `signal`: an analogue point's how it's carried, a power point's voltage, what a comms
- * point speaks; none on a digital one, whose form says it, but for a pulse. Anything else is left out (R42).
+ * point speaks; none on a digital one, whose form says it, but for a pulse, and the plant's own voltage where it's a low
+ * one (v0.9 E952). Anything else is left out (R42).
  */
 export function heldSignal(form: PointForm, text: string): string {
   const t = ioTypeOf(form);
   if (t === "COMMS") return text;
   if (t === "PWR") return powerVoltage(text) ?? "";
   if (t === "AI" || t === "AO") return SIGNALS[t].some((x) => x.value === text) ? text : "";
+  if (OWN_VOLTAGE.has(form)) return lowIn(text) === text ? text : "";
   return form === "contact" && text === PULSE ? PULSE : "";
 }
 

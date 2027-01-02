@@ -63,6 +63,8 @@ export type KeyContext =
   | "logic"
   /** Every sheet as a picture, holding the keyboard (v0.9 E869). */
   | "sheets"
+  /** The short codes offered in the box they're typed in (v0.9 E954); said along the list's own foot. */
+  | "codes"
   /** The sheet's right-click menu (v0.9 E497): its items' keys, shown on the menu, never in the hint box. */
   | "menu";
 
@@ -212,6 +214,10 @@ export const KEYS = [
   { id: "sheets-rename", on: ["sheets"], key: "F2", does: "type its title" },
   { id: "sheets-duplicate", on: ["sheets"], key: "Ctrl+D", does: "duplicate those picked", mods: ["ctrl"] },
   { id: "sheets-size", on: ["sheets"], key: "Ctrl+wheel", does: "bigger pictures, or smaller", mods: ["ctrl"] },
+  { id: "codes-go", on: ["codes"], key: "↑ ↓", does: "to the code before, or after" },
+  { id: "codes-take", on: ["codes"], key: "Enter", does: "put it in (Tab too)" },
+  { id: "codes-capitals", on: ["codes"], key: "Shift+Enter", does: "put it in so it gives capitals", mods: ["shift"] },
+  { id: "codes-away", on: ["codes"], key: "Esc", does: "put the list away, the box left as it is" },
   { id: "menu-open", bench: ["draft", "annotate"], on: ["sheet"], key: "Right-click", does: "a menu for what's under the pointer, each item with its key" },
   { id: "menu-rotate", bench: ["draft", "annotate"], on: ["menu"], key: "R", does: "turn it" },
   { id: "menu-cut", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+X", does: "cut what's picked, to move it to another sheet" },

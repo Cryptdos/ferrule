@@ -43,6 +43,7 @@
   import SheetProps from "./SheetProps.svelte";
   import DevicesWindow from "./DevicesWindow.svelte";
   import CharsWindow from "./CharsWindow.svelte";
+  import CodePick from "./CodePick.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
   import PlaceNetSheets from "./PlaceNetSheets.svelte";
@@ -838,6 +839,7 @@
   });
 </script>
 <DotTip />
+<CodePick {editor} />
 
 <svelte:window
   onkeydown={onKey}

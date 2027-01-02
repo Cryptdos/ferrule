@@ -78,7 +78,8 @@
   import { jumpersOn } from "../../core/jumpers";
   import { stripFieldSide, stripPieceShapes, type StripSide, type TermShape } from "../../core/termdraw";
   import { stripClear } from "../../core/termtable";
-  import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
+  import { blockLine, stripLine } from "../../core/stripnums";
+  import { inLevelOrder, upperFirst } from "../../core/panelsays";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
 
@@ -331,6 +332,19 @@
    * badge that was a cut piece's number (v0.8 E382), which is the cut list's and the pack's alone now.
    */
   const railNo = $derived(new Map(project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((r) => r.kind === "rail").map((r) => [r.id, railNumber(pg, r)] as const))));
+  const itemAt = $derived(new Map((page.gaItems ?? []).map((i) => [i.id, i] as const)));
+  /**
+   * Each device's label on this surface (v0.9 E345), and the one on it where the panel has them (v0.9 E950). One on it is left
+   * out where its tag, as small as it prints, hasn't room beside it at this scale: they say the same, and the tag's what's read.
+   */
+  const labels = $derived(labelPlaces(project, page).filter((l) => !l.on || itemAt.get(l.id)?.kind !== "device" || !tagIn(itemAt.get(l.id)!, l).halo));
+  const onFace = $derived(new Map(labels.filter((l) => l.on).map((l) => [l.id, l] as const)));
+  /** A device's tag on its face, in what its own label leaves of it (v0.9 E950), which is near its foot: over it, or left of it where it's turned. */
+  function tagIn(it: GaItem, lab?: { x: number; y: number }): { size: number; vertical: boolean; halo: boolean; w: number; h: number } {
+    const w = lab && it.upright ? u(lab.x - it.x) : u(it.w);
+    const h = lab && !it.upright ? u(lab.y - it.y) : u(it.h);
+    return { ...(it.upright && !seats.get(it.id)?.pole ? fitUp(label(it), w, h) : fitLabel(label(it), w, h)), w, h };
+  }
   /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits; where it's too long to, across it if it's inside it so (v0.9 E245). */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
@@ -976,7 +990,7 @@
         <!-- Turned onto an upright rail (v0.8 E378), its name reads up the rail. -->
         <!-- On a pan assembly's way (v0.9 E153) it reads across, as its devices' fronts do. -->
         {@const seat = seats.get(it.id)}
-        {@const fit = it.upright && !seat?.pole ? fitUp(text, w, h) : fitLabel(text, w, h)}
+        {@const fit = tagIn(it, onFace.get(it.id))}
         {@const ps = placedStripOf(it)}
         {@const sp = ps ? stripPieces(ps) : null}
         <!-- A distribution block in the colour of what it carries (v0.9 E273), as in 3D: it has one to set. -->
@@ -1074,9 +1088,9 @@
               {@const deep = across ? h : w}
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
-              {@const kinds = lowerFirst(q.kinds)}
-              {@const lv = (k: number) => q.kinds.length - 1 - k}
-              {@const bl = blockLine({ words: lowerFirst(q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
+              {@const kinds = inLevelOrder(project, q.kinds)}
+              {@const lv = (k: number) => (upperFirst(project) ? k : q.kinds.length - 1 - k)}
+              {@const bl = blockLine({ words: inLevelOrder(project, q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
               <!-- Turned with its blocks on an upright rail, its up to the right (v0.9 E413); its words still read up or level. -->
               <g transform={across ? undefined : `rotate(90 ${cx} ${cy})`}>
                 {#each bl.jumps as j (j.level)}
@@ -1123,13 +1137,13 @@
         <text
           class="tag"
           class:halo={fit.halo}
-          x={x + w / 2}
-          y={onCaps(y + h / 2, fit.size)}
+          x={x + fit.w / 2}
+          y={onCaps(y + fit.h / 2, fit.size)}
           font-size={fit.size}
           text-anchor="middle"
           style:fill={bc ? inkFor(bc) : undefined}
           style:stroke={bc}
-          transform={fit.vertical ? `rotate(-90 ${x + w / 2} ${y + h / 2})` : undefined}>{text}</text
+          transform={fit.vertical ? `rotate(-90 ${x + fit.w / 2} ${y + fit.h / 2})` : undefined}>{text}</text
         >
         {/if}
       {/if}
@@ -1163,8 +1177,9 @@
   {/each}
   <!-- Each device's label (v0.9 E345, over E286): on the lid of the run above it, or turned on the upright run to its
        left, or with neither on the surface above it (the inside of the door for a door device); no wider than its device,
-       its tag fitted, to scale. It moves with its device and is never placed by hand. -->
-  {#each labelPlaces(project, page) as l (l.id + "tag2")}
+       its tag fitted, to scale; and one on it where the panel has them (v0.9 E950). It moves with its device and is never
+       placed by hand. -->
+  {#each labels as l (l.id + (l.on ? "tag3" : "tag2"))}
     {@const moved = preview?.get(l.id)}
     {@const own = page.gaItems?.find((x) => x.id === l.id)}
     {@const dx = moved && own ? moved.x - own.x : 0}

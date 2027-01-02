@@ -9,6 +9,7 @@
 import { panelData, type PanelDataRow } from "./annotations";
 import { glandSide } from "./forshow";
 import { BACKPLATE_OFF, type Project } from "./model";
+import { isPanelChoice, panelWay } from "./panelsays";
 
 export const PANEL_SETTING_ROWS = ["enclosure", "frame", "glandPlate", "weather", "standoff"] as const;
 export type PanelSettingRow = (typeof PANEL_SETTING_ROWS)[number];
@@ -32,7 +33,8 @@ export function settingText(project: Pick<Project, "panel" | "pages">, key: Pane
  * read from the panel. Nothing's kept in a setting's row since v0.9 E568, the Enclosure's words after its size gone.
  */
 export function panelRows(project: Pick<Project, "panelData" | "panel" | "pages">): PanelDataRow[] {
-  return panelData(project).map((r) => (isPanelSetting(r.key) && !r.own ? { ...r, setting: r.key, rest: "", value: settingText(project, r.key) } : r));
+  // A row with a way or another says the one it starts with where it's empty (v0.9 E947, E950).
+  return panelData(project).map((r) => (r.own ? r : isPanelSetting(r.key) ? { ...r, setting: r.key, rest: "", value: settingText(project, r.key) } : isPanelChoice(r.key) ? { ...r, value: panelWay(project, r.key) } : r));
 }
 
 /**

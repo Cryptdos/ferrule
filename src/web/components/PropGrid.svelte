@@ -482,7 +482,7 @@
     <!-- Its device's: read as it is, whose it is and the ways on in the pane. -->
     <span class="read locked" title={r.lock.says}>{#if optionsOf(r).find((o) => o.value === r.value)?.tone}{@const o = optionsOf(r).find((o) => o.value === r.value)!}<span class="tonec" data-tone={o.tone}>{o.label}</span>{:else}{r.shown ?? (r.mixed ? "(mixed)" : (optionsOf(r).find((o) => o.value === r.value)?.label ?? r.value) || "None")}{/if}</span>
   {:else if e.kind === "text"}
-    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} data-codes={e.codes ? "" : undefined} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
     <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
     <span class="box">

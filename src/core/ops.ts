@@ -16,7 +16,7 @@ import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { withSpoken, byItself, ioWord, isBlankPoint, matchPoints, parseDevicePoints, placeTerminals, pointsStand, samePoint, takePoint, terminalKeys } from "./devicepoints";
 import { earthBarDiffers, partDiffers } from "./drives";
 import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type ProjectDevice, CUTOUT_RE } from "./devices";
-import { resolveFields } from "./fields";
+import { remapFields, resolveFields } from "./fields";
 import { NET_PORT_KINDS, SWITCH_PORT_KINDS, setDevicePorts, takeDevicePorts } from "./equipment";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -96,7 +96,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, followRows, refollow } from "./legcolours";
 import { lengthOf, shareOwnSizes, wireSizes } from "./wiresizes";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelOrder, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, ownSide } from "./jumpers";
 import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -1370,7 +1370,11 @@ export function duplicatePage(project: Project, pageId: string, left: PlantItem[
   copy.boundaryY = src.boundaryY;
   copy.sections = src.sections.map((sc) => ({ ...sc, id: newId("sec"), rect: [...sc.rect] as Section["rect"] }));
   // Plant and modules drawn already are left out, with their wires (v0.9 E230).
-  left.push(...placeClip(project, copy, clip).left);
+  const put = placeClip(project, copy, clip);
+  left.push(...put.left);
+  // Its words of a part on it are of the copy's (v0.9 E954).
+  for (const at of copy.sections) at.label = remapFields(at.label, { part: put.of });
+  copy.title = remapFields(copy.title, { part: put.of });
   return copy;
 }
 
@@ -1599,7 +1603,7 @@ export function settleWires(project: Project): void {
   followRows(project, "", shareOwnSizes(project));
 }
 
-/** The colour or the size of one of *Supplies*' two built-in rows (v0.9 E921); empty clears it. What's on it follows. */
+/** The colour or the size of one of *Supplies*' built-in rows (v0.9 E921, E952); empty clears it. What's on it follows. */
 export function setWireRow(project: Project, kind: WireRow, patch: { colour?: string; size?: string }): void {
   const row = { ...project.wireRows?.[kind] };
   if (patch.colour !== undefined) row.colour = patch.colour.trim() ? colourCode(patch.colour) : "";
@@ -6256,7 +6260,7 @@ export function stripInNumberOrder(project: Project, pageId: string, railId: str
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
   // A block's first number, its lower level's first (09:45: the lower level takes the lower number).
   const key = (b: TermBlock) => {
-    const id = levelsLowerFirst(b.levels.length).map((n) => b.levels[n]!.on).find(Boolean);
+    const id = levelOrder(project, b.levels.length).map((n) => b.levels[n]!.on).find(Boolean);
     const el = id ? els.get(id) : undefined;
     return el ? displayTag(el, project) : "";
   };
@@ -6276,7 +6280,7 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   const b = rs.pieces[i];
   if (!b || b.kind !== "block" || b.levels.length < 2) throw new OpError("Pick a block of two or three levels");
   // Side by side, the lower level's block first (09:45), so its numbers read on along the strip.
-  const order = levelsLowerFirst(b.levels.length);
+  const order = levelOrder(project, b.levels.length);
   const made: TermBlock[] = order.map((n) => ({ ...blockPattern({ ...b, levels: [b.levels[n]!] }), levels: [{ ...b.levels[n]! }], id: newId("tb"), kind: "block" as const }));
   for (const m of made) delete m.linked;
   const ofLevel = (lv: number) => made[order.indexOf(Math.min(lv, b.levels.length - 1))]!;
@@ -6305,7 +6309,7 @@ export function placeNumbers(project: Project, pageId: string, railId: string, s
   const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
   if (!ids.length) throw new OpError("No numbers to place");
   if (!ids.every((id) => mine.has(id))) throw new OpError(`Only ${strip}'s own numbers go on its blocks`);
-  const { placed, left } = runPlaces(rs, at, ids);
+  const { placed, left } = runPlaces(project, rs, at, ids);
   if (!placed.length) throw new OpError("That block isn't on the strip");
   for (const q of placed) (offEverywhere(project, strip, q.id), putOn(rs, q.id, q.at));
   return { placed: placed.length, left };

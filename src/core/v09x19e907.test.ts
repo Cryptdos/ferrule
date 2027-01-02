@@ -54,9 +54,11 @@ describe("v0.9 E907: a line a part, what it is, what it's for and its tag", () =
     for (const [name, p] of all) {
       // A pan assembly's fixings are its maker's: said on the inventory, and over its step's list.
       const got = new Set(inventory(p).parts.map((r) => r.what.replace(", fixings to suit", "")));
-      const parts = packs.get(name)!.filter((q) => q.rail || /^(Screwed down|On PAN\d+:|On \w+: what stands)/.test(q.title)).flatMap((q) => q.rows).filter((r) => r.what !== "Terminal strip" && !r.covers && !/^Earth bar/.test(r.what));
+      // What's screwed down by itself, or on one page with its rail and trunking (v0.9 E949).
+      const down = packs.get(name)!.flatMap((q) => (/^Screwed down/.test(q.title) ? q.rows : q.fitRuns ? q.rows.filter((r) => /^Screwed down/.test(r.group!)) : []));
+      const parts = [...down, ...packs.get(name)!.filter((q) => q.rail || /^(On PAN\d+:|On \w+: what stands)/.test(q.title)).flatMap((q) => q.rows)].filter((r) => r.what !== "Terminal strip" && !r.covers && !/^Earth bar/.test(r.what));
       // An earth bar's by its length, as its piece is on the cut list.
-      const bars = packs.get(name)!.filter((q) => /^Screwed down/.test(q.title)).flatMap((q) => q.rows).filter((r) => r.what.startsWith("Earth bar")).map((r) => r.what).sort();
+      const bars = down.filter((r) => r.what.startsWith("Earth bar")).map((r) => r.what).sort();
       expect([name, bars]).toEqual([name, cutPieces(p).filter((c) => c.section.startsWith("Earth bar")).map((c) => `${c.section}, ${Math.round(c.length)} mm`).sort()]);
       expect([name, parts.filter((r) => !got.has(r.what)).map((r) => r.what)]).toEqual([name, []]);
     }

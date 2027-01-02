@@ -8,7 +8,8 @@
    * A text box whose words print, with a small icon button beside it that opens *Characters and fields* (v0.8 E334,
    * in place of E306's pop-up): a click there copies a character or a field's short code, pasted here with Ctrl+V.
    * `fields: false` where a box can't hold a field (a project detail, which the fields read): it still opens the
-   * window, for its characters. A box with fields says what they give under it.
+   * window, for its characters. A box with fields says what they give under it, and offers them as a `{` is typed in it
+   * (`data-codes`, v0.9 E954: `CodePick.svelte`).
    */
   let {
     editor,
@@ -47,16 +48,16 @@
 
 <div class="field">
   {#if multiline}
-    <textarea {value} {placeholder} rows="3" use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)}></textarea>
+    <textarea {value} {placeholder} rows="3" data-codes={fields ? "" : undefined} use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)}></textarea>
   {:else}
     <!-- Cut short, the whole on hover (v0.9 E431). -->
-    <input {value} {placeholder} title={value || placeholder} use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)} />
+    <input {value} {placeholder} title={value || placeholder} data-codes={fields ? "" : undefined} use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)} />
   {/if}
   {#if date}<DatePick {value} onpick={onchange} label={date} />{/if}
   <button
     class="icon chars"
     class:active={!!editor.open.chars}
-    title={fields ? "Characters and fields: copy a field (it always shows the current value) or a drafting character, then paste it here" : "Characters and fields: copy a drafting character, then paste it here"}
+    title={fields ? "Characters and fields: copy a field (it always shows the current value) or a drafting character, then paste it here. Or type { in the box, and they're offered there" : "Characters and fields: copy a drafting character, then paste it here"}
     aria-label="Characters and fields"
     onclick={() => (editor.open.chars = true)}><Icon name="chars" size={16} /></button
   >

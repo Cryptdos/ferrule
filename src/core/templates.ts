@@ -9,7 +9,7 @@
  */
 import { tidyDesign } from "./design";
 import { cablesOf, placeClip } from "./copy";
-import { fieldPlantRefs, remapFields } from "./fields";
+import { fieldRefs, remapFields } from "./fields";
 import { AREA_UNITS, type Vec, pointInRect } from "./geometry";
 import { type Element, type Page, type PlantItem, type Project, type Section, type Template, clone, newId } from "./model";
 import { isSerial, newSerial, type ProjectDevice } from "./devices";
@@ -21,9 +21,9 @@ function plantRefs(elements: Element[], sections: Section[]): Set<string> {
   const ids = new Set<string>();
   for (const el of elements) {
     if (el.symbol === "plant-view" && typeof el.params.plant === "string") ids.add(el.params.plant);
-    for (const r of fieldPlantRefs(el.label)) ids.add(r);
+    for (const r of fieldRefs(el.label, "plant")) ids.add(r);
   }
-  for (const s of sections) for (const r of fieldPlantRefs(s.label)) ids.add(r);
+  for (const s of sections) for (const r of fieldRefs(s.label, "plant")) ids.add(r);
   return ids;
 }
 
@@ -54,8 +54,8 @@ function capture(
   const refs = plantRefs(els, secs);
   // Plant named in fields by tag (rather than id) is captured too.
   const plant = project.plant.filter((p) => refs.has(p.id) || refs.has(p.tag));
-  // The supplies its blocks, rails and Incoming supplies are on, whole (v0.6 E29).
-  const distIds = new Set(els.flatMap((e) => distParamKeys(e).map((k) => e.params[k])));
+  // The supplies its blocks, rails and Incoming supplies are on, whole (v0.6 E29), and those its words' codes are of (v0.9 E953).
+  const distIds = new Set([...els.flatMap((e) => distParamKeys(e).map((k) => e.params[k])), ...[...els, ...secs].flatMap((x) => fieldRefs(x.label, "supply"))]);
   const supplyIds = new Set([
     ...project.distributions.filter((d) => distIds.has(d.id)).map((d) => d.supply),
     ...els.filter((e) => e.symbol === "supply" && typeof e.params.supply === "string").map((e) => e.params.supply as string),
@@ -261,10 +261,12 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     }
   }
 
+  // Its words' short codes are of this project's plant and supplies too (v0.9 E953).
+  const maps = { plant: plantMap, supply: distMap };
   let page: Page;
   let offset: Vec = [0, 0];
   if (t.kind === "sheet") {
-    page = addPage(project, remapFields(opts.title ?? t.title, plantMap), opts.afterPageId);
+    page = addPage(project, remapFields(opts.title ?? t.title, maps), opts.afterPageId);
     page.boundaryY = t.boundaryY;
   } else {
     if (!opts.pageId) throw new OpError("Pick the sheet to stamp the section onto");
@@ -274,7 +276,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
   // Re-pointed at this project's plant and supplies, then put down as any copy is (v0.9 E230).
   const elements: Element[] = t.elements.map((src) => {
     const el = clone(src);
-    el.label = remapFields(el.label, plantMap);
+    el.label = remapFields(el.label, maps);
     if (el.symbol === "plant-view" && typeof el.params.plant === "string") el.params.plant = plantMap.get(el.params.plant) ?? el.params.plant;
     for (const k of distParamKeys(el)) {
       const v = el.params[k];
@@ -293,11 +295,13 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
   page.sections.push(
     ...t.sections.map((s) => ({
       id: newId("sec"),
-      label: remapFields(s.label, plantMap),
+      label: remapFields(s.label, maps),
       rect: [s.rect[0] + offset[0], s.rect[1] + offset[1], s.rect[2], s.rect[3]] as Section["rect"],
     })),
   );
   const put = placeClip(project, page, { elements, segments: t.segments, cables: t.cables }, { by: offset, coil: (id) => coils.get(id) });
+  // A section's words of a part stamped with it are of that one (v0.9 E954), as the parts' own are.
+  for (const s of page.sections) s.label = remapFields(s.label, { part: put.of });
   // A contact on a coil that isn't in the template stays on it (v0.4.x T6), listed; one whose coil isn't in the project,
   // or a link end with no partner, is to be linked by hand.
   const kept: StampResult["kept"] = [];

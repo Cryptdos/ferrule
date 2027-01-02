@@ -208,7 +208,7 @@ describe("v0.9 E921: Signals", () => {
   });
 });
 
-describe("v0.9 E921: External voltages (14:52)", () => {
+describe("v0.9 E921: External ELV (14:52)", () => {
   /** A drive with a volt-free enable and a fault relay, outside the panel, out through two terminals. */
   const drive = (k: ReturnType<typeof controls>, x = 60) => {
     setBoundary(k.p, k.pg.id, 74);
@@ -223,8 +223,8 @@ describe("v0.9 E921: External voltages (14:52)", () => {
     const d = drive(k);
     const c = k.put("contact", 62, 60);
     const mine = [k.w([d.a, "1"], [c, "13"]), k.w([c, "14"], [d.b, "1"])];
-    expect(rowsOf(k.p, [...mine, ...d.field])).toEqual(["external", "external", undefined, undefined]);
-    setWireRow(k.p, "external", { colour: "Vt", size: "0.75" });
+    expect(rowsOf(k.p, [...mine, ...d.field])).toEqual(["external-elv", "external-elv", undefined, undefined]);
+    setWireRow(k.p, "external-elv", { colour: "Vt", size: "0.75" });
     expect(mine.map((s) => [s.colour, sizeOfLeg(k.p, s).size])).toEqual([["Vt", "0.75"], ["Vt", "0.75"]]);
     // Its field cores are the cable's: neither.
     expect(d.field.map((s) => [s.colour ?? "", legWire(k.p, k.pg, s).size])).toEqual([["", ""], ["", ""]]);
@@ -232,7 +232,7 @@ describe("v0.9 E921: External voltages (14:52)", () => {
     const e = drive(two, 90);
     const out = two.pins(two.do)[0]!;
     const by = [two.w([e.a, "1"], [two.do, out.pins[0]!]), two.w([two.do, out.pins[1]!], [e.b, "1"])];
-    expect(rowsOf(two.p, by)).toEqual(["external", "external"]);
+    expect(rowsOf(two.p, by)).toEqual(["external-elv", "external-elv"]);
   });
 
   test("an output of plant outside that gives a voltage: a fire alarm's onto our relay", () => {
@@ -244,7 +244,7 @@ describe("v0.9 E921: External voltages (14:52)", () => {
     k.w([a!, "2"], [view, "1"]);
     k.w([b!, "2"], [view, "2"]);
     const coil = k.put("coil", 20, 50);
-    expect(rowsOf(k.p, [k.w([a!, "1"], [coil, "A1"]), k.w([coil, "A2"], [b!, "1"])])).toEqual(["external", "external"]);
+    expect(rowsOf(k.p, [k.w([a!, "1"], [coil, "A1"]), k.w([coil, "A2"], [b!, "1"])])).toEqual(["external-elv", "external-elv"]);
   });
 
   test("one that reaches a controller's input is a signal; one fed by our supply, or of plant in the panel, is none", () => {

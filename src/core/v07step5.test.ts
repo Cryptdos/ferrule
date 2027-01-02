@@ -57,8 +57,8 @@ describe("v0.7 step 5: E34, a Panel data table", () => {
     const def = requireSymbol("paneldata");
     expect([def.name, def.group, def.bench]).toEqual(["Panel data", "Tables", "annotate"]);
     // 24, and 16 build rows (v0.8 E150), none ticked; and *Mounting frame* among them since v0.9 E457, *Backplate stands
-    // off* since v0.9 E488; *Spare fuses* since v0.9 E943.
-    expect(PANEL_DATA_ROWS).toHaveLength(43);
+    // off* since v0.9 E488; *Spare fuses* since v0.9 E943; *Terminal levels* and *Device labels* since E947 and E950.
+    expect(PANEL_DATA_ROWS).toHaveLength(45);
     expect(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.name)).toEqual([
       "Manufacturer",
       "Type or identification number",

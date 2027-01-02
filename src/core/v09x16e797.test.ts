@@ -32,9 +32,10 @@ describe("v0.9 E797: one column, Signal", () => {
     expect(PLANT_COLS.map((c) => c.label)).not.toContain("What kind");
     expect(one("AI").opts()).toEqual(["Voltage", "Current", "Resistance"]);
     expect(one("AO").opts()).toEqual(["Voltage", "Current"]);
-    expect(one("DI").opts()).toEqual(["Volt-free", "Voltage", "Pulse"]);
+    // A low voltage of the plant's own, said so, since v0.9 E952.
+    expect(one("DI").opts()).toEqual(["Volt-free", "Voltage", "Voltage, 230 V AC", "Pulse"]);
     const x = one("DO");
-    expect(x.opts()).toEqual(["Relay"]);
+    expect(x.opts()).toEqual(["Relay", "Relay, 230 V AC"]);
     expect(x.said().text).toBe("Relay");
     expect(one("DI").said().text).toBe("Volt-free");
     expect(one("PWR").opts()).toEqual(expect.arrayContaining(["24 V AC in", "24 V AC out", "230 V AC in", "Through"]));

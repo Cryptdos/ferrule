@@ -136,6 +136,13 @@ export function coreParts(code: string | undefined): { main: string; stripe: str
   return { main: code, stripe: "" };
 }
 
+/** A core colour in words, in a line of text (v0.9 E953): *orange*; *green and yellow*; nothing where there's none. */
+export function colourWords(code: string | undefined): string {
+  const { main, stripe } = coreParts(code);
+  const word = (c: string) => WIRE_COLOURS.find((x) => x.code === c)?.name ?? c;
+  return main === "GnYe" ? "green and yellow" : [main, stripe].filter(Boolean).map(word).join(" and ");
+}
+
 /** A main colour and its stripe as one code: Bu and Wh, BuWh. No main colour, no stripe. */
 export function coreCode(main: string, stripe: string): string {
   if (!main) return "";

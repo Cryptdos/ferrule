@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp01 } from "../bench/cp01";
 import { deviceRows, rowsNeed, whyNot } from "../core/devicerows";
-import { fieldChoices } from "../core/fields";
+import { codeGroups } from "../core/fields";
 import { colourName } from "../core/wirecolours";
 
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
@@ -40,8 +40,8 @@ describe("E348: where the information is a colour, the colour is shown", () => {
     expect(props).toContain("...(swatchCss(d.colour) ? { swatch: swatchCss(d.colour) } : {})");
   });
   test("a supply's conductor in Characters and fields carries its colour", () => {
-    const g = fieldChoices(cp01).find((x) => x.group === "Supplies")!;
-    expect(g.fields.some((f) => !!f.colour)).toBe(true);
-    expect(src("CharsWindow.svelte")).toContain("{#if f.colour}<Swatch code={f.colour} /> {/if}");
+    const g = codeGroups(cp01).find((x) => x.group === "Supplies")!;
+    expect(g.things.some((t) => !!t.colour)).toBe(true);
+    expect(src("CharsWindow.svelte")).toContain('{#if t.colour && c.name === "Colour"}<Swatch code={t.colour} />{" "}{/if}');
   });
 });

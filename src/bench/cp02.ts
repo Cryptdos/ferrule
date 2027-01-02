@@ -547,7 +547,7 @@ function build(avoid: Avoid | null): Cp02 {
   // Its contents beside them, between them and the title (v0.9 E858).
   addElement(p, page.id, "contents", [37, 6]);
   // Under the table's last row, its note and all: the supplies it lists have grown since (v0.9 E834).
-  addElement(p, page.id, "text", [6, 55], {
+  addElement(p, page.id, "text", [6, 57], {
     params: { width: 66 },
     label: [
       "## Rails",
@@ -559,7 +559,8 @@ function build(avoid: Avoid | null): Cp02 {
       "## Construction notes",
       "Mains in and cables out at the top. All cables low smoke zero halogen.",
       "Every control core marked at both ends with its wire number.",
-      "Orange wires are off the UPS, and violet ones from outside the panel: both stay live with its isolator off.",
+      // Their colours by short codes (v0.9 E953).
+      `{supply:${D.UL.id}.Colour} wires are off the UPS, and {supply:external-elv.colour} ones from outside the panel: both stay live with its isolator off.`,
     ].join("\n"),
   });
   text(110, 30, "{project:title}", "title", "middle");
@@ -1282,7 +1283,7 @@ function build(avoid: Avoid | null): Cp02 {
       x += c.w + 6;
     }
   }
-  staysLivePlate(p, back.id, qInc, 14);
+  staysLivePlate(p, back.id, qInc, D.UL, 14);
   void ENCL;
 
   // Sheets 2 and 11's lamps take their test feed from the LT rail by name (v0.8 E142): no wires to it there; the

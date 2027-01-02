@@ -10,8 +10,9 @@ import { buildPack } from "./buildpack";
 import { deviceLabels, LABEL_COLS } from "./devicelabels";
 import { gaItemName } from "./ga";
 import { inventory } from "./inventory";
+import { oneLabel } from "./onelabel.testkit";
 import { panSeats } from "./pan";
-import type { Project } from "./model";
+import { clone, type Project } from "./model";
 import { railDrawn } from "./packpages";
 import { toCsv } from "./schedules";
 import { parseProject } from "./validate";
@@ -47,7 +48,7 @@ describe("v0.9 E253: device labels", () => {
     expect(labels.find((l) => l.tag === "Q2-7")).toMatchObject({ label: "DOOR INTERLOCKED ISOLATOR", where: "Backplate, rail 2; no trunking above it: on the backplate above it", n: 1 });
   });
   test("on a pan assembly: its incomer by its place, and a breaker on its ways none (v0.9 E286), the pan's cover naming its way", () => {
-    const labels = deviceLabels(all[0]![1]);
+    const labels = deviceLabels(oneLabel(clone(all[0]![1])));
     expect(labels.find((l) => l.tag === "F36-54")).toBeUndefined();
     expect(labels.find((l) => l.tag === "Q36-10")).toMatchObject({ where: "Backplate C1, PAN1; no trunking above it: on the backplate above it" });
     expect(labels.find((l) => l.tag === "PAN1")).toMatchObject({ where: "Backplate C1; no trunking above it: on the backplate above it" });
@@ -59,7 +60,7 @@ describe("v0.9 E253: device labels", () => {
     expect(first!.split(",")[0]).toMatch(/^([A-Z]|[A-Z]{2,3}-)\d+-\d+$/);
   });
   test("one each, on the trunking above it (v0.9 E345): the inventory counts one each; no Second label kept in the file", () => {
-    const p = buildKs01(null).project;
+    const p = oneLabel(buildKs01(null).project);
     const got = inventory(p).fixings.find((f) => f.what.startsWith("device label"))!;
     expect([got.what, Number(got.n)]).toEqual(["device label, 1 each", deviceLabels(p).length]);
     expect(parseProject(JSON.parse(JSON.stringify({ ...p, layoutRules: { secondLabel: "none" } }))).layoutRules).toBeUndefined();

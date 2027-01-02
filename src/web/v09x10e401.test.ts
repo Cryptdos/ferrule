@@ -21,7 +21,7 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
   });
   test("dragged onto a block's cell or its page's Terminal row, each lit: the cursor saying where it goes and whose place it takes, a run placed in one go", () => {
     expect(table).toContain("lit={(row, c) => (dragged && target(row, c) ? true : undefined)}");
-    expect(win).toContain("dropSaid(ps.rs, numDrag.map(tagOfNum), t, tagOfNum)");
+    expect(win).toContain("dropSaid(editor.project, ps.rs, numDrag.map(tagOfNum), t, tagOfNum)");
     expect(win).toContain("placeNumbers(p, at().page, at().rail, strip, t, ids)");
     expect(win).toContain('class="droptip"');
     expect(win).toContain("droppable={(r) => !!numDrag.length && !!pageTarget(r)}");

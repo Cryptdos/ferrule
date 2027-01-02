@@ -302,7 +302,8 @@ export function optionsOf(project: Project, r: PRow, c: PCol): string[] {
     case "signal": {
       if (!q) return [];
       const t = typeOf(p, q);
-      return t === "COMMS" ? protocolsBy() : t === "PWR" ? POWER_SIGNALS : t in SIGNALS ? SIGNALS[t as "AI"].map((x) => x.value) : [];
+      // An output whose terminals have a voltage put on them has none of its own (v0.9 E952).
+      return t === "COMMS" ? protocolsBy() : t === "PWR" ? POWER_SIGNALS : t in SIGNALS ? SIGNALS[t as "AI"].filter((x) => t !== "DO" || q.form !== "powered-in" || x.value === "Relay").map((x) => x.value) : [];
     }
     case "terminals":
       return q ? termSetsOf(project, p, q).map((s) => s.text) : [];

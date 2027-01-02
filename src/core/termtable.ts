@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermLevel } from "./model";
-import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelName, levelPlace, levelsLowerFirst, numberBand, numberSeats, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelName, levelPlace, levelOrder, numberBand, numberSeats, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs, markerEnds } from "./termrules";
 import { displayTag } from "./tags";
 import { isBar } from "./symbols";
@@ -201,10 +201,10 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...finish, ...base });
     // A sub-row a level, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), each named
     // by its place, as the stack's name says them upper first.
-    for (const n of levelsLowerFirst(b.levels.length)) {
+    for (const n of levelOrder(project, b.levels.length)) {
       const l = b.levels[n]!;
       const potential = pot(l.on);
-      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, ...numberOn(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...(l.conns ? { conns: l.conns } : {}), ...base });
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(project, b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, ...numberOn(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...(l.conns ? { conns: l.conns } : {}), ...base });
     }
   });
   return out;

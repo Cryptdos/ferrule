@@ -194,9 +194,9 @@
     {/if}
     {#if t.kind === "sheet"}
       <div class="row">
-        <label class="grow-label">New sheet title <input bind:value={sheetTitle} /></label>
+        <label class="grow-label">New sheet title <input data-codes="" bind:value={sheetTitle} /></label>
       </div>
-      <p class="hint">Tip: put a plant field in the template's sheet title (e.g. via + field) and it follows the plant.</p>
+      <p class="hint">Tip: type <code>{"{"}</code> in the sheet's title before it's saved as a template, and pick its plant's tag: each copy's title follows its own plant.</p>
     {/if}
     <div class="row end">
       <button onclick={() => (stamping = null)}>Back</button>

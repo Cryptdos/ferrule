@@ -88,12 +88,12 @@ describe("E88: rail and trunking on the sides", () => {
     const { project: ks } = buildKs01(null);
     const pages = buildPack(ks).filter((x) => x.of.startsWith("Left side"));
     expect(pages.map((x) => x.title.replace(/ \d.*/, "").replace(/ Ø.*/, ""))).toContain("Mark out");
-    expect(pages.some((x) => x.title === "Rail and trunking")).toBe(true);
+    expect(pages.filter((x) => x.fitRuns).flatMap((x) => x.rows.map((r) => r.group!.replace(/:.*/, "")))).toEqual(["Trunking", "DIN rail", "Screwed down", "Screwed down", "Screwed down"]);
     expect(pages.some((x) => x.title.startsWith("On rail") && x.rows.some((r) => r.what.includes("Heater")))).toBe(true);
     const marks = pages.flatMap((x) => x.marks ?? []);
     // A line for its rail and one for its trunking (v0.9 E242), held by fixings, named by no type (v0.9 E342).
     expect(pages.flatMap((x) => x.lines ?? [])).toHaveLength(2);
-    expect(pages.find((x) => x.title === "Rail and trunking")!.notes![0]).toStartWith("Fixings, through its own slots.");
+    expect(pages.find((x) => x.fitRuns)!.notes![0]).toStartWith("Rail and trunking: fixings, through its own slots.");
     // Nothing goes through it, so no cut-out is asked for, in the pack or by Check.
     expect(marks.filter((m) => ["unset", "hole", "rect"].includes(m.kind))).toEqual([]);
     expect(checkProject(ks).some((f) => f.message.startsWith("Left side") && f.message.includes("cut-out"))).toBe(false);

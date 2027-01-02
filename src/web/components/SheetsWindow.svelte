@@ -299,6 +299,7 @@
                 bind:value={title}
                 placeholder="Its title"
                 aria-label="Its title"
+                data-codes=""
                 onkeydown={(e) => {
                   e.stopPropagation();
                   if (e.key === "Enter") named(true);

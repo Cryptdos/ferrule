@@ -13,20 +13,25 @@
  * place on it, looped in and out. At a breaker's top that's the rail's size; at the neutral of something on a circuit taken
  * down to 1.0 it's 1.0, as two of those go in a 2.5 mm² terminal and two 2.5s don't.
  *
- * **Two kinds of wire are no supply's** (*Supplies*' two built-in rows, `Project.wireRows`). **A signal:** one on a
+ * **Two kinds of wire are no supply's** (*Supplies*' built-in rows, `Project.wireRows`). **A signal:** one on a
  * controller's input or analogue output, whatever feeds it through a contact, and one on any other IO point that no supply
  * feeds. **An external voltage** (14:52): someone else's, which the panel only switches: no supply feeds it, and it's on a
  * volt-free input of plant outside the panel, or an output of such plant that gives a voltage. Each with what it goes on
  * through; one that reaches a controller's input is a signal. Their row empty, each is as it would be without it.
+ *
+ * **An external voltage is extra-low or low,** a row each (v0.9 E952, ruled 2 Jan 2027, 07:12): low where anything it
+ * reaches says so, a point's *Signal* (*Relay, 230 V AC*) or a power output's voltage, else extra-low.
  */
 import { isFieldPlant } from "./cables";
 import { projectMemo } from "./elementindex";
+import { lowVoltageOf } from "./iotype";
 import { roleFeeds, WIRE_ROWS, type Distribution, type Element, type Page, type PlantItem, type PointForm, type Project, type Segment, type WireRow } from "./model";
 import { panLines, pansOf } from "./pan";
 import { parsePointRef } from "./points";
 import { circuitOf } from "./sim";
 import { jumperSpan } from "./strips";
 import { isBar, mainPoles, poleMates, requireSymbol } from "./symbols";
+import { isMains, pointVoltage } from "./voltage";
 import { arrowConductor } from "./wirecolours";
 import { earthPin, fieldEnd, isEarthEnd, isOnEarth } from "./wires";
 
@@ -165,6 +170,7 @@ function workedFeeds(project: Project): Feeds {
   const input = new Set<string>();
   const io = new Set<number>();
   const outside = new Set<number>();
+  const low = new Set<number>();
   for (const [id, { page, el, terms }] of ends) {
     els.set(id, el);
     if (isBar(el)) {
@@ -201,15 +207,18 @@ function workedFeeds(project: Project): Feeds {
       }
     on.set(id, terms);
     for (const q of item?.points ?? []) {
-      if (!IO.has(q.form)) continue;
+      const gives = q.form === "supply-out" || q.form === "supply-io";
+      if (!gives && !IO.has(q.form)) continue;
       // A module's own points are named by what it does: what it takes in, and what it puts out as a voltage.
       const takes = !!item!.module && (q.form.endsWith("-in") || q.form === "analogue-out");
-      const others = (q.form === "dry-in" || q.form === "powered-out") && isFieldPlant(project, item);
+      const others = (gives || q.form === "dry-in" || q.form === "powered-out") && isFieldPlant(project, item);
+      const mains = others && isMains(gives ? pointVoltage(project, item!, q)?.text : lowVoltageOf(q));
       for (const t of q.pins)
         for (const l of terms.get(t) ?? []) {
-          io.add(l);
+          if (!gives) io.add(l);
           if (takes) for (const { seg } of lengths[l]!.legs) input.add(seg.conductor);
           if (others) outside.add(l);
+          if (mains) low.add(l);
         }
     }
     void page;
@@ -249,7 +258,7 @@ function workedFeeds(project: Project): Feeds {
     for (const i of its)
       for (const j of lengths[i]!.joints)
         for (const m of [...joints[j]!.lengths, ...joints[j]!.across.flatMap((a) => joints[a.to]!.lengths)]) if (up[m] === undefined && !seen.has(m)) (seen.add(m), its.push(m));
-    const k: WireRow | undefined = its.some((i) => input.has(lengths[i]!.conductor)) ? "signals" : its.some((i) => outside.has(i)) ? "external" : its.some((i) => io.has(i)) ? "signals" : undefined;
+    const k: WireRow | undefined = its.some((i) => input.has(lengths[i]!.conductor)) ? "signals" : its.some((i) => outside.has(i)) ? (its.some((i) => low.has(i)) ? "external-lv" : "external-elv") : its.some((i) => io.has(i)) ? "signals" : undefined;
     if (k) for (const i of its) kind[i] = k;
   });
   return { lengths, at, joints, up, order, line, kind, on, els };
@@ -475,7 +484,7 @@ export function lengthOf(project: Project, segId: string): Length | undefined {
  */
 export function shareOwnSizes(project: Project): Map<string, WireRow> | undefined {
   const own = project.pages.some((pg) => pg.segments.some((s) => s.ownSize));
-  const coloured = !!project.wireRows?.signals?.colour || !!project.wireRows?.external?.colour;
+  const coloured = Object.values(project.wireRows ?? {}).some((r) => r.colour);
   if (!own && !coloured) return undefined;
   const f = coloured ? feedsOf(project) : undefined;
   if (own) for (const l of (f ?? lengthsOf(project)).lengths) if (l.own && !l.field) for (const { seg } of l.legs) if (seg.ownSize !== l.own) seg.ownSize = l.own;

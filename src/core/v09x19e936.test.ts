@@ -32,7 +32,7 @@ describe("v0.9 E936: from the top down", () => {
     ]);
     // The same numbers on the step, in the same order, its rail after them.
     const step = buildPack(p).find((q) => q.fitRuns && q.of === "Backplate C1")!;
-    expect(step.rows.map((r) => r.no)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(step.rows.filter((r) => /^(Trunking|DIN rail)/.test(r.group!)).map((r) => r.no)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
   test("a bay at a time where uprights run the whole height, each row before the upright that would close it in", () => {
     // Three uprights, three rows in each of the two bays between them.

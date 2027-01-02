@@ -2,7 +2,8 @@
 import { sheetCount } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { DRAFTING_CHARACTERS, fieldChoices, resolveFields } from "./fields";
+import { withElementIndex } from "./elementindex";
+import { DRAFTING_CHARACTERS, codeGroups, resolveFields } from "./fields";
 import { elementTexts } from "./tags";
 import { titleBlock } from "./titleblock";
 
@@ -58,13 +59,16 @@ describe("E335: more short codes", () => {
 });
 
 describe("E335: in Characters and fields", () => {
-  test("grouped Project, Sheet, Revision, Plant, Networks, Supplies; each says what it gives now; plant fields folded by item", () => {
+  test("a group a kind (v0.9 E954: its sheets, its panel's data, its parts and its devices as well), each thing with its codes, and each of those says something", () => {
     const { project: p, sheets } = ks();
-    const gs = fieldChoices(p, { page: sheets.fields });
-    expect(gs.map((g) => g.group)).toEqual(["Project", "Sheet", "Revision", "Plant", "Networks", "Supplies"]);
-    for (const g of gs) for (const f of g.fields) expect(resolveFields(f.field, p, { page: sheets.fields })).toBe(f.now);
-    expect(gs[1]!.fields[0]).toMatchObject({ field: "{sheet}", name: "This sheet", now: String(sheets.fields.number) });
-    expect(gs.find((g) => g.group === "Plant")!.fields.every((f) => f.of)).toBe(true);
+    const gs = codeGroups(p);
+    expect(gs.map((g) => g.group)).toEqual(["Project", "Sheet", "Revision", "Panel data", "Plant", "Parts", "Supplies", "Networks", "Devices"]);
+    withElementIndex(p, () => {
+      for (const g of gs) for (const t of g.things.slice(0, 40)) for (const c of t.codes) expect([c.code, resolveFields(c.code, p, { page: sheets.fields }) !== c.code]).toEqual([c.code, true]);
+    });
+    expect(gs[1]!.things[0]).toMatchObject({ name: "This sheet", codes: [{ code: "{sheet}" }] });
+    expect(resolveFields("{sheet}", p, { page: sheets.fields })).toBe(String(sheets.fields.number));
+    expect(gs.find((g) => g.group === "Plant")!.things.every((t) => t.codes.length === 6)).toBe(true);
   });
   test("the characters gain Δ ≤ ≥ ≈ → × ½", () => {
     const chars = DRAFTING_CHARACTERS.map((c) => c.char).join("");

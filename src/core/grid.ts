@@ -47,8 +47,11 @@ export function optionGroups(options: GridOption[]): { name: string; options: Gr
 
 /** What edits a value (18:17's set, built at once so N11 adds rows, not code). */
 export type GridEditor =
-  /** Words; `tag`, a tag's box, its capitals and hyphens shown as it's typed (v0.9 E301), as every tag box does. */
-  | { kind: "text"; placeholder?: string; tag?: boolean }
+  /**
+   * Words; `tag`, a tag's box, its capitals and hyphens shown as it's typed (v0.9 E301), as every tag box does; `codes`, its
+   * words take short codes, so a `{` typed in it offers them (v0.9 E954).
+   */
+  | { kind: "text"; placeholder?: string; tag?: boolean; codes?: true }
   | { kind: "select"; options: GridOption[] }
   /**
    * A free figure; `placeholder`, what stands while it's empty (*the panel's 30*, v0.9 E415); `live`, set as it's typed or

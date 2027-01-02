@@ -745,6 +745,13 @@ function modelled(project: Project, at?: Page): Panel3d | null {
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(as === "light" && model ? { shines: true as const } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
   const holes: Hole3d[] = [];
+  /** How far out a device's face is under a label on it (v0.9 E950): its model's, where the label's middle is, as a base stands back from what's plugged in it. */
+  const faceUnder = (it: GaItem, l: { x: number; y: number; w: number; h: number; up: boolean }): number => {
+    const model = blocks.find((b) => b.id === it.id)?.model ?? [];
+    const [dx, dy] = [l.x + l.w / 2 - it.x, l.y + l.h / 2 - it.y];
+    const at = l.up ? [dy, dx] : [dx, dy];
+    return Math.max(0, ...model.flatMap((s) => ((b) => (at.every((v, i) => v >= b[i === 0 ? "x" : "y"][0] && v <= b[i === 0 ? "x" : "y"][1]) ? [b.z[1]] : []))(bounds([s])))) || depthFor(project, it).d;
+  };
   /**
    * Each device's second label on a surface (v0.9 E286): white, its tag on it, on its run's lid or on the plate above
    * its device. `boxed` maps its box and how far out it stands to the enclosure; `n` and `v` are the surface's ways.
@@ -752,13 +759,15 @@ function modelled(project: Project, at?: Page): Panel3d | null {
   const secondsOn = (page: Page, boxed: (q: { x: number; y: number; w: number; h: number }, z0: number, z1: number) => Pick<Block3d, "x" | "y" | "z">, n: Vec3, v: Vec3, more: (at: Pick<Block3d, "x" | "y" | "z">) => Partial<Block3d> = () => ({})) => {
     const right: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
     for (const l of labelPlaces(project, page)) {
-      const run = l.run ? (page.gaItems ?? []).find((x) => x.id === l.run) : undefined;
-      const z0 = run ? depthFor(project, run).d : 0;
+      // On its run's lid, or on its device's face just there (v0.9 E950), else on the surface.
+      const item = (id: string) => (page.gaItems ?? []).find((x) => x.id === id);
+      const run = l.run ? item(l.run) : undefined;
+      const z0 = run ? depthFor(project, run).d : l.on ? faceUnder(item(l.id)!, l) : 0;
       const at = boxed(l, z0, z0 + LABEL_DEPTH);
       // Turned on an upright run: along it, reading up.
       const s = l.up ? { w: l.h, h: l.w } : { w: l.w, h: l.h };
       const model: Solid[] = [solid(0, 0, 0, s.w, s.h, LABEL_DEPTH, TONE.white, { m: "plastic" }), text(s.w / 2, s.h / 2, LABEL_DEPTH + 0.02, l.mm, l.tag, "#111111")];
-      add({ id: `${l.id}#tag2`, kind: "label", name: `${l.tag}: its label`, ...at, model, frame: frameOn(at, n, l.up ? right : v), ...more(at) });
+      add({ id: `${l.id}#tag${l.on ? 3 : 2}`, kind: "label", name: `${l.tag}: its label${l.on ? ", on it" : ""}`, ...at, model, frame: frameOn(at, n, l.up ? right : v), ...more(at) });
     }
   };
   const bare = (it: GaItem) => bareCutout(project, it);

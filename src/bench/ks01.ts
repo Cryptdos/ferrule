@@ -36,6 +36,7 @@ import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData } from "../core/annotations";
+import { PANEL_CHOICES, isPanelChoice } from "../core/panelsays";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type RailStrip, type Segment, type TermBlock, newId, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
@@ -796,7 +797,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  // *Signals* and *External voltages* are *Supplies*' own (v0.9 E921), before the one typed here.
+  // *Signals*, *External ELV* and *External LV* are *Supplies*' own (v0.9 E921, E952), before the one typed here.
   const sizes = addElement(p, page.id, "wiresizes", [118, 5], { sizeRows: [{ name: "Earth", colour: "GnYe", size: "2.5" }] });
   parts.sizes = sizes;
   note(6, 52, [
@@ -1362,9 +1363,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
+  // The two with a way or another (v0.9 E947, E950), both printed on the build notes: a block's levels the lower first, as
+  // they start, and a label on each device as well as the one above it, drawn so on the layouts and in 3D.
+  const rows = panelData(p).map((r, i) => (isPanelChoice(r.key) ? { ...r, value: PANEL_CHOICES[r.key]![r.key === "deviceLabels" ? 1 : 0], build: true } : i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
   setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
-  parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
+  parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 37], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
   // On the door: A, made as the Detail tool's click on the PHASES plate makes it (E185), round the plate and its lamps;
   // B, a tall one dragged round RUNNING and LAMP TEST; C and D, clicks on MODE and the emergency stop. On the plate
@@ -1953,18 +1956,42 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       `ON: {plant:${gwId}.network}`,
       `A BUS: {network:${bus.id}}`,
       `A SUPPLY: {supply:${V24!.id}}`,
+      // v0.9 E953: what of it, and in the case its code's in.
+      `ITS WIRES: {supply:${V24!.id}.Colour}, {supply:${V24!.id}.size}; AN EXTERNAL VOLTAGE'S {supply:external-elv.COLOUR}`,
       "CHARACTERS: Δ ≤ ≥ ≈ → × ½",
       "GONE: {plant:gone.tag} {network:gone} {supply:gone}",
     ].join("\n"),
     params: { width: 120 },
   });
+  // v0.9 E954: a part's, any sheet's, the panel's data's, a device's, and a network's name and what it speaks apart; and one
+  // that says itself, which stays as typed.
+  {
+    const own = add("text", 6, 34, { params: { width: 120 } });
+    const fused = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "fuse" && e.label && e.params.rating)!;
+    const dev = p.devices!.find((d) => d.maker && d.part)!;
+    updateElement(p, page.id, own.id, {
+      label: [
+        `A PART: {part:${fused.id}.tag}, {part:${fused.id}.label}, {part:${fused.id}.rating}, AT {part:${fused.id}.place}`,
+        `SEE SHEET {sheet:${doorSheet.id}.number}, {sheet:${doorSheet.id}.TITLE}`,
+        "THE ENCLOSURE: {panel:enclosure}, {panel:mainsEntry} ENTRY",
+        `A DEVICE: {device:${dev.id}.maker} {device:${dev.id}.part}; A BUS: {network:${bus.id}.name}, {network:${bus.id}.PROTOCOL}`,
+        `ITSELF: {part:${own.id}.label}`,
+      ].join("\n"),
+    });
+  }
   note(6, 60, [
-    "Short codes (E335): This sheet 27 of 28; the latest",
-    "revision's number, date, by and description; the",
+    "Short codes (E335): this sheet and the sheet count; the",
+    "latest revision's number, date, by and description; the",
     "gateway's tag and places (renumber: they follow), its",
     "device, its network (no address, v0.9 E678); a bus's",
-    "line; a supply's conductor. GONE stays as typed. The",
-    "characters: Δ and × in the drawing font, the rest not.",
+    "line; a supply's conductor, its colour and size, and an",
+    "external voltage's colour in capitals (v0.9 E953). GONE",
+    "stays as typed. The characters: Δ and × in the drawing",
+    "font, the rest not.",
+    "Under them (v0.9 E954): a part's, the door's sheet's (move",
+    "it: the number follows), the panel's data, a device's. ITSELF",
+    "stays as typed. Type { in any label's box and they're",
+    "offered there.",
   ]);
   const fieldsSheet2 = sheet("Fields, a second sheet");
   page = fieldsSheet2;
@@ -2689,13 +2716,14 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
   // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
   ga.cornerRun = addGaItem(p, panelPlates(p)[1]!.id, { kind: "trunking", x: 0, y: 945, w: 140, h: 40 });
-  // Higher than it was, so E457's lines stay inside the drawing area.
-  addElement(p, plateSheet.id, "text", [40, 58], { params: { width: 32 }, label: [
+  // Higher than it was, so E457's and E950's lines stay inside the drawing area.
+  addElement(p, plateSheet.id, "text", [40, 50], { params: { width: 32 }, label: [
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
     "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
     "Strips as in Terminals (v0.9 E413): each tag points to its field side (E581); X19's gap is dimensioned.",
     "Panel data drives the panel (v0.9 E457): its Enclosure row prints the panel's size, and the build notes' Mounting frame, Gland plate and Weather protection what the panel has, each set in its row in Panel….",
+    "Each device has a label on it as well as the one above it: Device labels in the build notes (v0.9 E950). Its tag is in what's left of its face.",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });
@@ -3541,7 +3569,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       prefix: "HP",
       points: [
         { name: "Heating enable", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" }, goesTo: "panel" },
-        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel" },
+        { name: "Cooling enable", form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" }, goesTo: "panel", signal: "230 V AC" },
       ],
     });
     plant.heatPump = pump;
@@ -3559,7 +3587,8 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       linkContact(p, made.id, k.id);
       for (const [j, end] of ["14", "13"].entries()) {
         const t = add("terminal", terminalPoint(pv, pins[1 - j]!)![0], 62, { params: { strip: "X37" } });
-        // The heat pump's own voltage, switched here: *External voltages*' violet (v0.9 E921).
+        // The heat pump's own voltage, switched here: *External ELV*'s violet, and *External LV*'s yellow where its point's
+        // *Signal* says it's a low one (v0.9 E921, E952).
         w([made, end], [t, "1"]);
         w([t, "2"], [pv, pins[1 - j]!]);
       }
@@ -3585,6 +3614,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
       "2 A.",
       "TWO LINES (v0.9 E900): HEAT PUMP MODE's",
       "positions are under its label's second.",
+      "EXTERNAL (v0.9 E952): the heat pump's own",
+      "voltage through each contact, extra-low",
+      "on Heating's, violet, and mains on",
+      "Cooling's, yellow: its Signal is Relay,",
+      "230 V AC.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -3836,10 +3870,11 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     "U18-11": "24 V DC",
     "U20-9": "24 V DC",
   });
-  // *Supplies*' two built-in rows (v0.9 E921): signals pink, external voltages violet, 0.75 mm². Last, as what's on each is
-  // read from the whole drawing.
+  // *Supplies*' built-in rows (v0.9 E921, E952): signals pink and external ELV violet, 0.75 mm²; external LV yellow, 1.0. Last,
+  // as what's on each is read from the whole drawing.
   setWireRow(p, "signals", { colour: "Pk", size: "0.75" });
-  setWireRow(p, "external", { colour: "Vt", size: "0.75" });
+  setWireRow(p, "external-elv", { colour: "Vt", size: "0.75" });
+  setWireRow(p, "external-lv", { colour: "Ye", size: "1.0" });
   // A network's blocks brought up to their wires, as Ferrule does as it opens one (v0.9 E771).
   syncSetBlocks(p);
   arrangeAsNet(p);

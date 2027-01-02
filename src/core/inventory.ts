@@ -83,9 +83,13 @@ export function inventory(project: Project): Inventory {
     fix.set(f.one, r);
   }
   const fixings = [...fix].map(([what, r]): InvGot => ({ n: String(r.n), what, where: `${r.at.join(", ")}${r.why ? `: ${r.why}` : ""}` }));
-  // A label for each device, on the trunking above it (v0.9 E253, one since v0.9 E345), printed from their own list.
+  // A label for each device, on the trunking above it (v0.9 E253, one since v0.9 E345; one on it too, v0.9 E950), printed from
+  // their own list: by how many each has.
   const labels = deviceLabels(project);
-  if (labels.length) fixings.push({ n: String(labels.reduce((a, l) => a + l.n, 0)), what: "device label, 1 each", where: "From Schedules, Device labels" });
+  for (const n of [1, 2]) {
+    const its = labels.filter((l) => l.n === n);
+    if (its.length) fixings.push({ n: String(its.length * n), what: `device label, ${n} each`, where: "From Schedules, Device labels" });
+  }
   const parts = new Map<string, { n: number; row: InvGot; tags: Set<string>; strip?: true }>();
   for (const b of billOfMaterials(project)) {
     if (b.cut || b.plate) continue;

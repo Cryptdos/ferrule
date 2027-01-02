@@ -29,11 +29,11 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(src("web/components/PanelWindow.svelte")).not.toMatch(/Fixing inset|Fixing spacing/);
   });
 
-  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
+  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251, E949), the door, on the rails", () => {
     const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill and cut", "Rail and trunking", "Screwed down", "Fit", "On the rails", "On SH1: what stands on it", "Put together", "Finish and sign off"]);
+    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill and cut", "Rail, trunking and what's screwed down", "Rail and trunking", "Screwed down", "Fit", "On the rails", "On SH1: what stands on it", "Put together", "Finish and sign off"]);
     // Rail and trunking on the backplate first, then inside the door.
-    const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
+    const rt = pack.filter((p) => p.fitRuns).map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
   });
 
@@ -43,7 +43,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     // One line a kind, over every surface that takes it (v0.9 E235).
     expect(inv.fixings.filter((f) => !f.what.startsWith("device label")).map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
     // No line for the rail and trunking since v0.9 E342: their fixings aren't counted, and none is named by its type.
-    expect(inv.fixings.map((f) => f.what)).toEqual(["push rivet for a Ø3.2 hole", "fixing to suit a Ø4 hole", "device label, 1 each"]); // One a device since v0.9 E345.
+    expect(inv.fixings.map((f) => f.what)).toEqual(["push rivet for a Ø3.2 hole", "fixing to suit a Ø4 hole", "device label, 1 each", "device label, 2 each"]); // One a device since v0.9 E345, or two (v0.9 E950).
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {

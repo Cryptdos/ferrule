@@ -20,6 +20,7 @@ import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList, type ProjectDevice, type Taken } from "./devices";
 import { linePins } from "./points";
+import { lowVoltageOf } from "./iotype";
 import { socketTakes } from "./sockets";
 import { circuitOf, pinNode, type Circuit } from "./sim";
 import { UnionFind } from "./unionfind";
@@ -317,12 +318,15 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
  * signal) included. A power output whose device doesn't say what it gives is
  * in the band of its plant's power input (v0.9 E257): a drive's motor cable
  * is at the voltage the drive's fed with, and what it feeds in its turn too.
+ * A plant's own voltage on a digital point is low where its *Signal* says so
+ * (v0.9 E952): *Relay, 230 V AC*, on its way through the panel and back.
  */
 export function conductorBand(project: Project, c = circuitOf(project)): (conductor: string) => "lv" | "elv" {
   const r = reach(project, c);
   // Whichever it reaches, near or behind a switch: a band asks no more.
   const lvRoots = new Set([...byRootOf(conductorsOnWires(project), r)].filter(([, on]) => on.some((o) => voltageBand(o.supply) === "lv")).map(([root]) => root));
   const lvSources = r.supplies.filter((s) => s.gives && !s.picked && voltageBand({ voltage: s.gives.v, system: s.gives.ac ? "1ph" : "dc" }) === "lv");
+  for (const item of project.plant) if (!item.module) for (const q of item.points ?? []) if (lowVoltageOf(q)) for (const t of q.pins) lvRoots.add(r.uf.find(pinNode(item.id, t)));
   const lv = (node: string): boolean => {
     const root = r.uf.find(node);
     return lvRoots.has(root) || lvSources.some((s) => s.phases.has(root) || s.rets.has(root));

@@ -7,7 +7,7 @@
  * warnings; the list shows what's still unplaced. A block's levels are taken the lower first (R56).
  */
 import type { Element, Project, RailStrip, TermBlock, TermFn } from "./model";
-import { levelName, levelPlace, levelsLowerFirst, numberSeats, stripBlocks, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
+import { levelName, levelOrder, levelPlace, numberSeats, stripBlocks, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { blockName, stackOf, termSize } from "./termrules";
 import { displayTag } from "./tags";
 import { potentials, type Potential } from "./termtable";
@@ -45,7 +45,7 @@ export interface StripNumber {
 }
 
 /** A number's seat, by its block's number, and a stacked block's level (*8.1*). */
-export const seatName = (no: number, levels: number, level: number): string => (levels > 1 ? `${no}.${levelPlace(levels, level)}` : String(no));
+export const seatName = (project: Project, no: number, levels: number, level: number): string => (levels > 1 ? `${no}.${levelPlace(project, levels, level)}` : String(no));
 
 /** The strip's numbers, the drawing's, in number order (16:33), each with its potential and where it sits. */
 export function stripNumbers(project: Project, strip: string): StripNumber[] {
@@ -66,7 +66,7 @@ export function stripNumbers(project: Project, strip: string): StripNumber[] {
         id: el.id,
         tag: displayTag(el, project),
         ...(p ? { potential: p } : {}),
-        ...(here ? { at: { block: s.block.id, level: s.level, said: seatName(s.no, s.block.levels.length, s.level) } } : {}),
+        ...(here ? { at: { block: s.block.id, level: s.level, said: seatName(project, s.no, s.block.levels.length, s.level) } } : {}),
         ...(does ? { does } : {}),
         ...(all ? { doesAll: all } : {}),
       };
@@ -82,15 +82,16 @@ export function elementsOf(project: Project): Map<string, Element> {
 const levelAt = (rs: Pick<RailStrip, "pieces">, t: NumberTarget) => stripBlocks(rs).find((x) => x.id === t.block)?.levels[t.level];
 
 /**
- * The places from a target on, in the table's order (16:20): the rest of its block's levels, the lower first (R56), then
+ * The places from a target on, in the table's order (16:20): the rest of its block's levels, the lower first (R56; the
+ * upper where the panel's data says so, v0.9 E947), then
  * the blocks after it along the strip, each the same.
  */
-export function targetsFrom(rs: Pick<RailStrip, "pieces">, t: NumberTarget): NumberTarget[] {
+export function targetsFrom(project: Pick<Project, "panelData">, rs: Pick<RailStrip, "pieces">, t: NumberTarget): NumberTarget[] {
   const bs = stripBlocks(rs);
   const i = bs.findIndex((b) => b.id === t.block);
   if (i < 0 || !levelAt(rs, t)) return [];
   return bs.slice(i).flatMap((b, k) => {
-    const order = levelsLowerFirst(b.levels.length);
+    const order = levelOrder(project, b.levels.length);
     return order.slice(k === 0 ? Math.max(0, order.indexOf(t.level)) : 0).map((level) => ({ block: b.id, level }));
   });
 }
@@ -100,9 +101,9 @@ export function targetsFrom(rs: Pick<RailStrip, "pieces">, t: NumberTarget): Num
  * the rest, in the order picked, on the free blocks after it, those the run itself leaves free among them. What couldn't be
  * placed is said; nothing else moves, and no number but the one dropped on is put off its block.
  */
-export function runPlaces(rs: Pick<RailStrip, "pieces">, t: NumberTarget, ids: readonly string[]): { placed: { id: string; at: NumberTarget }[]; left: string[] } {
+export function runPlaces(project: Pick<Project, "panelData">, rs: Pick<RailStrip, "pieces">, t: NumberTarget, ids: readonly string[]): { placed: { id: string; at: NumberTarget }[]; left: string[] } {
   const run = new Set(ids);
-  const places = targetsFrom(rs, t).filter((at, i) => { const has = levelAt(rs, at)!.on; return i === 0 || !has || run.has(has); });
+  const places = targetsFrom(project, rs, t).filter((at, i) => { const has = levelAt(rs, at)!.on; return i === 0 || !has || run.has(has); });
   return { placed: ids.slice(0, places.length).map((id, i) => ({ id, at: places[i]! })), left: ids.slice(places.length) };
 }
 
@@ -126,14 +127,14 @@ export function cellOffers(project: Project, rs: Pick<RailStrip, "pieces" | "str
 }
 
 /** What a drop says by the cursor (16:20): *1-59 onto block 7*, a run's *and 3 more*, one that's there *in place of 1-57*. */
-export function dropSaid(rs: Pick<RailStrip, "pieces">, tags: readonly string[], at: NumberTarget, tagOf: (id: string) => string = () => ""): string {
+export function dropSaid(project: Project, rs: Pick<RailStrip, "pieces">, tags: readonly string[], at: NumberTarget, tagOf: (id: string) => string = () => ""): string {
   const bs = stripBlocks(rs);
   const i = bs.findIndex((b) => b.id === at.block);
   const b = bs[i] as TermBlock | undefined;
   const has = b?.levels[at.level]?.on;
   const was = has ? tagOf(has) : "";
   const what = tags.length > 1 ? `${tags[0]} and ${tags.length - 1} more` : (tags[0] ?? "");
-  return `${what} onto ${b ? `block ${seatName(i + 1, b.levels.length, at.level)}` : ""}${was && was !== tags[0] ? `, in place of ${was}` : ""}`;
+  return `${what} onto ${b ? `block ${seatName(project, i + 1, b.levels.length, at.level)}` : ""}${was && was !== tags[0] ? `, in place of ${was}` : ""}`;
 }
 
 /** A level's name in a stacked block, for what's said of it: *Lower*, *Upper*. */

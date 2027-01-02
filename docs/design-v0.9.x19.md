@@ -23,11 +23,12 @@
 ### Rules, and entries turned round
 
 - **R62, new** (E929, PR 6), his words of 1 Jan 2027, 10:26 and 10:28: **Check's warnings and errors are what's left to define; with none, a draft is fully defined.** A warning says something's still open, an error that two things can't both be right. Each names what, and goes once it's put right. An info is decided, and worth a look. None is ever false: what Ferrule can't be sure of isn't told as wrong.
-- **R9 takes two more exceptions:** a strip's *Connection* starts at *Screw*, by its cost (E918; it was push-in), and *Supplies* has two rows built in, *Signals* and *External voltages*, empty to start (E921).
+- **R9 takes two more exceptions:** a strip's *Connection* starts at *Screw*, by its cost (E918; it was push-in), and *Supplies* has three rows built in, *Signals*, *External ELV* and *External LV*, empty to start (E921, E952).
+- **R56 takes a choice** (E947, PR 8): a block's lower level has the lower number, or its upper where the panel's *Terminal levels* says so.
 - **R22 is reworded:** a label plate is drawn in its colour on a schematic sheet too, where one's shown there (E926).
 - **R39 stands:** Check's new findings are the ones E924, E927, E928 and E929 ask for.
 - **R31 stands:** E902 is the router's, on a wire it's routing; nothing that's been moved by hand moves.
-- **R40** takes the new names: *Signals* and *External voltages*; *Field side*, *Panel side*; *Strip*, *Where*, *Blocks*, *Terminals on them*, *Still to do*; *Label plate…*; *Swap with…*, *Put it on…*; *Terminal strips*, the inventory's. *Field 1* to *Panel 2* go, and *to review*.
+- **R40** takes the new names: *Signals*, *External ELV* and *External LV*; *Field side*, *Panel side*; *Strip*, *Where*, *Blocks*, *Terminals on them*, *Still to do*; *Label plate…*; *Swap with…*, *Put it on…*; *Terminal strips*, the inventory's; *Spare fuses*, *Terminal levels* and *Device labels*, *Panel data*'s. *Field 1* to *Panel 2* go, and *to review*.
 - **Earlier entries turned round,** each said in its own line in the list: v0.9 E549's scale buttons (E903); E401's numbers of their own on a block's connections and E492's at a ring's ends (E904); E22's four a step (E905, E907); E10's and E111's page a bit size and its figures (E906); E486, E492, E554, E576 and E483 in part (E909, E910); E224's one name widened (E914); E400's and E401's four columns (E917); LA-122's push-in (E918); E544's rail first (E919); v0.7 E33 and DR-27 in part (E921); AN-21's typed *Signals* (E921); v0.9 E890 widened, DE-21's *to review* (E927); E230's *not a warning*, E687's line and E377's level (E929).
 
 ### The file
@@ -58,7 +59,7 @@
 | 5. A point's channel | 0.9.193 | E923, E927 | **CP-01:** 36 (its two fans' *Enable* named on their channels). **KS-01:** 6 (its note, on the door switch), 49 (its case; §6) |
 | 6. A finished draft | 0.9.194 | R62 with E929, E924, E913 | What E913 puts right. **CP-01:** 5, 8, 9, 13, 15 and 36. **CP-02:** 1, 2, 8, 11, 14 to 20, 23, 29, 33 and 34. **DB-01:** 3, 4 and 10 to 14. **BMS-01:** 1, 3, 4, 6, 8 to 10, 12 and 13. **KS-01:** 35 (§6) |
 | 7. The pack, on paper | 0.9.195 | E935 to E946, E948, E951 | No drawing of any example but what reads the cut list's order (E936): **KS-01:** 32, and the note on 38. The packs, all of them |
-| 8. The last of it | 0.9.196 | E947, E949, E950, E952 to E954 | **CP-01** and **CP-02:** their *Wire sizes*, two rows for one (E952). **KS-01:** its cases |
+| 8. The last of it | 0.9.196 | E947, E949, E950, E952 to E954 | **CP-02:** 1 (its *Wire sizes*, two rows for one, E952; its note by codes, E953). **KS-01:** 7 (its *Wire sizes*), 12, 13, 22, 24 and 38 (a label on each device, E950; on 13 its build notes too), 27 (the codes, E953, E954), 48 (a wire of each, E952) |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -152,7 +153,7 @@ What he found reading the packs printed, page by page, as he'd build from them. 
 3. **E905 to E907:** CP-02's door and a rail, and KS-01's door.
 4. **E914:** a part's voltage, with none set, said as the one it's wired to, and its poles as what it needs.
 5. **E926:** how big a plate starts: its words the size a part's tag is. Then any size, by its corner.
-6. **E913's colours:** everything live off CP-02's UPS in orange, as its plate says; *Signals* pink and *External voltages* violet, both 0.75 mm²; plates over the isolators reading *ORANGE AND VIOLET WIRES STAY LIVE WITH THIS ISOLATOR OFF*; a distribution block on each of DB-01's four lines.
+6. **E913's colours:** everything live off CP-02's UPS in orange, as its plate says; *Signals* pink and *External ELV* violet, both 0.75 mm², and *External LV* yellow, 1.0; plates over the isolators reading *ORANGE AND VIOLET WIRES STAY LIVE WITH THIS ISOLATOR OFF*; a distribution block on each of DB-01's four lines.
 7. **The words** of E924's, E927's, E928's and E929's findings.
 
 ## 6. Changed during build
@@ -209,6 +210,15 @@ What he found reading the packs printed, page by page, as he'd build from them. 
 - **PR 7, E948, calls as built:** a row's split only where keeping it whole would take a page more, or where two of its marks are nearer than *Mark-out spacing*: KS-01's *Door* at 286. **Pages, with the front one:** CP-02 35 (32 in PR 4, before its sensors' cables and its sixth rail), CP-01 27, DB-01 14, BMS-01 16, KS-01 73, and the largest panel 62 (54 in PR 4), as its doors' lists are one column wide like every other's now.
 - **PR 7, put right while it was looked at:** DIN rail's slots were drawn half a slot to the right, and a rail shorter than it's wide was taken as upright; a number's ring could go over the figures; a length of rail left for the next page wasn't drawn at all; a part with no label had one drawn on its rail; a door leaf's name was behind its handle in *Where you are*; the largest panel's trunking ran 10 mm past its plate.
 - **PR 7, for the user to see:** *Mark-out spacing*, 15 mm as ruled (E171), gives CP-01's leaf 1 a second page for one plate's two holes, and BMS-01's door one for two lamps, each 5 mm or less from another. In *Rules of thumb* it can be less.
+- **PR 8, E949, calls as built:** where both lists go on a page it's one step, initialled once, whatever the piece (a side, a shelf's wall); where they don't they're a step each, as they were. **Pages, with the front one:** CP-02 34 (35 in PR 7), CP-01 26 (27), DB-01 13 (14), BMS-01 15 (16), KS-01 69 (73), and the largest panel 61 (62).
+- **PR 8, E950, calls as built:** it's a row of *Panel data*, *Device labels*, as E947's is, so what the panel has is said on the drawing. The device's own tag on a layout goes in what its label leaves of its face. KS-01 has it on.
+- **PR 8, E952, calls as built:** a voltage from elsewhere is extra-low unless something says it's low, as that's nearly all of them. So a digital point takes *Relay, 230 V AC* and *Voltage, 230 V AC* as its *Signal*, which turns round a bit of v0.9 E797 (a digital point's *Signal* was a contact and no more); read only for what's over a contact, it says nothing else of the point. A power output of plant outside the panel is a voltage from elsewhere too, on *External ELV* or *External LV* by its own voltage. Low wins where a wire's on both.
+- **PR 8, E952, left as it is, ruled 09:11:** the wires from the terminals to the isolator are coloured by hand. *External LV* is for another's mains that the panel only switches.
+- **PR 8, E954, calls as built:** a part's found by its tag, typed by hand, or held by its id, as the lists put it in. Names alone are read as the list opens, 2 to 3 ms on CP-02, and what one gives as it's shown. The code list is one thing for every box, and *Table*'s cells have it too. Nothing says *what it's for* of a part, as *Logic* does: that's worked out from the whole drawing, and a label would wait for it.
+- **PR 8, put right while it was looked at:** the pack's key had trunking white and rail grey, the other way round from its drawings. At a small scale a device's label on its face was drawn over its tag: the tag's there alone. A note's box and a detail's title, where codes are used most, were the last to offer them.
+- **PR 8, what it costs:** nothing of its own. Measured on 0.9.196 against 0.9.188 for the whole build: an edit on CP-02 waits 5 ms longer, its sizes read (PR 3), Check there takes 0.27 s where it took 0.25 (PR 6), and Design's checks the 50 ms they did. On six CP-02s in one project, bigger than any job yet, Design's checks take 0.9 s where 0.9.193 took 0.6, and the *Points* schedule 0.8 where it took 0.5, since PR 6: two relays that lock each other out are followed both ways.
+- **PR 8, for the user to see:** *Terminal levels* and *Device labels* are printed with the rest of the panel's data once they're ticked there. CP-02's UPS conductors, *UL* and *UN*, still go by name, v0.8 E232's case, where he leaves *Mark with name* off himself (1 Jan 2027). A voltage from elsewhere is violet till its point's *Signal* says it is 230 V.
+- **Found in PR 8 and not built, for the user** (each on the list, under *To rule on*): a shroud over what stays live, for v0.10's wiring pack (E955, raised 2 Jan 2027, 09:22); Check saying where somebody else's mains is brought into the panel (E956, offered 09:05).
 
 ## 7. What follows
 

@@ -141,8 +141,8 @@ export function packTitle(title: string): { lines: string[]; size: number } {
   const words = title.split(" ");
   const ways = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
   const longer = (ls: string[]) => Math.max(...ls.map(wide));
-  // Where a reader would break it, if that's near as even: before *on*, *in* or *inside*, or after a comma or a colon.
-  const ill = (ls: string[]) => longer(ls) * (/^(on|in|inside) /.test(ls[1]!) || /[,:]$/.test(ls[0]!) ? 0.75 : 1);
+  // Where a reader would break it, if that's near as even and no smaller than reads: before *on*, *in* or *inside*, or after a comma or a colon.
+  const ill = (ls: string[]) => longer(ls) * ((/^(on|in|inside) /.test(ls[1]!) || /[,:]$/.test(ls[0]!)) && PACK_HEAD.room / longer(ls) >= 3.5 ? 0.75 : 1);
   const lines = ways.sort((a, b) => ill(a) - ill(b))[0] ?? [title];
   return { lines, size: Math.max(3.2, Math.min(4.4, PACK_HEAD.room / longer(lines))) };
 }

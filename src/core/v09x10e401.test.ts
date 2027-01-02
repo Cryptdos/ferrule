@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { clone, type Project, type TermBlock } from "./model";
 import { addStripPiece, placeNumbers, setBlockLevel, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "./ops";
-import { levelPlace, levelsLowerFirst, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
+import { levelOrder, levelPlace, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { cellOffers, dropSaid, runPlaces, stripNumbers, targetsFrom } from "./termnums";
 import { ownNumbers } from "./ownnumbers.testkit";
 
@@ -24,9 +24,9 @@ const newBlock = (p: Project, s: string): TermBlock => {
 
 describe("R56 (09:45): a block's lower level takes the lower number, and is listed first", () => {
   test("a block's levels in their listed order: the lower first, each place from 1", () => {
-    expect(levelsLowerFirst(3)).toEqual([2, 1, 0]);
-    expect([levelPlace(3, 2), levelPlace(3, 1), levelPlace(3, 0)]).toEqual([1, 2, 3]);
-    expect(levelsLowerFirst(1)).toEqual([0]);
+    expect(levelOrder(ks, 3)).toEqual([2, 1, 0]);
+    expect([levelPlace(ks, 3, 2), levelPlace(ks, 3, 1), levelPlace(ks, 3, 0)]).toEqual([1, 2, 3]);
+    expect(levelOrder(ks, 1)).toEqual([0]);
   });
   test("Put in number order goes by each block's lower level's number", () => {
     const p = clone(ks);
@@ -100,7 +100,7 @@ describe("v0.9 E401: a run of numbers fills on over the blocks after it, in the 
     const two = stripBlocks(strip(p, "X0").rs).find((x) => x.id === b.id)!;
     two.levels = [{ fn: "feed" }, { fn: "feed" }];
     const run = ["16-21", "16-22"].map((t) => idOf(p, "X0", t));
-    expect(targetsFrom(strip(p, "X0").rs, { block: b.id, level: 1 }).map((t) => t.level)).toEqual([1, 0]);
+    expect(targetsFrom(p, strip(p, "X0").rs, { block: b.id, level: 1 }).map((t) => t.level)).toEqual([1, 0]);
     placeNumbers(p, w.page, w.rail, "X0", { block: b.id, level: 1 }, run);
     const lv = stripBlocks(strip(p, "X0").rs).find((x) => x.id === b.id)!.levels;
     expect([lv[1]!.on, lv[0]!.on]).toEqual(run);
@@ -112,7 +112,7 @@ describe("v0.9 E401: a run of numbers fills on over the blocks after it, in the 
     expect(() => placeNumbers(p, w.page, w.rail, "X0", { block: "none", level: 0 }, [idOf(p, "X0", "16-21")])).toThrow("isn't on the strip");
     expect(() => placeNumbers(p, w.page, w.rail, "X0", { block: stripBlocks(strip(p, "X0").rs)[0]!.id, level: 0 }, [idOf(p, "X7", "28-8")])).toThrow("Only X0's own numbers");
     expect(JSON.stringify(strip(p, "X0").rs)).toBe(was);
-    expect(runPlaces(strip(p, "X0").rs, { block: stripBlocks(strip(p, "X0").rs)[0]!.id, level: 0 }, []).placed).toEqual([]);
+    expect(runPlaces(p, strip(p, "X0").rs, { block: stripBlocks(strip(p, "X0").rs)[0]!.id, level: 0 }, []).placed).toEqual([]);
   });
 });
 
@@ -142,9 +142,9 @@ describe("v0.9 E401: typed in a cell, taken off, and what's said by the cursor",
     const rs = strip(ks, "X7").rs;
     const [b1] = stripBlocks(rs);
     const tag = (id: string) => stripNumbers(ks, "X7").find((n) => n.id === id)!.tag;
-    expect(dropSaid(rs, ["1-59"], { block: b1!.id, level: 0 })).toBe("1-59 onto block 1.2");
-    expect(dropSaid(rs, ["1-59", "1-60", "1-61"], { block: b1!.id, level: 1 }, tag)).toBe("1-59 and 2 more onto block 1.1, in place of 28-13");
+    expect(dropSaid(ks, rs, ["1-59"], { block: b1!.id, level: 0 })).toBe("1-59 onto block 1.2");
+    expect(dropSaid(ks, rs, ["1-59", "1-60", "1-61"], { block: b1!.id, level: 1 }, tag)).toBe("1-59 and 2 more onto block 1.1, in place of 28-13");
     // Its own block: it's in nobody's place.
-    expect(dropSaid(rs, ["28-13"], { block: b1!.id, level: 1 }, tag)).toBe("28-13 onto block 1.1");
+    expect(dropSaid(ks, rs, ["28-13"], { block: b1!.id, level: 1 }, tag)).toBe("28-13 onto block 1.1");
   });
 });

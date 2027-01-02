@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Notes editor: the text with a few formatting buttons. The drawing updates
-   * as you type (one undo step per edit session).
+   * as you type (one undo step per edit session). A `{` typed in it offers the short codes (`data-codes`, v0.9 E954).
    */
   let { value, oninput }: { value: string; oninput: (v: string) => void } = $props();
   let area: HTMLTextAreaElement | undefined = $state();
@@ -63,6 +63,7 @@
     {value}
     rows="12"
     spellcheck="true"
+    data-codes=""
     oninput={(e) => oninput(e.currentTarget.value)}
   ></textarea>
   <details>
@@ -71,7 +72,7 @@
     Markdown: <code># Title</code> · <code>## Heading</code> · <code>### Subheading</code> · <code>**bold**</code> · <code>*italic*</code> ·
     <code>~~struck~~</code> · <code>`code`</code> · <code>- bullet</code> · <code>1. step</code> · <code>- [ ] task</code> ·
     <code>&gt; quote</code> · <code>```</code> code block · <code>| a | b |</code> table (a <code>|---|</code> row under the first makes it a
-    heading row) · <code>---</code> line. Two spaces indent a list. Body text is Note (2.5 mm).
+    heading row) · <code>---</code> line. Two spaces indent a list. Body text is Note (2.5 mm). Type <code>{"{"}</code> for a short code.
     <!-- Small text (v0.9 E391), apart from Markdown's own, as Markdown has no small text. -->
     <br />Not Markdown: <code>-# small</code> makes a line small, at the labels' size (2.3 mm).
     </div>

@@ -6,6 +6,7 @@ import { buildPack } from "./buildpack";
 import { deviceLabels, labelPlaces } from "./devicelabels";
 import { panelPlates } from "./ga";
 import { newProject, type Project } from "./model";
+import { oneLabel } from "./onelabel.testkit";
 import { addGaDevice, addGaItem, ensurePanel, setPanelSize } from "./ops";
 import { railDrawn } from "./packpages";
 import { panel3d } from "./panel3d";
@@ -83,7 +84,7 @@ describe("v0.9 E286: the second device label, on the trunking above it, and draw
     // No two labels on one spot.
     for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
     // Nor on the fixtures'.
-    for (const proj of [buildKs01(null).project, p]) {
+    for (const proj of [buildKs01(null).project, oneLabel(buildKs01(null).project), p]) {
       for (const page of proj.pages.filter((x) => x.surface)) {
         const ls = labelPlaces(proj, page);
         for (const [i, a] of ls.entries()) for (const b of ls.slice(i + 1)) expect(a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01).toBe(false);
@@ -101,14 +102,14 @@ describe("v0.9 E286: the second device label, on the trunking above it, and draw
     expect([b.run, b.y + b.h, b.w]).toEqual([undefined, 898, 18]);
   });
   test("one with no run is listed in Device labels on the backplate above it, and has its label on its rail's picture", () => {
-    const { project: p } = buildKs01(null);
+    const p = oneLabel(buildKs01(null).project);
     const labels = deviceLabels(p);
     expect(labels.filter((l) => l.where.endsWith("; no trunking above it: on the backplate above it")).map((l) => l.tag)).toContain("R8-8");
     const parts = buildPack(p).flatMap((q) => (q.rail ? railDrawn(q.rail).parts : [])).filter((b) => !b.part.strip && b.part.tag);
     expect(parts.every((b) => !!b.label)).toBe(true);
   });
   test("KS-01: drawn on the layout, on the lid of the run above, and in 3D on it", () => {
-    const { project: p } = buildKs01(null);
+    const p = oneLabel(buildKs01(null).project);
     const c2 = panelPlates(p)[1]!;
     const placed = labelPlaces(p, c2).filter((l) => l.run);
     expect(placed.length).toBeGreaterThan(0);
@@ -119,6 +120,6 @@ describe("v0.9 E286: the second device label, on the trunking above it, and draw
     const one = tag2.find((b) => b.id === `${placed[0]!.id}#tag2`)!;
     const run = v.blocks.find((b) => b.id === placed[0]!.run)!;
     expect(one.z[0]).toBeCloseTo(run.z[1], 6);
-    expect(readFileSync("src/web/components/GaLayer.svelte", "utf8")).toContain('{#each labelPlaces(project, page) as l (l.id + "tag2")}');
+    expect(readFileSync("src/web/components/GaLayer.svelte", "utf8")).toContain('{#each labels as l (l.id + (l.on ? "tag3" : "tag2"))}');
   });
 });

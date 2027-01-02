@@ -56,7 +56,7 @@ describe("v0.9 E419: drop-downs filtered by the row", () => {
     setCell(p, r, "signal", "Resistance");
     expect(cellOf(p, r, "signal").text).toBe("Resistance");
     const d = rowOf(p, "B3-23", "Flow");
-    expect(optionsOf(p, d, "signal")).toEqual(["Volt-free", "Voltage", "Pulse"]);
+    expect(optionsOf(p, d, "signal")).toEqual(["Volt-free", "Voltage", "Voltage, 230 V AC", "Pulse"]);
   });
   test("the terminals' usual sets for its form, every role suiting it", () => {
     expect(termSets("analogue-out").map((s) => s.text)).toEqual(["+V Sig=Signal", "Sig=Signal Ret=Return", "+V Sig=Signal 0V=Return"]);

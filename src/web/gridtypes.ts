@@ -117,6 +117,8 @@ export interface GCol {
    * on one line and the row's one line high again. It starts as wide as the widest one of them.
    */
   several?: true;
+  /** Its cells' words take short codes: a `{` typed in one offers them (v0.9 E954). */
+  codes?: true;
 }
 export interface GChoices {
   head?: string;

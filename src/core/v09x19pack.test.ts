@@ -94,7 +94,7 @@ describe("v0.9.x19 PR 4: each pack against its panel", () => {
       expect([name, tally(pack.flatMap((q) => (q.strip?.pick ?? []).filter((r) => block.test(r.what)).map((r) => [r.what, r.n] as const)))]).toEqual([name, tally(inv.strips.filter((r) => block.test(r.what)).map((r) => [r.what, Number(r.n)] as const))]);
       // Every cut piece fitted by its number.
       const cut = cutPieces(p).filter((c) => !c.section.startsWith("Earth bar")).map((c) => c.no);
-      expect([name, pack.filter((q) => q.title.startsWith("Rail and trunking")).flatMap((q) => q.rows.map((r) => r.no!)).sort((a, b) => a - b)]).toEqual([name, cut.sort((a, b) => a - b)]);
+      expect([name, pack.filter((q) => q.fitRuns).flatMap((q) => q.rows.filter((r) => /^(Trunking|DIN rail)/.test(r.group!)).map((r) => r.no!)).sort((a, b) => a - b)]).toEqual([name, cut.sort((a, b) => a - b)]);
       const covers = pack.flatMap((q) => q.rows.filter((r) => r.covers).map((r) => Number(r.what.split(" ")[0])));
       expect([name, covers.reduce((a, n) => a + n, 0)]).toEqual([name, got.get("Way cover") ?? 0]);
     }

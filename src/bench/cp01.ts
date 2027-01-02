@@ -1327,7 +1327,7 @@ function build(avoid: Avoid | null): Cp01 {
     }
   }
   // The plate over the isolator, and shown by it on the power sheet (v0.9 E926).
-  const live = staysLivePlate(p, back.id, qInc);
+  const live = staysLivePlate(p, back.id, qInc, D.V24);
   addElement(p, powerSheet.id, SHOWN_PLATE, [21, 55], { params: { plate: live.id, w: shownStart(live) } });
 
   // --- Revision B: the thermal wheel's fault, clouded --------------------------------
