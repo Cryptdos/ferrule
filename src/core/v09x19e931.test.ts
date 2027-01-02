@@ -6,7 +6,8 @@ import { checkProject } from "./checks";
 import { deviceLabels, labelPlaces } from "./devicelabels";
 import { drawnGaItems, panelPlates, pickOrder, syncDoorDevices } from "./ga";
 import { inventory } from "./inventory";
-import { FORMAT_VERSION, GENERIC_SHAPES, newProject, SHAPE_NAMES, type Project } from "./model";
+import { clone, FORMAT_VERSION, GENERIC_SHAPES, newProject, SHAPE_NAMES, type Project } from "./model";
+import { oneLabel } from "./onelabel.testkit";
 import { addGaDevice, ensurePanel, moveGaItems, setGenericShape, setPanelSize, SLED_D, updateGaItem } from "./ops";
 import { panel3d } from "./panel3d";
 import { shelfModel } from "./partmodels";
@@ -107,7 +108,8 @@ describe("v0.9 E931: a shelf, as a shape for the generic part", () => {
     expect(inventory(p).parts.map((r) => r.what)).toContain("Shelf, 300 × 250 × 200");
   });
   test("labels: its own over it; what's on it, on the shelf's back above it. One with a terminal strip between it and the run above isn't on that run", () => {
-    const { project: p, plant } = ks;
+    const { plant } = ks;
+    const p = oneLabel(clone(ks.project));
     const plate = panelPlates(p)[1]!;
     const shelf = plate.gaItems!.find((x) => x.tag === "SH1")!;
     const ups = plate.gaItems!.find((x) => x.module === plant.ups2!.id)!;

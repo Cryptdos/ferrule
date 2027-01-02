@@ -30,6 +30,7 @@ import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { locatedById, withElementIndex } from "./elementindex";
 import { deviceLabels } from "./devicelabels";
+import { labelsOnDevices } from "./panelsays";
 import { goes, PIECE_PAGE, PIECE_SPLIT } from "./packplace";
 import { heldBy, layTable, oneLine, railTables, TABLE, type PickRow } from "./packtable";
 import { markLetter, railRoom, whereOf, frontEdge, wrapWords, PACK_BOTTOM, PACK_MIN_K, type PackWhere, PACK_NO_R } from "./packpages";
@@ -294,6 +295,8 @@ export interface PackRail {
   down?: number;
   /** All its labels on its picture, not only those of what goes on here (v0.9 E951): its last page, where they go on. */
   labelled?: true;
+  /** Each has a label on itself as well (v0.9 E950), drawn there. */
+  onIt?: true;
 }
 
 export interface PackPage {
@@ -1620,7 +1623,9 @@ function pagesOf(project: Project): PackPage[] {
   // the sign-off page said they go on before, but for a door's.
   const own = deviceLabels(project);
   const labels = new Set(own.map((l) => l.id));
-  const withLabels = (things: readonly { id: string }[], where = "above") => (things.some((it) => labels.has(it.id)) ? `; each device with its label ${where} it` : "");
+  // Two each where the panel has one on the equipment as well (v0.9 E950).
+  const twoLabels = labelsOnDevices(project);
+  const withLabels = (things: readonly { id: string }[], where = "above") => (things.some((it) => labels.has(it.id)) ? `; each device with its label${twoLabels ? "s," : ""} ${where} it${twoLabels ? " and on it" : ""}` : "");
   const fittedOn = new Map<string, Set<string>>();
   const fittedSet = (page: Page) => fittedOn.get(page.id) ?? (fittedOn.set(page.id, new Set()), fittedOn.get(page.id)!);
   const layouts = project.pages.filter((p) => p.ga && p.ga.view !== "detail" && !(p.ga.view === "door-front" && doorOwner(project, p) !== p));
@@ -1854,7 +1859,8 @@ function pagesOf(project: Project): PackPage[] {
       // Its devices' labels once everything's on it (v0.9 E951, ruled 2 Jan 2027, 06:59: "after the entire rail has been
       // mounted? just in case anything slides"): the last row of its last page, or its last strip's last line.
       const toLabel = parts.filter((it) => labels.has(it.id)).length;
-      const labelRail = toLabel ? `Then label the rail: ${toLabel}, ${toLabel === 1 ? "" : "each "}${r.upright ? "beside" : "above"} its device` : undefined;
+      const beside = r.upright ? "beside" : "above";
+      const labelRail = !toLabel ? undefined : twoLabels ? `Then label the rail: ${toLabel === 1 ? `1 device, ${beside} it` : `${toLabel} devices, ${beside} each`} and on it` : `Then label the rail: ${toLabel}, ${toLabel === 1 ? "" : "each "}${beside} its device`;
       const box = (it: GaItem) => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, ...upOf(it) });
       // A run of parts along it, and the strip it stops at: a step, on a page or more.
       const runOnRail = (run: GaItem[], title: string, strip?: GaItem) => {
@@ -1881,7 +1887,7 @@ function pagesOf(project: Project): PackPage[] {
             items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...fresh.map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
             rows: on.map(rowOf),
             ...(then && i === best.pages.length - 1 ? { then } : {}),
-            rail: { ...rail, parts: mine, ...(best.down ? { down: best.down } : {}), ...(then && i === best.pages.length - 1 ? { labelled: true as const } : {}) },
+            rail: { ...rail, parts: mine, ...(twoLabels ? { onIt: true as const } : {}), ...(best.down ? { down: best.down } : {}), ...(then && i === best.pages.length - 1 ? { labelled: true as const } : {}) },
             ...placeOf(page),
           });
           for (const it of fresh) fitted.add(it.id);

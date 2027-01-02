@@ -37,7 +37,7 @@ describe("v0.9 E537: Panel data and Build notes, one set of rows", () => {
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(["build", "example", "key", "name", "panel", "value"]);
     expect(rows.filter((r) => r.panel).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
     const from = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-    expect(rows.filter((r) => r.build).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.slice(from).filter((r) => !["standoff", "spareFuses", "termLevels"].includes(r.key)).map((r) => r.key));
+    expect(rows.filter((r) => r.build).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.slice(from).filter((r) => !["standoff", "spareFuses", "termLevels", "deviceLabels"].includes(r.key)).map((r) => r.key));
   });
   test("a value typed once prints in both tables where the row is ticked for both: the two never say different things", () => {
     const p = fresh();

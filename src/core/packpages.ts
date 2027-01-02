@@ -461,6 +461,8 @@ interface RailBox {
   /** Its number's ring (v0.9 E935), on it: one wider than its part is a row up or down from the last, clear of it. */
   no: { x: number; y: number };
   label?: { x: number; y: number; w: number; h: number; up: boolean };
+  /** Its label on itself (v0.9 E950), near its foot, or its top where a number's ring is there. */
+  own?: { x: number; y: number; w: number; h: number; up: boolean };
   /** Its figure from the rail's end: under its left edge, a row further down where the one before is in its way. */
   fig?: { x: number; y: number; level: number; text: string };
 }
@@ -500,6 +502,13 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
     }
     return { part, box, no: { x: cx, y: ringY }, ...label, ...(fig ? { fig } : {}) };
   });
+  if (rail.onIt) for (const q of parts) {
+    const l = q.label;
+    if (!l) continue;
+    const clear = (y: number) => !parts.some((o) => Math.abs(o.no.x - l.x) < PACK_NO_R + l.w / 2 && y < o.no.y + PACK_NO_R + 0.2 && y + l.h > o.no.y - PACK_NO_R - 0.2);
+    const [foot, head] = [q.box.y + q.box.h - l.h - 1, q.box.y + 1];
+    q.own = { ...l, y: clear(foot) || !clear(head) ? foot : head };
+  }
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }
 /** How far down a page a rail's picture can go (v0.9 E907), mm: its figures, and its end's note under them, stay over the foot. */

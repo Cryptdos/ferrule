@@ -32,7 +32,7 @@ export function panelValueText(project: Pick<Project, "panel" | "pages">, r: Pan
   return r.value;
 }
 
-/** What a setting's value offers, as its control did (v0.9 E457, E488), or a row's two ways (v0.9 E947); none for a row that's typed. */
+/** What a setting's value offers, as its control did (v0.9 E457, E488), or a row's two ways (v0.9 E947, E950); none for a row that's typed. */
 export function panelValueChoices(project: Pick<Project, "panel" | "pages">, r: PanelDataRow): string[] | undefined {
   if (isPanelChoice(r.key)) return [...PANEL_CHOICES[r.key]];
   if (!r.setting || !project.panel) return undefined;
@@ -54,6 +54,7 @@ export function panelValueTitle(project: Pick<Project, "panel">, r: PanelDataRow
   if (r.key === "lock") return "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock";
   if (r.key === "spareFuses") return "How many spare to supply with the fuses its terminals take: a percentage of each rating, like 20%, rounded up, or how many of each, like 5. They're on the bill of materials and in the build pack, each rating's on a line of its own";
   if (r.key === "termLevels") return "Which of a terminal block's levels takes the lower number: its lower, as the standard has it, or its upper. It's the order numbers go on in from now on, and the order levels are listed in; a number that's on a block stays where it is";
+  if (r.key === "deviceLabels") return "How many labels each device has: one above it, on the trunking or what it's fixed to, or one on the device as well. Device labels in Schedules, the build pack, the layouts and 3D go by it";
   if (!r.setting || !box) return undefined;
   // Its size alone since v0.9 E568, set in its Values window.
   if (r.setting === "enclosure")

@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { deviceLabels, labelPlaces } from "./devicelabels";
 import { inventory } from "./inventory";
+import { oneLabel } from "./onelabel.testkit";
 import { panel3d } from "./panel3d";
 import { parseProject } from "./validate";
 
-const { project: p } = buildKs01(null);
+const p = oneLabel(buildKs01(null).project);
 
 describe("v0.9 E345: a device's label, one, on the trunking above it", () => {
   test("one each; the inventory counts one each", () => {

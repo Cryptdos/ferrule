@@ -14,6 +14,7 @@ import { overRail } from "./ga";
 import { PACK_BOTTOM, PACK_NO_R, PACK_T } from "./packpages";
 import { carriesOn, goes, isPiece, pieceFrame, pieceNumbers } from "./packplace";
 import { figured, layPick, layTable, pickOn, railTables, spansWide, TABLE, UNDER_PICK, wrapSpans, type Span, type Table } from "./packtable";
+import { labelsOnDevices } from "./panelsays";
 import { cutPieces } from "./schedules";
 
 /**
@@ -240,7 +241,9 @@ describe("v0.9 E951: a part's label goes on with it, a rail's once the whole of 
         for (const x of pages.flatMap((q) => q.rail!.parts)) if (!x.strip) expect([name, x.id, !!x.tag]).toEqual([name, x.id, labels.has(x.id)]);
         if (!want) continue;
         const words = rows[0]?.then ?? strips[0]!.l.part;
-        expect([name, words]).toEqual([name, `Then label the rail: ${want}, ${want === 1 ? "" : "each "}${rail.upright ? "beside" : "above"} its device`]);
+        const by = rail.upright ? "beside" : "above";
+        // KS-01 has one on each as well (v0.9 E950).
+        expect([name, words]).toEqual([name, labelsOnDevices(p) ? `Then label the rail: ${want === 1 ? `1 device, ${by} it` : `${want} devices, ${by} each`} and on it` : `Then label the rail: ${want}, ${want === 1 ? "" : "each "}${by} its device`]);
         // Nothing goes on the rail after it, and every label of the rail is on that page's picture, or the steps it says.
         const last = pack.lastIndexOf(pages.at(-1)!);
         if (rows[0]) expect([pack.indexOf(rows[0]), rows[0].rail!.labelled]).toEqual([last, true]);
@@ -260,7 +263,7 @@ describe("v0.9 E951: a part's label goes on with it, a rail's once the whole of 
         const has = q.rows.some((r) => labels.has(r.id!));
         // On one page with its rail and trunking (v0.9 E949), it's said over what's screwed down.
         const over = q.title.startsWith("Rail") ? (q.rows.at(-1)!.group ?? "") : (q.say ?? "");
-        expect([at(name, q), /its label (above it|inside the door above it)$/.test(over)]).toEqual([at(name, q), has && (q.title.startsWith("Fit") ? q.of.startsWith("Door") && !/inside/.test(q.of) : true)]);
+        expect([at(name, q), (labelsOnDevices(p) ? /its labels, above it and on it$|its label inside the door above it$/ : /its label (above it|inside the door above it)$/).test(over)]).toEqual([at(name, q), has && (q.title.startsWith("Fit") ? q.of.startsWith("Door") && !/inside/.test(q.of) : true)]);
       }
       // So each label's with something: a rail's row, or its part's.
       const on = new Set(p.pages.filter((x) => x.surface).flatMap((pg) => (pg.gaItems ?? []).filter((it) => labels.has(it.id) && !overRail(pg, it)).map((it) => it.id)));

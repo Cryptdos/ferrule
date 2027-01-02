@@ -11,7 +11,7 @@ describe("v0.9 E245: names on a layout", () => {
     const tags = layer.split("\n").filter((l) => /<text class="tag( halo)?"/.test(l) && l.includes("text-anchor=\"middle\""));
     expect(tags.filter((l) => l.includes("onCaps(")).length).toBeGreaterThanOrEqual(6);
     for (const l of tags.filter((x) => x.includes('dominant-baseline="central"'))) expect(l).toMatch(/sp\.textMm|lsz\[/);
-    expect(layer).toContain("y={onCaps(y + h / 2, fit.size)}");
+    expect(layer).toContain("y={onCaps(y + fh / 2, fit.size)}");
   });
   test("inside its box at 1.8 mm, nothing's knocked out round it", () => {
     expect(layer).toContain("halo: size < SMALLEST && !insideAt(");

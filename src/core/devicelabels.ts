@@ -1,5 +1,6 @@
 /**
- * The labels a label printer makes for the panel's devices (v0.9 E253; one a device since v0.9 E345): an annotation of
+ * The labels a label printer makes for the panel's devices (v0.9 E253; one a device since v0.9 E345, or one on the device as
+ * well where the panel's data says so, *Device labels*, v0.9 E950): an annotation of
  * its words, never matched to a stock item, **on the trunking above it**, still there when the device is changed; with
  * no trunking above it, on the surface it's fixed to, above it: the backplate, or for a door device the inside of the
  * door, beside its back. One list, read by *Schedules* and the build pack, and drawn where `labelPlaces` puts it. Not for
@@ -10,10 +11,11 @@ import { resolveFields } from "./fields";
 import { drawnGaItems, gaItemName, gaWords, overRail, railUnder, runsUp, uprightRailUnder } from "./ga";
 import { textWidth } from "./textwidth";
 import type { GaItem, Page, Project } from "./model";
-import { panName, panOf, panSeats, wayName, type PanSeat } from "./pan";
+import { panName, panOf, panParts, panSeats, wayName, type PanSeat } from "./pan";
 import { BUILD_ORDER } from "./panel";
+import { labelsOnDevices } from "./panelsays";
 import { cutPieces } from "./schedules";
-import { isShelf, standUnder } from "./stands";
+import { SHELF, isShelf, standUnder } from "./stands";
 import { placedStrips, stripItem } from "./strips";
 
 interface DeviceLabel {
@@ -24,7 +26,7 @@ interface DeviceLabel {
   label: string;
   /** Where it is: *Backplate, rail 2*, its rail by its number on the cut list, as the build pack has it. */
   where: string;
-  /** How many: one (v0.9 E345). */
+  /** How many: one (v0.9 E345), or two with one on the device itself (v0.9 E950; never a door device, which has its one inside the door). */
   n: number;
   /** A door device's, inside the door. */
   back?: true;
@@ -39,6 +41,7 @@ export function deviceLabels(project: Project): DeviceLabel[] {
   // Those with no run above them (v0.9 E345): theirs on the surface above them.
   const onPlate = new Set(project.pages.filter((pg) => pg.surface && pg.ga).flatMap((pg) => labelPlaces(project, pg).filter((l) => !l.run).map((l) => l.id)));
   const out: (DeviceLabel & { at: number[] })[] = [];
+  const onIt = labelsOnDevices(project);
   project.pages
     .filter((pg) => pg.surface && pg.ga && pg.ga.view !== "detail")
     .forEach((pg, p) => {
@@ -55,8 +58,8 @@ export function deviceLabels(project: Project): DeviceLabel[] {
         const where = [
           pg.title,
           door ? "inside the door, above it" : seat ? seatSaid(project, seat.seat) : railNo ? `rail ${railNo}` : "",
-        ].filter(Boolean).join(", ") + (door || !onPlate.has(it.id) ? "" : onShelf(pg, it) ? "; on its shelf's back, above it" : "; no trunking above it: on the backplate above it");
-        out.push({ id: it.id, tag, label: labelOf(project, it, els), where, n: 1, ...(door ? { back: true as const } : {}), at: [door ? 99 : rank(pg), p, railNo ?? 0, ...(rail?.upright || !railNo ? [it.y, it.x] : [it.x, it.y])] });
+        ].filter(Boolean).join(", ") + (door || !onPlate.has(it.id) ? "" : onShelf(pg, it) ? "; on its shelf's back, above it" : "; no trunking above it: on the backplate above it") + (onIt && !door ? "; and one on it" : "");
+        out.push({ id: it.id, tag, label: labelOf(project, it, els), where, n: onIt && !door ? 2 : 1, ...(door ? { back: true as const } : {}), at: [door ? 99 : rank(pg), p, railNo ?? 0, ...(rail?.upright || !railNo ? [it.y, it.x] : [it.x, it.y])] });
       }
     });
   const by = (a: number[], b: number[]) => a.map((v, i) => v - b[i]!).find((d) => d) ?? 0;
@@ -94,6 +97,8 @@ interface LabelPlace {
   up: boolean;
   /** On a run of trunking's lid, by its id; else on the surface above its device. */
   run?: string;
+  /** On the device itself (v0.9 E950): on its face, near its foot. */
+  on?: true;
   /** Its tag's height, mm, fitted to it. */
   mm: number;
 }
@@ -166,6 +171,24 @@ export function labelPlaces(project: Project, page: Page): LabelPlace[] {
     }
     // No trunking: on the surface it's fixed to, above it.
     above(it, tag);
+  }
+  // And one on each, where the panel has them (v0.9 E950): near its foot, clear of its middle, where it says what it is.
+  if (labelsOnDevices(project)) for (const q of [...placed]) {
+    const it = items.find((x) => x.id === q.id)!;
+    // Where what's on it leaves it seen: a shelf's on its lip, at its left, and a pan assembly's over its ways.
+    const clear = isShelf(it) ? { at: it.h - SHELF.lip, deep: SHELF.lip, left: 5 } : it.kind === "assembly" ? { at: 0, deep: panParts(panOf(project, it), it.w, it.h).cover.y } : undefined;
+    if (clear) {
+      const t = Math.min(LABEL.t, clear.deep * 0.6);
+      const f = fitOf(q.tag, it.w / 3, t);
+      placed.push({ id: it.id, tag: q.tag, x: it.x + (clear.left ?? (it.w - f.w) / 2), y: it.y + clear.at + (clear.deep - t) / 2, w: f.w, h: t, up: false, mm: f.mm, on: true });
+      continue;
+    }
+    const turned = !!it.upright;
+    const [long, deep] = turned ? [it.h, it.w] : [it.w, it.h];
+    const t = Math.min(LABEL.t, deep * 0.14);
+    const f = fitOf(q.tag, long - 1, t);
+    // An upright one's foot is at its right, its top at its left.
+    placed.push({ id: it.id, tag: q.tag, ...(turned ? { x: it.x + deep * 0.84 - t, y: it.y + it.h / 2 - f.w / 2, w: t, h: f.w } : { x: it.x + it.w / 2 - f.w / 2, y: it.y + deep * 0.84 - t, w: f.w, h: t }), up: turned, mm: f.mm, on: true });
   }
   return placed;
 }

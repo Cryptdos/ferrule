@@ -465,10 +465,12 @@
         {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
         <rect class="onrail" class:light class:later={q.part.later} x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
         {#if q.label && (!light || pg.rail.labelled)}
-          <!-- Its one label (v0.9 E345), where it goes: on the trunking above it, or the backplate. -->
-          {@const t = q.label}
-          <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
-          <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
+          <!-- Its label (v0.9 E345), where it goes: on the trunking above it, or the backplate; and one on it, where the
+               panel has them (v0.9 E950). -->
+          {#each [q.label, ...(q.own ? [q.own] : [])] as t, i (i)}
+            <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
+            <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
+          {/each}
         {:else if q.part.strip}<text class="cell b" x={q.box.x + q.box.w / 2} y={q.box.y + 3} text-anchor="middle">{q.part.tag}</text>{/if}
       {/each}
       <!-- Each one's number in its ring over them all, as it's numbered in the table (v0.9 E935). -->

@@ -1363,8 +1363,9 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  // The one with a way or another (v0.9 E947), printed on the build notes: a block's levels the lower first, as it starts.
-  const rows = panelData(p).map((r, i) => (isPanelChoice(r.key) ? { ...r, value: PANEL_CHOICES[r.key]![0], build: true } : i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
+  // The two with a way or another (v0.9 E947, E950), both printed on the build notes: a block's levels the lower first, as
+  // they start, and a label on each device as well as the one above it, drawn so on the layouts and in 3D.
+  const rows = panelData(p).map((r, i) => (isPanelChoice(r.key) ? { ...r, value: PANEL_CHOICES[r.key]![r.key === "deviceLabels" ? 1 : 0], build: true } : i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
   setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
   parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 37], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
@@ -2691,13 +2692,14 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
   // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
   ga.cornerRun = addGaItem(p, panelPlates(p)[1]!.id, { kind: "trunking", x: 0, y: 945, w: 140, h: 40 });
-  // Higher than it was, so E457's lines stay inside the drawing area.
-  addElement(p, plateSheet.id, "text", [40, 58], { params: { width: 32 }, label: [
+  // Higher than it was, so E457's and E950's lines stay inside the drawing area.
+  addElement(p, plateSheet.id, "text", [40, 50], { params: { width: 32 }, label: [
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
     "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
     "Strips as in Terminals (v0.9 E413): each tag points to its field side (E581); X19's gap is dimensioned.",
     "Panel data drives the panel (v0.9 E457): its Enclosure row prints the panel's size, and the build notes' Mounting frame, Gland plate and Weather protection what the panel has, each set in its row in Panel….",
+    "Each device has a label on it as well as the one above it: Device labels in the build notes (v0.9 E950). Its tag is in what's left of its face.",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });

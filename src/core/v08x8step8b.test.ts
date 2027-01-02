@@ -39,15 +39,16 @@ describe("E150: build rows", () => {
       "Lifting eyes",
       // How many to send with the panel (v0.9 E943), unticked in both tables to start.
       "Spare fuses",
-      // One with a way or another (v0.9 E947), the same.
+      // Two with a way or another (v0.9 E947, E950), the same.
       "Terminal levels",
+      "Device labels",
     ]);
     expect(build.some((r) => r.on)).toBe(false);
     const { p } = table();
     expect(panelData(p).filter((r) => r.panel)).toHaveLength(11);
     // The build notes (v0.9 E14) start with the build rows ticked, but the stand-off's (v0.9 E488: unticked to start);
     // a tick each in one set of rows since v0.9 E537.
-    expect(panelData(p).filter((r) => r.build).map((r) => r.name)).toEqual(build.filter((r) => !["standoff", "spareFuses", "termLevels"].includes(r.key)).map((r) => r.name));
+    expect(panelData(p).filter((r) => r.build).map((r) => r.name)).toEqual(build.filter((r) => !["standoff", "spareFuses", "termLevels", "deviceLabels"].includes(r.key)).map((r) => r.name));
   });
 });
 

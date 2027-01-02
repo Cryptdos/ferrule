@@ -332,6 +332,12 @@
    * badge that was a cut piece's number (v0.8 E382), which is the cut list's and the pack's alone now.
    */
   const railNo = $derived(new Map(project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((r) => r.kind === "rail").map((r) => [r.id, railNumber(pg, r)] as const))));
+  /** Each device's label on this surface (v0.9 E345), and how far in from its device's corner one on it is (v0.9 E950), mm. */
+  const labels = $derived(labelPlaces(project, page));
+  const onFace = $derived.by(() => {
+    const at = new Map((page.gaItems ?? []).map((i) => [i.id, i] as const));
+    return new Map(labels.filter((l) => l.on).map((l) => [l.id, { x: l.x - at.get(l.id)!.x, y: l.y - at.get(l.id)!.y }] as const));
+  });
   /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits; where it's too long to, across it if it's inside it so (v0.9 E245). */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
@@ -977,7 +983,11 @@
         <!-- Turned onto an upright rail (v0.8 E378), its name reads up the rail. -->
         <!-- On a pan assembly's way (v0.9 E153) it reads across, as its devices' fronts do. -->
         {@const seat = seats.get(it.id)}
-        {@const fit = it.upright && !seat?.pole ? fitUp(text, w, h) : fitLabel(text, w, h)}
+        <!-- In what its own label leaves of its face (v0.9 E950), which is near its foot: over it, or left of it where it's turned. -->
+        {@const lab = onFace.get(it.id)}
+        {@const fw = lab && it.upright ? u(lab.x) : w}
+        {@const fh = lab && !it.upright ? u(lab.y) : h}
+        {@const fit = it.upright && !seat?.pole ? fitUp(text, fw, fh) : fitLabel(text, fw, fh)}
         {@const ps = placedStripOf(it)}
         {@const sp = ps ? stripPieces(ps) : null}
         <!-- A distribution block in the colour of what it carries (v0.9 E273), as in 3D: it has one to set. -->
@@ -1124,13 +1134,13 @@
         <text
           class="tag"
           class:halo={fit.halo}
-          x={x + w / 2}
-          y={onCaps(y + h / 2, fit.size)}
+          x={x + fw / 2}
+          y={onCaps(y + fh / 2, fit.size)}
           font-size={fit.size}
           text-anchor="middle"
           style:fill={bc ? inkFor(bc) : undefined}
           style:stroke={bc}
-          transform={fit.vertical ? `rotate(-90 ${x + w / 2} ${y + h / 2})` : undefined}>{text}</text
+          transform={fit.vertical ? `rotate(-90 ${x + fw / 2} ${y + fh / 2})` : undefined}>{text}</text
         >
         {/if}
       {/if}
@@ -1164,8 +1174,9 @@
   {/each}
   <!-- Each device's label (v0.9 E345, over E286): on the lid of the run above it, or turned on the upright run to its
        left, or with neither on the surface above it (the inside of the door for a door device); no wider than its device,
-       its tag fitted, to scale. It moves with its device and is never placed by hand. -->
-  {#each labelPlaces(project, page) as l (l.id + "tag2")}
+       its tag fitted, to scale; and one on it where the panel has them (v0.9 E950). It moves with its device and is never
+       placed by hand. -->
+  {#each labels as l (l.id + (l.on ? "tag3" : "tag2"))}
     {@const moved = preview?.get(l.id)}
     {@const own = page.gaItems?.find((x) => x.id === l.id)}
     {@const dx = moved && own ? moved.x - own.x : 0}
