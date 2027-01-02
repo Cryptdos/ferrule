@@ -1,7 +1,7 @@
 /**
- * The order rail and trunking go on in (v0.9 E242): one piece of trunking butts up to another and takes its place from
- * that one's edge, so it goes on after it. The pieces' numbers are this order, in the cut list, on the marking-out page
- * and on the step (`cutPieces`), so they can't differ. No model of its own: boxes and which way each runs.
+ * The order rail and trunking go on in (v0.9 E242), and what each butts up to. The pieces' numbers are this order, in the
+ * cut list, on the marking-out page and on the step (`cutPieces`), so they can't differ. No model of its own: boxes and
+ * which way each runs.
  */
 export interface Run {
   id: string;
@@ -37,40 +37,27 @@ export function buttsUp(a: Run, others: readonly Run[]): { end: RunEnd; id: stri
 }
 
 /**
- * Pieces in the order they go on: each after any it butts up to; of those free to go on, the longest, then top to bottom
- * and left to right. Where each of a ring waits on the next (two end to end, four round a square), the longest of it goes
- * first.
+ * Pieces in the order they go on (v0.9 E936, ruled 2 Jan 2027, 05:56: "starting from say the top down"): top to bottom, then
+ * left to right; and one that the next would close in, with a piece on already at its other end, goes on before it, so
+ * nothing's squeezed in between two that are fixed. (The longest first, each after all it butts up to, before: a frame's
+ * top, its foot, and then its sides in between.)
  */
 export function fitOrder(runs: readonly Run[]): Run[] {
-  const on = new Map(runs.map((r) => [r.id, new Set(buttsUp(r, runs).map((q) => q.id))]));
-  const left = new Map(runs.map((r) => [r.id, r]));
-  const length = (r: Run) => (r.up ? r.h : r.w);
-  const best = (rs: Run[]) => rs.sort((a, b) => length(b) - length(a) || a.y - b.y || a.x - b.x)[0]!;
-  const waits = (id: string) => [...on.get(id)!].filter((q) => left.has(q));
-  /** Everything it waits on, however far along. */
-  const all = (id: string) => {
-    const seen = new Set<string>();
-    const queue = waits(id);
-    while (queue.length) {
-      const q = queue.pop()!;
-      if (seen.has(q)) continue;
-      seen.add(q);
-      queue.push(...waits(q));
-    }
-    return seen;
-  };
+  const order = [...runs].sort((a, b) => a.y - b.y || a.x - b.x);
+  const ends = new Map(runs.map((r) => [r.id, buttsUp(r, runs)]));
+  const on = new Set<string>();
   const out: Run[] = [];
-  while (left.size) {
-    let free = [...left.values()].filter((r) => !waits(r.id).length);
-    // Only rings left to start: one that waits on nothing but itself.
-    if (!free.length) {
-      const far = new Map([...left.keys()].map((id) => [id, all(id)]));
-      free = [...left.values()].filter((r) => [...far.get(r.id)!].every((q) => far.get(q)!.has(r.id)));
+  const put = (r: Run, waiting: readonly string[]) => {
+    for (const q of order) {
+      if (q === r || on.has(q.id) || waiting.includes(q.id)) continue;
+      const its = ends.get(q.id)!;
+      const here = its.filter((e) => e.id === r.id).map((e) => e.end);
+      if (here.length && its.some((e) => on.has(e.id) && !here.includes(e.end))) put(q, [...waiting, r.id]);
     }
-    const next = best(free);
-    left.delete(next.id);
-    out.push(next);
-  }
+    on.add(r.id);
+    out.push(r);
+  };
+  for (const r of order) if (!on.has(r.id)) put(r, []);
   return out;
 }
 

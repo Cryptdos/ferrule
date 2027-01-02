@@ -2740,7 +2740,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     ].join("\n") });
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
-      "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, each after what it butts up to, the longest first: the run between the uprights goes last, though it's near the top.",
+      "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, from the top down (v0.9 E936): the run between the uprights goes on before the second of them, so nothing's squeezed in between two that are fixed.",
       "Each is Trunking 40 wide × 60 deep on every list (E934); the other runs have no depth set, and say so.",
     ].join("\n") });
     renumber(p);

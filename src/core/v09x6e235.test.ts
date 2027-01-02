@@ -44,7 +44,7 @@ describe("v0.9 E235: one list at the front", () => {
     expect(cp.map((r) => [r.n, r.tags])).toEqual([["4", undefined]]);
     const ks = inventory(all[0]![1]);
     // An M4 bar's since v0.9 E343.
-    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 wide × 60 deep", "Trunking 40 wide, depth not set", "Trunking 30 wide, depth not set", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
+    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 wide × 60 deep", "Trunking 30 wide, depth not set", "Trunking 40 wide, depth not set", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(ks.parts.find((r) => r.what.startsWith("Pan assembly"))!.what).toBe("Pan assembly, 8 way TP, fixings to suit");
     // A label plate by what it looks like, its number under it (v0.9 E933); by its size alone before.
     expect(ks.parts.filter((r) => /^Label plate/.test(r.what))).toEqual([]);

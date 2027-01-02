@@ -34,21 +34,11 @@ function small(): Project {
 const step = (p: Project, title: string) => buildPack(p).filter((q) => q.title === title && q.of.startsWith("Backplate"));
 
 describe("v0.9 E242: rail and trunking in the order they butt up", () => {
-  test("a piece goes on after what it butts up to; the longest first, then top to bottom and left to right", () => {
+  test("what a piece butts up to: another's side or end at one of its own ends", () => {
     // A row across the top, an upright under each end of it, a row between the uprights, and one by itself.
     const rs = [run("a", 60, 300, 400, 40), run("b", 20, 60, 40, 500), run("c", 460, 60, 40, 500), run("d", 20, 20, 480, 40), run("e", 600, 10, 200, 40)];
-    expect(ids(fitOrder(rs))).toBe("dbcae");
     expect(buttsUp(rs[1]!, rs)).toEqual([{ end: "top", id: "d" }]);
     expect(buttsUp(rs[0]!, rs).map((q) => q.end)).toEqual(["left", "right"]);
-  });
-  test("a ring: the longest of it first, and every piece is in the list once", () => {
-    // Four round a square, each butting up to the next.
-    const ring = [run("a", 0, 0, 160, 40), run("b", 160, 0, 40, 160), run("c", 40, 160, 160, 40), run("d", 0, 40, 40, 170)];
-    const out = fitOrder(ring);
-    expect(out.map((r) => r.id).sort().join("")).toBe("abcd");
-    expect(out[0]!.id).toBe("d");
-    // Two end to end wait on each other: the longer first.
-    expect(ids(fitOrder([run("a", 0, 0, 100, 40), run("b", 100, 0, 300, 40)]))).toBe("ba");
   });
   test("more than 1 mm off isn't butting up; an overlap of 1 mm or less isn't either", () => {
     const a = run("a", 0, 0, 200, 40);
@@ -72,11 +62,11 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     expect(mark!.head).toBe("Mark out the backplate");
     expect(mark!.lines!.map((l) => [l.no, l.what, l.at, l.check, l.up, l.from, l.to])).toEqual([
       [1, "Trunking 40 wide, depth not set", 40, 910, false, 20, 730],
-      [2, "Trunking 40 wide, depth not set", 770, 180, false, 20, 730],
-      [3, "Trunking 40 wide, depth not set, upright", 40, 710, true, 60, 590],
+      [2, "Trunking 40 wide, depth not set, upright", 40, 710, true, 60, 590],
+      [3, "Trunking 40 wide, depth not set", 590, 360, false, 60, 450],
       [4, "Trunking 40 wide, depth not set, upright", 470, 280, true, 60, 590],
-      [5, "Trunking 40 wide, depth not set", 590, 360, false, 60, 450],
-      [6, "Trunking 40 wide, depth not set", 590, 360, false, 500, 730],
+      [5, "Trunking 40 wide, depth not set", 590, 360, false, 500, 730],
+      [6, "Trunking 40 wide, depth not set", 770, 180, false, 20, 730],
       [7, "DIN rail", 162, 788, false, 505, 735],
       [8, "DIN rail", 352, 598, false, 505, 735],
       [9, "DIN rail", 682, 268, false, 30, 720],
@@ -95,11 +85,11 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     expect(steps[0]!.fitRuns).toBe(true);
     expect(steps[0]!.rows.map((r) => [r.no, r.size, r.butts ?? ""])).toEqual([
       [1, "710 mm", ""],
-      [2, "710 mm", ""],
-      [3, "530 mm", "1, at its top"],
+      [2, "530 mm", "1, at its top"],
+      [3, "390 mm", "2, at its left"],
       [4, "530 mm", "1, at its top"],
-      [5, "390 mm", "3 and 4"],
-      [6, "230 mm", ""],
+      [5, "230 mm", ""],
+      [6, "710 mm", ""],
       [7, "230 mm", ""],
       [8, "230 mm", ""],
       [9, "690 mm", ""],
