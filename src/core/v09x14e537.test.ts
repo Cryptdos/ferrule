@@ -37,7 +37,7 @@ describe("v0.9 E537: Panel data and Build notes, one set of rows", () => {
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(["build", "example", "key", "name", "panel", "value"]);
     expect(rows.filter((r) => r.panel).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
     const from = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-    expect(rows.filter((r) => r.build).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.slice(from).filter((r) => r.key !== "standoff").map((r) => r.key));
+    expect(rows.filter((r) => r.build).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.slice(from).filter((r) => r.key !== "standoff" && r.key !== "spareFuses").map((r) => r.key));
   });
   test("a value typed once prints in both tables where the row is ticked for both: the two never say different things", () => {
     const p = fresh();
@@ -140,7 +140,7 @@ describe("v0.9 E537: KS-01 and the Panel window", () => {
   test("KS-01: its Panel data table the rows ticked for it as they start; its Build notes the build rows and Cable glands", () => {
     const { project } = buildKs01(null);
     expect(printed(project, "panel").map((r) => r[0])).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.name));
-    expect(printed(project, "build").map((r) => r[0])).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => r.key !== "standoff").map((r) => r.name), "Cable glands"]);
+    expect(printed(project, "build").map((r) => r[0])).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => r.key !== "standoff" && r.key !== "spareFuses").map((r) => r.name), "Cable glands"]);
     expect(printed(project, "build").at(-1)).toEqual(["Cable glands", "Nylon, IP68"]);
     // One value a row: the build rows' values are the rows' own, not the build notes'.
     expect(panelData(project).find((r) => r.key === "encMaterial")).toMatchObject({ value: "Mild steel", panel: false, build: true });

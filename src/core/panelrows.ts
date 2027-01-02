@@ -34,3 +34,20 @@ export function settingText(project: Pick<Project, "panel" | "pages">, key: Pane
 export function panelRows(project: Pick<Project, "panelData" | "panel" | "pages">): PanelDataRow[] {
   return panelData(project).map((r) => (isPanelSetting(r.key) && !r.own ? { ...r, setting: r.key, rest: "", value: settingText(project, r.key) } : r));
 }
+
+/**
+ * What *Spare fuses* asks for (v0.9 E943, ruled 2 Jan 2027, 06:22: "% or Count"): a percentage of each rating's, *20%*, or
+ * how many of each, *5*; none where it's empty, or says neither.
+ */
+export type Spares = { percent: number } | { each: number };
+export function sparesSaid(text: string): Spares | undefined {
+  const percent = /^\s*(\d+(?:[.,]\d+)?)\s*%(?:\s*of each)?\s*$/i.exec(text);
+  if (percent) return { percent: Number(percent[1]!.replace(",", ".")) };
+  const each = /^\s*(\d+)\s*(?:(?:of )?each)?\s*$/i.exec(text);
+  return each ? { each: Number(each[1]) } : undefined;
+}
+/** How many spare go with these many of one rating: a percentage rounded up, so there's one at the least. */
+export function spareFuses(project: Pick<Project, "panelData">, n: number): number {
+  const s = sparesSaid(panelData(project).find((r) => r.key === "spareFuses")?.value ?? "");
+  return !s || !n ? 0 : "percent" in s ? Math.ceil((n * s.percent) / 100 - 1e-9) : s.each;
+}

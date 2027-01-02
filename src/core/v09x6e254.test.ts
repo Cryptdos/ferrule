@@ -41,7 +41,8 @@ describe("v0.9 E254: put together", () => {
   test("KS-01: each of its two plates by name, its wall, and each leaf of a door by its own", () => {
     const { project } = buildKs01(null);
     const list = togetherList(project, piecesOf(project));
-    expect(list.into).toEqual(["Backplate C1 in", "Backplate C2 in", "Door on"]);
+    // Its spare fuses too since v0.9 E943.
+    expect(list.into).toEqual(["Backplate C1 in", "Backplate C2 in", "Door on", "Spare fuses in: 1 × 1 A, 1 × 2 A, 1 × NO RATING"]);
     expect(list.bonds.slice(-4)).toEqual([["Wall C1|C2, if it comes off", "the enclosure"], ["Enclosure", "backplate C1"], ["Enclosure", "backplate C2"], ["The backplate the supply comes to", "the incoming earth"]]);
     // CP-01's door is two leaves.
     const cp = buildCp01(null).project;

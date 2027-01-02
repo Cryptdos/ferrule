@@ -20,6 +20,7 @@ import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName, trunkingSaid, trunkingSize } from "./ga";
 import { pickSaid } from "./picksaid";
+import { spareFuses } from "./panelrows";
 import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
@@ -918,6 +919,7 @@ export function terminalBlockSchedule(project: Project): TermBlockRow[] {
 export function billOfMaterials(project: Project): BomRow[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const out: BomRow[] = [];
+  const fused = new Map<string, number>();
   for (const page of project.pages) {
     if (!page.ga) continue;
     const rows = new Map<string, BomRow & { tagList: string[] }>();
@@ -951,6 +953,7 @@ export function billOfMaterials(project: Project): BomRow[] {
           fuses.set(r, f);
         });
       }
+      for (const [r, { tags }] of fuses) fused.set(r, (fused.get(r) ?? 0) + tags.length);
       for (const [r, { tags, names }] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true, ...(r ? {} : { ask: true as const }) }, tags, names);
     }
     for (const it of page.gaItems ?? []) {
@@ -1026,6 +1029,9 @@ export function billOfMaterials(project: Project): BomRow[] {
     const list = [...rows.values()].map(({ tagList, ...r }) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, tags: [...new Set(tagList)].sort(natural).join(" ") }));
     out.push(...list.sort((a, b) => natural(a.item, b.item)));
   }
+  // Its spare fuses (v0.9 E943): by rating over the whole panel, each on a line of its own, as they go in no terminal.
+  const spares = [...fused].map(([r, n]) => ({ item: `${fuseSaid(r)}, spare`, n: spareFuses(project, n) })).filter((q) => q.n);
+  for (const { item, n } of spares.sort((a, b) => natural(a.item, b.item))) out.push({ sheet: "", item, maker: "", part: "", quantity: n, unit: "each", tags: "", names: [], strip: true });
   return out;
 }
 

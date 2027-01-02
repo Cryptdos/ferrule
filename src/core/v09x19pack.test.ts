@@ -90,7 +90,7 @@ describe("v0.9.x19 PR 4: each pack against its panel", () => {
       const picked = tally(pack.flatMap((q) => fittedOn(q).filter((f) => !f.id.startsWith("strip:") && !["rail", "trunking", "earthbar"].includes(surfaces.get(f.id)!.kind)).map((f) => [f.what, 1] as const)));
       const short = picked.filter(([what, n]) => got.has(what) && got.get(what) !== n).map(([what, n]) => `${what}: ${n} fitted, ${got.get(what)} on the inventory`);
       expect([name, short]).toEqual([name, []]);
-      expect([name, tally(pack.flatMap((q) => (q.strip?.pick ?? []).filter((r) => r.what.startsWith("Fuse, ")).map((r) => [r.what, r.n] as const)))]).toEqual([name, tally(inv.strips.filter((r) => r.what.startsWith("Fuse, ")).map((r) => [r.what, Number(r.n)] as const))]);
+      expect([name, tally(pack.flatMap((q) => (q.strip?.pick ?? []).filter((r) => r.what.startsWith("Fuse, ")).map((r) => [r.what, r.n] as const)))]).toEqual([name, tally(inv.strips.filter((r) => r.what.startsWith("Fuse, ") && !r.what.endsWith(", spare")).map((r) => [r.what, Number(r.n)] as const))]);
       // Its blocks by their full names.
       const block = /^(Push-in|Screw), /;
       expect([name, tally(pack.flatMap((q) => (q.strip?.pick ?? []).filter((r) => block.test(r.what)).map((r) => [r.what, r.n] as const)))]).toEqual([name, tally(inv.strips.filter((r) => block.test(r.what)).map((r) => [r.what, Number(r.n)] as const))]);

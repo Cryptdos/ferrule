@@ -1362,7 +1362,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.example || "Yes" } : r));
+  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
   setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
   parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)

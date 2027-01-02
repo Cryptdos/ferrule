@@ -9,6 +9,7 @@ import { FINISHING_PARTS, type GaItem, type GlandSide, type Project } from "./mo
 import { PACK_ROW, piecesOf } from "./buildpack";
 import { PACK_BOTTOM, PACK_LINE, wrapWords } from "./packpages";
 import { PLATES_TOP } from "./platesheet";
+import { billOfMaterials } from "./schedules";
 
 /** A piece of steel by its name in a line: *Door*, *Door, leaf 1*, *Door C1:R2*, *Backplate C1*. */
 const said = (name: string) => name.replace(/: Leaf (\d+)$/, ", leaf $1").replace(/: (?=C\d)/, " ");
@@ -49,8 +50,10 @@ export function togetherList(project: Project, steel: readonly { kind: string; n
   // A line to tick a door: named where the panel has more than one (v0.9 E269).
   const loom = "door loom fixed both sides of the hinge; the door opens fully without pulling it and shuts without pinching it";
   const looms = doorLooms(project).map((n) => (doors.length > 1 ? `${n}: ${loom}` : loom.charAt(0).toUpperCase() + loom.slice(1)));
+  // Its spare fuses (v0.9 E943), so what's supplied with the panel is in it when it goes.
+  const spares = billOfMaterials(project).flatMap((r) => (/^Fuse, .*, spare$/.test(r.item) ? [`${r.quantity} × ${r.item.replace(/^.* mm, (.*), spare$/, "$1")}`] : []));
   return {
-    into: [...plates.map((n) => `${n} in`), ...doors.map((n) => `${n} on`)],
+    into: [...plates.map((n) => `${n} in`), ...doors.map((n) => `${n} on`), ...(spares.length ? [`Spare fuses in: ${spares.join(", ")}`] : [])],
     looms,
     bonds: [
       ...doors.map((n): [string, string] => [n, "the enclosure"]),

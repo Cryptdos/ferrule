@@ -8,6 +8,7 @@ import { glandSide } from "./forshow";
 import { BACKPLATE_OFF, type GlandSide, type Project } from "./model";
 import { OpError, setCanopy, setGlandPlates, setPanelFrame, setPanelSize, setStandoff } from "./ops";
 import type { PanelDataRow } from "./annotations";
+import { sparesSaid } from "./panelrows";
 import { mmFigure, type FieldValues, type ValueFields } from "./valuefields";
 
 /** The grid's columns: its name, its value, then the two tables that may show it. */
@@ -49,6 +50,7 @@ export function panelValueChoices(project: Pick<Project, "panel" | "pages">, r: 
 export function panelValueTitle(project: Pick<Project, "panel">, r: PanelDataRow): string | undefined {
   const box = project.panel;
   if (r.key === "lock") return "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock";
+  if (r.key === "spareFuses") return "How many spare to supply with the fuses its terminals take: a percentage of each rating, like 20%, rounded up, or how many of each, like 5. They're on the bill of materials and in the build pack, each rating's on a line of its own";
   if (!r.setting || !box) return undefined;
   // Its size alone since v0.9 E568, set in its Values window.
   if (r.setting === "enclosure")
@@ -111,6 +113,7 @@ export function setPanelCell(project: Project, rows: PanelDataRow[], key: string
   if (col === "build" || col === "panel") return put({ [col]: tickOf(value) });
   if (col === "name") return r.own ? put({ name: value.trim() }) : rows;
   const v = value.trim();
+  if (r.key === "spareFuses" && v && !sparesSaid(v)) throw new OpError("Spare fuses takes a percentage of each rating, like 20%, or how many of each, like 5");
   if (!r.setting || !project.panel) return put({ value: v });
   if (r.setting === "enclosure") throw new OpError(`${ENCLOSURE_ROW} is set in its Values window: double-click it, or paste its three values`);
   if (r.setting === "standoff") {
