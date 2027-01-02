@@ -162,6 +162,10 @@ describe("v0.9 E940: DIN rail has its slots, trunking hasn't, so the key tells t
       expect([at(name, q), r.no, !!q.items.find((x) => x.id === r.id)!.up]).toEqual([at(name, q), r.no, !!it.upright]);
     }
     expect(web("PackPrint")).toMatch(/g === "rail"/);
+    // In the key as they're drawn: the trunking grey, the rail white (the other way round till 0.9.196).
+    const fill = (f: string, rule: string) => web(f).match(new RegExp(`\\n  ${rule.replaceAll(".", "\\.")} \\{\\n    fill: (#[0-9a-f]+);`))?.[1];
+    expect([fill("PackPrint", ".run.trunking"), fill("PackPrint", ".run"), fill("PackPrint", ".run.rail")]).toEqual([fill("PackPiece", ".item.trunking.heavy"), "#fff", undefined]);
+    expect(fill("PackPiece", ".item.trunking.heavy")).toBe("#e4e4e4");
     for (const [, p] of all) for (const q of buildPack(p).filter((x) => x.fitRuns)) expect([...new Set(q.rows.map((r) => r.group!.replace(/:.*/, "")))].filter((g) => !["DIN rail", "Trunking", "Screwed down"].includes(g))).toEqual([]);
   });
 });

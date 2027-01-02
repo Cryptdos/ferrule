@@ -835,8 +835,8 @@
     stroke: #000;
     stroke-width: 0.3;
   }
-  .run.rail {
-    fill: #ececec;
+  .run.trunking {
+    fill: #e4e4e4;
   }
   .run.next {
     fill: none;
