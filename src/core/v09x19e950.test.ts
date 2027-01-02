@@ -63,7 +63,7 @@ describe("v0.9 E950: a second label, on the equipment", () => {
     const rails = pack.flatMap((q) => [q.then, ...(q.strip?.lines ?? []).filter((l) => l.labels).map((l) => l.part)]).filter(Boolean);
     expect(rails.length).toBeGreaterThan(3);
     for (const r of rails) expect(r).toMatch(/^Then label the rail: (\d+ devices, (above|beside) each|1 device, (above|beside) it) and on it$/);
-    expect(pack.find((q) => q.fitRuns)!.rows.at(-1)!.group).toEndWith("each device with its labels, above it and on it");
+    expect(pack.find((q) => q.fitRuns)!.rows.find((r) => r.group!.startsWith("Screwed down"))!.group).toEndWith("each device with its labels, above it and on it");
     const drawn = pack.flatMap((q) => (q.rail ? [railDrawn(q.rail).parts] : []));
     expect(drawn.length).toBeGreaterThan(3);
     for (const parts of drawn) for (const q of parts) {

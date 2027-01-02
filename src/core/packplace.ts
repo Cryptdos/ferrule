@@ -133,18 +133,21 @@ export function carriesOn(pages: readonly PackPage[], n: number): boolean {
  * either way. `room` is how wide the title may be, `box` where the initials go, `details` their line, or their two, mm.
  */
 export const PACK_HEAD = { x: 10, room: 65, h: 26, box: { x: 79, y: 10, w: 28, h: 7.4 }, details: { one: 23.4, two: [22, 24.7], size: 2.2, least: 1.8 } } as const;
-/** A page's title: on one line as large as 5 mm, or on two where it's long, broken where they're nearest the one length. */
-export function packTitle(title: string): { lines: string[]; size: number } {
+/**
+ * A page's title: on one line as large as 5 mm, or on two where it's long, broken where they're nearest the one length.
+ * `room` is how wide it can be: as far as *Initial when done*, or the page's whole width where that isn't on it (v0.9 E958).
+ */
+export function packTitle(title: string, room: number = PACK_HEAD.room): { lines: string[]; size: number } {
   const wide = (t: string) => Math.max(0.1, textWidth(t, 1));
-  const one = PACK_HEAD.room / wide(title);
+  const one = room / wide(title);
   if (one >= 4.2) return { lines: [title], size: Math.min(5, one) };
   const words = title.split(" ");
   const ways = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
   const longer = (ls: string[]) => Math.max(...ls.map(wide));
   // Where a reader would break it, if that's near as even and no smaller than reads: before *on*, *in* or *inside*, or after a comma or a colon.
-  const ill = (ls: string[]) => longer(ls) * ((/^(on|in|inside) /.test(ls[1]!) || /[,:]$/.test(ls[0]!)) && PACK_HEAD.room / longer(ls) >= 3.5 ? 0.75 : 1);
+  const ill = (ls: string[]) => longer(ls) * ((/^(on|in|inside) /.test(ls[1]!) || /[,:]$/.test(ls[0]!)) && room / longer(ls) >= 3.5 ? 0.75 : 1);
   const lines = ways.sort((a, b) => ill(a) - ill(b))[0] ?? [title];
-  return { lines, size: Math.max(3.2, Math.min(4.4, PACK_HEAD.room / longer(lines))) };
+  return { lines, size: Math.max(3.2, Math.min(4.4, room / longer(lines))) };
 }
 /**
  * The set's details along a page's head, `room` mm wide: the project, its panel and its client by name, then its revision,

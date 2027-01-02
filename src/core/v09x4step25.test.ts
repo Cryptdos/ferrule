@@ -74,7 +74,8 @@ describe("E160: where it's seen from", () => {
 test("the export takes them and sends them; the page is first, counted and no step", () => {
   expect(readFileSync("src/web/components/EditorView.svelte", "utf8")).toContain("pack ? await packPictures(editor.project) : []");
   const s = readFileSync("src/web/components/PackPrint.svelte", "utf8");
-  expect(s).toContain('title="The finished panel"');
+  // Titled with the panel's name since v0.9 E958, or *The finished panel* where it has none.
+  expect(s).toContain('title={panel || "The finished panel"}');
   expect(s.indexOf("The finished panel")).toBeLessThan(s.indexOf("{#each pages as pg, n (n)}"));
   expect(s).toContain("page {n + 1 + front} of {pages.length + front}");
 });

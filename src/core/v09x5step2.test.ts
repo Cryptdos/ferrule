@@ -50,16 +50,17 @@ const fittedIn = (q: Project, it: GaItem) => buildPack(q).filter((pg) => pg.item
 describe("v0.9 E164: every label plate, and a part screwed inside the door, has a step", () => {
   test("every plate laid out is fitted once, inside the door and on a backplate too", () => {
     const steps = new Map<string, number>();
-    for (const q of pages) if (q.title.startsWith("Fit")) for (const it of q.items.filter((x) => x.heavy)) steps.set(it.id, (steps.get(it.id) ?? 0) + 1);
+    // With its rail, its trunking and what's screwed down since v0.9 E964, where nothing goes through the piece.
+    for (const q of pages) if (/^(Fit|Rail|Screwed down)/.test(q.title)) for (const it of q.items.filter((x) => x.heavy)) steps.set(it.id, (steps.get(it.id) ?? 0) + 1);
     const plates = p.pages.filter((x) => x.surface).flatMap((x) => (x.gaItems ?? []).filter((it) => it.kind === "label"));
     // LP31, E287's split plate, is one more (v0.9 E287).
     expect(plates.length).toBe(32);
     expect(plates.every((it) => steps.get(it.id) === 1)).toBe(true);
-    expect(fittedIn(p, onPlate)).toEqual(["Fit | Backplate C2"]);
+    expect(fittedIn(p, onPlate)).toEqual(["Screwed down | Backplate C2"]);
     const stuck = inside.gaItems!.find((it) => it.kind === "label")!;
-    expect(fittedIn(p, stuck)).toEqual(["Fit | Door: inside"]);
+    expect(fittedIn(p, stuck)).toEqual(["Rail, trunking and what's screwed down | Door: inside"]);
     // Stuck down there, said once over the two of them (v0.9 E905); the backplate's are riveted.
-    const first = (of: string) => pages.find((q) => q.title === "Fit" && q.of === of)!.rows[0]!;
+    const first = (of: string) => pages.filter((q) => q.of === of && !q.marks && !q.holes).flatMap((q) => q.rows).find((r) => /^LP/.test(r.mark ?? ""))!;
     expect([first("Door: inside").group, first("Backplate C2").group]).toEqual(["Label plates: each stuck on, to its edges", "Label plates: each with 2 × push rivet Ø3.2"]);
     expect([first("Door: inside").what, first("Backplate C2").what].every((w) => /^\d+ × \d+ mm$/.test(w))).toBe(true);
   });

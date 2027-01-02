@@ -79,6 +79,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - **The door's legends** are each its part's schematic label (v0.8 E184), above it, in a box sized to its text. On the 1:13.7 door they're drawn at their engraved size without words, and read on detail A at 1:5 (sheet 32). The legend plates under each lamp, before E184, said the same words: they went with it, so the door has two plates, its name and its danger label
 - **The emergency stop** is plant, as all that's in the field is, drawn as its contact (v0.9 E913: a push button with the emergency stop head before, which Check said wasn't plant).
 - **Every part has a device** (a generic one for each kind, named by what it is and not what it's for, its rating with it: *Circuit breaker, 2 pole, 6 A type D*; v0.9 E913), so the backplate and bill of materials have sizes. Every fused terminal is 1 A.
+- **Every load says what it draws** (v0.9 E959), a typical figure a device: a relay 1.2 VA, a 24 V lamp 0.5, a 230 V one 3, a valve actuator 5, a flow meter and a pressure sensor 1, the network switch 5, the display 10, the controller's supply module 20; and its laptop socket allows for 3 A, off a 6 A breaker. So Simulate says nothing amber, and its two transformers carry 3.6 A and 2.2 A at most of their 12.5 A.
 
 ## What's checked
 

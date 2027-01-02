@@ -178,7 +178,7 @@
 
   // --- Figures -----------------------------------------------------------------------------------------
   const unit = $derived(editor.simUnit);
-  const loadLine = (l: LoadFigure) => (l.drawn ? loadFigureLines(l, unit)[0]! : "No draw set: it counts as 0");
+  const loadLines = (l: LoadFigure) => (l.unset ? ["No draw set: it counts as 0"] : loadFigureLines(l, unit));
   function figure(r: PowerRow): { lines: string[]; pill?: string; tone: Tone | "warn"; bar?: number; why?: string } {
     if (!loadsOn) return { lines: [], tone: "idle" };
     if (r.kind === "supply") {
@@ -197,7 +197,8 @@
     }
     const l = loadsOn.loads.find((y) => y.id === r.ref);
     if (!l) return { lines: [], tone: "idle" };
-    return { lines: [loadLine(l)], tone: l.drawn ? "idle" : "none", pill: l.drawn ? "Load" : "No draw", ...(l.why ? { why: l.why } : {}) };
+    // What can't be given a draw, a controller's channel, says nothing of one (v0.9 E959).
+    return { lines: loadLines(l), tone: l.unset ? "none" : "idle", pill: l.unset ? "No draw" : "Load", ...(l.why ? { why: l.why } : {}) };
   }
 
   // --- Faults and warnings, above the tabs -------------------------------------------------------------
@@ -223,7 +224,7 @@
       // Loads with no draw (v0.8 E118): one amber line counting them. They count as 0. Those with a device whose draw
       // isn't set open the Devices window on it (v0.8 E164); those with no device at all are counted apart and picked
       // on the drawing, each to be given one.
-      const none = loadsOn.loads.filter((l) => !l.drawn);
+      const none = loadsOn.loads.filter((l) => l.unset);
       if (none.length) {
         const { devices, bare } = noDrawLoads(editor.project, none);
         const ids = [...new Set(bare.map((l) => (l.id.startsWith("plant:") ? pointView(editor.project, l.id)?.el.id : l.id)).filter((x): x is string => !!x))];

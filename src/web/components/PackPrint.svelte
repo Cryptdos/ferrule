@@ -18,7 +18,6 @@
   import { INV, INV_PLATE } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
-  import ExportHead from "./ExportHead.svelte";
   import MadePlate from "./MadePlate.svelte";
   import PackHead from "./PackHead.svelte";
   import PackPiece from "./PackPiece.svelte";
@@ -295,10 +294,12 @@
 {/snippet}
 
 {#if front}
-  <!-- The front page (v0.9 E160): what's being built, before any step of it. -->
+  <!-- The front page (v0.9 E160): what's being built, before any step of it. The head every other page has, titled with the
+       panel's name, as it's the page on top of the pile (v0.9 E958; the other exports' head before). -->
+  {@const panel = project.project.panelName.trim()}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
-    <ExportHead {project} title="The finished panel" sub="Build pack · page 1 of {pages.length + front}" width={PLATES_PAGE.w} />
+    <PackHead {project} title={panel || "The finished panel"} sub="Build pack{panel ? ' · the finished panel' : ''} · page 1 of {pages.length + front}" width={PLATES_PAGE.w} />
     {#each shots.slice(0, SHOTS.length) as src, i (i)}
       {@const s = SHOTS[i]!}
       <image href={src} x={s.x} y={PLATES_TOP} width={s.w} height={PACK_BOTTOM - PLATES_TOP - 12} preserveAspectRatio="xMidYMid meet" />

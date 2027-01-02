@@ -49,13 +49,15 @@ test("v0.9 E949: on one page each kind is under what's done with it, both are dr
   for (const { name, pack } of packs) for (const q of fitting(pack).filter((x) => runsIn(x).length && downIn(x).length)) {
     expect([name, q.of, q.say]).toEqual([name, q.of, "Fit these in order"]);
     const heads = layTable(q).lines.flatMap((l) => (l.t === "group" ? [l.lines.flat().map((s) => s.text).join("").replace(/:.*/, "")] : []));
+    // Its label plates after them all, where it has any (v0.9 E964).
+    if (heads.at(-1) === "Label plates") heads.pop();
     expect(heads.at(-1)).toBe("Screwed down");
     expect(heads.slice(0, -1).every((h) => h === "Trunking" || h === "DIN rail")).toBe(true);
     expect(runsIn(q).every((r) => r.group!.endsWith(": on its centre line, its ends at the ticks"))).toBe(true);
     expect(downIn(q)[0]!.group).toMatch(/^Screwed down: each with fixings/);
     expect(q.items.some((it) => it.next !== undefined)).toBe(false);
     expect([name, q.of, q.items.filter((it) => it.heavy).map((it) => it.id).sort()]).toEqual([name, q.of, q.rows.map((r) => r.id!).sort()]);
-    expect(pieceNumbers(q, pieceFrame(q).k).map((n) => n.no).sort((a, b) => a - b)).toEqual(q.rows.map((r) => r.no!).sort((a, b) => a - b));
+    expect(pieceNumbers(q, pieceFrame(q).k).map((n) => n.no).sort((a, b) => a - b)).toEqual(q.rows.filter((r) => !r.group!.startsWith("Label plates")).map((r) => r.no!).sort((a, b) => a - b));
   }
 });
 

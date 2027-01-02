@@ -35,7 +35,8 @@ const fittedOn = (q: PackPage): { id: string; what: string }[] =>
       q.rows.map((r) => ({ id: r.id!, what: r.what.replace(/, its legend plate by .*$/, "") }))
     : q.marks || q.lines || q.strip
       ? []
-      : q.items.filter((it) => it.heavy && it.no !== undefined).map((it) => ({ id: it.id, what: q.rows.find((r) => r.no === it.no)!.what }));
+      : // A surface's label plates with them, by their own numbers (v0.9 E964).
+        [...q.items.filter((it) => it.heavy && it.no !== undefined).map((it) => ({ id: it.id, what: q.rows.find((r) => r.no === it.no)!.what })), ...q.rows.filter((r) => /^LP/.test(r.mark ?? "")).map((r) => ({ id: r.id!, what: r.what }))];
 const tally = (xs: readonly (readonly [string, number])[]) => {
   const m = new Map<string, number>();
   for (const [k, n] of xs) m.set(k, (m.get(k) ?? 0) + n);
