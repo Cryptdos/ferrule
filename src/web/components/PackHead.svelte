@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * The head of a build pack's page (v0.9 E932): its title and the page under it, then *Initial when done* (v0.9 E578),
-   * and under them all the set's details on one small line, each at the one place on every page; over the page's lists
+   * and under them all the set's details, small, on a line or two (v0.9 E942), each at the one place on every page; over the page's lists
    * alone where it draws a piece (`split`: where they end), which has the rest of the page, top to foot, and right across
    * any other. The company's logo is in the top right corner, or at the end of the details where the piece is there.
    */
@@ -29,10 +29,10 @@
     <text class="inote" x={B.x} y={B.y + B.h + 2.2}>All steps completed as stated</text>
   {/if}
   {#if logo && !split}<image href={logo.data} x={width - 10 - EXPORT_LOGO.w} y={5 + (PACK_HEAD.h - 5 - EXPORT_LOGO.h) / 2} width={EXPORT_LOGO.w} height={EXPORT_LOGO.h} preserveAspectRatio="xMaxYMid meet" />
-  {:else if logo}<image href={logo.data} x={split! - 3 - SMALL.w} y={PACK_HEAD.details + 0.7 - SMALL.h} width={SMALL.w} height={SMALL.h} preserveAspectRatio="xMaxYMid meet" />{/if}
+  {:else if logo}<image href={logo.data} x={split! - 3 - SMALL.w} y={PACK_HEAD.h - 0.9 - SMALL.h} width={SMALL.w} height={SMALL.h} preserveAspectRatio="xMaxYMid meet" />{/if}
   <line x1="5" y1={PACK_HEAD.h} x2={split ?? width - 5} y2={PACK_HEAD.h} />
   {#if split}<line x1={split} y1="5" x2={split} y2="205" />{/if}
-  <text class="details" x={PACK_HEAD.x} y={PACK_HEAD.details} font-size={details.size}>{details.text}</text>
+  {#each details.lines as l, i (i)}<text class="details" x={PACK_HEAD.x} y={details.lines.length > 1 ? PACK_HEAD.details.two[i] : PACK_HEAD.details.one} font-size={details.size}>{l}</text>{/each}
 </g>
 
 <style>

@@ -15,7 +15,7 @@ describe("v0.9 E166: what holds a rail, a fixing since v0.9 E342 (no pilot of th
   test("said with no type, size, head or drive, and not counted (v0.9 E342: a count a surface before)", () => {
     for (const pc of piecesOf(p)) expect(counted(pc.name)).toEqual([]);
     expect([...new Set(fixingsCount(p).map((f) => f.piece))]).toEqual(["Label plates"]);
-    const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what : []))]).filter((s) => /^fixings?\b(?! to suit)/i.test(s));
+    const said = pages.flatMap((q) => [...(q.notes ?? []), ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what.map((w) => w.map((x) => x.text).join("")) : []))]).filter((s) => /^fixings?\b(?! to suit)/i.test(s));
     expect(said.length).toBeGreaterThan(2);
     for (const s of said) expect(s).not.toMatch(/Ø|\bM\d|pan head|hex|washer|\d\.\d|screw|stud|bolt/i);
   });
@@ -24,7 +24,7 @@ describe("v0.9 E166: what holds a rail, a fixing since v0.9 E342 (no pilot of th
     expect(steps.length).toBeGreaterThan(2);
     for (const q of steps) {
       expect(q.fitRuns).toBe(true);
-      for (const r of q.rows) expect(Object.keys(r).sort()).toEqual(["no", "size", "what", ...(r.butts ? ["butts"] : [])].sort());
+      for (const r of q.rows) expect(Object.keys(r).sort()).toEqual(["across", "down", "group", "id", "no", "size", "what", ...(r.butts ? ["butts"] : [])].sort());
     }
     // Its table has no column for them.
     expect(src("web/components/PackPrint.svelte")).not.toMatch(/"Screws"|r\.screws/);
@@ -42,12 +42,12 @@ describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since
     // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, and E226 a bracket, by their outlines.
     expect(linesOf(p, left).map((l) => l.what)).toEqual(["Trunking 40 wide, depth not set", "DIN rail"]);
     expect(outlinesOf(p, left)).toHaveLength(3);
-    expect(pages.filter((q) => q.drill?.some((g) => g.what.startsWith("Ø2:")))).toEqual([]);
+    expect(pages.filter((q) => q.holes?.some((g) => g.what.startsWith("Ø2:")))).toEqual([]);
   });
   test("a fixing on every surface, an outer side, the top, the bottom, inside the door and an internal wall alike (v0.9 E342)", () => {
     expect(FIXING).toEqual({ one: "fixing", many: "fixings" });
     // Every page that fits a rail or trunking says the same at its foot, the backplate's too.
-    expect([...new Set(pages.filter((q) => q.fitRuns).map((q) => q.foot))]).toEqual(["Fixings, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up."]);
+    expect([...new Set(pages.filter((q) => q.fitRuns).flatMap((q) => q.notes!))]).toEqual(["Fixings, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up."]);
     // No fixing's named by its type anywhere in the pack, a frame's own included.
     const all = JSON.stringify(pages);
     expect(all).not.toMatch(/self-drilling|welded stud|bolts? or|screws or nuts/i);
@@ -67,10 +67,10 @@ describe("v0.9 E168: a pan assembly's fixings on its step; a rail's and trunking
     const plate = q.pages.find((x) => x.ga?.view === "backplate")!;
     addGaItem(q, plate.id, { kind: "rail", x: 100, y: 100, w: 35, h: 440, upright: true });
     const step = buildPack(q).find((x) => x.title === "Rail and trunking")!;
-    expect([step.items[0]!.fixings, step.rows[0]!.what]).toEqual([undefined, "DIN rail, upright"]);
-    expect(step.foot).toStartWith("Fixings, through its own slots. Slots off centre");
+    expect([step.items[0]!.fixings, step.rows[0]!.group, step.rows[0]!.what]).toEqual([undefined, "DIN rail", "upright, 440 mm long"]);
+    expect(step.notes![0]).toStartWith("Fixings, through its own slots. Slots off centre");
     const [line] = linesOf(q, piecesOf(q)[0]!);
     expect([line!.up, line!.at, line!.from, line!.to]).toEqual([true, 118, 100, 540]);
-    expect(src("web/components/PackPrint.svelte")).toContain("{#each it.fixings ?? [] as q, i (i)}");
+    expect(src("web/components/PackPiece.svelte")).toContain("{#each it.fixings ?? [] as q, i (i)}");
   });
 });

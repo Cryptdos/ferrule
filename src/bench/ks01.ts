@@ -1362,7 +1362,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.example || "Yes" } : r));
+  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
   setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
   parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
@@ -2740,7 +2740,7 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
     ].join("\n") });
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
-      "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, each after what it butts up to, the longest first: the run between the uprights goes last, though it's near the top.",
+      "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, from the top down (v0.9 E936): the run between the uprights goes on before the second of them, so nothing's squeezed in between two that are fixed.",
       "Each is Trunking 40 wide × 60 deep on every list (E934); the other runs have no depth set, and say so.",
     ].join("\n") });
     renumber(p);

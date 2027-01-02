@@ -20,6 +20,7 @@ import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, plateTag, railNumber, surfaceName, trunkingSaid, trunkingSize } from "./ga";
 import { pickSaid } from "./picksaid";
+import { spareFuses } from "./panelrows";
 import { blockMarked, blockNumbers, blockWidth, levelName, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
 import { markerEnds, termFigures } from "./termrules";
 import { elementById, locatedById, plantById, projectMemo, withElementIndex } from "./elementindex";
@@ -918,6 +919,7 @@ export function terminalBlockSchedule(project: Project): TermBlockRow[] {
 export function billOfMaterials(project: Project): BomRow[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const out: BomRow[] = [];
+  const fused = new Map<string, number>();
   for (const page of project.pages) {
     if (!page.ga) continue;
     const rows = new Map<string, BomRow & { tagList: string[] }>();
@@ -951,6 +953,7 @@ export function billOfMaterials(project: Project): BomRow[] {
           fuses.set(r, f);
         });
       }
+      for (const [r, { tags }] of fuses) fused.set(r, (fused.get(r) ?? 0) + tags.length);
       for (const [r, { tags, names }] of fuses) add(`fuse:${r}`, { item: fuseSaid(r), maker: "", part: "", quantity: tags.length, unit: "each", strip: true, ...(r ? {} : { ask: true as const }) }, tags, names);
     }
     for (const it of page.gaItems ?? []) {
@@ -1026,6 +1029,9 @@ export function billOfMaterials(project: Project): BomRow[] {
     const list = [...rows.values()].map(({ tagList, ...r }) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, tags: [...new Set(tagList)].sort(natural).join(" ") }));
     out.push(...list.sort((a, b) => natural(a.item, b.item)));
   }
+  // Its spare fuses (v0.9 E943): by rating over the whole panel, each on a line of its own, as they go in no terminal.
+  const spares = [...fused].map(([r, n]) => ({ item: `${fuseSaid(r)}, spare`, n: spareFuses(project, n) })).filter((q) => q.n);
+  for (const { item, n } of spares.sort((a, b) => natural(a.item, b.item))) out.push({ sheet: "", item, maker: "", part: "", quantity: n, unit: "each", tags: "", names: [], strip: true });
   return out;
 }
 
@@ -1324,14 +1330,14 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
 /**
  * Every piece cut to length (v0.8 E382), numbered in build order: the panel's surfaces in the build pack's order
  * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, in the order it's fitted (v0.9
- * E242: each piece after what it butts up to), then DIN rails, then earth bars, each top to bottom and left to right.
+ * E242, E936), then DIN rails, then earth bars, each top to bottom and left to right.
  */
 export function cutPieces(project: Project): CutPiece[] {
   const out: CutPiece[] = [];
   const order = { trunking: 0, rail: 1, earthbar: 2 } as Record<string, number>;
   const rank = (pg: Page) => BUILD_ORDER.indexOf(pg.ga!.view as (typeof BUILD_ORDER)[number]);
   for (const pg of project.pages.filter((x) => x.ga && x.ga.view !== "detail").sort((a, b) => rank(a) - rank(b))) {
-    // Trunking in the order it goes on, each after what it butts up to (v0.9 E242); the rest top to bottom, left to right.
+    // Trunking in the order it goes on (v0.9 E242, E936); the rest top to bottom, left to right.
     const all = (pg.gaItems ?? []).filter((it) => cutOf(it));
     const on = new Map(fitOrder(all.filter((it) => it.kind === "trunking").map((it) => ({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, up: !!it.upright }))).map((r, i) => [r.id, i]));
     const items = all.sort((a, b) => order[a.kind]! - order[b.kind]! || (on.get(a.id) ?? 0) - (on.get(b.id) ?? 0) || a.y - b.y || a.x - b.x);

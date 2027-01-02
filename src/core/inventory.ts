@@ -9,10 +9,10 @@ import { deviceLabels } from "./devicelabels";
 import { gaItemDevice } from "./ga";
 import { bareSaid } from "./picksaid";
 import type { Project } from "./model";
-import { PACK_BOTTOM, PACK_LINE, wrapWords } from "./packpages";
+import { PACK_BOTTOM, PACK_T, PACK_TOP, wrapWords } from "./packpages";
+import { headed, plain, rowTall, TABLE, wrapSpans, type Span } from "./packtable";
 import { doorLooms } from "./packend";
 import { platesToMake, type PlateToMake } from "./platemake";
-import { PLATES_TOP } from "./platesheet";
 import { billOfMaterials, cutList, cutPieces, natural } from "./schedules";
 import { textWidth } from "./textwidth";
 
@@ -146,133 +146,130 @@ export interface PlateCaption {
   at: number;
   text: string;
 }
-/** Its columns, mm from the page's left. */
-export const INV = { x: 10, r: 287, long: { head: 70, n: 77.5, at: 81 }, piece: { x: 128, step: 13.4, a: 11 }, got: { n: 23, by: 24, what: 28.5, b: 120, c: 185 } } as const;
-/** A line of it, its baseline `y` mm down the page. */
-export type InvLine = { y: number } & (
+/**
+ * Its two columns a page (v0.9 E935), mm from the page's left: in each, its tables in the one table's way, what to tick, how
+ * many and what it is at the one table's places, and the second thing said of it at `b`; a cut piece's box and its number in
+ * a ring at `piece.x`, `piece.a` to a line, `piece.step` apart.
+ */
+export const INV = { xs: [10, 152], w: 135, b: 85, piece: { x: 38, step: 10.6, a: 9, line: 4.6 }, foot: PACK_BOTTOM - 3.6 } as const;
+/** A line of it in its column: a title's and its columns' names' baselines, or the top of a row `tall` mm tall. */
+export type InvLine = { x: number; y: number; tall: number } & (
   | { t: "title"; text: string }
   | { t: "head"; cells: [number, string][] }
-  | { t: "cut"; section?: string; n: number; long: number; pieces: number[][] }
-  | { t: "total"; text: string }
-  | { t: "rule" }
-  | { t: "got"; n: string; what: string[]; b: string[]; c: string[]; quiet?: true }
-  | ({ t: "plate"; x: number; k: number; under: PlateCaption[] } & InvPlate)
+  | { t: "group"; lines: Span[][] }
+  | { t: "cut"; n: number; long: number; pieces: number[][] }
+  | { t: "got"; n: string; what: Span[][]; b: Span[][]; quiet?: true }
+  | ({ t: "plate"; k: number; under: PlateCaption[] } & InvPlate)
 );
+type Unplaced = InvLine extends infer L ? (L extends InvLine ? Omit<L, "x" | "y"> : never) : never;
 /**
  * A plate's place in its list (v0.9 E933), mm: room at its left for its tick and how many; its picture as large as reads,
  * its smallest words at `read`, no larger than it is nor than `w` × `h`; under it its tag and its size on one line, and what
  * it says where the picture's too small to read it by (under `least`).
  */
-export const INV_PLATE = { tick: 6.5, w: 62, h: 20, read: 2.4, least: 1.7, line: 2.8, t: 2.2, across: 3.5, down: 3 } as const;
-const CUT_ROW = 6.2;
-const GOT_ROW = 4.7;
+export const INV_PLATE = { tick: 6.5, w: 58, h: 20, read: 2.4, least: 1.7, line: 2.8, t: 2.2, across: 3.5, down: 3 } as const;
 
-/** Laid out down as many pages as it takes: a list carried on has its heading and its columns' names again. */
+/** Laid out down two columns on as many pages as it takes: a list carried on has its title and its columns' names again. */
 export function inventoryPages(inv: Inventory): InvLine[][] {
   const pages: InvLine[][] = [[]];
-  let y: number = PLATES_TOP;
-  const fresh = () => {
-    pages.push([]);
-    y = PLATES_TOP;
+  let col = 0;
+  /** How far down this column is filled; at its top, nothing on it yet. */
+  let y = PACK_TOP;
+  let fresh = true;
+  const next = () => {
+    if (col) pages.push([]);
+    [col, y, fresh] = [col ? 0 : 1, PACK_TOP, true];
   };
-  const put = (l: InvLine extends infer L ? (L extends { y: number } ? Omit<L, "y"> : never) : never, at: number) => pages.at(-1)!.push({ ...l, y: at } as InvLine);
-  const heading = (text: string, cells: [number, string][], need: number, more = false) => {
-    if (pages.at(-1)!.length && y + 14 + need > PACK_BOTTOM) fresh();
-    else if (pages.at(-1)!.length) y += 5;
-    put({ t: "title", text: more ? `${text} (continued)` : text }, y + 0.6 * PACK_LINE);
-    put({ t: "head", cells }, y + 7.2);
-    y += 13;
+  const put = (l: Unplaced) => {
+    pages.at(-1)!.push({ ...l, x: INV.xs[col], y } as InvLine);
+    y += l.tall;
   };
-  const cutHead: [number, string][] = [[INV.x, "Section"], [INV.long.head, "How many, and how long"], [INV.piece.x, "Cut: tick each piece by its number"]];
-  if (inv.cut.length) heading("Cut to length", cutHead, CUT_ROW);
-  for (const s of inv.cut) {
-    s.rows.forEach((r, i) => {
-      const lines = Array.from({ length: Math.ceil(r.pieces.length / INV.piece.a) }, (_, k) => r.pieces.slice(k * INV.piece.a, (k + 1) * INV.piece.a));
-      const tall = CUT_ROW + (lines.length - 1) * 5 + (i === s.rows.length - 1 && s.foot ? 5 : 0);
-      const broke = y + tall > PACK_BOTTOM;
-      if (broke) {
-        fresh();
-        heading("Cut to length", cutHead, CUT_ROW, true);
-      }
-      put({ t: "cut", ...(i && !broke ? {} : { section: s.section }), n: r.n, long: r.long, pieces: lines }, y);
-      y += CUT_ROW + (lines.length - 1) * 5;
-    });
-    if (s.foot) {
-      put({ t: "total", text: s.foot }, y - 0.8);
-      y += 4.4;
-    }
-    put({ t: "rule" }, y - 3.6);
-    y += 2.4;
-  }
-  const got = (title: string, cells: [number, string][], rows: InvGot[], b: (r: InvGot) => string, c: (r: InvGot) => string) => {
+  const over = TABLE.heads + TABLE.rule;
+  const heading = (text: string, cells: [number, string][], need: number) => {
+    if (!fresh && y + 7 + over + need > INV.foot) next();
+    else if (!fresh) y += 7;
+    put({ t: "title", tall: TABLE.heads, text });
+    put({ t: "head", tall: TABLE.rule, cells });
+    fresh = false;
+  };
+  /** A table of these, carried on where it won't all go in this column: a group's heading goes with its first row, and is said again over the rest. */
+  const table = (title: string, cells: [number, string][], rows: { group?: Unplaced; line: Unplaced }[]) => {
     if (!rows.length) return;
-    heading(title, cells, GOT_ROW);
-    for (const r of rows) {
-      const what = wrapWords(r.what, INV.got.b - INV.got.what - 3);
-      const bs = wrapWords(b(r), (c(r) ? INV.got.c : INV.r) - INV.got.b - 3);
-      const cs = wrapWords(c(r), INV.r - INV.got.c);
-      const tall = GOT_ROW + (Math.max(what.length, bs.length, cs.length) - 1) * PACK_LINE;
-      if (y + tall - GOT_ROW > PACK_BOTTOM) {
-        fresh();
-        heading(title, cells, GOT_ROW, true);
+    rows.forEach((r, i) => {
+      const over = r.group && r.group !== rows[i - 1]?.group ? r.group : undefined;
+      const need = r.line.tall + (over?.tall ?? 0);
+      if (!i) heading(title, cells, need);
+      else if (y + need > INV.foot) {
+        next();
+        heading(`${title} (continued)`, cells, r.line.tall + (r.group?.tall ?? 0));
+        if (r.group) put(r.group);
+        put(r.line);
+        return;
       }
-      put({ t: "got", n: r.n, what, b: bs, c: cs, ...(r.unpicked ? { quiet: true as const } : {}) }, y);
-      y += tall;
-    }
-  };
-  // Which they are only where something's not said (v0.9 E933), to ask about.
-  const ask: [number, string] = [INV.got.c, "Ask about"];
-  // The plates, a picture of each along rows as full as they'll go (v0.9 E933).
-  const plates = () => {
-    const { t, tick, across, line, down } = INV_PLATE;
-    const head: [number, string][] = [[INV.x, "Got"], [INV.x + tick, "As each looks; under it the tag it goes by, and its size in mm"]];
-    const cells = inv.plates.map((p) => {
-      const words = [...p.plate.lines, ...p.plate.captions];
-      const least = Math.min(...words.map((l) => l.mm));
-      const k = Math.min(1, INV_PLATE.w / p.plate.w, INV_PLATE.h / p.plate.h, words.length ? INV_PLATE.read / least : 1);
-      const size = `${p.plate.w} × ${p.plate.h}`;
-      const marks = wrapWords(p.marks.join(", "), Math.max(p.plate.w * k - textWidth(size, t) - 2, 16), t);
-      const after = textWidth(marks.at(-1)!, t) * 1.08 + 1.6;
-      const said = words.length && least * k < INV_PLATE.least ? wrapWords(words.map((l) => l.text).join(" / "), Math.max(p.plate.w * k, 30), t) : [];
-      const under: PlateCaption[] = [...marks.map((b, i) => (i === marks.length - 1 ? { b, at: after, text: size } : { b, at: 0, text: "" })), ...said.map((text) => ({ at: 0, text }))];
-      const wide = Math.max(p.plate.w * k, ...under.map((u) => (u.b && !u.text ? textWidth(u.b, t) * 1.08 : u.at + textWidth(u.text, t))));
-      return { ...p, k, under, w: tick + wide + across, h: p.plate.h * k + under.length * line + 0.6 + down };
+      if (over) put(over);
+      put(r.line);
     });
-    if (!cells.length) return;
-    heading("Label plates", head, cells[0]!.h);
-    y -= 2;
-    for (let i = 0; i < cells.length; ) {
-      let n = i;
-      for (let x: number = INV.x; n < cells.length && (n === i || x + cells[n]!.w - across <= INV.r); n++) x += cells[n]!.w;
-      const row = cells.slice(i, n);
-      const tall = Math.max(...row.map((c) => c.h));
-      if (y + tall - down > PACK_BOTTOM) {
-        fresh();
-        heading("Label plates", head, tall, true);
-        y -= 2;
-      }
-      let x: number = INV.x;
-      for (const { w, h: _h, ...c } of row) {
-        put({ t: "plate", x, ...c }, y);
-        x += w;
-      }
-      y += tall;
-      i = n;
-    }
-    y += 2;
   };
-  got("Fixings", [[INV.x, "Got"], [INV.got.what, "What"], [INV.got.b, "Where"]], inv.fixings, (r) => r.where ?? "", () => "");
-  got("Parts to fit", [[INV.x, "Got"], [INV.got.what, "Part"], [INV.got.b, "Maker and part number"], ask], inv.parts, (r) => (r.unpicked ? "no device picked" : (r.maker ?? "")), (r) => r.tags ?? "");
-  got("Terminal strips", [[INV.x, "Got"], [INV.got.what, "Part"], [INV.got.b, "Part number"], ask], inv.strips, (r) => r.maker ?? "", (r) => r.tags ?? "");
-  // Last, as they're pictures (v0.9 E933).
-  plates();
-  // No column of what to ask about over a list with nothing in it, on each page of it.
-  return pages.map((ls) =>
-    ls.map((l, i) => {
-      if (l.t !== "head" || !l.cells.includes(ask)) return l;
-      const end = ls.findIndex((m, j) => j > i && m.t === "title");
-      const any = ls.slice(i, end < 0 ? undefined : end).some((m) => m.t === "got" && m.c.some(Boolean));
-      return any ? l : { ...l, cells: l.cells.filter((c) => c !== ask) };
+  const qty: [number, string] = [TABLE.mark - textWidth("Qty", PACK_T) / 2, "Qty"];
+  table(
+    "Cut to length",
+    [qty, [TABLE.what, "Length"], [INV.piece.x, "Cut: tick each piece by its number"]],
+    inv.cut.flatMap((s) => {
+      const lines = wrapSpans(headed(s.foot ? `${s.section}: ${s.foot}` : s.section), INV.w - 2);
+      const group: Unplaced = { t: "group", tall: rowTall(lines.length) + 0.6, lines };
+      return s.rows.map((r) => {
+        const pieces = Array.from({ length: Math.ceil(r.pieces.length / INV.piece.a) }, (_, k) => r.pieces.slice(k * INV.piece.a, (k + 1) * INV.piece.a));
+        return { group, line: { t: "cut" as const, tall: TABLE.row + (pieces.length - 1) * INV.piece.line, n: r.n, long: r.long, pieces } };
+      });
     }),
   );
+  const got = (title: string, what: string, b: string, rows: InvGot[], says: (r: InvGot) => string) =>
+    table(
+      title,
+      [[0, "Got"], qty, [TABLE.what, what], [INV.b, b]],
+      rows.map((r) => {
+        const whats = wrapSpans(plain(r.what), INV.b - TABLE.what - 1.2);
+        // Which they are only where something's not said (v0.9 E933), to ask about.
+        const bs = [says(r), r.tags ? `ask about ${r.tags}` : ""].filter(Boolean).flatMap((w) => wrapSpans(plain(w), INV.w - INV.b - 0.5));
+        return { line: { t: "got" as const, tall: rowTall(Math.max(whats.length, bs.length)), n: r.n, what: whats, b: bs, ...(r.unpicked ? { quiet: true as const } : {}) } };
+      }),
+    );
+  got("Fixings", "What", "Where", inv.fixings, (r) => r.where ?? "");
+  got("Parts to fit", "What", "Maker and part number", inv.parts, (r) => (r.unpicked ? "no device picked" : (r.maker ?? "")));
+  got("Terminal strips", "What", "Part number", inv.strips, (r) => r.maker ?? "");
+  // The plates last, as they're pictures (v0.9 E933): one of each along rows as full as they'll go.
+  const { t, tick, across, line, down } = INV_PLATE;
+  const cells = inv.plates.map((p) => {
+    const words = [...p.plate.lines, ...p.plate.captions];
+    const least = Math.min(...words.map((l) => l.mm));
+    const k = Math.min(1, INV_PLATE.w / p.plate.w, INV_PLATE.h / p.plate.h, words.length ? INV_PLATE.read / least : 1);
+    const size = `${p.plate.w} × ${p.plate.h}`;
+    const marks = wrapWords(p.marks.join(", "), Math.max(p.plate.w * k - textWidth(size, t) - 2, 16), t);
+    const after = textWidth(marks.at(-1)!, t) * 1.08 + 1.6;
+    const said = words.length && least * k < INV_PLATE.least ? wrapWords(words.map((l) => l.text).join(" / "), Math.max(p.plate.w * k, 30), t) : [];
+    const under: PlateCaption[] = [...marks.map((b, i) => (i === marks.length - 1 ? { b, at: after, text: size } : { b, at: 0, text: "" })), ...said.map((text) => ({ at: 0, text }))];
+    const wide = Math.max(p.plate.w * k, ...under.map((u) => (u.b && !u.text ? textWidth(u.b, t) * 1.08 : u.at + textWidth(u.text, t))));
+    return { ...p, k, under, w: tick + wide + across, h: p.plate.h * k + under.length * line + 0.6 + down };
+  });
+  const head: [number, string][] = [[0, "Got"], [tick, "As each looks, with its tag and its size, mm"]];
+  for (let i = 0; i < cells.length; ) {
+    let n = i;
+    for (let w = 0; n < cells.length && (n === i || w + cells[n]!.w - across <= INV.w); n++) w += cells[n]!.w;
+    const row = cells.slice(i, n);
+    const tall = Math.max(...row.map((c) => c.h));
+    if (!i) heading("Label plates", head, tall + 2);
+    else if (y + tall - down > INV.foot) {
+      next();
+      heading("Label plates (continued)", head, tall + 2);
+    }
+    if (pages.at(-1)!.at(-1)!.t === "head") y += 2;
+    let x = 0;
+    for (const { w, h: _h, ...c } of row) {
+      pages.at(-1)!.push({ t: "plate", ...c, x: INV.xs[col]! + x, y, tall });
+      x += w;
+    }
+    y += tall;
+    i = n;
+  }
+  return pages;
 }

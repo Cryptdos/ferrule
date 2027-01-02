@@ -9,9 +9,8 @@ import { INV, INV_PLATE, inventory, inventoryPages, type InvLine } from "./inven
 import { panelPlates } from "./ga";
 import { newProject, type Project } from "./model";
 import { addGaItem, ensurePanel, setDevices } from "./ops";
-import { PACK_BOTTOM } from "./packpages";
+import { PACK_BOTTOM, PACK_TOP } from "./packpages";
 import { platesToMake } from "./platemake";
-import { PLATES_TOP } from "./platesheet";
 import { billOfMaterials } from "./schedules";
 
 /**
@@ -31,7 +30,7 @@ describe("v0.9 E933: tags only where there's something to ask about", () => {
     const short = /not set|NO RATING/;
     for (const [name, p] of all) {
       const inv = inventory(p);
-      for (const r of [...inv.parts, ...inv.strips]) expect([name, r.what, !!r.tags]).toEqual([name, r.what, short.test(r.what) || !!r.unpicked]);
+      for (const r of [...inv.parts, ...inv.strips]) expect([name, r.what, !!r.tags]).toEqual([name, r.what, (short.test(r.what) && !r.what.endsWith(", spare")) || !!r.unpicked]);
       expect(inv.fixings.filter((r) => r.tags)).toEqual([]);
     }
   });
@@ -49,18 +48,21 @@ describe("v0.9 E933: tags only where there's something to ask about", () => {
     const row = inventory(of("KS-01")).strips.find((r) => r.what === "Fuse, 5×20 mm, NO RATING")!;
     expect([row.n, row.tags]).toEqual(["5", "44-47, X30, X31, X32, X33"]);
   });
-  test("the column's over a list only on a page of it that has one", () => {
-    let over = 0;
-    for (const [name, p] of all)
-      for (const [n, ls] of inventoryPages(inventory(p)).entries())
-        for (const [i, l] of ls.entries()) {
-          if (l.t !== "head") continue;
-          const end = ls.findIndex((m, j) => j > i && m.t === "title");
-          const any = ls.slice(i, end < 0 ? undefined : end).some((m) => m.t === "got" && m.c.some(Boolean));
-          expect([name, n, i, l.cells.some(([, w]) => w === "Ask about")]).toEqual([name, n, i, any]);
-          if (any) over++;
-        }
-    expect(over).toBeGreaterThan(2);
+  // No column of its own since v0.9 E935, two tables side by side: under what's picked for it.
+  test("what to ask about is on its line, after the device picked for it or that there's none", () => {
+    let asked = 0;
+    const line = (l: InvLine) => (l.t === "got" ? l.b.map((w) => w.map((x) => x.text).join("")).join(" ") : "");
+    for (const [name, p] of all) {
+      const inv = inventory(p);
+      const rows = [...inv.parts, ...inv.strips];
+      const lines = inventoryPages(inv).flat().filter((l) => l.t === "got").slice(inv.fixings.length);
+      expect([name, lines.length]).toEqual([name, rows.length]);
+      for (const [i, r] of rows.entries()) {
+        expect([name, r.what, line(lines[i]!)]).toEqual([name, r.what, [r.unpicked ? "no device picked" : (r.maker ?? ""), r.tags ? `ask about ${r.tags}` : ""].filter(Boolean).join(" ")]);
+        if (r.tags) asked++;
+      }
+    }
+    expect(asked).toBeGreaterThan(4);
   });
 });
 
@@ -106,7 +108,7 @@ describe("v0.9 E933: a label plate by what it looks like", () => {
         const box = (l: Plate) => ({ x0: l.x, x1: l.x + INV_PLATE.tick + l.plate.w * l.k, y0: l.y, y1: l.y + l.plate.h * l.k + l.under.length * INV_PLATE.line });
         for (const [i, l] of ls.entries()) {
           const b = box(l);
-          expect([name, l.marks[0], b.x0 >= INV.x, b.x1 <= INV.r + 1e-6, b.y0 >= PLATES_TOP, b.y1 <= PACK_BOTTOM + 1e-6]).toEqual([name, l.marks[0], true, true, true, true]);
+          expect([name, l.marks[0], INV.xs.some((x) => b.x0 >= x && b.x1 <= x + INV.w + 1e-6), b.y0 >= PACK_TOP, b.y1 <= PACK_BOTTOM + 1e-6]).toEqual([name, l.marks[0], true, true, true]);
           for (const m of ls.slice(i + 1)) {
             const c = box(m);
             expect([name, l.marks[0], m.marks[0], b.x1 <= c.x0 || c.x1 <= b.x0 || b.y1 <= c.y0 || c.y1 <= b.y0]).toEqual([name, l.marks[0], m.marks[0], true]);

@@ -149,7 +149,7 @@ describe("v0.9 E479: a strip's field side either way", () => {
     expect(pack).toContain("transform=\"translate({x} {py + band.h / 2}) scale({sp.k}){st.turned ? ` rotate(180 ${q.w / 2} 0)` : ''}\"");
     expect(pack).toContain("{@const s1 = st.turned ? -1 : 1}");
     expect(pack).toContain("{#if st.turned}\n          <!-- Turned (v0.9 E479): pointing down to its field side");
-    expect(pack).toContain('{#if it.top === "down"}');
+    expect(web("components/PackPiece.svelte")).toContain("rotate({{ up: 0, right: 90, down: 180, left: 270 }[it.top ?? 'up']})");
     const bp = readFileSync(new URL("./buildpack.ts", import.meta.url), "utf8");
     expect(bp).toContain("const up = stripUp(ps.upright, !!ps.rs.turned);");
   });

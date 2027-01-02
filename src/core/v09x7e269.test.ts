@@ -8,14 +8,15 @@ import { buildPack, piecesOf } from "./buildpack";
 import { inventory } from "./inventory";
 import type { GaItem, Page, Project } from "./model";
 import { doorLooms, TOGETHER, togetherPages, type TogetherLine } from "./packend";
-import { PACK_T } from "./packpages";
-import { PLATES_BOTTOM } from "./platesheet";
+import { PACK_BOTTOM, PACK_T } from "./packpages";
+import { rowTall } from "./packtable";
 import { textWidth } from "./textwidth";
 
 const LOOM = "door loom fixed both sides of the hinge; the door opens fully without pulling it and shuts without pinching it";
 const loomRows = (project: Project) => inventory(project).parts.filter((r) => /loom/i.test(r.what));
 const together = (project: Project) => buildPack(project).filter((q) => q.together);
 const lines = (project: Project): TogetherLine[] => together(project).flatMap((q) => q.together!.lines);
+const what = (l: TogetherLine) => (l.t === "row" ? l.what.join(" ") : "");
 const door = (project: Project): Page => project.pages.find((x) => x.surface && x.ga?.view === "door-front")!;
 const inside = (project: Project): Page => project.pages.find((x) => x.surface && x.ga?.view === "door-back")!;
 /** The door's wired parts at its front, the handle and plates left where they are. */
@@ -30,10 +31,10 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "sub").map((l) => (l as { text: string }).text)).toEqual(["Into the enclosure", "Door loom", "Bonding"]);
-    const rows = ls.filter((l) => l.t === "row" && /loom/i.test(l.what));
+    const rows = ls.filter((l) => /loom/i.test(what(l)));
     expect(rows).toHaveLength(1);
     // As drafted, a door's line, with nothing to say it's N/A.
-    expect(rows[0]).toMatchObject({ what: LOOM.charAt(0).toUpperCase() + LOOM.slice(1) });
+    expect(what(rows[0]!)).toBe(LOOM.charAt(0).toUpperCase() + LOOM.slice(1));
     expect((rows[0] as { na?: true }).na).toBeUndefined();
     // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
     expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
@@ -45,7 +46,7 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(doorLooms(project)).toEqual(["Door, leaf 1"]);
     expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
-    expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what)).map((l) => (l as { what: string }).what)).toEqual([`Door, leaf 1: ${LOOM}`]);
+    expect(ls.filter((l) => /loom/i.test(what(l))).map(what)).toEqual([`Door, leaf 1: ${LOOM}`]);
     // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
     expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
@@ -60,7 +61,7 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(loomRows(project)).toEqual([{ n: "2", what: "Door loom, type and size to suit" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "sub").map((l) => (l as { text: string }).text)).toContain("Door looms");
-    expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what))).toHaveLength(2);
+    expect(ls.filter((l) => /loom/i.test(what(l)))).toHaveLength(2);
     // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
     expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
@@ -104,14 +105,14 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
   test("a line too long for its column goes on under itself, never past the page's foot", () => {
     const long = `Door C1:R2, the long name of a door: ${LOOM}; and more words than a line can hold, so it's carried on`;
     const pages = togetherPages({ into: ["Backplate in"], looms: [long], bonds: [["Door", "the enclosure"]] });
-    const row = pages.flat().find((l) => l.t === "row" && l.what.startsWith("Door C1:R2")) as Extract<TogetherLine, { t: "row" }>;
-    expect(row.more?.length).toBeGreaterThan(0);
-    expect([row.what, ...row.more!].join(" ")).toBe(long);
-    for (const w of [row.what, ...row.more!]) expect(textWidth(w, PACK_T)).toBeLessThanOrEqual(TOGETHER.r - TOGETHER.what);
-    const next = pages.flat().filter((l) => l.t === "sub" || l.t === "row");
-    const after = next[next.indexOf(row) + 1]!;
-    expect(after.y - row.y).toBeGreaterThanOrEqual(TOGETHER.row + row.more!.length * PACK_T * 1.35 - 1e-9);
-    for (const q of pages) for (const l of q) expect(l.y).toBeLessThanOrEqual(PLATES_BOTTOM);
+    const row = pages.flat().find((l) => l.t === "row" && what(l).startsWith("Door C1:R2")) as Extract<TogetherLine, { t: "row" }>;
+    expect(row.what.length).toBeGreaterThan(1);
+    expect(what(row)).toBe(long);
+    for (const w of row.what) expect(textWidth(w, PACK_T)).toBeLessThanOrEqual(TOGETHER.w - TOGETHER.what);
+    expect(row.tall).toBe(rowTall(row.what.length));
+    const next = pages.flat();
+    expect(next[next.indexOf(row) + 1]!.y).toBeCloseTo(row.y + row.tall, 6);
+    for (const q of pages) for (const l of q) expect(l.y + l.tall).toBeLessThanOrEqual(PACK_BOTTOM);
   });
 
   test("Ferrule doesn't size it or draw it: not in 3D, on a layout or in the parts' models", () => {

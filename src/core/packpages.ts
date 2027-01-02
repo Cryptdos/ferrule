@@ -27,29 +27,11 @@ export function markLetter(n: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// The list beside the plate (v0.9 E171)
-
-/** A line of the list: a mark's letter, across and down (each with its figure from the opposite edge), what it's for. */
-export interface ListLine {
-  letter?: string;
-  across?: string;
-  down?: string;
-  what: string;
-}
-/** A mark's lines, kept together; a `note` runs the list's full width (*K to T: 10 at 100 mm centres*), as what's done `first` does. */
-export interface ListRow {
-  lines: ListLine[];
-  note?: true;
-  first?: true;
-}
+// The page's own sizes
 
 /** The text's size and its lines' pitch on the pack, mm. */
 export const PACK_T = 2.4;
 export const PACK_LINE = PACK_T * 1.35;
-/** The list's two columns, mm from the page's left, and its cells' places in one. */
-export const PACK_LIST = { x: 10, w: 81, gap: 4, cols: [8, 16, 36, 55] };
-/** A row of it with its box to tick (v0.9 E236), 3 mm and room for a pen: one line of words; a line more; a note under the rows. */
-export const LIST_ROW = { one: 4.5, box: 3, note: 3.6 } as const;
 const TOP = 30;
 /** Where a page's content starts, mm down it. */
 export const PACK_TOP = TOP;
@@ -58,10 +40,8 @@ const BOTTOM = 203;
 export const PACK_BOTTOM = BOTTOM;
 /** The foot of what's on a page (v0.9 E578: its whole height, the step's *Tick when done* gone from under it). */
 export const footOf = (_pg?: unknown): number => BOTTOM;
-/** What the list's own heading and its head row take, mm. */
-export const LIST_HEAD = 6.6;
-/** *Where you are*, at the top of the second column: its heading and its picture, mm. */
-export const PACK_WHERE = { w: 34, h: 34, head: 4 };
+/** *Where you are*, at the foot of a page's table: its heading and its picture, mm. */
+export const PACK_WHERE = { w: 34, h: 30, head: 4 };
 /** Where it starts at a page's foot, mm down: the panel's bottom takes a little more, its strip between the panel and its word. */
 export const whereAtFoot = (w: Pick<PackWhere, "strip"> | undefined): number => BOTTOM - PACK_WHERE.h - PACK_WHERE.head + 2 - (w?.strip === "bottom" ? 3.2 : 0);
 
@@ -78,50 +58,18 @@ export function wrapWords(text: string, w: number, size = PACK_T): string[] {
   }
   return [...out, line];
 }
-/** How much of a column a row takes, mm. */
-export const listTall = (r: ListRow): number => (r.note ? LIST_ROW.note : LIST_ROW.one) + (r.lines.length - 1) * PACK_LINE;
-/** A key's height at a column's foot, mm. */
-const keyTall = (key: number) => (key ? (key + 2) * PACK_LINE : 0);
-/** How much the list's two columns take, mm, under a key of `key` lines: the second starts under *Where you are*. */
-export function listRoom(key: number, foot = BOTTOM): { first: number; second: number; secondTop: number } {
-  const secondTop = TOP + PACK_WHERE.head + PACK_WHERE.h + 5;
-  return { first: foot - TOP - LIST_HEAD, second: foot - secondTop - LIST_HEAD - keyTall(key), secondTop };
-}
-
-/** The list in its columns, a mark's lines never parted; the key under the first where there's room, else the second. */
-export function listColumns(rows: ListRow[], key: number, foot = BOTTOM): { cols: [ListRow[], ListRow[]]; keyIn: 0 | 1; fits: boolean } {
-  const room = listRoom(key, foot);
-  const cols: [ListRow[], ListRow[]] = [[], []];
-  let used = 0;
-  let i = 0;
-  for (; i < rows.length && used + listTall(rows[i]!) <= room.first + 1e-6; i++) {
-    cols[0].push(rows[i]!);
-    used += listTall(rows[i]!);
-  }
-  let second = 0;
-  for (; i < rows.length; i++) {
-    cols[1].push(rows[i]!);
-    second += listTall(rows[i]!);
-  }
-  return { cols, keyIn: !cols[1].length && used + keyTall(key) <= room.first ? 0 : 1, fits: second <= room.second + 1e-6 };
-}
-
 // ---------------------------------------------------------------------------
 // The plate's place, and the figures round its edge (v0.9 E171)
 
 /** The smallest a piece is drawn, 1:12 (v0.9 E171 for marking out; every page since v0.9 E932): 100 mm is 8.3 mm on the page. */
 export const PACK_MIN_K = 1 / 12;
 /**
- * A wide list's rows (v0.9 E242), mm: a table's heading, the gap after it, a row, a line more in one. `room`, how far down the
- * page its rows go with *Where you are* beside them.
- */
-export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
-/**
  * The figures round a piece's edge, the same on every page that has them (v0.9 E171; E907, ruled 1 Jan 2027, 20:07 and
  * 20:21): their size, 2.4 mm, as 2 mm was hard to read off a printer at 300 dpi; how far apart two are; and how far out
- * from the edge a figure's tick goes, its jog to where there's room for it, and its first letter, mm.
+ * from the edge a figure's tick goes, its jog to where there's room for it, and its first letter, mm; and how far along a
+ * figure may stand from its own line (v0.9 E935) before its page has too many.
  */
-export const EDGE = { t: 2.4, step: 3.1, tick: 1.5, jog: 3, text: 3.4 } as const;
+export const EDGE = { t: 2.4, step: 3.1, tick: 1.5, jog: 3, text: 3.4, reach: 9 } as const;
 /** What a piece's datum takes at its side: its word over its corner, mm. */
 export const DATUM_SIDE = 7.6;
 
@@ -360,9 +308,6 @@ export const PACK_MARKS = {
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
   light: ["on another page", "grey: marked, drilled or cut on another page"],
   datum: ["measure from this corner, always, in mm", "DATUM: every figure on the page is from this corner, in mm"],
-  place: ["mm from this corner: to a label plate's nearest corner, and to the middle of the rest", ""],
-  nearest: ["mm from this corner, to each plate's nearest corner", ""],
-  middle: ["mm from this corner, to the middle of each", ""],
   edges: ["in mm from its top and left edges, not its cut corner", "a backplate's DATUM: measured from its top and left edges, in mm, not from its cut corner"],
   top: ["", "TOP: the piece's top edge, as the panel stands: written on the steel before anything's marked"],
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
@@ -384,7 +329,8 @@ export interface ShortForm {
   short: string;
   says: string;
 }
-const CHECK: ShortForm = { short: "(127)", says: "the same mark from the opposite edge: a check" };
+const FIGURE: ShortForm = { short: "127", says: "one figure: a centre. Two, 127 to 203: edge to edge" };
+const CHECK: ShortForm = { short: "(127)", says: "the same from the opposite edge: a check" };
 const CL: ShortForm = { short: "CL", says: "centre line: halfway across or down" };
 
 /** The page at the pack's front: every mark, and every short form this panel's pack uses. */
@@ -398,7 +344,9 @@ export function packLegend(project: Project): { marks: PackGlyph[]; forms: Short
     marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => PACK_MARKS[g][1]),
     forms: [
       { short: "A, B, … AA", says: "a mark's letter, the same on its marking out and its drilling; no I or O, which read as 1 and 0" },
-      { short: "(127)", says: "after a figure, the same mark from the opposite edge: a check, so a misread shows before a hole is made" },
+      { short: "127", says: "one figure: a centre, of a hole, or of a length of rail or trunking" },
+      { short: "127 to 203", says: "two figures: from edge to edge" },
+      { short: "(127)", says: "after them, the same from the opposite edge: a check, so a misread shows before a hole is made" },
       { short: "CL", says: "centre line: halfway across, or halfway down" },
       { short: "Ø22.3", says: "a round hole's diameter, mm" },
       { short: "92 × 92", says: "width by height, mm" },
@@ -415,46 +363,31 @@ export function packLegend(project: Project): { marks: PackGlyph[]; forms: Short
 
 /** The key on a page (v0.9 E173): the marks and short forms that are on it, in the order they're listed at the front. */
 export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] } {
+  // A rail's page (v0.9 E241) and a strip's say everything in words.
+  if (pg.rail || pg.strip) return { marks: [], forms: [] };
   const has = new Set<PackGlyph>();
-  if (pg.drawn) {
-    // Marking out rail, trunking and what's screwed down (v0.9 E242), with any holes it has on the same page.
-    if (pg.drawn.lines.length) has.add("line");
-    if (pg.drawn.outlines.length) has.add("corner");
-    for (const m of pg.marks ?? []) has.add(m.kind);
-    has.add(pg.area?.cut ? "edges" : "datum");
-  } else if (pg.rail) {
-    // A rail's page (v0.9 E241) says everything in words.
-  } else if (pg.fitRuns) {
-    for (const it of pg.items) if (it.heavy && (it.kind === "trunking" || it.kind === "rail")) has.add(it.kind);
-    if (pg.items.some((it) => it.next !== undefined)) has.add("next");
-    if (pg.items.some((it) => !it.heavy && it.next === undefined)) has.add("fitted");
-  } else if (pg.fit) {
-    // A piece fitted whole (v0.9 E905): what's on it is by its letter in the list.
-    const plates = pg.fit.lines.filter((l) => /^LP/.test(l.line.row.mark)).length;
-    has.add(!plates ? "middle" : plates < pg.fit.lines.length ? "place" : "nearest");
-    for (const it of pg.items) if (!it.heavy || it.holes?.length || it.stuck) has.add(it.next !== undefined ? "next" : !it.heavy ? "fitted" : it.stuck ? "stuck" : "phole");
-  } else if (pg.drill) {
-    for (const m of pg.marks!) has.add(m.heavy ? m.kind : "light");
-    if (pg.runs) has.add(pg.area?.cut ? "edges" : "datum");
-  } else if (pg.marks) {
-    for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
-    if (pg.centres?.length) has.add("row");
-    has.add(pg.area?.cut ? "edges" : "datum");
-  } else {
-    for (const it of pg.items) {
-      if (!it.heavy) has.add("fitted");
-      if (it.heavy && (it.kind === "device" || it.kind === "assembly")) has.add("up");
+  if (pg.drawn?.lines.length) has.add("line");
+  if (pg.drawn?.outlines.length) has.add("corner");
+  for (const m of pg.marks ?? []) has.add(m.letter ? m.kind : "light");
+  if (pg.centres?.length) has.add("row");
+  for (const it of pg.items) {
+    if (it.next !== undefined) has.add("next");
+    else if (!it.heavy) has.add("fitted");
+    else if (it.kind === "trunking" || it.kind === "rail") has.add(it.kind);
+    else {
+      // By a letter it's in its hole; by a number, the way up its arrow says.
+      if ((it.kind === "device" || it.kind === "assembly") && it.no !== undefined) has.add("up");
       if (it.fixings?.length) has.add("fixing");
       if (it.holes?.length) has.add("phole");
       if (it.stuck) has.add("stuck");
     }
-    if (pg.runs) has.add(pg.area?.cut ? "edges" : "datum");
   }
+  if (pg.datum) has.add(pg.area?.cut ? "edges" : "datum");
   if (pg.front) has.add("front");
   const forms: ShortForm[] = [];
-  if ((pg.marks && !pg.drill) || pg.runs) forms.push(CHECK);
-  // Halfway across or down: in a figure round the edge, or in the list where its figures are all in its rows (v0.9 E242).
-  if (pg.marks && (pg.runs?.some((r) => r.note?.split(", ").includes("CL")) || pg.list?.some((r) => r.lines.some((l) => / CL$/.test(l.across ?? "") || / CL$/.test(l.down ?? ""))))) forms.push(CL);
+  // How its table's figures read (v0.9 E935).
+  if (pg.rows.some((r) => r.across)) forms.push(FIGURE, CHECK);
+  if (pg.rows.some((r) => / CL$/m.test(`${r.across ?? ""}\n${r.down ?? ""}`))) forms.push(CL);
   return { marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => has.has(g)), forms };
 }
 
@@ -475,8 +408,6 @@ export function sideKey(key: { marks: PackGlyph[]; forms: ShortForm[] }, w: numb
 // ---------------------------------------------------------------------------
 // Marking out and fitting rail and trunking (v0.9 E242)
 
-/** A page with a wide list (v0.9 E242): where the list is, how wide, and where *Where you are* and the legend are where they're beside it, mm. */
-export const WIDE = { x: 10, w: 129, side: 146, sideW: 27 } as const;
 /** A number's circle on such a page, mm. */
 export const RUN_NO_R = 2.5;
 /**
@@ -484,7 +415,7 @@ export const RUN_NO_R = 2.5;
  * another piece crosses it. One too short for its number between its ticks has it off its side, with a leader to its
  * middle (`to`). In the steel's mm, at `k` page mm a mm.
  */
-export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: number): Map<number, { at: [number, number]; to?: [number, number] }> {
+export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: number, edged = false): Map<number, { at: [number, number]; to?: [number, number] }> {
   const out = new Map<number, { at: [number, number]; to?: [number, number] }>();
   const r = (RUN_NO_R + 0.3) / k;
   const short = (q: { up: boolean; box: Box }) => (q.up ? q.box.h : q.box.w) < 2 * r + 2 / k;
@@ -507,7 +438,7 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
       .flatMap((far) => [1, -1].flatMap((side) => [0, 1, -1, 2, -2, 3, -3].map((i) => ({ along: i * r, away: side * (out1 + far * 2 * r) }))))
       .map((o) => (q.up ? [mid[0] + o.away, mid[1] + o.along] : [mid[0] + o.along, mid[1] + o.away]) as [number, number])
       .sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]))
-      .find(clear);
+      .find((p) => clear(p) && (!edged || Math.min(p[0], p[1]) >= r));
     out.set(q.no, off ? { at: off, to: mid } : { at: spots[0]! });
   }
   return out;
@@ -517,7 +448,9 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
 // What goes on a rail (v0.9 E238, E241)
 
 /** A rail's page: its list from the left, *Where you are* and the plate beside it, the rail along the foot, mm. */
-export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 129, h: 39, title: 116 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
+export const RAIL_PAGE = { x: 10, side: 188, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 129, h: 39, title: 116 }, fig: PACK_T, tag: 1.8 } as const;
+/** A thing's number in its ring on a drawing, mm: the ring's radius. */
+export const PACK_NO_R = 2.2;
 /**
  * A part on the rail along the foot: its box, its number's place, and its one label's (v0.9 E345), where it goes: above it,
  * over everything on the rail, read up it (`up`) where the part's too narrow for it across. A strip has none.
@@ -525,7 +458,8 @@ export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 7
 interface RailBox {
   part: PackRailPart;
   box: Box;
-  no: { x: number; y: number; size: number; up: boolean };
+  /** Its number's ring (v0.9 E935), on it: one wider than its part is a row up or down from the last, clear of it. */
+  no: { x: number; y: number };
   label?: { x: number; y: number; w: number; h: number; up: boolean };
   /** Its figure from the rail's end: under its left edge, a row further down where the one before is in its way. */
   fig?: { x: number; y: number; level: number; text: string };
@@ -541,6 +475,7 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
   const mid = band.y + over * k;
   const low = mid + under * k;
   const ends: number[] = [];
+  const rings: number[] = [];
   const parts = rail.parts.map((part): RailBox => {
     const box = { x: band.x + part.at * k, y: mid - part.up * k, w: part.w * k, h: part.h * k };
     const cx = box.x + box.w / 2;
@@ -548,8 +483,12 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
     const tagUp = long > box.w - 0.4;
     const tall = tagUp ? long : 2.6;
     const label = part.strip || !part.tag ? {} : { label: { x: cx, y: mid - over * k - 0.9 - tall, w: tagUp ? Math.min(2.6, Math.max(box.w - 0.3, 0.6)) : long, h: tall, up: tagUp } };
-    const size = Math.min(RAIL_PAGE.no, Math.max(RAIL_PAGE.tag, box.w * 0.72));
-    const noUp = textWidth(String(part.no), size) > box.w - 0.4;
+    let row = 0;
+    while ((rings[row] ?? -Infinity) > cx - PACK_NO_R - 0.3) row++;
+    rings[row] = cx + PACK_NO_R;
+    // On its middle; then under it, over it, and so on out.
+    const off = (row % 2 ? 1 : -1) * Math.ceil(row / 2) * (2 * PACK_NO_R + 0.3);
+    const ringY = Math.max(box.y + PACK_NO_R + 0.3, Math.min(box.y + box.h - PACK_NO_R - 0.3, box.y + box.h / 2 + off));
     let fig: RailBox["fig"];
     if (part.here && part.from !== undefined) {
       const text = String(part.from);
@@ -559,7 +498,7 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
       ends[level] = box.x + half;
       fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
     }
-    return { part, box, no: { x: cx, y: box.y + box.h / 2, size, up: noUp }, ...label, ...(fig ? { fig } : {}) };
+    return { part, box, no: { x: cx, y: ringY }, ...label, ...(fig ? { fig } : {}) };
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }

@@ -93,7 +93,7 @@ describe("v0.9 E226: the generic part", () => {
     expect([of(tray.id), of(it.id)]).toEqual([["Screwed down"], ["On TR1: what stands on it"]]);
     const rows = steps.flatMap((s) => s.rows);
     // What it is, and its tag beside it (v0.9 E907).
-    expect(rows.find((r) => r.tag === "TR1")).toMatchObject({ what: "UPS tray", size: "250 × 20" });
+    expect(rows.find((r) => r.tag === "TR1")).toMatchObject({ what: "UPS tray", across: "175 to 425 (325)", down: "600 to 620 (330)" });
     expect(rows.find((r) => r.tag === "UPS-01" && r.note)!.note).toBe("stands on TR1, not fixed");
     const marked = piecesOf(p).flatMap((pc) => outlinesOf(p, pc)).map((o) => o.what);
     expect([marked.filter((x) => x === "TR1 · UPS tray").length, marked.some((x) => x.includes("UPS-01"))]).toEqual([1, false]);

@@ -37,13 +37,15 @@ describe("E150: build rows", () => {
       "Ventilation and cooling",
       "Anti-condensation heater",
       "Lifting eyes",
+      // How many to send with the panel (v0.9 E943), unticked in both tables to start.
+      "Spare fuses",
     ]);
     expect(build.some((r) => r.on)).toBe(false);
     const { p } = table();
     expect(panelData(p).filter((r) => r.panel)).toHaveLength(11);
     // The build notes (v0.9 E14) start with the build rows ticked, but the stand-off's (v0.9 E488: unticked to start);
     // a tick each in one set of rows since v0.9 E537.
-    expect(panelData(p).filter((r) => r.build).map((r) => r.name)).toEqual(build.filter((r) => r.key !== "standoff").map((r) => r.name));
+    expect(panelData(p).filter((r) => r.build).map((r) => r.name)).toEqual(build.filter((r) => !["standoff", "spareFuses"].includes(r.key)).map((r) => r.name));
   });
 });
 
@@ -87,7 +89,7 @@ describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's; v
     const { project: ks, parts } = buildKs01(null);
     expect(panelData(ks).filter((r) => r.panel).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
     const notes = panelData(ks).filter((r) => r.build);
-    expect(notes.map((r) => r.name)).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => r.key !== "standoff").map((r) => r.name), "Cable glands"]);
+    expect(notes.map((r) => r.name)).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => !["standoff", "spareFuses"].includes(r.key)).map((r) => r.name), "Cable glands"]);
     expect(texts(ks, parts.buildNotes!)[0]).toBe("BUILD NOTES");
   });
 });

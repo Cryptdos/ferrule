@@ -5,15 +5,16 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, placeNumbers, PACK_NO_R, type PackItem, type PackPage } from "./buildpack";
 import type { Project } from "./model";
+import { layTable } from "./packtable";
 import { plateHoles } from "./plates";
 
 const p = buildKs01(null).project;
 const cp = buildCp02(null).project;
 const pages = buildPack(p);
-const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+const print = readFileSync(new URL("../web/components/PackPiece.svelte", import.meta.url), "utf8");
 
 describe("v0.9 E169: the label plate steps show their holes; a plate with none says Adhesive", () => {
-  const steps = pages.filter((q) => q.fit && q.items.some((it) => it.heavy && it.kind === "label"));
+  const steps = pages.filter((q) => q.title.startsWith("Fit") && q.items.some((it) => it.heavy && it.kind === "label"));
   const item = (q: Project, id: string) => q.pages.flatMap((x) => x.gaItems ?? []).find((it) => it.id === id)!;
   test("each plate's holes drawn where they're marked, its line saying what's in them; one with none dashed", () => {
     let stuck = 0;
@@ -24,8 +25,7 @@ describe("v0.9 E169: the label plate steps show their holes; a plate with none s
         expect((it.holes ?? []).length).toBe(hs.at.length);
         expect(!!it.stuck).toBe(hs.at.length === 0);
         // On its line, or once over them where it's most of the piece's (v0.9 E905).
-        const own = /^Label plate [^,]* mm(?:, (.*))?$/.exec(q.fit!.lines.find((l) => l.line.row.id === it.id)!.line.row.what)![1];
-        const fixed = own ?? q.fit!.held!.replace(/^Each plate (with )?/, "");
+        const fixed = q.rows.find((r) => r.id === it.id)!.fixed!;
         if (it.stuck) {
           stuck++;
           expect(fixed).toMatch(/^adhesive/);
@@ -34,19 +34,21 @@ describe("v0.9 E169: the label plate steps show their holes; a plate with none s
         for (const [x, y] of it.holes ?? []) expect(x > it.x && x < it.x + it.w && y > it.y && y < it.y + it.h).toBe(true);
       });
     expect(stuck).toBeGreaterThan(2);
-    expect(steps.some((q) => q.fit!.lines.some((l) => l.line.row.what.includes("Ø4")))).toBe(true);
+    expect(steps.some((q) => q.rows.some((r) => r.fixed?.includes("Ø4")))).toBe(true);
   });
   test("drawn: the holes as circles, a stuck-on plate dashed", () => {
     expect(print).toContain("{#each it.holes ?? [] as h, i (i)}");
     expect(print).toContain("stroke-dasharray={it.stuck ?");
   });
-  test("nothing in a step's box is cut short: a long name goes on two lines", () => {
-    for (const { line } of pages.flatMap((q) => q.fit?.lines ?? [])) {
-      expect(line.what.join(" ")).toBe(line.row.what);
-      expect(line.words.join(" ")).toBe([line.row.tag, line.row.words].filter(Boolean).join(" · "));
+  test("nothing in a step's table is cut short: a long name goes on two lines", () => {
+    let two = 0;
+    for (const q of pages.filter((x) => x.title.startsWith("Fit"))) for (const l of layTable(q).lines) {
+      if (l.t !== "row") continue;
+      const said = l.words.map((w) => w.map((x) => x.text).join("")).join(" ");
+      for (const w of [l.row.alike ? "" : l.row.what, l.row.tag, l.row.note]) if (w) expect([l.row.mark, said.includes(w)]).toEqual([l.row.mark, true]);
+      if (l.words.length > 2) two++;
     }
-    expect(pages.flatMap((q) => q.fit?.lines ?? []).some((l) => l.line.what.length > 1)).toBe(true);
-    expect(print).not.toContain("clip(v, ");
+    expect(two).toBeGreaterThan(0);
   });
 });
 
@@ -90,7 +92,7 @@ describe("v0.9 E170: a small part is numbered from outside, with an arrow", () =
     expect(s.arrow!.to[0]).toBeLessThan(s.arrow!.from[0]);
   });
   test("drawn over everything, with its line and its head", () => {
-    expect(print).toContain("placeNumbers(pg.items, f.k, pg.area, pg.runs ?");
+    expect(print).toContain("{#each numbers as q (q.no)}");
     expect(print).toContain('<line class="noline"');
   });
 });

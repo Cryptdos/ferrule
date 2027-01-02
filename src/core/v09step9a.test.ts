@@ -68,9 +68,9 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
   });
 
   test("drilled, a bit size at a time on each piece, on one page (v0.9 E906); a rectangle isn't drilled", () => {
-    for (const p of pack.filter((q) => q.drill)) for (const g of p.drill!.filter((q) => q.what.startsWith("Ø"))) {
+    for (const p of pack.filter((q) => q.holes)) for (const g of p.holes!) {
       const d = Number(/^Ø([\d.]+)/.exec(g.what)![1]);
-      for (const e of g.rows.flatMap((r) => r.each)) expect(p.marks!.find((m) => m.letter === e.letter)).toMatchObject({ kind: "hole", d, heavy: true });
+      for (const letter of g.each.flatMap((e) => e.letters)) expect(p.marks!.find((m) => m.letter === letter)).toMatchObject({ kind: "hole", d, heavy: true });
     }
     const door = piecesOf(ks).find((x) => x.name === "Door")!;
     expect([...drillsOf(marksOf(ks, door)).values()].flat().some((m) => m.kind === "rect")).toBe(false);
@@ -83,7 +83,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind)).toEqual(["shaft"]);
     const outs = outlinesOf(ks, plate).map((o) => o.what);
     // An M4 bar's too since v0.9 E343.
-    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · Isolator 2P 20 A", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
+    // The bars first, by the numbers they have on the cut list, then the rest on from them (v0.9 E937).
+    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways", "Q10-16 · Isolator 2P 20 A"]);
     expect(linesOf(ks, plate).length).toBeGreaterThan(5);
     const inside = piecesOf(ks).find((x) => x.kind === "inside")!;
     const im = marksOf(ks, inside);
@@ -105,6 +106,6 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
   test("the print: the inventory, a piece marked out from its datum", () => {
     const pp = src("web/components/PackPrint.svelte");
     expect(pp).toContain("{#if pg.inventory}");
-    expect(pp).toContain(">DATUM</text>");
+    expect(src("web/components/PackPiece.svelte")).toContain(">DATUM</text>");
   });
 });

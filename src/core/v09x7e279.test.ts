@@ -53,14 +53,14 @@ describe("v0.9 E279: an oval cut-out, edged with a grommet strip", () => {
     expect(mark.of).toContain("Wall C1|C2: left face");
     expect([m.w, m.h, m.of]).toEqual([120, 40, "Cable pass"]);
     expect(ovalCentres(m)).toEqual([[m.x + 20, m.y + 20], [m.x + 100, m.y + 20]]);
-    const cut = pages.find((pg) => pg.drill && pg.marks?.some((x) => x.kind === "oval" && x.heavy))!;
-    expect(cut.drill!.map((g) => g.what)).toContain("120 × 40 mm oval, its ends round: 1 cut-out");
+    const cut = pages.find((pg) => pg.holes && pg.marks?.some((x) => x.kind === "oval" && x.heavy))!;
+    expect(cut.rows.map((r) => r.what)).toContain("Oval 120 × 40: Ø40 at each end, then cut between");
     // A grommet by its size, then its length, since its ruling of 22 Dec 2026.
     expect(inventory(p).parts.find((x) => x.what.includes("oval"))).toEqual({ n: "1", what: "Grommet, 120 × 40 oval, 0.29 m" });
     expect(PACK_MARKS.oval[0]).toBe("an oval cut-out, by its end centres");
     const print = readFileSync("src/web/components/PackPrint.svelte", "utf8");
     expect(print).toContain('{:else if g === "oval"}');
-    expect(print).toContain("{#each ovalCentres(m) as [ex, ey], j (j)}");
+    expect(readFileSync("src/web/components/PackPiece.svelte", "utf8")).toContain("{#each ovalCentres(m) as [ex, ey], j (j)}");
   });
   test("drawn on a layout with its ends round; typed in the generic part's Cut-out", () => {
     const g = readFileSync("src/web/components/GaLayer.svelte", "utf8");

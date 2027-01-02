@@ -19,7 +19,7 @@ describe("E382: a cut list", () => {
     // Three since v0.9 E361's X19 on a rail of its own; two since v0.9 E401 and E406 made that rail 200 mm.
     expect(two.count).toBe(2);
     // An M4 bar's since v0.9 E343.
-    expect(list.totals.map((t) => t.section)).toEqual(["Trunking 40 wide × 60 deep", "DIN rail 35 mm", "Trunking 40 wide, depth not set", "Trunking 30 wide, depth not set", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
+    expect(list.totals.map((t) => t.section)).toEqual(["Trunking 40 wide × 60 deep", "DIN rail 35 mm", "Trunking 30 wide, depth not set", "Trunking 40 wide, depth not set", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     const rails = list.rows.filter((r) => r.section === "DIN rail 35 mm");
     expect(list.totals.find((t) => t.section === "DIN rail 35 mm")!.length).toBe(rails.reduce((a, r) => a + r.length * r.count, 0));
   });

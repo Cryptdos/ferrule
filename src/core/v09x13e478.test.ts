@@ -4,7 +4,7 @@ import { buildCp01 } from "../bench/cp01";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, stripColRows, stripSteps } from "./buildpack";
 import type { Project } from "./model";
-import { wrapWords } from "./packpages";
+import { layPick } from "./packtable";
 import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { blockWords } from "./termnames";
 import { pushIn } from "./pushin.testkit";
@@ -59,7 +59,12 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
       for (const l of st.lines) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(st.band, st.row));
       for (const l of st.lines) expect(l.rows.join(" ")).toBe([l.part, ...l.do].join(" "));
     }
-    for (const r of steps[0]!.pick!) expect(r.rows.join(" ")).toBe(r.what);
+    // And its pick list's (v0.9 E944), a marker's number parted only from the next, never at its dash.
+    const said = (spans: readonly (readonly { text: string }[])[]) => spans.map((w) => w.map((x) => x.text).join(""));
+    for (const l of layPick(steps[0]!.pick!).lines) {
+      expect([said(l.what).join(" "), said(l.details).join(" ")]).toEqual([l.row.what, l.row.details ?? ""]);
+      for (const row of said(l.details).slice(0, -1)) expect(row).toMatch(/,$/);
+    }
   });
 });
 

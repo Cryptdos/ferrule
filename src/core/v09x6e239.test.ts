@@ -30,7 +30,8 @@ describe("v0.9 E239: where you are", () => {
     expect([a!.look, b!.look, c!.look]).toEqual(["door", "door", "plate"]);
     // From inside, the other way round: its hinges at the other side.
     expect(a!.cells[0]!.hinge).not.toBe(b!.cells[0]!.hinge);
-    for (const w of [a!, b!, c!]) expect(wherePlace(w).on).toBeTruthy();
+    // On it where it goes there, or under it (v0.9 E935: the picture's no taller than the key beside it).
+    for (const w of [a!, b!, c!]) expect(wherePlace(w).on?.lines.join(" ") ?? wherePlace(w).under).toBe(w.word);
   });
 
   test("the piece's name on every page of one, on it or under it", () => {

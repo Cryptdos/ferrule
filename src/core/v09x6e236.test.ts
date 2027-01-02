@@ -3,55 +3,45 @@ import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, STRIP_PAGE, stripColRows } from "./buildpack";
-import { footOf, listColumns, listRoom, listTall, LIST_HEAD, LIST_ROW, PACK_LINE, pageKey } from "./packpages";
+import { isPiece, tableFoot } from "./packplace";
+import { layTable, railTables, TABLE } from "./packtable";
 
 /** v0.9 E236: a box to tick by everything the pack says to do, 3 mm, starting its row. */
 const packs = { ks01: buildPack(buildKs01(null).project), cp02: buildPack(buildCp02(null).project) };
-const svelte = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+const svelte = (f: string) => readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8");
 
 describe("v0.9 E236: a box starts every row of every step", () => {
-  test("a marks' list, a fitting step's, rail's and trunking's, a rail's parts and a strip's pieces each draw one, 3 mm, before the row's number", () => {
-    expect(LIST_ROW.box).toBe(3);
-    for (const [from, box] of [
-      ["{#snippet listAt(", "width={LIST_ROW.box} height={LIST_ROW.box}"],
-      ["<!-- What to take for this step", 'width="3" height="3"'],
-      ["<!-- The fitting list in two columns", 'width="3" height="3"'],
-    ] as const) {
-      const at = svelte.indexOf(from);
-      expect(at).toBeGreaterThan(0);
-      expect(svelte.slice(at, at + 2600)).toContain(box);
+  test("the one table's rows (v0.9 E935), a strip's pieces, the inventory's and the last pages' each draw one, 3 mm, before the row's number", () => {
+    expect(TABLE.box).toBe(3);
+    const ticks = (t: string) => [...t.matchAll(/<rect class="tick"[^>]*width=\{([^}]*)\} height=\{([^}]*)\}/g)].map((m) => [m[1], m[2]]);
+    for (const f of ["PackTable", "PackPrint"]) {
+      expect(ticks(svelte(f)).length).toBe(svelte(f).match(/<rect class="tick"/g)!.length);
+      for (const t of ticks(svelte(f))) expect([f, t]).toEqual([f, ["TABLE.box", "TABLE.box"]]);
     }
-    expect(svelte).not.toContain('<rect class="box"');
   });
 
-  test("every step has rows to tick: lines to draw and corners to mark, marks, pieces, parts, a strip's lines or what's put together", () => {
+  test("every step has rows to tick: lines to draw and corners to mark, holes, pieces, parts, a strip's lines or what's put together", () => {
     for (const pack of Object.values(packs))
-      for (const pg of pack.filter((x) => x.step))
-        expect([pg.title, (pg.drawn ? pg.drawn.lines.length + pg.drawn.outlines.length : 0) + (pg.list?.length ?? 0) + pg.rows.length + (pg.strip?.lines.length ?? 0) + (pg.fit?.lines.length ?? 0) + (pg.drill?.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
+      for (const pg of pack.filter((x) => x.step)) expect([pg.title, pg.rows.length + (pg.holes?.length ?? 0) + (pg.strip?.lines.length ?? 0) + (pg.together?.lines.length ?? 0) > 0]).toEqual([pg.title, true]);
   });
 
-  test("a list's rows, a little further apart, are within their columns, clear of the key and of what's to tick at the foot", () => {
-    expect(LIST_ROW.one).toBeGreaterThanOrEqual(LIST_ROW.box + 1);
+  test("a table's rows each have room for their box, and are over what's at the page's foot", () => {
+    expect(TABLE.row).toBeGreaterThanOrEqual(TABLE.box + 1);
     let seen = 0;
     for (const pack of Object.values(packs))
-      for (const pg of pack.filter((x) => x.list?.length && !x.drawn)) {
-        const { marks, forms } = pageKey(pg);
-        const key = marks.length + forms.length;
-        const { cols, fits } = listColumns(pg.list!, key, footOf(pg));
-        expect([pg.title, pg.of, fits]).toEqual([pg.title, pg.of, true]);
-        expect(cols.flat()).toHaveLength(pg.list!.length);
-        const room = listRoom(0, footOf(pg));
-        expect(cols[0].reduce((a, r) => a + listTall(r), 0)).toBeLessThanOrEqual(room.first + 1e-6);
+      for (const pg of pack.filter((x) => x.area && !x.strip)) {
+        const tables = pg.rail ? railTables(pg, pg.rail.down ?? 0).tables : [layTable(pg)];
+        for (const t of tables) for (const l of t.lines) expect([pg.title, l.t, l.tall >= (l.t === "note" ? 0 : TABLE.row)]).toEqual([pg.title, l.t, true]);
+        if (isPiece(pg)) expect([pg.title, pg.of, tables[0]!.foot <= tableFoot(pg) + 1e-6]).toEqual([pg.title, pg.of, true]);
         seen++;
       }
-    expect(seen).toBeGreaterThan(7); // Marking out alone since v0.9 E906.
-    expect(LIST_HEAD).toBeGreaterThan(PACK_LINE);
+    expect(seen).toBeGreaterThan(40);
   });
 
   test("a hole has its box marking out and its box again drilling: two jobs", () => {
     const door = packs.ks01.filter((x) => x.of.startsWith("Door"));
-    const marked = door.filter((x) => x.title === "Mark out").flatMap((x) => x.list!.flatMap((r) => r.lines.map((l) => l.letter).filter(Boolean)));
-    const drilled = door.flatMap((x) => x.drill ?? []).flatMap((g) => g.rows.flatMap((r) => r.each.map((e) => e.letter)));
+    const marked = door.filter((x) => x.title === "Mark out").flatMap((x) => x.rows.map((r) => r.mark));
+    const drilled = door.flatMap((x) => x.holes ?? []).flatMap((g) => g.each.flatMap((e) => e.letters));
     expect(drilled.length).toBeGreaterThan(10);
     for (const l of drilled) expect(marked).toContain(l);
   });

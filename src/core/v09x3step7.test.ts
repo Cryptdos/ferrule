@@ -35,26 +35,26 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!;
   // Its blocks named in full, as their lines name them, since v0.9 E478: levels, connection, size, colour.
   test("its pick list by setup (v0.9 E413, over E397's by generic name): its blocks, then the bill's brackets, plates and jumpers, then its markers by width", () => {
-    expect(x5.strip!.pick!.map(({ n, what, sub }) => ({ n, what, ...(sub ? { sub } : {}) }))).toEqual([
+    expect(x5.strip!.pick!.map(({ n, what, details, sub }) => ({ n, what: [what, details].filter(Boolean).join(": "), ...(sub ? { sub } : {}) }))).toEqual([
       // Each its short code first since v0.9 E490.
       // Each kind's markers a sub-item of it since v0.9 E579, their numbers said (*10 × Marker, 5.1 mm, 25-37 to 25-64*
       // by their width, last, before).
       { n: 3, what: "Push-in, feed-through, 2.5 mm², grey" },
-      { n: 3, what: "Marker, for it: 25-37, 25-40, 25-42", sub: true },
+      { n: 3, what: "Marker: 25-37, 25-40, 25-42", sub: true },
       // Its blue ones, the grey's body: no plate between (a colour alone isn't a profile). Each end plate a sub-item of
       // the block it closes since v0.9 E575 (a line by its width and colour before: *End plate, 1.5 mm, blue*).
       { n: 2, what: "Push-in, feed-through, 2.5 mm², blue" },
-      { n: 2, what: "Marker, for it: 25-45, 25-48", sub: true },
-      { n: 1, what: "End plate, for it", sub: true },
+      { n: 2, what: "Marker: 25-45, 25-48", sub: true },
+      { n: 1, what: "End plate", sub: true },
       { n: 2, what: "Push-in, feed-through / feed-through, 2.5 mm², blue" },
       // The lower level's first (R56).
-      { n: 4, what: "Marker, for it: 25-53, 25-51, 25-59, 25-56", sub: true },
-      { n: 1, what: "End plate, for it", sub: true },
+      { n: 4, what: "Marker: 25-53, 25-51, 25-59, 25-56", sub: true },
+      { n: 1, what: "End plate", sub: true },
       // Its earths screw blocks, as their device had them; green and yellow by their function, their plate as they are.
       // Its first earth has none since v0.9 E449; its last is given one.
       { n: 2, what: "Screw, earth, 2.5 mm², green and yellow" },
-      { n: 1, what: "Marker, for it: 25-64", sub: true },
-      { n: 1, what: "End plate, for it", sub: true },
+      { n: 1, what: "Marker: 25-64", sub: true },
+      { n: 1, what: "End plate", sub: true },
       { n: 2, what: "End bracket, 8 mm" },
       { n: 1, what: "Jumper, 3 way" },
     ]);
@@ -71,7 +71,7 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     // Its channel too, where its side has two (v0.9 E402): a feed-through's has.
     expect(l[4]).toMatchObject({ no: 5, marker: "", part: "Jumper, 3 way", do: ["Into 25-37, 25-40, 25-42, channel 1"], jumper: true });
     // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
-    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", part: "Push-in, feed-through / feed-through, 2.5 mm², blue", do: ["on the lower level", "on the upper level"], levels: [{ marker: "25-53", row: 1 }, { marker: "25-51", row: 2 }] });
+    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", part: "Push-in, feed-through / feed-through, 2.5 mm², blue", do: ["on the lower, feed-through", "on the upper, feed-through"], levels: [{ marker: "25-53", row: 1 }, { marker: "25-51", row: 2 }] });
     // A screw earth in a push-in strip says so; its first has no marker since v0.9 E449, its last is given one.
     expect(l.find((x) => x.part.startsWith("Screw, earth") && x.unmarked)).toBeTruthy();
     expect(l.find((x) => x.marker === "25-64")!.do).toEqual([]);
@@ -125,6 +125,6 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   // Its fitting list in two columns, the strip under them along the foot, since v0.9 E578.
   test("drawn: pick list and where it goes at the left, the fitting list in two columns at the right, the strip under them", () => {
     const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    for (const t of ["Pick list", "Where it goes", '[["Done", STRIP_C.box - 1], ["#", STRIP_C.no], ["Marker", STRIP_C.marker], ["Do", STRIP_C.text]]', "{@const lay = picLayout(st, STRIP_PAGE.pic)}", "{@const x0 = STRIP_PAGE.cols[l.col]!}"]) expect(pp).toContain(t);
+    for (const t of ["Pick list", "Where it goes", '[["Done", 0], ["#", STRIP_C.no + 1], ["Marker", STRIP_C.marker], ["What", STRIP_C.text]]', "{@const lay = picLayout(st, STRIP_PAGE.pic)}", "{@const x0 = STRIP_PAGE.cols[l.col]!}"]) expect(pp).toContain(t);
   });
 });
