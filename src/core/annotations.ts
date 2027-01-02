@@ -489,6 +489,8 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "liftingEyes", name: "Lifting eyes", example: "", on: false },
   // What the build pack and the bill of materials add to the fuses it takes (v0.9 E943), unticked to start in both sets.
   { key: "spareFuses", name: "Spare fuses", example: "20%, or 5 of each", on: false },
+  // Which of a block's levels is numbered first (v0.9 E947): one way or the other (`panelsays.ts`), unticked to start in both sets.
+  { key: "termLevels", name: "Terminal levels", example: "", on: false },
 ];
 
 /**
@@ -521,8 +523,10 @@ export type PanelSet = "panel" | "build";
 export const PANEL_SET_HEADINGS: Record<PanelSet, string> = { panel: "PANEL DATA", build: "BUILD NOTES" };
 /** Where the build rows start among the panel data's (v0.8 E150): the build notes tick these to start. */
 const BUILD_FROM = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-/** Whether a built-in row starts ticked for a table: the panel data's usual rows; the build rows, but the stand-off (v0.9 E488) and the spare fuses (v0.9 E943). */
-const startsOn = (r: (typeof PANEL_DATA_ROWS)[number], i: number, which: PanelSet): boolean => (which === "panel" ? r.on : i >= BUILD_FROM && r.key !== "standoff" && r.key !== "spareFuses");
+/** The build rows that start unticked: the stand-off (v0.9 E488), the spare fuses (v0.9 E943), and the one with a way each (v0.9 E947). */
+const BUILD_OFF: ReadonlySet<string> = new Set(["standoff", "spareFuses", "termLevels"]);
+/** Whether a built-in row starts ticked for a table: the panel data's usual rows; the build rows, but those. */
+const startsOn = (r: (typeof PANEL_DATA_ROWS)[number], i: number, which: PanelSet): boolean => (which === "panel" ? r.on : i >= BUILD_FROM && !BUILD_OFF.has(r.key));
 
 /**
  * The panel's data and build notes (v0.9 E537, one grid; v0.9 E14, held once on the project): its rows from their JSON (as

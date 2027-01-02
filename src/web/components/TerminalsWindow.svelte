@@ -456,7 +456,7 @@
     if (!t || !ps || !numDrag.length) return void (dropTip = null);
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    dropTip = { text: dropSaid(ps.rs, numDrag.map(tagOfNum), t, tagOfNum), x: e.clientX, y: e.clientY };
+    dropTip = { text: dropSaid(editor.project, ps.rs, numDrag.map(tagOfNum), t, tagOfNum), x: e.clientX, y: e.clientY };
   }
   /** What a run left unplaced, said under the list till the next drop. */
   let numsNote = $state("");

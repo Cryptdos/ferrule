@@ -12,6 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
+import { inLevelOrder, upperFirst } from "./panelsays";
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 import { bodyOf, profileOf } from "./termmodels3d";
@@ -31,11 +32,12 @@ export const levelName = (levels: number, n: number): string => (n === 0 ? "Uppe
 
 /**
  * A block's levels in the order they're listed and numbered (ruled 24 Dec 2026, 09:45: a block's lower level takes the
- * lower number, as a standard): the lower first, by their places in `levels` (which hold them upper first). A level's
- * place in this order, from 1, is its sub-row's number (*8.1* the lower).
+ * lower number, as a standard): the lower first, or the upper first where the panel's data says so (*Terminal levels*, v0.9
+ * E947), by their places in `levels` (which hold them upper first). A level's place in this order, from 1, is its sub-row's
+ * number (*8.1* the lower).
  */
-export const levelsLowerFirst = (levels: number): number[] => Array.from({ length: levels }, (_, i) => levels - 1 - i);
-export const levelPlace = (levels: number, n: number): number => levels - n;
+export const levelOrder = (project: Pick<Project, "panelData">, levels: number): number[] => inLevelOrder(project, Array.from({ length: levels }, (_, n) => n));
+export const levelPlace = (project: Pick<Project, "panelData">, levels: number, n: number): number => (upperFirst(project) ? n + 1 : levels - n);
 
 /**
  * A strip's terminals as Draft has them: by sheet, then across the sheet, as they're drawn. Only the panel's (not field

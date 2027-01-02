@@ -7,7 +7,8 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
-  import { blockLine, lowerFirst } from "../../core/stripnums";
+  import { blockLine } from "../../core/stripnums";
+  import { inLevelOrder, upperFirst } from "../../core/panelsays";
   import type { TermShape } from "../../core/termdraw";
   import { platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
@@ -63,18 +64,18 @@
   }
   /**
    * A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375): its levels the
-   * lower first (09:45), so `lvl` gives a jumper's place in that order.
+   * lower first (09:45), or the upper where the panel's data says so (E947), so `lvl` gives a jumper's place in that order.
    */
   function packLine(st: StripStep, i: number, w: number, bandH: number) {
     const q = st.pic[i]!;
     const n0 = q.kinds.length;
     const level = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
-    const lvl = (j: { from: number; foot: number }) => n0 - 1 - level(j);
-    const words = lowerFirst(q.kinds.map((_, n) => q.tags[n] ?? ""));
+    const lvl = (j: { from: number; foot: number }) => (upperFirst(project) ? level(j) : n0 - 1 - level(j));
+    const words = inLevelOrder(project, q.kinds.map((_, n) => q.tags[n] ?? ""));
     const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
     const size = Math.min(T, w * 0.8, (bandH * 0.5) / Math.max(0.1, room));
-    const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
-    return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
+    const jumped = inLevelOrder(project, q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
+    return { size, bl: blockLine({ words, kinds: inLevelOrder(project, q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
   /** The rail's body behind a strip (v0.9 E572), its broken ends following their zigzag, so its fill stops where it does. */
   function railBody(r: { x0: number; x1: number; breakLeft: boolean; breakRight: boolean }, top: number, mid: number, foot: number): string {

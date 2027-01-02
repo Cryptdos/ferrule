@@ -18,7 +18,7 @@ import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock } from "./model";
-import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, placedStrips, stackWords, stripBlocks, stripItem, endPlateWords, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, levelOrder, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, placedStrips, stackWords, stripBlocks, stripItem, endPlateWords, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { FN_WORDS, blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
@@ -548,7 +548,7 @@ export function stripSteps(project: Project, ps: PlacedStrip, labels?: { rail: s
       // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), in their
       // column, a level's in full by which level it goes on (v0.9 E910): every block gets its markers (v0.9 E406, C3), a
       // blank one where a level has no number, which is said; one with its markers off, an earth's to start, *none* there.
-      const order = levelsLowerFirst(levels);
+      const order = levelOrder(project, levels);
       const marked = blockMarked(b);
       const blank = marked && !tags.some(Boolean);
       const each = marked && levels > 1 && !blank ? order.map((n) => tags[n] ?? "") : undefined;
@@ -616,7 +616,7 @@ export function stripSteps(project: Project, ps: PlacedStrip, labels?: { rail: s
     // None for a block with its markers off (v0.9 E449).
     if (!blockMarked(b)) continue;
     // Its markers the lower level's first, as its line says them (R56).
-    for (const n of levelsLowerFirst(b.levels.length)) {
+    for (const n of levelOrder(project, b.levels.length)) {
       const t = tag(els.get(b.levels[n]!.on ?? ""));
       if (t) line.numbered.push(t);
       else line.blank += ends;
@@ -668,7 +668,7 @@ export function stripSteps(project: Project, ps: PlacedStrip, labels?: { rail: s
     // **One terminal is one block, with one marker, however many wires it takes** (ruled 1 Jan 2027, 07:33): one number a
     // block, or a level of one; a block with no marker, an earth's to start, has none here (v0.9 E909).
     const b = p.piece?.kind === "block" ? p.piece : undefined;
-    const call = b && blockMarked(b) ? levelsLowerFirst(tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ") : "";
+    const call = b && blockMarked(b) ? levelOrder(project, tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ") : "";
     // Its note for the builder (v0.9 E554).
     const note = b ? blockBuilderNotes(project, b).join("; ") : "";
     return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h + 2 * Math.abs(p.off ?? 0), shapes: shapes[i]!, ...(call ? { callout: call, mark } : {}), ...(note ? { note } : {}) };
@@ -794,7 +794,7 @@ export function stripBuildRows(project: Project, ps: PlacedStrip): PackRow[] {
       const s = blockSetup(project, ps.rs.strip, p.piece);
       what = `${blockName(p.piece, s.connection, s.size, true)}${s.colour !== "Be" ? `, ${terminalColourName(s.colour).toLowerCase()}` : ""}`;
       // Each level's marker, its number (v0.9 E904).
-      for (const n of levelsLowerFirst(p.piece.levels.length)) tags.push(...[tag(p.piece.levels[n]!.on ?? "")].filter(Boolean));
+      for (const n of levelOrder(project, p.piece.levels.length)) tags.push(...[tag(p.piece.levels[n]!.on ?? "")].filter(Boolean));
     }
     const last = rows.at(-1);
     if (last && last.block && p.kind === "block" && p.fns.length === 1 && last.what === what && Math.abs(last.w - p.w) < 0.05) {

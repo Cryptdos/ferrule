@@ -36,6 +36,7 @@ import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData } from "../core/annotations";
+import { PANEL_CHOICES, isPanelChoice } from "../core/panelsays";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type RailStrip, type Segment, type TermBlock, newId, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
@@ -1362,9 +1363,10 @@ function build(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
+  // The one with a way or another (v0.9 E947), printed on the build notes: a block's levels the lower first, as it starts.
+  const rows = panelData(p).map((r, i) => (isPanelChoice(r.key) ? { ...r, value: PANEL_CHOICES[r.key]![0], build: true } : i >= build ? { ...r, value: r.key === "spareFuses" ? "20%" : r.example || "Yes" } : r));
   setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
-  parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
+  parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 37], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
   // On the door: A, made as the Detail tool's click on the PHASES plate makes it (E185), round the plate and its lamps;
   // B, a tall one dragged round RUNNING and LAMP TEST; C and D, clicks on MODE and the emergency stop. On the plate

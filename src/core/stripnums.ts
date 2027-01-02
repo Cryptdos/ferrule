@@ -1,11 +1,12 @@
 /**
  * A terminal strip's numbers on one line (v0.9 E361, over v0.9 E103 and E117): every number along the strip's middle, a
- * block's levels together on it, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), with
+ * block's levels together on it, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number) or the
+ * upper first where the panel's data says so (v0.9 E947), with
  * a line between, a level's jumper against its own number; nothing at a block's ends, so an end only ever means a side.
  * A level's fuse or knife isn't the line's since v0.9 E558: the block's face draws it where it is. Numbers too long to read across a block
  * (sheet-and-column ones, *25-51*) turn to read along it, a block's levels end to end, the lower first nearest the field
  * side, a short line between; if any of a strip's numbers has to turn, they all do. Callers give a block's levels in
- * that order (`lowerFirst`).
+ * that order (`inLevelOrder`).
  *
  * Laid out in whatever unit it's given (a layout's screen units, the pack's millimetres): `along` is a block's width along
  * its strip, `deep` its length across it, and every place is an offset across the strip from its middle line, negative
@@ -26,10 +27,7 @@ interface BlockLine {
   sepHalf: number;
 }
 
-/** A block's levels in the line's order, the lower first, from a block's own order, upper first (09:45). */
-export const lowerFirst = <T>(levels: readonly T[]): T[] => [...levels].reverse();
-
-/** A block's numbers and its levels' kinds, the lower first (`lowerFirst`), and its width along the strip. */
+/** A block's numbers and its levels' kinds, in the order they're numbered (`inLevelOrder`), and its width along the strip. */
 interface LineBlock {
   words: string[];
   kinds: string[];

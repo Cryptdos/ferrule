@@ -78,7 +78,8 @@
   import { jumpersOn } from "../../core/jumpers";
   import { stripFieldSide, stripPieceShapes, type StripSide, type TermShape } from "../../core/termdraw";
   import { stripClear } from "../../core/termtable";
-  import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
+  import { blockLine, stripLine } from "../../core/stripnums";
+  import { inLevelOrder, upperFirst } from "../../core/panelsays";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
 
@@ -1074,9 +1075,9 @@
               {@const deep = across ? h : w}
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
-              {@const kinds = lowerFirst(q.kinds)}
-              {@const lv = (k: number) => q.kinds.length - 1 - k}
-              {@const bl = blockLine({ words: lowerFirst(q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
+              {@const kinds = inLevelOrder(project, q.kinds)}
+              {@const lv = (k: number) => (upperFirst(project) ? k : q.kinds.length - 1 - k)}
+              {@const bl = blockLine({ words: inLevelOrder(project, q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
               <!-- Turned with its blocks on an upright rail, its up to the right (v0.9 E413); its words still read up or level. -->
               <g transform={across ? undefined : `rotate(90 ${cx} ${cy})`}>
                 {#each bl.jumps as j (j.level)}

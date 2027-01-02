@@ -11,7 +11,7 @@ import type { Project, StripSettings, TermBlock, TermConnection, TermFn } from "
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termFigures, termMarks, termSize } from "./termrules";
-import { blockBuilderNotes, blockMarked, blockNumbers, blockSetup, blockTerminals, builtExtent, levelName, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, blockMarked, blockNumbers, blockSetup, blockTerminals, builtExtent, levelName, levelOrder, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
@@ -127,10 +127,10 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       value: String(b.levels.length),
       editor: chooserFor(["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) })))),
       from: "here",
-      why: "One to three levels, each its own function and connections, listed the lower first: a block's lower level takes the lower number (ruled 24 Dec 2026). A level added takes the function that makes a catalogued stack where one does.",
+      why: "One to three levels, each its own function and connections, listed in the order they're numbered: a block's lower level takes the lower number, or its upper where Panel data's *Terminal levels* says so. A level added takes the function that makes a catalogued stack where one does.",
     },
   ];
-  for (const n of levelsLowerFirst(b.levels.length)) {
+  for (const n of levelOrder(project, b.levels.length)) {
     const l = b.levels[n]!;
     const cat = levelCategory(b.levels.length, n);
     const term = els.get(l.on ?? "");

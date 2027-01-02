@@ -96,7 +96,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, followRows, refollow } from "./legcolours";
 import { lengthOf, shareOwnSizes, wireSizes } from "./wiresizes";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, jumperSpan, levelOrder, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, ownSide } from "./jumpers";
 import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -6256,7 +6256,7 @@ export function stripInNumberOrder(project: Project, pageId: string, railId: str
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
   // A block's first number, its lower level's first (09:45: the lower level takes the lower number).
   const key = (b: TermBlock) => {
-    const id = levelsLowerFirst(b.levels.length).map((n) => b.levels[n]!.on).find(Boolean);
+    const id = levelOrder(project, b.levels.length).map((n) => b.levels[n]!.on).find(Boolean);
     const el = id ? els.get(id) : undefined;
     return el ? displayTag(el, project) : "";
   };
@@ -6276,7 +6276,7 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   const b = rs.pieces[i];
   if (!b || b.kind !== "block" || b.levels.length < 2) throw new OpError("Pick a block of two or three levels");
   // Side by side, the lower level's block first (09:45), so its numbers read on along the strip.
-  const order = levelsLowerFirst(b.levels.length);
+  const order = levelOrder(project, b.levels.length);
   const made: TermBlock[] = order.map((n) => ({ ...blockPattern({ ...b, levels: [b.levels[n]!] }), levels: [{ ...b.levels[n]! }], id: newId("tb"), kind: "block" as const }));
   for (const m of made) delete m.linked;
   const ofLevel = (lv: number) => made[order.indexOf(Math.min(lv, b.levels.length - 1))]!;
@@ -6305,7 +6305,7 @@ export function placeNumbers(project: Project, pageId: string, railId: string, s
   const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
   if (!ids.length) throw new OpError("No numbers to place");
   if (!ids.every((id) => mine.has(id))) throw new OpError(`Only ${strip}'s own numbers go on its blocks`);
-  const { placed, left } = runPlaces(rs, at, ids);
+  const { placed, left } = runPlaces(project, rs, at, ids);
   if (!placed.length) throw new OpError("That block isn't on the strip");
   for (const q of placed) (offEverywhere(project, strip, q.id), putOn(rs, q.id, q.at));
   return { placed: placed.length, left };
