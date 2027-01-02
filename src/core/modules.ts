@@ -418,11 +418,15 @@ export function pointsAsUsed(project: Project, item: PlantItem): IoPoint[] {
   return all.map((q) => {
     if (!isUniversal(item, q) || !ENDS[q.form]) return q;
     const form = FACING[on.get(q.name)?.form ?? "none"];
-    if (!form || form === q.form) return q;
-    const to = ENDS[form]!;
-    const roles = Object.fromEntries(Object.entries(q.roles ?? {}).map(([t, r]) => [t, r === "input" || r === "signal" || r === "no" ? to[0] : r === "common" || r === "return" ? to[1] : r])) as Record<string, PinRole>;
-    return { ...q, form, roles };
+    return form ? asUsed(q, form) : q;
   });
+}
+/** A universal channel as it is with a point on it that makes it this, its terminals called what that's are. */
+export function asUsed(q: IoPoint, form: PointForm): IoPoint {
+  if (!ENDS[q.form] || form === q.form) return q;
+  const to = ENDS[form]!;
+  const roles = Object.fromEntries(Object.entries(q.roles ?? {}).map(([t, r]) => [t, r === "input" || r === "signal" || r === "no" ? to[0] : r === "common" || r === "return" ? to[1] : r])) as Record<string, PinRole>;
+  return { ...q, form, roles };
 }
 
 /** Names a terminal that's a channel's return has, on a datasheet and in Ferrule's own patterns. */

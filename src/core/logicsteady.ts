@@ -61,75 +61,110 @@ export function soIn(x: Logic, is: State): boolean | undefined {
   }
 }
 
+/** A logic with each thing it asks about by its number, for one search: that reads it thousands of times, and a name's slow to look up. */
+type Numbered = { so: boolean } | { n: number; t: Term } | { any: boolean; of: Numbered[] };
+
 /** A state with all of `want` so, where there is one. */
 export function stateWith(want: readonly Logic[], by: Wired): State | undefined {
-  const asked = new Map<string, Term>();
-  const own = new Map<string, Logic>();
+  const keys = new Map<string, number>();
+  const asked: Term[] = [];
+  const lines: (Logic | undefined)[] = [];
   const todo = want.flatMap(terms);
   for (let i = 0; i < todo.length; i++) {
     const t = todo[i]!;
     const k = termKey(t);
-    if (asked.has(k)) continue;
-    asked.set(k, t);
+    if (keys.has(k)) continue;
+    keys.set(k, asked.length);
+    asked.push(t);
     const w = lineOf(by, k);
-    if (!w) continue;
-    own.set(k, w);
-    todo.push(...terms(w));
+    lines.push(w);
+    if (w) todo.push(...terms(w));
   }
-  const is = new Map<string, number>();
-  const set: string[] = [];
-  const put = (k: string, v: number) => void (is.set(k, v), set.push(k));
-  const back = (to: number) => { while (set.length > to) is.delete(set.pop()!); };
-  /** What's settled followed through, each thing on or off by its own line as soon as that's known: whether it can still be. */
-  const follow = (): boolean => {
-    for (let more = true; more; ) {
-      more = false;
-      for (const [k, w] of own) {
-        const v = soIn(w, is);
-        if (v === undefined) continue;
-        const had = is.get(k);
-        if (had === undefined) put(k, v ? 1 : 0), (more = true);
-        else if ((had === 1) !== v) return false;
-      }
+  const numbered = (x: Logic): Numbered => {
+    if (x.op === "and" || x.op === "or") return { any: x.op === "or", of: x.of.map(numbered) };
+    if (x.op !== "is") return { so: x.op === "always" };
+    const t = real(x);
+    return { n: keys.get(termKey(t))!, t };
+  };
+  const wants = want.map(numbered);
+  const own = lines.map((w) => w && numbered(w));
+  /** Each line with what it works, and each that's wanted, which works nothing; and by each thing's number, those that ask about it. */
+  const read = [...own.flatMap((w, n) => (w ? [{ n, w }] : [])), ...wants.map((w) => ({ n: -1, w }))];
+  const askedBy = asked.map((): typeof read => []);
+  for (const r of read) {
+    const had = new Set<number>();
+    const look = (x: Numbered): void => void ("n" in x ? had.add(x.n) : "of" in x && x.of.forEach(look));
+    look(r.w);
+    for (const n of had) askedBy[n]!.push(r);
+  }
+  /** How each is, by its number: -1 where it isn't known yet. */
+  const is = new Int16Array(asked.length).fill(-1);
+  /** So, not so, or not known yet: 1, 0 or -1. */
+  const so = (x: Numbered): number => {
+    if ("n" in x) { const v = is[x.n]!; return v < 0 ? -1 : fits(x.t, v) ? 1 : 0; }
+    if ("so" in x) return x.so ? 1 : 0;
+    const stop = x.any ? 1 : 0;
+    let open = false;
+    for (const q of x.of) {
+      const v = so(q);
+      if (v === stop) return stop;
+      if (v < 0) open = true;
     }
-    return want.every((w) => soIn(w, is) !== false);
+    return open ? -1 : 1 - stop;
+  };
+  const set: number[] = [];
+  const put = (n: number, v: number) => void ((is[n] = v), set.push(n));
+  const back = (to: number) => { while (set.length > to) is[set.pop()!] = -1; };
+  /** What's settled followed through, each thing on or off by its own line as soon as that's known: whether it can still be. Only what asks about it's read again. */
+  const follow = (from: typeof read): boolean => {
+    for (const todo = [...from]; todo.length; ) {
+      const { n, w } = todo.pop()!;
+      const v = so(w);
+      if (v < 0) continue;
+      const had = n < 0 ? 1 : is[n]!;
+      if (had < 0) put(n, v), todo.push(...askedBy[n]!);
+      else if ((had === 1) !== (v === 1)) return false;
+    }
+    return true;
   };
   const usual = (t: Term) => by.usual?.(t) ?? 0;
   const values = (t: Term): number[] => (t.at ? Array.from({ length: by.positions(t.ref) }, (_, v) => v) : [0, 1]);
   /** What to settle next for it to be so, or not: down through what isn't known, a relay by its own line, to what nothing works, or comes round to itself. */
-  const toward = (x: Logic, so: boolean, seen: readonly string[]): { t: Term; v: number } | undefined => {
-    if (soIn(x, is) !== undefined) return undefined;
-    if (x.op === "is") {
-      const t = real(x);
-      const k = termKey(t);
-      const good = values(t).filter((v) => fits(t, v) === so);
+  const toward = (x: Numbered, yes: boolean, seen: readonly number[]): { n: number; t: Term; v: number } | undefined => {
+    if (so(x) >= 0) return undefined;
+    if ("n" in x) {
+      const { n, t } = x;
+      const good = values(t).filter((v) => fits(t, v) === yes);
       const v = good.includes(usual(t)) ? usual(t) : (good[0] ?? 0);
-      const w = seen.includes(k) ? undefined : own.get(k);
-      return (w && toward(w, v === 1, [...seen, k])) ?? { t, v };
+      const w = seen.includes(n) ? undefined : own[n];
+      return (w && toward(w, v === 1, [...seen, n])) ?? { n, t, v };
     }
-    if (x.op === "and" || x.op === "or") for (const q of x.of) { const n = toward(q, so, seen); if (n) return n; }
+    if ("of" in x) for (const q of x.of) { const n = toward(q, yes, seen); if (n) return n; }
     return undefined;
   };
   let steps = 0;
-  const go = (): boolean => {
+  const go = (from: typeof read): boolean => {
     if (++steps > STEPS) throw new TooLong();
     const at = set.length;
-    if (!follow()) return back(at), false;
-    let n: { t: Term; v: number } | undefined;
-    for (const w of want) if ((n = toward(w, true, []))) break;
+    if (!follow(from)) return back(at), false;
+    let next: { n: number; t: Term; v: number } | undefined;
+    for (const w of wants) if ((next = toward(w, true, []))) break;
     // All of it's so: whatever's left, as it usually is, and what comes round to itself either way it can.
-    if (!n) for (const [k, t] of asked) if (!is.has(k)) { n = { t, v: own.has(k) ? 0 : usual(t) }; break; }
-    if (!n) return true;
-    const k = termKey(n.t);
-    for (const v of [n.v, ...values(n.t).filter((v) => v !== n.v)]) {
+    if (!next) {
+      const n = is.indexOf(-1);
+      if (n < 0) return true;
+      next = { n, t: asked[n]!, v: own[n] ? 0 : usual(asked[n]!) };
+    }
+    const { n, t, v: first } = next;
+    for (const v of [first, ...values(t).filter((v) => v !== first)]) {
       const here = set.length;
-      put(k, v);
-      if (go()) return true;
+      put(n, v);
+      if (go(askedBy[n]!)) return true;
       back(here);
     }
     return back(at), false;
   };
-  return go() ? is : undefined;
+  return go(read) ? new Map([...keys].map(([k, n]) => [k, is[n]!])) : undefined;
 }
 
 /** What a thing's as in a state, as it's asked about. */

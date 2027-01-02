@@ -169,6 +169,26 @@ export function signalPins(p: IoPoint): { sig?: string; ret?: string } {
   return { sig: pinWithRole(p, "signal"), ret: pinWithRole(p, "return") };
 }
 
+/**
+ * A point's two sides (v0.9 E927): the terminals its signal's on, and those it comes back on, its plant's common where it has
+ * none of its own and its form takes one (E14), as Simulate has them. One left empty isn't said.
+ */
+export function sidesOf(item: PlantItem, q: IoPoint): { sig: string[]; ret: string[] } {
+  if (q.form === "contact") {
+    const { c, no, nc } = contactPins(q);
+    return { sig: [no, nc].filter((t) => t !== undefined), ret: c === undefined ? [] : [c] };
+  }
+  const { sig, ret } = signalPins(q);
+  const lines = q.form === "supply-out" ? linePins(q) : [];
+  const back = ret !== undefined ? [ret] : ["powered-in", "powered-out", "analogue-in", "analogue-out"].includes(q.form) ? plantCommons(item).slice(0, 1) : lines.slice(1);
+  return { sig: sig === undefined ? [] : [sig], ret: back };
+}
+/** Whether a point's terminals say enough to follow what's wired to it: an analogue signal by its signal alone. */
+export function saysSides(item: PlantItem, q: IoPoint): boolean {
+  const { sig, ret } = sidesOf(item, q);
+  return sig.length > 0 && (ret.length > 0 || isAnalogueForm(q.form));
+}
+
 /** A supply point's Lines (v0.8 E116): two or more need no return, being their own circuit. */
 export function linePins(p: IoPoint): string[] {
   return p.pins.filter((t) => p.roles?.[t] === "line");
