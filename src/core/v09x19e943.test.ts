@@ -44,7 +44,7 @@ describe("v0.9 E943: spare fuses", () => {
     expect(new Map(fuses(p).filter((r) => /, spare$/.test(r.item)).map((r) => [r.item, r.quantity]))).toEqual(new Map(spare));
     const strips = inventory(p).strips.map((r) => r.what);
     for (const [item] of takes) expect(strips[strips.indexOf(item) + 1]).toBe(`${item}, spare`);
-    const into = buildPack(p).flatMap((q) => q.together?.lines ?? []).flatMap((l) => (l.t === "row" ? [[l.what, ...(l.more ?? [])].join(" ")] : []));
+    const into = buildPack(p).flatMap((q) => q.together?.lines ?? []).flatMap((l) => (l.t === "row" ? [l.what.join(" ")] : []));
     expect(into.filter((w) => /^Spare fuses in: /.test(w))).toHaveLength(1);
     for (const [item, n] of spare) expect(into.find((w) => /^Spare fuses/.test(w))).toContain(`${n} × ${item.replace(/^.* mm, |, spare$/g, "")}`);
     withSpares(p, "");

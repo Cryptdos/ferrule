@@ -30,14 +30,12 @@ const all = (
 
 /** What each page fits: its layout item, and what it says it is. */
 const fittedOn = (q: PackPage): { id: string; what: string }[] =>
-  q.rail
-    ? q.rail.lines.map((l) => ({ id: l.line.row.id, what: l.line.row.what }))
-    : q.fit
-      ? // What holds a lamp's legend plate is said on its line.
-        q.fit.lines.map((l) => ({ id: l.line.row.id, what: l.line.row.what.replace(/, its legend plate by .*$/, "") }))
-      : q.marks || q.lines || q.strip
-        ? []
-        : q.items.filter((it) => it.heavy && it.no !== undefined).map((it) => ({ id: it.id, what: q.rows.find((r) => r.no === it.no)!.what }));
+  q.rail || q.title.startsWith("Fit")
+    ? // What holds a lamp's legend plate is said on its line.
+      q.rows.map((r) => ({ id: r.id!, what: r.what.replace(/, its legend plate by .*$/, "") }))
+    : q.marks || q.lines || q.strip
+      ? []
+      : q.items.filter((it) => it.heavy && it.no !== undefined).map((it) => ({ id: it.id, what: q.rows.find((r) => r.no === it.no)!.what }));
 const tally = (xs: readonly (readonly [string, number])[]) => {
   const m = new Map<string, number>();
   for (const [k, n] of xs) m.set(k, (m.get(k) ?? 0) + n);
@@ -60,7 +58,7 @@ describe("v0.9.x19 PR 4: each pack against its panel", () => {
     for (const [name, p, pack] of all) {
       const strips = placedStrips(p);
       const pages = new Map<string, number[]>();
-      for (const q of pack) if (q.strip) pages.set(q.strip.name, [...(pages.get(q.strip.name) ?? []), ...q.strip.lines.map((l) => l.no)]);
+      for (const q of pack) if (q.strip) pages.set(q.strip.name, [...(pages.get(q.strip.name) ?? []), ...q.strip.lines.filter((l) => !l.labels).map((l) => l.no)]);
       // As many lines as it has pieces, a gap said by the piece after it, and a jumper a line of its own.
       const want = new Map<string, number>();
       for (const ps of strips) want.set(ps.rs.strip, (want.get(ps.rs.strip) ?? 0) + ps.pieces.filter((x) => x.kind !== "gap").length + (ps.rs.jumpers ?? []).length);
@@ -76,7 +74,7 @@ describe("v0.9.x19 PR 4: each pack against its panel", () => {
       // A corner or a shaft's centre is carried across, not drilled.
       const metal = (m: { kind: string }) => ["hole", "rect", "oval", "unset"].includes(m.kind);
       const marked = tally(pack.filter((q) => q.title === "Mark out").flatMap((q) => said(q, metal)));
-      const made = tally(pack.filter((q) => q.drill).flatMap((q) => said(q, (m) => metal(m) && !!m.heavy)));
+      const made = tally(pack.filter((q) => q.holes).flatMap((q) => said(q, (m) => metal(m) && !!m.heavy)));
       expect([name, marked.length > 1, marked.filter(([, n]) => n !== 1)]).toEqual([name, true, []]);
       expect([name, made]).toEqual([name, marked]);
     }
@@ -96,7 +94,7 @@ describe("v0.9.x19 PR 4: each pack against its panel", () => {
       expect([name, tally(pack.flatMap((q) => (q.strip?.pick ?? []).filter((r) => block.test(r.what)).map((r) => [r.what, r.n] as const)))]).toEqual([name, tally(inv.strips.filter((r) => block.test(r.what)).map((r) => [r.what, Number(r.n)] as const))]);
       // Every cut piece fitted by its number.
       const cut = cutPieces(p).filter((c) => !c.section.startsWith("Earth bar")).map((c) => c.no);
-      expect([name, pack.filter((q) => q.title.startsWith("Rail and trunking")).flatMap((q) => q.rows.map((r) => r.no)).sort((a, b) => a - b)]).toEqual([name, cut.sort((a, b) => a - b)]);
+      expect([name, pack.filter((q) => q.title.startsWith("Rail and trunking")).flatMap((q) => q.rows.map((r) => r.no!)).sort((a, b) => a - b)]).toEqual([name, cut.sort((a, b) => a - b)]);
       const covers = pack.flatMap((q) => q.rows.filter((r) => r.covers).map((r) => Number(r.what.split(" ")[0])));
       expect([name, covers.reduce((a, n) => a + n, 0)]).toEqual([name, got.get("Way cover") ?? 0]);
     }

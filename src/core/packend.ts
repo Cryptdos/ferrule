@@ -6,9 +6,9 @@
 import { glandSide } from "./forshow";
 import { doorOwner, doorPanes, gaSize, panelFront, plateCell } from "./ga";
 import { FINISHING_PARTS, type GaItem, type GlandSide, type Project } from "./model";
-import { PACK_ROW, piecesOf } from "./buildpack";
-import { PACK_BOTTOM, PACK_LINE, wrapWords } from "./packpages";
-import { PLATES_TOP } from "./platesheet";
+import { piecesOf } from "./buildpack";
+import { PACK_BOTTOM, PACK_TOP, wrapWords } from "./packpages";
+import { rowTall, TABLE } from "./packtable";
 import { billOfMaterials } from "./schedules";
 
 /** A piece of steel by its name in a line: *Door*, *Door, leaf 1*, *Door C1:R2*, *Backplate C1*. */
@@ -67,49 +67,47 @@ export function togetherList(project: Project, steel: readonly { kind: string; n
   };
 }
 
-/** Its columns, mm from the page's left, and its rows' pitch. */
-export const TOGETHER = { x: 10, na: 22, what: 36, to: 100, r: 196, row: 6.6, pic: { x: 210, y: 48, w: 72, h: 74 } } as const;
-export type TogetherLine = { y: number } & (
+/** Its columns, mm from the page's left, in the one table's places (v0.9 E935), *N/A* where a mark is; and its picture. */
+export const TOGETHER = { x: 10, na: TABLE.mark, what: TABLE.what, to: 85, w: 135, pic: { x: 165, y: 44, w: 105, h: 108 } } as const;
+/** A line of it, its top `y` mm down the page and how tall it is. */
+export type TogetherLine = { y: number; tall: number } & (
   | { t: "sub"; text: string }
-  /** A row, its words carried on to lines under it (`more`) where they're too long for one. */
-  | { t: "row"; what: string; more?: string[]; to?: string; na?: true }
+  | { t: "row"; what: string[]; to?: string; na?: true }
   | { t: "foot"; text: string }
 );
+/** Where a page's first row goes, under its columns' names. */
+const FIRST = PACK_TOP + TABLE.heads + TABLE.rule;
+/** How far down a page they go. */
+const FOOT = PACK_BOTTOM - 4;
 
 
 /** Down as many pages as it takes: a list carried on has its heading again. The looms' box once, on their first page. */
 export function togetherPages(list: { into: string[]; looms?: string[]; bonds: [string, string][] }): TogetherLine[][] {
   const pages: TogetherLine[][] = [[]];
-  let y = PLATES_TOP + PACK_ROW.head + 4;
+  let y = FIRST;
+  const put = (l: Omit<Extract<TogetherLine, { t: "sub" }>, "y"> | Omit<Extract<TogetherLine, { t: "row" }>, "y"> | Omit<Extract<TogetherLine, { t: "foot" }>, "y">) => {
+    pages.at(-1)!.push({ ...l, y });
+    y += l.tall;
+  };
   const part = (text: string, rows: { what: string; to?: string; na?: true }[]) => {
-    if (!rows.length) return;
-    const head = () => {
-      pages.at(-1)!.push({ t: "sub", text, y });
-      y += TOGETHER.row;
-    };
-    const fresh = () => {
-      pages.push([]);
-      y = PLATES_TOP + PACK_ROW.head + 4;
-    };
-    if (y + 2 * TOGETHER.row > PACK_BOTTOM - 8) fresh();
-    head();
-    for (const r of rows) {
-      const [what, ...more] = wrapWords(r.what, (r.to ? TOGETHER.to : TOGETHER.r) - TOGETHER.what - 2);
-      if (y + more.length * PACK_LINE > PACK_BOTTOM - 8) {
-        fresh();
-        head();
+    rows.forEach((r, i) => {
+      const what = wrapWords(r.what, (r.to ? TOGETHER.to : TOGETHER.w) - TOGETHER.what - 1.5);
+      const row = { ...r, t: "row" as const, what, tall: rowTall(what.length) };
+      const over = y + row.tall + (i ? 0 : TABLE.row + 0.6) > FOOT;
+      if (over) {
+        pages.push([]);
+        y = FIRST;
       }
-      pages.at(-1)!.push({ t: "row", ...r, what: what ?? r.what, ...(more.length ? { more } : {}), y });
-      y += TOGETHER.row + more.length * PACK_LINE;
-    }
-    y += 3.4;
+      if (!i || over) put({ t: "sub", tall: TABLE.row + 0.6, text: i ? `${text} (continued)` : text });
+      put(row);
+    });
   };
   part("Into the enclosure", list.into.map((what) => ({ what })));
   const looms = list.looms ?? [];
   part(looms.length > 1 ? "Door looms" : "Door loom", looms.map((what) => ({ what })));
   // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026: the loom's a line item, its type the builder's.
   part("Bonding", list.bonds.map(([what, to]) => ({ what, to, na: true as const })));
-  pages.at(-1)!.push({ t: "foot", text: "Sized to suit the panel. None of this is on the schematic.", y: y - 2 });
+  put({ t: "foot", tall: TABLE.row, text: "Sized to suit the panel. None of this is on the schematic." });
   return pages;
 }
 
@@ -140,34 +138,30 @@ export function bondPicture(project: Project): BondPicture {
 // Finish and sign off (v0.9 E256)
 
 /** The last page: the checks in a column at the left; what was built otherwise, who signs, and which pack it is, at the right, mm. */
-export const FINISH = { x: 10, what: 20, r: 138, row: 6.4, right: { x: 152, r: 287 }, lines: 7, sign: [[0, 52], [56, 44], [104, 31]] } as const;
-export type FinishLine = { y: number } & ({ t: "sub"; text: string } | { t: "row"; words: string[] });
+export const FINISH = { x: 10, what: TABLE.what, w: 135, right: { x: 152, r: 287 }, lines: 7, sign: [[0, 52], [56, 44], [104, 31]] } as const;
+/** A line of it, its top `y` mm down the page and how tall it is. */
+export type FinishLine = { y: number; tall: number } & ({ t: "sub"; text: string } | { t: "row"; words: string[] });
 
 /** The project's finishing checks, a part at a time, down as many pages as they take. */
 export function finishPages(project: Project): FinishLine[][] {
   const pages: FinishLine[][] = [[]];
-  const top = PLATES_TOP + 7;
-  let y: number = top;
-  for (const [k, text] of FINISHING_PARTS) {
-    const lines = project.finishingChecks[k].map((l) => wrapWords(l, FINISH.r - FINISH.what));
-    if (!lines.length) continue;
-    const tall = (words: string[]) => FINISH.row + (words.length - 1) * PACK_LINE;
-    if (y + FINISH.row + tall(lines[0]!) > PACK_BOTTOM) {
-      pages.push([]);
-      y = top;
-    }
-    pages.at(-1)!.push({ t: "sub", text, y });
-    y += FINISH.row;
-    for (const words of lines) {
-      if (y + tall(words) - FINISH.row > PACK_BOTTOM - 3) {
-        pages.push([{ t: "sub", text: `${text} (continued)`, y: top }]);
-        y = top + FINISH.row;
+  let y = FIRST;
+  const sub = TABLE.row + 0.6;
+  for (const [k, text] of FINISHING_PARTS)
+    project.finishingChecks[k].map((l) => wrapWords(l, FINISH.w - FINISH.what - 1)).forEach((words, i) => {
+      const tall = rowTall(words.length);
+      const over = y + tall + (i ? 0 : sub) > FOOT;
+      if (over) {
+        pages.push([]);
+        y = FIRST;
       }
-      pages.at(-1)!.push({ t: "row", words, y });
-      y += tall(words);
-    }
-    y += 2.6;
-  }
+      if (!i || over) {
+        pages.at(-1)!.push({ t: "sub", text: i ? `${text} (continued)` : text, y, tall: sub });
+        y += sub;
+      }
+      pages.at(-1)!.push({ t: "row", words, y, tall });
+      y += tall;
+    });
   return pages;
 }
 

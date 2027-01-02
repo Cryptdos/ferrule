@@ -5,7 +5,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, piecesOf } from "./buildpack";
 import { newProject } from "./model";
-import { bondPicture, TOGETHER, togetherList, togetherPages } from "./packend";
+import { bondPicture, togetherList, togetherPages } from "./packend";
 import { PLATES_BOTTOM } from "./platesheet";
 
 describe("v0.9 E254: put together", () => {
@@ -59,9 +59,8 @@ describe("v0.9 E254: put together", () => {
     expect(pages.flatMap((q) => q.filter((l) => l.t === "row"))).toHaveLength(42);
     for (const q of pages) {
       expect(q[0]!.t).toBe("sub");
-      for (const l of q) expect(l.y).toBeLessThanOrEqual(PLATES_BOTTOM);
-      const rows = q.filter((l) => l.t === "row");
-      for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(TOGETHER.row - 1e-9);
+      for (const l of q) expect(l.y + l.tall).toBeLessThanOrEqual(PLATES_BOTTOM);
+      for (const [i, l] of q.slice(1).entries()) expect(l.y).toBeCloseTo(q[i]!.y + q[i]!.tall, 6);
     }
   });
   test("a project with no panel has none", () => {

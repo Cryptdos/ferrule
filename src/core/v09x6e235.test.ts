@@ -10,8 +10,8 @@ import { INV, inventory, inventoryPages } from "./inventory";
 import { newProject, type Project } from "./model";
 import { addGaItem, addProjectDevice, ensurePanel, setPanelSize } from "./ops";
 import { panelPlates } from "./ga";
-import { PACK_BOTTOM } from "./packpages";
-import { PLATES_TOP } from "./platesheet";
+import { PACK_BOTTOM, PACK_TOP } from "./packpages";
+import { TABLE } from "./packtable";
 import { cutPieces } from "./schedules";
 
 const all: [string, Project][] = ([["KS-01", buildKs01], ["CP-01", buildCp01], ["CP-02", buildCp02], ["DB-01", buildDb01], ["BMS-01", buildBms01]] as const).map(([n, b]) => [n, b(null).project]);
@@ -83,18 +83,23 @@ describe("v0.9 E235: its pages", () => {
       const pages = inventoryPages(inventory(p));
       for (const lines of pages) {
         for (const l of lines) {
-          expect(l.y).toBeGreaterThanOrEqual(PLATES_TOP);
-          expect(l.y).toBeLessThanOrEqual(PACK_BOTTOM + 0.01);
+          expect(l.t === "plate" ? l.x >= INV.xs[0] : INV.xs.some((x) => x === l.x)).toBe(true);
+          expect(l.y).toBeGreaterThanOrEqual(PACK_TOP);
+          expect(l.y + (l.t === "title" || l.t === "head" ? 0 : l.tall)).toBeLessThanOrEqual(PACK_BOTTOM);
         }
-        const rows = lines.filter((l) => l.t === "got" || l.t === "cut");
-        // A row 4.7 mm since v0.9 E911, its box 3.
-        for (const [i, l] of rows.slice(1).entries()) expect(l.y - rows[i]!.y).toBeGreaterThanOrEqual(4.7 - 1e-9);
-        expect(lines[0]!.t).toBe("title");
+        // Down each of its two columns (v0.9 E935), a row under the last, each column's first a list's title.
+        for (const x of INV.xs) {
+          const mine = lines.filter((l) => l.x >= x && l.x < x + INV.w);
+          if (!mine.length) continue;
+          expect(mine[0]!.t).toBe("title");
+          for (const [i, l] of mine.slice(1).entries()) if (l.t !== "plate") expect(l.y).toBeGreaterThanOrEqual(mine[i]!.y + mine[i]!.tall - 1e-9);
+          for (const l of mine) if (l.t === "got" || l.t === "cut") expect(l.tall).toBeGreaterThanOrEqual(TABLE.row);
+        }
       }
       for (const lines of pages.slice(1)) expect(lines.filter((l) => l.t === "title").length).toBeGreaterThan(0);
     }
   });
-  test("twenty pieces of one length: a box each, on a second line where the first is full", () => {
+  test("twenty pieces of one length: a box each, on a line more where one is full", () => {
     const p = newProject("t");
     ensurePanel(p);
     setPanelSize(p, { w: 1000, h: 2000, d: 250 });
@@ -102,6 +107,6 @@ describe("v0.9 E235: its pages", () => {
     for (let i = 0; i < 20; i++) addGaItem(p, plate.id, { kind: "rail", x: 50, y: 50 + i * 90, w: 800, h: 35 });
     const [page] = inventoryPages(inventory(p));
     const cut = page!.filter((l) => l.t === "cut");
-    expect(cut.map((l) => (l.t === "cut" ? [l.n, l.long, l.pieces.map((q) => q.length)] : []))).toEqual([[20, 800, [INV.piece.a, 20 - INV.piece.a]]]);
+    expect(cut.map((l) => (l.t === "cut" ? [l.n, l.long, l.pieces.map((q) => q.length)] : []))).toEqual([[20, 800, [INV.piece.a, INV.piece.a, 20 - 2 * INV.piece.a]]]);
   });
 });
